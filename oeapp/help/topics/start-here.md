@@ -25,7 +25,7 @@ Think of it as an efficiency scaffold for the translator: it provides structure,
 
 - **Sentence cards**: Work area for OE text, Modern English translation, note actions, and sentence-level structure actions.
 - **Token table**: Row-by-row token view for annotation details.
-- **Details sidebar**: Focused view of selected token or idiom annotation data. It is a dock: hide or show it from **View > Word Details** (**Ctrl+Shift+D**), drag it to the left or right edge, or float it onto another monitor.
+- **Details sidebar**: Focused view of selected token or idiom annotation data. It is a dock you can detach and reattach: drag its title bar off the window (or double-click the title bar) to detach it as a floating panel you can move to another monitor; drag it back to the left or right edge of the window, or double-click its title bar again, to reattach it. Hide or show it from **View > Word Details** (**Ctrl+Shift+D**). **View > Reset Layout** always reattaches it on the right.
 - **Chapter/Section toolbar**: Navigate project hierarchy at the top of the main window.
 - **Menus**: Project lifecycle, import/export, presets, backups, and Help Center.
 
