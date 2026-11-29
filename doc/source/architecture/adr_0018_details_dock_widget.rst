@@ -4,7 +4,7 @@
 ADR 0018: Host the token details sidebar in a QDockWidget
 ==========================================================
 
-:Status: Proposed
+:Status: Accepted
 :Date: 2026-11-28
 
 Context

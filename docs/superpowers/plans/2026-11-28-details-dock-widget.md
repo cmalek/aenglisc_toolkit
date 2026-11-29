@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python, PySide6 6.12 (`QDockWidget`, `QMainWindow.saveState/restoreState/resizeDocks`), pytest with the offscreen platform.
 
-**Spec:** `doc/source/architecture/adr_0018_details_dock_widget.rst` (Proposed: implement only after the user accepts it). Builds on `adr_0017_window_state_persistence.rst` (merged). The ADR's "Spike results" section holds the Qt behaviour this plan relies on.
+**Spec:** `doc/source/architecture/adr_0018_details_dock_widget.rst` (Accepted). Builds on `adr_0017_window_state_persistence.rst` (merged). The ADR's "Spike results" section holds the Qt behaviour this plan relies on.
 
 ## Global Constraints
 
