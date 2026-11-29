@@ -17,6 +17,7 @@ MODULES = [
     "oeapp.db",
     "oeapp.utils",
     "oeapp.services.logs",
+    "oeapp.services.single_instance",
     "oeapp.ui.application",
     "oeapp.main",
 ]
