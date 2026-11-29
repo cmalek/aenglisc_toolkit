@@ -19,6 +19,7 @@ MODULES = [
     "oeapp.services.logs",
     "oeapp.services.single_instance",
     "oeapp.ui.application",
+    "oeapp.ui.dialogs.instance_lock_notice",
     "oeapp.main",
 ]
 
