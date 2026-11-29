@@ -71,6 +71,13 @@ class RememberedAnnotationTableModel(QAbstractTableModel):
     SORT_ROLE: Final = Qt.ItemDataRole.UserRole + 2
 
     def __init__(self, parent: Any = None) -> None:
+        """
+        Create an empty model.
+
+        Args:
+            parent: Optional Qt parent.
+
+        """
         super().__init__(parent)
         #: Current row snapshots.
         self._rows: list[RememberedRow] = []
