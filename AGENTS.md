@@ -99,7 +99,7 @@ Implement the correct product code directly. Do not add runtime patching, indire
 
 ## Project Structure (Mandatory)
 
-1. All data models (Pydantic, `@dataclass`, `QT` model-like subclasses, SQLAlchemy ORM models) go in `oeapp.models`
+1. All data models (Pydantic, `@dataclass`, SQLAlchemy ORM models) go in `oeapp.models`. Qt model-like subclasses (`QAbstractTableModel`, `QSortFilterProxyModel`) go in `oeapp.models.qt` and are imported by full path (`from oeapp.models.qt.log_table_model import LogTableModel`); `oeapp.models` does not import them (see ADR 0019 D2a)
 2. Business logic → service classes in `oeapp.services`.  Services serve as a bridge between the UI elements and signals and the models and external services.
 3. We want FAT ORM models -- put any DB centric operations on the on the appropriate ORM model; don't disperse them througought services.
 4. UI: all UI elements and their wiring and connections go in `oeapp.ui`.  This is a PySide6 codebase.

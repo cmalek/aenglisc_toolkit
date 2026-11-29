@@ -1,9 +1,9 @@
 """Pin the QSortFilterProxyModel behaviours that ADR 0019 relies on."""
+# ruff: noqa: S101, ARG005
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import (
     QAbstractTableModel,
@@ -13,6 +13,9 @@ from PySide6.QtCore import (
     Qt,
 )
 from PySide6.QtWidgets import QTableView
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 USER = Qt.ItemDataRole.UserRole
 
@@ -69,7 +72,7 @@ def test_scalar_sort_roles_order_rows() -> None:
 
 def test_tuple_sort_role_is_not_reliable() -> None:
     rows = [["c"], ["a"], ["b"]]
-    proxy = _proxy(_Model(rows, lambda r, c, role: tuple([ord(rows[r][c])])))
+    proxy = _proxy(_Model(rows, lambda r, c, role: (ord(rows[r][c]),)))
     proxy.setSortRole(USER)
     proxy.sort(0, Qt.SortOrder.AscendingOrder)
     # If Qt ever orders tuples, this fails: simplify the design then.
@@ -77,7 +80,8 @@ def test_tuple_sort_role_is_not_reliable() -> None:
 
 
 def test_tie_order_depends_on_sort_history() -> None:
-    """Tied rows are not ordered reliably: the result depends on prior sorts.
+    """
+    Tied rows are not ordered reliably: the result depends on prior sorts.
 
     This is why LogFilterProxy.lessThan breaks ties on the source row.
     """

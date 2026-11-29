@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import builtins
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy import (
     Boolean,
@@ -30,6 +30,7 @@ from oeapp.utils import (
 from .mixins import SaveDeleteMixin
 
 if TYPE_CHECKING:
+    from oeapp.models.annotation import Annotation
     from oeapp.models.project import Project
     from oeapp.models.token import Token
 
@@ -243,6 +244,26 @@ class RememberedAnnotation(AnnotationTextualMixin, SaveDeleteMixin, Base):
     project: Mapped[Project | None] = relationship(
         "Project", back_populates="remembered_annotations"
     )
+
+    @property
+    def summary(self) -> str:
+        """
+        Return the one-line grammar summary shown in the entries table.
+
+        Returns:
+            The non-empty POS, gender and context descriptions, space-joined.
+
+        """
+        as_annotation = cast("Annotation", self)
+        return " ".join(
+            part
+            for part in (
+                self.format_pos(as_annotation),
+                self.format_gender(as_annotation),
+                self.format_context(as_annotation),
+            )
+            if part
+        )
 
     @classmethod
     def get(
