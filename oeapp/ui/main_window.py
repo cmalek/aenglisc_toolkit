@@ -69,6 +69,7 @@ from oeapp.ui.dialogs import (
 from oeapp.ui.dialogs.help_center_dialog import HelpCenterDialog
 from oeapp.ui.menus import MainMenu
 from oeapp.ui.project_workspace import ProjectUI
+from oeapp.ui.screen_fit import ScreenFit
 from oeapp.ui.search_controller import SearchController
 from oeapp.ui.sentence_card import SentenceCard
 from oeapp.ui.session_task import (
@@ -78,6 +79,7 @@ from oeapp.ui.session_task import (
 )
 from oeapp.ui.shortcuts import GlobalShortcuts
 from oeapp.ui.token_details_sidebar import TokenDetailsSidebar
+from oeapp.ui.window_state_store import WindowStateStore
 from oeapp.utils import get_logo_pixmap
 
 if TYPE_CHECKING:
@@ -320,15 +322,47 @@ class MainWindow(QMainWindow):
         self.main_splitter.addWidget(self.token_details_sidebar)
         self.main_splitter.setStretchFactor(0, 1)
         self.main_splitter.setStretchFactor(1, 0)
-        self.main_splitter.setSizes(
-            [
-                self.MAIN_WINDOW_GEOMETRY[2] - self.SIDEBAR_WIDTH,
-                self.SIDEBAR_WIDTH,
-            ]
-        )
         self.main_layout.addWidget(self.main_splitter, stretch=1)
 
         self.show_empty(self.content_layout)
+
+        # Defaults first, then whatever the user saved last time.
+        self.apply_default_layout()
+        #: Saves and restores the window geometry and splitter.
+        self.window_state = WindowStateStore(
+            self,
+            self.main_splitter,
+            self.app_context.settings,
+            self.apply_default_layout,
+        )
+        self.window_state.restore()
+        self.setMinimumSize(
+            ScreenFit.for_widget(self).bound_minimum(self.minimumSizeHint())
+        )
+
+    def apply_default_layout(self) -> None:
+        """
+        Size the window for first run and set the default splitter sizes.
+
+        The size is ``MAIN_WINDOW_GEOMETRY``'s width and height, capped to
+        the screen (see ``ScreenFit.default_geometry``).
+
+        Side Effects:
+            Leaves maximized state, then moves and resizes the window and
+            resizes the splitter.
+        """
+        fit = (
+            ScreenFit.for_widget(self)
+            if self.isVisible()
+            else ScreenFit.for_launch_screen()
+        )
+        if self.isVisible():
+            self.showNormal()
+        geometry = fit.default_geometry(*self.MAIN_WINDOW_GEOMETRY[2:])
+        self.setGeometry(geometry)
+        self.main_splitter.setSizes(
+            [geometry.width() - self.SIDEBAR_WIDTH, self.SIDEBAR_WIDTH]
+        )
 
     def build_toolbar(self) -> QWidget:
         """
@@ -685,7 +719,6 @@ class MainWindow(QMainWindow):
         app = QApplication.instance()
         if isinstance(app, QApplication) and not app.windowIcon().isNull():
             self.setWindowIcon(app.windowIcon())
-        self.setGeometry(*self.MAIN_WINDOW_GEOMETRY)
 
     def show_empty(self, layout: QVBoxLayout) -> None:
         """
@@ -768,6 +801,8 @@ class MainWindow(QMainWindow):
             event: Event.
 
         """
+        # Save first: nothing below may stop the layout from being kept.
+        self.window_state.save()
         # Stop backup timer
         if self.backup_timer:
             self.backup_timer.stop()

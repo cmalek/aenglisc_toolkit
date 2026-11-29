@@ -62,7 +62,7 @@ class WindowStateStore:
             self.settings.setValue(GEOMETRY_KEY, self.window.saveGeometry())
             self.settings.setValue(SPLITTER_KEY, self.splitter.saveState())
             self.settings.sync()
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.warning("window_state_save_failed", exc_info=True)
 
     def restore(self) -> None:

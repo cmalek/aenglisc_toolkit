@@ -11,7 +11,8 @@ from oeapp.models import AnnotationJson
 from oeapp.models.note import Note
 from oeapp.state import AppContext
 from oeapp.ui.main_window import MainWindow, Messages
-from PySide6.QtCore import QPoint
+from oeapp.ui.screen_fit import ScreenFit
+from PySide6.QtCore import QPoint, QRect, QSettings
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QLabel, QSplitter, QStatusBar, QWidget
 
@@ -766,13 +767,83 @@ class TestSidebarResizing:
         this genuinely verifies the sidebar opens at its default width
         rather than at its bare minimum.
         """
-        main_window.show()
-        qapp.processEvents()
+        # The offscreen screen is 800 wide, too small for the content column
+        # plus a 350 px sidebar; fit to a normal laptop screen instead.
+        laptop = ScreenFit(QRect(0, 25, 1440, 875))
+        with (
+            patch.object(ScreenFit, "for_launch_screen", return_value=laptop),
+            patch.object(ScreenFit, "for_widget", return_value=laptop),
+        ):
+            main_window.apply_default_layout()
+            main_window.show()
+            qapp.processEvents()
 
         sizes = main_window.main_splitter.sizes()
 
         assert len(sizes) == 2
         assert sizes[1] == MainWindow.SIDEBAR_WIDTH
+
+
+class TestWindowStatePersistence:
+    """The main window saves its layout on close and restores it on launch."""
+
+    def test_close_event_saves_layout(self, main_window):
+        main_window.closeEvent(QCloseEvent())
+
+        settings = QSettings()
+        assert settings.contains("window/geometry")
+        assert settings.contains("window/splitter")
+
+    def test_second_window_restores_saved_size(self, qapp, db_session, mock_services):
+        large = ScreenFit(QRect(0, 0, 3000, 2000))
+        with patch.object(ScreenFit, "for_widget", return_value=large):
+            first = MainWindow(app_context=AppContext(session=db_session))
+            first.resize(900, 560)  # default height is 720
+            first.closeEvent(QCloseEvent())
+            second = MainWindow(app_context=AppContext(session=db_session))
+        try:
+            # Height only: Qt clamps a restored width to the real screen
+            # (800 px offscreen) and the window's own minimum then wins.
+            assert second.height() == 560
+        finally:
+            for window in (first, second):
+                window.close()
+                window.deleteLater()
+            qapp.processEvents()
+
+    def test_default_size_fits_small_screen(self, qapp, db_session, mock_services):
+        small = ScreenFit(QRect(0, 0, 1280, 720))
+        with (
+            patch.object(ScreenFit, "for_launch_screen", return_value=small),
+            patch.object(ScreenFit, "for_widget", return_value=small),
+        ):
+            window = MainWindow(app_context=AppContext(session=db_session))
+        try:
+            assert QRect(0, 0, 1280, 720).contains(window.frameGeometry())
+            assert window.width() <= 1152
+        finally:
+            window.close()
+            window.deleteLater()
+            qapp.processEvents()
+
+    def test_apply_default_layout_is_idempotent(self, main_window):
+        main_window.apply_default_layout()
+        first = main_window.geometry()
+        main_window.apply_default_layout()
+
+        assert main_window.geometry() == first
+
+    def test_close_event_saves_before_backup_timer_stops(self, main_window):
+        calls = []
+        timer = MagicMock()
+        timer.stop.side_effect = lambda: calls.append("stop")
+        main_window.backup_timer = timer
+        with patch.object(
+            main_window.window_state, "save", side_effect=lambda: calls.append("save")
+        ):
+            main_window.closeEvent(QCloseEvent())
+
+        assert calls == ["save", "stop"]
 
 
 class TestThemeRefreshReachesStaleSites:
