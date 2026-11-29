@@ -746,7 +746,8 @@ class TestDetailsDock:
     def test_dock_identity(self, main_window):
         dock = main_window.token_details_dock
         assert dock.objectName() == "token_details_dock"
-        assert dock.windowTitle() == "Token Details"
+        assert dock.windowTitle() == ""
+        assert dock.toggleViewAction().text() == "Token Details"
         assert main_window.dockWidgetArea(dock) == Qt.DockWidgetArea.RightDockWidgetArea
         assert dock.features() == (
             QDockWidget.DockWidgetFeature.DockWidgetClosable

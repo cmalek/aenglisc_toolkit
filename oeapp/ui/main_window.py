@@ -820,7 +820,11 @@ class MainWindow(QMainWindow):
         sidebar.setObjectName("sidebar")
         sidebar.setMinimumWidth(200)
         sidebar.setStyleSheet(self.SIDEBAR_STYLE)
-        dock = QDockWidget("Token Details", self)
+        # No visible title: the sidebar already says "Word details" in its
+        # body. The View menu entry and screen readers keep the name.
+        dock = QDockWidget(self)
+        dock.toggleViewAction().setText("Token Details")
+        dock.setAccessibleName("Token Details")
         dock.setObjectName("token_details_dock")
         dock.setWidget(sidebar)
         dock.setFeatures(
