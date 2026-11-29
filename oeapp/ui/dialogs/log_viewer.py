@@ -293,7 +293,12 @@ class LogViewerDialog(QDialog):
         """
         Export the selected rows, or all visible rows, in display order.
         """
+        # Fix the lines to export now: the live tail can change the rows while
+        # the save dialog is open.
         selected = self.table_view.selectionModel().selectedIndexes()
+        logs = [
+            self.model.get_log_at(row) for row in self._export_source_rows(selected)
+        ]
 
         file_path, _ = QFileDialog.getSaveFileName(
             self,
@@ -309,8 +314,8 @@ class LogViewerDialog(QDialog):
 
         try:
             with _file_path.open(mode="w", encoding="utf-8") as f:
-                for source_row in self._export_source_rows(selected):
-                    self._write_log_line(f, self.model.get_log_at(source_row))
+                for log in logs:
+                    self._write_log_line(f, log)
         except OSError as e:
             app = QApplication.instance()
             if app and hasattr(app, "main_window"):

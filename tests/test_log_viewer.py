@@ -1,5 +1,5 @@
 """Tests for the log viewer dialog, its table model and its filter proxy."""
-# ruff: noqa: S101, PLR2004, ARG005, PTH123
+# ruff: noqa: S101, PLR2004, ARG001, ARG005, PTH123
 
 import json
 from datetime import datetime
@@ -341,6 +341,31 @@ def test_export_selected_rows_non_contiguous_multi_column(
     assert len(lines) == 2
     assert "Third log" in lines[0]
     assert "First log" in lines[1]
+
+
+def test_export_uses_rows_chosen_before_the_save_dialog_opens(
+    qtbot, log_file, tmp_path, monkeypatch
+):
+    """A live append while the save dialog is open must not change what is exported."""
+    dialog = _dialog(qtbot, log_file, monkeypatch)
+    dialog.level_combo.setCurrentText("DEBUG")
+    dialog.table_view.selectRow(1)  # "Second log", with newest-first order
+    export_path = tmp_path / "chosen.txt"
+
+    def fake_save(*args, **kwargs):
+        dialog.model.add_logs(
+            [
+                {"timestamp": "2026-01-01T11:00:00Z", "level": "info", "event": "n1"},
+                {"timestamp": "2026-01-01T11:01:00Z", "level": "info", "event": "n2"},
+            ]
+        )
+        return (str(export_path), "Text Files (*.txt)")
+
+    monkeypatch.setattr("PySide6.QtWidgets.QFileDialog.getSaveFileName", fake_save)
+    dialog.on_export_clicked()
+    lines = export_path.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1
+    assert "Second log" in lines[0]
 
 
 def test_dialog_geometry_clamped_and_timestamp_column_fits(
