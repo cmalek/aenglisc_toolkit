@@ -34,6 +34,12 @@
 
 **Note:** If copying an annotation shows "Cannot copy annotation: invalid data", nothing was copied and your previous copy is kept. The details are recorded in the application log (open it from **Window > View Logs**); please include the log when you report the problem.
 
+## View
+
+| Action | Shortcut |
+|--------|----------|
+| Show or hide Token Details (View > Token Details) | **Ctrl+Shift+D** |
+
 ## Editing
 
 | Action | Shortcut |

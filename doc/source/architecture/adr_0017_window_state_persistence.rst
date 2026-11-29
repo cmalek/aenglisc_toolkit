@@ -48,8 +48,9 @@ Two ``QSettings`` keys in a ``window/`` group, named like the existing
 
 ``saveState`` and its layout version are not part of this ADR. They have
 nothing to record until the dock exists, so ADR 0018 adds
-``window/state`` and ``LAYOUT_VERSION`` together with the dock. The
-splitter key is removed by ADR 0018.
+``window/state`` together with the dock (without a layout version). ADR
+0018 replaces ``window/splitter`` with ``window/state`` and removes the
+splitter.
 
 D2 — Typed, validated reads
 ---------------------------
@@ -162,6 +163,8 @@ Consequences
 ============
 
 - Quit and relaunch reopens the same size, position and splitter layout.
+  ADR 0018 later replaces the splitter with the details dock, whose state
+  is saved under ``window/state``.
 - On Wayland, Qt does not report window position. Size restores, position
   does not. We accept this.
 - Qt's handling of a saved screen that no longer exists, and of mixed-DPI
