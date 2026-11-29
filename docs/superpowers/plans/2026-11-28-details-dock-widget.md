@@ -80,7 +80,7 @@
 
 **Interfaces:**
 - Consumes: `WindowStateStore(window, settings, apply_defaults)` (Task 1); `ScreenFit.for_widget`, `ScreenFit.for_launch_screen`, `ScreenFit.default_geometry`, `ScreenFit.bound_minimum`.
-- Produces: `MainWindow.token_details_dock: QDockWidget`; `MainWindow.build_sidebar_area(self) -> QDockWidget`; `MainWindow.apply_default_layout(self) -> None`; `MainWindow._cap_minimum_size(self) -> None`. `MockMainWindow.token_details_dock` is a real `QDockWidget("Token Details", self)`. Tasks 3 and 4 use the dock attribute.
+- Produces: `MainWindow.token_details_dock: QDockWidget`; `MainWindow.build_sidebar_area(self) -> QDockWidget`; `MainWindow.apply_default_layout(self) -> None`; `MainWindow._cap_minimum_size(self, *_args: object) -> None`, which clears any earlier cap, re-applies `ScreenFit.bound_minimum`, runs from `build_main_window` and `apply_default_layout`, and is connected to the dock's `visibilityChanged` and `topLevelChanged` (review fix: the cap went stale when the dock was shown on a narrow screen). `MockMainWindow.token_details_dock` is a real `QDockWidget("Token Details", self)`. Tasks 3 and 4 use the dock attribute.
 
 - [ ] **Step 1: Write failing tests** in `tests/test_main_window.py`. Replace `TestSidebarResizing` with `TestDetailsDock`; use a helper that patches `ScreenFit.for_launch_screen` and `ScreenFit.for_widget` to `ScreenFit(QRect(0, 25, 1440, 875))`:
   - `test_dock_identity`: `objectName() == "token_details_dock"`, `windowTitle() == "Token Details"`, `main_window.dockWidgetArea(dock) == Qt.DockWidgetArea.RightDockWidgetArea`, features are exactly closable, movable, floatable, allowed areas are left and right, `testAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)` is true.

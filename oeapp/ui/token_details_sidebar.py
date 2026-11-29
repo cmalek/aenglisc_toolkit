@@ -533,7 +533,7 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
             # No setMaximumWidth() clamp here: it used to snapshot the
             # sidebar's width at render time (`parentWidget().width()`),
             # which was correct under the old fixed-width sidebar but goes
-            # stale the moment the splitter (see main_window.py) makes the
+            # stale the moment the dock (see main_window.py) makes the
             # sidebar resizable -- widening it left the label clamped
             # narrow, and narrowing it could leave the label's maximum
             # wider than its container. Word wrap plus the layout is enough
@@ -588,7 +588,7 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
             # See the matching comment in mod_e_meaning() above: no
             # setMaximumWidth() clamp here, since it snapshotted the
             # sidebar's width at render time and goes stale now that the
-            # sidebar is resizable via a splitter. Word wrap plus the
+            # sidebar is resizable as a dock. Word wrap plus the
             # layout keeps this label sized to its container.
             sense_value_label.setMinimumWidth(0)
             sense_value_label.setMaximumHeight(16777215)

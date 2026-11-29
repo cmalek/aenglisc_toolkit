@@ -69,6 +69,9 @@ dock holding a 200 pixel widget stood in for the main window.
 - ``QMainWindow.minimumSizeHint`` changes with the dock: 705 by 40 docked
   and 504 by 40 when the dock is floating or hidden.
 
+On the offscreen test platform a floating dock still reads the docked
+minimum (835 px), unlike Cocoa (504 px); see D7.
+
 Not covered by the spike, and left to a manual check: a monitor that is no
 longer attached (the spike had one screen), floating docks when another
 application is active, and dark-theme styling of the dock title bar.
@@ -226,7 +229,7 @@ Consequences
 
 - A new help topic section and the ``start-here`` "Details Sidebar" text
   describe the View menu entry and shortcut. The compiled help is rebuilt.
-- Manual release checks, added to ADR 0017's list: float the dock and
+- Manual release checks, to run together with ADR 0017's: float the dock and
   switch to another application (it stays visible); float it on a second
   monitor, quit, unplug the monitor and relaunch (the dock is on screen, or
   **Reset Layout** brings it back); read the dock title bar in the light
