@@ -830,6 +830,40 @@ class TestDetailsDock:
             other.close()
             other.deleteLater()
 
+    def test_showing_dock_keeps_minimum_within_screen(
+        self, db_session, mock_services, qapp
+    ):
+        narrow = ScreenFit(QRect(0, 0, 700, 600))
+        windows = []
+        try:
+            with (
+                patch.object(ScreenFit, "for_launch_screen", return_value=narrow),
+                patch.object(ScreenFit, "for_widget", return_value=narrow),
+            ):
+                first = MainWindow(app_context=AppContext(session=db_session))
+                windows.append(first)
+                first.show()
+                qapp.processEvents()
+                first.token_details_dock.hide()
+                first.closeEvent(QCloseEvent())
+                window = MainWindow(app_context=AppContext(session=db_session))
+                windows.append(window)
+                window.show()
+                qapp.processEvents()
+                assert window.token_details_dock.isHidden()
+                window.token_details_dock.show()
+                qapp.processEvents()
+                assert window.minimumSize().width() <= 700
+                window.window_state.reset()
+                qapp.processEvents()
+                assert window.minimumSize().width() <= 700
+                assert window.token_details_dock.isVisible()
+        finally:
+            for w in windows:
+                w.close()
+                w.deleteLater()
+            qapp.processEvents()
+
     def test_dock_floats_and_redocks(self, main_window):
         dock = main_window.token_details_dock
         dock.setFloating(True)

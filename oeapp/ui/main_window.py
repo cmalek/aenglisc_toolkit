@@ -311,6 +311,10 @@ class MainWindow(QMainWindow):
         #: Whether the hidden-dock hint was shown this session.
         self._hidden_hint_shown = False
         self.token_details_sidebar.rendered.connect(self._on_details_rendered)
+        # The minimum depends on whether the dock is docked, floating or
+        # hidden, so re-check the screen cap whenever that changes.
+        self.token_details_dock.visibilityChanged.connect(self._cap_minimum_size)
+        self.token_details_dock.topLevelChanged.connect(self._cap_minimum_size)
 
         self.show_empty(self.content_layout)
 
@@ -335,14 +339,23 @@ class MainWindow(QMainWindow):
         self._hidden_hint_shown = True
         self.messages.show_message(self.HIDDEN_HINT, 6000)
 
-    def _cap_minimum_size(self) -> None:
+    def _cap_minimum_size(self, *_args: object) -> None:
         """
         Keep the window's minimum within the screen's usable area.
 
+        Runs at build time and whenever the dock is shown, hidden, floated
+        or re-docked, because Qt's own minimum changes with the dock.
+
+        Args:
+            *_args: Ignored; lets Qt signals with a bool argument connect.
+
         Side Effects:
-            Sets a minimum size only when Qt's own minimum is larger than
-            the screen, so the minimum otherwise follows the dock.
+            Clears any earlier cap, then sets a minimum size only when Qt's
+            own minimum is larger than the screen, so the minimum otherwise
+            follows the dock.
+
         """
+        self.setMinimumSize(0, 0)
         hint = self.minimumSizeHint()
         bounded = ScreenFit.for_widget(self).bound_minimum(hint)
         if bounded != hint:
@@ -377,6 +390,7 @@ class MainWindow(QMainWindow):
         # Before the window is shown this gives the requested width; right
         # after show() it is ignored until events run (ADR 0018 spike).
         self.resizeDocks([dock], [self.SIDEBAR_WIDTH], Qt.Orientation.Horizontal)
+        self._cap_minimum_size()
 
     def build_toolbar(self) -> QWidget:
         """
