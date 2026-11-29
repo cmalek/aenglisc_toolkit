@@ -192,8 +192,10 @@ calling ``setMinimumSize`` unconditionally. It sets a minimum only when
 the content's hint is larger than the screen's usable area, using
 ``ScreenFit.bound_minimum``. Otherwise the window keeps Qt's own minimum,
 which follows the dock as the user floats or hides it. ADR 0017's measured
-minimum (833 by 202) described the splitter layout and is remeasured with
-the dock and recorded here when implemented.
+minimum (833 by 202) described the splitter layout. Measured with the dock
+on the offscreen platform at implementation: 835 by 202 docked, 629 by
+202 with the dock hidden. A floating dock still read 835 by 202 there,
+unlike the Cocoa spike (504); the real-desktop value is a manual check.
 
 Consequences
 ============

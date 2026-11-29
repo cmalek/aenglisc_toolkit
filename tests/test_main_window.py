@@ -1,6 +1,7 @@
 """Unit tests for MainWindow."""
 
 import json
+from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -12,9 +13,9 @@ from oeapp.models.note import Note
 from oeapp.state import AppContext
 from oeapp.ui.main_window import MainWindow, Messages
 from oeapp.ui.screen_fit import ScreenFit
-from PySide6.QtCore import QPoint, QRect, QSettings
+from PySide6.QtCore import QByteArray, QPoint, QRect, QSettings, QSize, Qt
 from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QLabel, QSplitter, QStatusBar, QWidget
+from PySide6.QtWidgets import QDockWidget, QLabel, QStatusBar, QWidget
 
 from tests.conftest import create_test_project, create_test_sentence
 
@@ -726,62 +727,107 @@ class TestNavigationButtonAffordances:
             assert button.accessibleName() == label
 
 
-class TestSidebarResizing:
-    """Test cases for the resizable token details sidebar."""
+LAPTOP = ScreenFit(QRect(0, 25, 1440, 875))
 
-    def test_sidebar_lives_in_a_splitter(self, main_window):
-        """The sidebar and content column share a user-draggable splitter."""
-        assert isinstance(main_window.main_splitter, QSplitter)
-        assert main_window.main_splitter.count() == 2
+
+@contextmanager
+def _laptop_screen():
+    # The offscreen screen is 800 wide, too small for content plus a dock.
+    with (
+        patch.object(ScreenFit, "for_launch_screen", return_value=LAPTOP),
+        patch.object(ScreenFit, "for_widget", return_value=LAPTOP),
+    ):
+        yield
+
+
+class TestDetailsDock:
+    """The token details sidebar lives in a hideable, floatable dock."""
+
+    def test_dock_identity(self, main_window):
+        dock = main_window.token_details_dock
+        assert dock.objectName() == "token_details_dock"
+        assert dock.windowTitle() == "Token Details"
+        assert main_window.dockWidgetArea(dock) == Qt.DockWidgetArea.RightDockWidgetArea
+        assert dock.features() == (
+            QDockWidget.DockWidgetFeature.DockWidgetClosable
+            | QDockWidget.DockWidgetFeature.DockWidgetMovable
+            | QDockWidget.DockWidgetFeature.DockWidgetFloatable
+        )
+        assert dock.allowedAreas() == (
+            Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea
+        )
+        assert dock.testAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
+
+    def test_dock_holds_the_sidebar(self, main_window):
+        assert main_window.token_details_dock.widget() is (
+            main_window.token_details_sidebar
+        )
+        assert main_window.token_details_sidebar.objectName() == "sidebar"
+
+    def test_no_splitter(self, main_window):
+        assert not hasattr(main_window, "main_splitter")
 
     def test_sidebar_is_not_fixed_width(self, main_window):
-        """The sidebar can be resized: its min and max widths are not pinned equal."""
         sidebar = main_window.token_details_sidebar
-
         assert sidebar.minimumWidth() != sidebar.maximumWidth()
 
-    def test_splitter_panes_are_not_collapsible(self, main_window):
-        """
-        Neither splitter pane can be dragged to zero width.
-
-        ``QSplitter.childrenCollapsible()`` defaults to ``True``, which lets a
-        drag push a pane straight past its minimum width to zero even though
-        a ``setMinimumWidth()`` is set. There is no View-menu toggle to bring
-        a collapsed pane back, and the content column hosts the search and
-        navigation toolbars, so collapsing it would hide the entire working
-        surface with no way to recover it.
-        """
-        assert main_window.main_splitter.childrenCollapsible() is False
-
-    def test_sidebar_starts_at_default_width(self, main_window, qapp):
-        """
-        The sidebar still opens at its established default width.
-
-        ``QSplitter.sizes()`` only reflects a requested ``setSizes()`` call
-        once the widget has actually been laid out on screen; on a
-        never-shown widget Qt reports the sidebar's minimum width (200)
-        instead of the requested 350, which would make a literal
-        ``sizes()[1] == SIDEBAR_WIDTH`` assertion pass or fail based on
-        window visibility rather than on the code under test. Showing the
-        window and pumping the event loop forces a real layout pass, so
-        this genuinely verifies the sidebar opens at its default width
-        rather than at its bare minimum.
-        """
-        # The offscreen screen is 800 wide, too small for the content column
-        # plus a 350 px sidebar; fit to a normal laptop screen instead.
-        laptop = ScreenFit(QRect(0, 25, 1440, 875))
-        with (
-            patch.object(ScreenFit, "for_launch_screen", return_value=laptop),
-            patch.object(ScreenFit, "for_widget", return_value=laptop),
-        ):
+    def test_dock_starts_at_default_width(self, main_window, qapp):
+        with _laptop_screen():
             main_window.apply_default_layout()
             main_window.show()
             qapp.processEvents()
+        assert main_window.token_details_dock.width() == MainWindow.SIDEBAR_WIDTH
 
-        sizes = main_window.main_splitter.sizes()
+    def test_toggle_view_action_hides_and_shows(self, main_window, qapp):
+        with _laptop_screen():
+            main_window.show()
+            qapp.processEvents()
+        dock = main_window.token_details_dock
+        dock.toggleViewAction().trigger()
+        assert not dock.isVisible()
+        dock.toggleViewAction().trigger()
+        assert dock.isVisible()
 
-        assert len(sizes) == 2
-        assert sizes[1] == MainWindow.SIDEBAR_WIDTH
+    def test_dock_floats_and_redocks(self, main_window):
+        dock = main_window.token_details_dock
+        dock.setFloating(True)
+        assert dock.isFloating()
+        dock.setFloating(False)
+        assert not dock.isFloating()
+
+    def test_default_layout_redocks_floating_hidden_dock(self, main_window, qapp):
+        dock = main_window.token_details_dock
+        with _laptop_screen():
+            main_window.show()
+            qapp.processEvents()
+            dock.setFloating(True)
+            dock.hide()
+            main_window.apply_default_layout()
+            qapp.processEvents()
+        assert not dock.isFloating()
+        assert dock.isVisible()
+        assert dock.width() == MainWindow.SIDEBAR_WIDTH
+
+    def test_minimum_follows_dock(self, db_session, mock_services, qapp):
+        # With room to spare no minimum is set: Qt's own follows the dock.
+        windows = []
+        try:
+            for screen, check in (
+                (ScreenFit(QRect(0, 0, 3000, 2000)), lambda w: w == QSize(0, 0)),
+                (ScreenFit(QRect(0, 0, 400, 300)), lambda w: w.width() <= 400),
+            ):
+                with (
+                    patch.object(ScreenFit, "for_launch_screen", return_value=screen),
+                    patch.object(ScreenFit, "for_widget", return_value=screen),
+                ):
+                    window = MainWindow(app_context=AppContext(session=db_session))
+                windows.append(window)
+                assert check(window.minimumSize())
+        finally:
+            for window in windows:
+                window.close()
+                window.deleteLater()
+            qapp.processEvents()
 
 
 class TestWindowStatePersistence:
@@ -792,7 +838,46 @@ class TestWindowStatePersistence:
 
         settings = QSettings()
         assert settings.contains("window/geometry")
-        assert settings.contains("window/splitter")
+        assert settings.contains("window/state")
+        assert not settings.contains("window/splitter")
+
+    def test_second_window_restores_hidden_dock(self, qapp, db_session, mock_services):
+        large = ScreenFit(QRect(0, 0, 3000, 2000))
+        with patch.object(ScreenFit, "for_widget", return_value=large):
+            first = MainWindow(app_context=AppContext(session=db_session))
+            first.show()
+            qapp.processEvents()
+            first.token_details_dock.hide()
+            first.closeEvent(QCloseEvent())
+            second = MainWindow(app_context=AppContext(session=db_session))
+        try:
+            assert second.token_details_dock.isHidden()
+        finally:
+            for window in (first, second):
+                window.close()
+                window.deleteLater()
+            qapp.processEvents()
+
+    def test_stale_splitter_key_is_removed_on_close(self, main_window):
+        QSettings().setValue("window/splitter", QByteArray(b"x"))
+        main_window.closeEvent(QCloseEvent())
+        assert not QSettings().contains("window/splitter")
+
+    def test_legacy_preferences_open_with_default_dock(
+        self, qapp, db_session, mock_services
+    ):
+        QSettings().setValue("window/splitter", QByteArray(b"x"))
+        with _laptop_screen():
+            window = MainWindow(app_context=AppContext(session=db_session))
+            window.show()
+            qapp.processEvents()
+        try:
+            assert window.token_details_dock.isVisible()
+            assert not window.token_details_dock.isFloating()
+        finally:
+            window.close()
+            window.deleteLater()
+            qapp.processEvents()
 
     def test_second_window_restores_saved_size(self, qapp, db_session, mock_services):
         large = ScreenFit(QRect(0, 0, 3000, 2000))

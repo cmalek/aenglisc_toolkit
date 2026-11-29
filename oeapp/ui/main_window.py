@@ -5,7 +5,7 @@ from collections.abc import Callable
 from contextlib import suppress
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, cast
 
 from pydantic import ValidationError
 from PySide6.QtCore import QPoint, QSettings, Qt, QTimer, Slot
@@ -13,6 +13,7 @@ from PySide6.QtGui import QUndoStack
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
+    QDockWidget,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -21,7 +22,6 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
-    QSplitter,
     QVBoxLayout,
     QWidget,
 )
@@ -191,10 +191,7 @@ class MainWindow(QMainWindow):
     #: Sidebar Width
     SIDEBAR_WIDTH: Final[int] = 350
     #: Sidebar Style
-    SIDEBAR_STYLE: Final[str] = (
-        "#sidebar { background-color: palette(base); "
-        "border-left: 3px solid palette(highlight); }"
-    )
+    SIDEBAR_STYLE: Final[str] = "#sidebar { background-color: palette(base); }"
 
     def __init__(self, app_context: AppContext | None = None) -> None:
         """
@@ -275,16 +272,8 @@ class MainWindow(QMainWindow):
         # Create the QApplicaiton
         self.create_application()
 
-        # Central widget with vertical layout to hold search toolbar and content
-        central_widget = QWidget()
-        self.main_layout = QVBoxLayout(central_widget)
-        self.main_layout.setContentsMargins(0, 0, 0, 0)
-        self.main_layout.setSpacing(0)
-        self.setCentralWidget(central_widget)
-
         # Content column: toolbar, navigation toolbar, and the sentence-card
-        # scroll area, stacked vertically. This becomes one pane of the
-        # main splitter below.
+        # scroll area, stacked vertically. It is the central widget.
         content_column = QWidget()
         self.main_content_layout = QVBoxLayout(content_column)
         self.main_content_layout.setContentsMargins(0, 0, 0, 0)
@@ -305,51 +294,52 @@ class MainWindow(QMainWindow):
             self.main_column, self.main_content_layout
         )
 
-        self.token_details_sidebar = self.build_sidebar_area()
+        self.setCentralWidget(content_column)
 
-        # Put the content column and the sidebar in a splitter so the user
-        # can trade screen space between the sentence column and the
-        # annotation sidebar.
-        self.main_splitter = QSplitter(Qt.Orientation.Horizontal)
-        # QSplitter.childrenCollapsible() defaults to True, which lets a drag
-        # push a pane straight past its minimum width to zero -- there is no
-        # View-menu toggle to bring it back, so a collapsed pane (especially
-        # the content column, which hosts the search and navigation
-        # toolbars) would hide the entire working surface with no visible
-        # way to recover it.
-        self.main_splitter.setChildrenCollapsible(False)
-        self.main_splitter.addWidget(content_column)
-        self.main_splitter.addWidget(self.token_details_sidebar)
-        self.main_splitter.setStretchFactor(0, 1)
-        self.main_splitter.setStretchFactor(1, 0)
-        self.main_layout.addWidget(self.main_splitter, stretch=1)
+        #: Dock holding the token details sidebar.
+        self.token_details_dock = self.build_sidebar_area()
+        self.token_details_sidebar = cast(
+            "TokenDetailsSidebar", self.token_details_dock.widget()
+        )
+        self.addDockWidget(
+            Qt.DockWidgetArea.RightDockWidgetArea, self.token_details_dock
+        )
 
         self.show_empty(self.content_layout)
 
         # Defaults first, then whatever the user saved last time.
         self.apply_default_layout()
-        #: Saves and restores the window geometry and splitter.
+        #: Saves and restores the window geometry and dock state.
         self.window_state = WindowStateStore(
-            self,
-            self.main_splitter,
-            self.app_context.settings,
-            self.apply_default_layout,
+            self, self.app_context.settings, self.apply_default_layout
         )
         self.window_state.restore()
-        self.setMinimumSize(
-            ScreenFit.for_widget(self).bound_minimum(self.minimumSizeHint())
-        )
+        self._cap_minimum_size()
+
+    def _cap_minimum_size(self) -> None:
+        """
+        Keep the window's minimum within the screen's usable area.
+
+        Side Effects:
+            Sets a minimum size only when Qt's own minimum is larger than
+            the screen, so the minimum otherwise follows the dock.
+        """
+        hint = self.minimumSizeHint()
+        bounded = ScreenFit.for_widget(self).bound_minimum(hint)
+        if bounded != hint:
+            self.setMinimumSize(bounded)
 
     def apply_default_layout(self) -> None:
         """
-        Size the window for first run and set the default splitter sizes.
+        Size the window for first run and put the details dock back on the right.
 
         The size is ``MAIN_WINDOW_GEOMETRY``'s width and height, capped to
         the screen (see ``ScreenFit.default_geometry``).
 
         Side Effects:
-            Leaves maximized state, then moves and resizes the window and
-            resizes the splitter.
+            Leaves maximized state, moves and resizes the window, and
+            re-docks and resizes the details dock. This also recovers a
+            dock that was floating, hidden or off screen.
         """
         fit = (
             ScreenFit.for_widget(self)
@@ -360,9 +350,14 @@ class MainWindow(QMainWindow):
             self.showNormal()
         geometry = fit.default_geometry(*self.MAIN_WINDOW_GEOMETRY[2:])
         self.setGeometry(geometry)
-        self.main_splitter.setSizes(
-            [geometry.width() - self.SIDEBAR_WIDTH, self.SIDEBAR_WIDTH]
-        )
+        dock = self.token_details_dock
+        self.removeDockWidget(dock)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
+        dock.setFloating(False)
+        dock.show()
+        # Before the window is shown this gives the requested width; right
+        # after show() it is ignored until events run (ADR 0018 spike).
+        self.resizeDocks([dock], [self.SIDEBAR_WIDTH], Qt.Orientation.Horizontal)
 
     def build_toolbar(self) -> QWidget:
         """
@@ -776,22 +771,37 @@ class MainWindow(QMainWindow):
         layout.addWidget(container, stretch=1)
         return content_layout
 
-    def build_sidebar_area(self) -> TokenDetailsSidebar:
+    def build_sidebar_area(self) -> QDockWidget:
         """
-        Build the token details sidebar.
+        Build the dock that holds the token details sidebar.
 
-        The sidebar is sized by the enclosing splitter rather than pinned to
-        a fixed width, so the user can trade space with the sentence column.
+        The sidebar is not pinned to a fixed width, so the user can drag the
+        dock edge to trade space with the sentence column. The dock can be
+        hidden, floated and moved between the left and right edges.
 
         Returns:
-            TokenDetailsSidebar: The token details sidebar widget.
+            QDockWidget: The dock, holding the ``TokenDetailsSidebar``.
 
         """
         sidebar = TokenDetailsSidebar()
         sidebar.setObjectName("sidebar")
         sidebar.setMinimumWidth(200)
         sidebar.setStyleSheet(self.SIDEBAR_STYLE)
-        return sidebar
+        dock = QDockWidget("Token Details", self)
+        dock.setObjectName("token_details_dock")
+        dock.setWidget(sidebar)
+        dock.setFeatures(
+            QDockWidget.DockWidgetFeature.DockWidgetClosable
+            | QDockWidget.DockWidgetFeature.DockWidgetMovable
+            | QDockWidget.DockWidgetFeature.DockWidgetFloatable
+        )
+        dock.setAllowedAreas(
+            Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea
+        )
+        # A floating dock is a tool window, which macOS hides while another
+        # application is active unless told otherwise.
+        dock.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow, on=True)
+        return dock
 
     def closeEvent(self, event) -> None:  # noqa: N802
         """
