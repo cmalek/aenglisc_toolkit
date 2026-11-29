@@ -66,3 +66,12 @@ def test_for_launch_screen_prefers_cursor_screen():
     ):
         fit = ScreenFit.for_launch_screen()
     assert fit.available == QRect(0, 0, 1000, 700)
+
+
+def test_for_widget_without_screen_uses_fallback():
+    class _NoScreenWidget:
+        def screen(self):
+            return None
+
+    fit = ScreenFit.for_widget(_NoScreenWidget())
+    assert fit.available == QRect(0, 0, 1920, 1080)

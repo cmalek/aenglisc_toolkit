@@ -66,8 +66,9 @@ class WindowStateStore:
         Write the current geometry and splitter state.
 
         Side Effects:
-            Writes two settings keys and syncs them to disk. A failure is
-            logged and never raised, so shutdown can continue.
+            Writes two settings keys and syncs them to disk. A failure,
+            whether raised or reported by ``QSettings.status()``, is logged
+            and never raised, so shutdown can continue.
         """
         try:
             self.settings.setValue(GEOMETRY_KEY, self.window.saveGeometry())
@@ -75,6 +76,12 @@ class WindowStateStore:
             self.settings.sync()
         except Exception:
             logger.warning("window_state_save_failed", exc_info=True)
+            return
+        # QSettings reports a failed write through status(), not an exception.
+        if self.settings.status() != QSettings.Status.NoError:
+            logger.warning(
+                "window_state_save_failed", status=str(self.settings.status())
+            )
 
     def restore(self) -> None:
         """
@@ -116,11 +123,12 @@ class WindowStateStore:
 
         Side Effects:
             Leaves maximized or full-screen state, removes both settings
-            keys, and calls ``apply_defaults``.
+            keys and syncs, and calls ``apply_defaults``.
         """
         self.window.showNormal()
         self.settings.remove(GEOMETRY_KEY)
         self.settings.remove(SPLITTER_KEY)
+        self.settings.sync()
         self.apply_defaults()
 
     def _read_bytes(self, key: str) -> QByteArray | None:

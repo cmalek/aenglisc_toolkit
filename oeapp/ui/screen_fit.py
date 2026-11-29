@@ -66,10 +66,14 @@ class ScreenFit:
             widget: the widget whose screen to use
 
         Returns:
-            A fit for that screen.
+            A fit for that screen, or for the 1920 by 1080 fallback when Qt
+            reports no screen.
 
         """
-        return cls(widget.screen().availableGeometry())
+        screen = widget.screen()
+        if screen is None:
+            return cls(QRect(FALLBACK_AVAILABLE))
+        return cls(screen.availableGeometry())
 
     def default_geometry(self, width: int, height: int) -> QRect:
         """

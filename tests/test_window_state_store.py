@@ -176,3 +176,19 @@ def test_splitter_state_from_wider_window_is_scaled_down(qapp):
     sizes = narrow_splitter.sizes()
     assert sum(sizes) <= 500
     assert sizes[1] < 250  # the sidebar keeps its share, not its pixels
+
+
+def test_save_logs_when_settings_report_an_error(qapp):
+    window, splitter = _parts()
+    settings = MagicMock()
+    settings.status.return_value = QSettings.Status.AccessError
+    with patch("oeapp.ui.window_state_store.logger") as logger:
+        _store(window, splitter, settings).save()
+    assert logger.warning.called
+
+
+def test_reset_syncs_settings(qapp):
+    window, splitter = _parts()
+    settings = MagicMock()
+    _store(window, splitter, settings).reset()
+    settings.sync.assert_called_once_with()
