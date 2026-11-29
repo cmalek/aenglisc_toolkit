@@ -1,6 +1,92 @@
 CHANGELOG
 =========
 
+1.3.0 (unreleased)
+------------------
+
+Breaking changes
+^^^^^^^^^^^^^^^^
+
+- **Linux: your data folder moves.** The application now keeps its data in
+  the standard XDG data folder, ``~/.local/share/Ænglisc Toolkit``, instead of
+  ``~/.config/Ænglisc Toolkit``. That folder holds your project database, its
+  backups, the logs, and the help files. The first time you start 1.3.0, the
+  old folder is moved to the new location automatically. If the move fails
+  (for example because the two folders are on different drives), the
+  application prints the reason to the terminal, leaves your old folder
+  untouched, and starts with an empty database; move the folder yourself
+  before you start the application again. Scripts, backups, or sync tools
+  that point at ``~/.config/Ænglisc Toolkit`` must be updated. The
+  ``AENGLISC_TOOLKIT_DATA_PATH`` override still wins and is never migrated.
+- macOS and Windows: no change. Your data stays in
+  ``~/Library/Application Support/Ænglisc Toolkit`` (macOS) and
+  ``%LOCALAPPDATA%\Ænglisc Toolkit`` (Windows), and nothing is moved.
+
+Changed
+^^^^^^^
+
+- Data locations come from Qt's ``QStandardPaths`` instead of hand-built
+  per-platform paths (ADR 0016). The FAQ now lists the correct Windows and
+  Linux database locations.
+
+1.2.0 (2026-11-17)
+------------------
+
+Enhancements
+^^^^^^^^^^^^
+
+- Headings are now sentences you mark from **Mark as ...**, instead of a
+  separate title line printed above the text. Full Translation, the PDF, the
+  DOCX export, and the plain-text exports print that sentence once: the Old
+  English side uses the sentence's Old English, and the Modern English side
+  uses the translation (or the Old English again if it is still empty, so the
+  heading stays visible). Existing projects are updated once, when the database
+  migrates.  A verse project (every sentence is verse) has no section headings
+  and names later chapters only after earlier ones already have a chapter
+  heading; a mixed prose-and-verse text such as Cædmon's Hymn follows the prose
+  rules.  Marking a heading keeps you on that sentence. The in-app help has a
+  new Headings topic.
+- Undo, Redo, and Find now live on an **Edit** menu and use each platform's
+  standard keys (on macOS, Redo is Command+Shift+Z). Undo history belongs to
+  the open project and clears when you switch projects or append Old English
+  text. Typing, deleting, and pasting in one sentence's Modern English counts
+  as a single undo step, so a long translation does not fill the history;
+  Undo returns you to that sentence if it is off screen. Steps whose sentence
+  or token is gone are dropped, a failed undo stays undoable, and the menu
+  names each step in plain language.
+- Long-running work no longer freezes the main window. PDF compile runs in the
+  background with a progress dialog and a **Cancel** button. DOCX export,
+  project import and export, reading-text export, Backup Now, new-project
+  ingest, and append show a progress dialog and wait until they finish; the
+  application still paints. Automatic backup runs without a dialog: the
+  status bar says "Backing up…", you can keep working, and unsaved edits are
+  not written into that backup.
+- Apply Remembered Annotations, annotation propagation, and meaning
+  propagation now match by partially normalized spelling: case, eth and thorn,
+  hyphens, and the dots on ``ċ`` and ``ġ`` are ignored, but length marks still
+  count (``Hē`` matches ``hē``; ``gōd`` does not match ``god``). Apply always
+  finishes in a summary dialog that reports how many tokens were updated,
+  skipped, or left untouched because remembered spellings conflict.
+
+Fixes
+^^^^^
+
+- Undo after editing an annotation now restores the annotation as it was
+  before the edit, instead of leaving the new values in place.
+- A right-click in the Old English text no longer drops the first token of
+  the selection.
+
+Changed
+^^^^^^^
+
+- The application now requires PySide6 6.12 or newer.
+- Runtime database sessions are injected explicitly (ADRs 0011 and 0012);
+  Full Translation and PDF export were split into smaller collaborators
+  (ADR 0013). There are no intended behaviour changes from those internals.
+- Docs: the architecture section now records ADRs 0008 to 0015, screenshots
+  were added for headings, and the in-app help covers headings, the Edit
+  menu, background export, and remembered-annotation matching.
+
 1.1.0 (2026-10-04)
 ------------------
 

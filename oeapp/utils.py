@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 from urllib.parse import quote
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QStandardPaths, Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
@@ -17,37 +17,59 @@ if TYPE_CHECKING:
     from PySide6.QtWidgets import QLayout, QLayoutItem
 
 
+#: Directory name used under the platform's generic data location.
+APP_DATA_DIRNAME = "Ænglisc Toolkit"
+
+
 def get_app_data_path() -> Path:
     """
     Get the base path for application data.
 
     - If AENGLISC_TOOLKIT_DATA_PATH environment variable is set, use that.
-    - On Windows, the path is the user's
-        ``AppData/Local/Ænglisc Toolkit`` directory.
-    - On macOS, the path is the user's
-        ``~/Library/Application Support/Ænglisc Toolkit`` directory.
-    - On Linux, the path is the user's
-        ``~/.config/Ænglisc Toolkit`` directory.
+    - Otherwise ``QStandardPaths.GenericDataLocation`` / ``Ænglisc Toolkit``:
+      ``~/Library/Application Support`` on macOS, ``%LOCALAPPDATA%`` on
+      Windows, ``~/.local/share`` (or ``XDG_DATA_HOME``) on Linux. The
+      generic location is used so the organization name is not added.
+      See ADR 0016.
 
     Returns:
         Path to the application data directory
-
-    Raises:
-        ValueError: If the platform is not supported
 
     """
     env_path = os.environ.get("AENGLISC_TOOLKIT_DATA_PATH")
     if env_path:
         return Path(env_path)
+    base = QStandardPaths.writableLocation(
+        QStandardPaths.StandardLocation.GenericDataLocation
+    )
+    return Path(base) / APP_DATA_DIRNAME
 
-    if sys.platform == "win32":
-        return Path.home() / "AppData" / "Local" / "Ænglisc Toolkit"
-    if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "Ænglisc Toolkit"
-    if sys.platform == "linux":
-        return Path.home() / ".config" / "Ænglisc Toolkit"
-    msg = f"Unsupported platform: {sys.platform}"
-    raise ValueError(msg)
+
+def migrate_legacy_data_path() -> None:
+    """
+    Move the pre-ADR-0016 Linux data directory to the XDG data location.
+
+    Run before logging or the database create the new directory. Does
+    nothing off Linux, with ``AENGLISC_TOOLKIT_DATA_PATH`` set, when the
+    legacy directory is missing, or when the new directory exists.
+
+    Side Effects:
+        Renames ``~/.config/Ænglisc Toolkit`` to the new data path. On
+        ``OSError`` the error goes to stderr and nothing is moved.
+    """
+    if sys.platform != "linux" or os.environ.get("AENGLISC_TOOLKIT_DATA_PATH"):
+        return
+    legacy = Path.home() / ".config" / APP_DATA_DIRNAME
+    new = get_app_data_path()
+    if not legacy.is_dir() or new.exists():
+        return
+    try:
+        new.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(legacy, new)  # noqa: PTH105
+    except OSError as exc:
+        print(  # noqa: T201
+            f"Could not move {legacy} to {new}: {exc}", file=sys.stderr
+        )
 
 
 def get_resource_path(relative_path: str) -> Path:

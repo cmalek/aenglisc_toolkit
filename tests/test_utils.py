@@ -1,12 +1,20 @@
 """Unit tests for utility functions."""
 
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from PySide6.QtGui import QPixmap
 
-from oeapp.utils import from_utc_iso, get_logo_pixmap, get_resource_path, to_utc_iso
+from oeapp.utils import (
+    from_utc_iso,
+    get_app_data_path,
+    get_logo_pixmap,
+    get_resource_path,
+    migrate_legacy_data_path,
+    to_utc_iso,
+)
 
 
 class TestToUtcIso:
@@ -140,3 +148,65 @@ class TestGetLogoPixmap:
                 assert pixmap.width() <= size
                 assert pixmap.height() <= size
 
+
+
+class TestAppDataPath:
+    """Tests for get_app_data_path and migrate_legacy_data_path (ADR 0016)."""
+
+    def test_env_override_wins(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("AENGLISC_TOOLKIT_DATA_PATH", str(tmp_path))
+        assert get_app_data_path() == tmp_path
+
+    def test_default_is_generic_data_location_plus_app_name(self, monkeypatch):
+        """No organization directory: macOS data must not move."""
+        monkeypatch.delenv("AENGLISC_TOOLKIT_DATA_PATH", raising=False)
+        path = get_app_data_path()
+        assert path.name == "Ænglisc Toolkit"
+        assert "Chris Malek" not in path.parts
+        if sys.platform == "darwin":
+            assert path == Path.home() / "Library/Application Support/Ænglisc Toolkit"
+
+    def _linux(self, monkeypatch, tmp_path):
+        monkeypatch.delenv("AENGLISC_TOOLKIT_DATA_PATH", raising=False)
+        monkeypatch.setattr(sys, "platform", "linux")
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
+        new = tmp_path / ".local/share/Ænglisc Toolkit"
+        monkeypatch.setattr("oeapp.utils.get_app_data_path", lambda: new)
+        return tmp_path / ".config/Ænglisc Toolkit", new
+
+    def test_migration_moves_legacy_dir(self, monkeypatch, tmp_path):
+        legacy, new = self._linux(monkeypatch, tmp_path)
+        (legacy / "projects").mkdir(parents=True)
+        (legacy / "projects/default.db").write_text("db")
+        (legacy / "projects/default.db-wal").write_text("wal")
+        migrate_legacy_data_path()
+        assert not legacy.exists()
+        assert (new / "projects/default.db").read_text() == "db"
+        assert (new / "projects/default.db-wal").read_text() == "wal"
+
+    def test_migration_skips_when_new_dir_exists(self, monkeypatch, tmp_path):
+        legacy, new = self._linux(monkeypatch, tmp_path)
+        legacy.mkdir(parents=True)
+        new.mkdir(parents=True)
+        migrate_legacy_data_path()
+        assert legacy.exists()
+
+    def test_migration_skips_off_linux(self, monkeypatch, tmp_path):
+        legacy, new = self._linux(monkeypatch, tmp_path)
+        monkeypatch.setattr(sys, "platform", "darwin")
+        legacy.mkdir(parents=True)
+        migrate_legacy_data_path()
+        assert legacy.exists()
+        assert not new.exists()
+
+    def test_migration_failure_keeps_legacy(self, monkeypatch, tmp_path, capsys):
+        legacy, _new = self._linux(monkeypatch, tmp_path)
+        legacy.mkdir(parents=True)
+
+        def boom(*_a):
+            raise OSError("cross-device")
+
+        monkeypatch.setattr("oeapp.utils.os.replace", boom)
+        migrate_legacy_data_path()
+        assert legacy.exists()
+        assert "cross-device" in capsys.readouterr().err

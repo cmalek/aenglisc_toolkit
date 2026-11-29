@@ -27,8 +27,8 @@ Does it require an internet connection?
 No. All project data lives in a local SQLite database on your machine, in the OS specific default location for SQLite databases:
 
 - macOS: ``~/Library/Application Support/Ænglisc Toolkit/default.db``
-- Windows: ``%APPDATA%\Ænglisc Toolkit\default.db``
-- Linux: ``~/.config/Ænglisc Toolkit/default.db``
+- Windows: ``%LOCALAPPDATA%\Ænglisc Toolkit\projects\default.db``
+- Linux: ``~/.local/share/Ænglisc Toolkit/projects/default.db``
 
 Are the database files backed up automatically?
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

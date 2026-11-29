@@ -28,3 +28,6 @@ writing instructions.
    adr_0013_pdf_glossary_aggregation
    adr_0014_heading_sentences
    adr_0015_off_ui_thread
+   adr_0016_qstandardpaths_app_data
+   adr_0017_window_state_persistence
+   adr_0018_details_dock_widget

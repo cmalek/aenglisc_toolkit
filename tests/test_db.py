@@ -34,57 +34,23 @@ class TestBase:
 class TestGetProjectDbPath:
     """Test cases for get_project_db_path()."""
 
-    def test_returns_path_on_darwin(self, monkeypatch):
-        """Test returns correct path on macOS."""
+    def test_default_path_under_app_data_projects(self, monkeypatch):
+        """Default database path is <app data>/projects/default.db."""
         monkeypatch.delenv("AENGLISC_TOOLKIT_DB_PATH", raising=False)
-        monkeypatch.delenv("AENGLISC_TOOLKIT_DATA_PATH", raising=False)
-        monkeypatch.setattr(sys, "platform", "darwin")
-        db_path = get_project_db_path()
-        assert isinstance(db_path, Path)
-        assert "Library" in str(db_path)
-        assert "Application Support" in str(db_path)
-        assert "Ænglisc Toolkit" in str(db_path)
-        assert db_path.name == "default.db"
-
-    def test_returns_path_on_linux(self, monkeypatch):
-        """Test returns correct path on Linux."""
-        monkeypatch.delenv("AENGLISC_TOOLKIT_DB_PATH", raising=False)
-        monkeypatch.delenv("AENGLISC_TOOLKIT_DATA_PATH", raising=False)
-        monkeypatch.setattr(sys, "platform", "linux")
-        db_path = get_project_db_path()
-        assert isinstance(db_path, Path)
-        assert ".config" in str(db_path)
-        assert "Ænglisc Toolkit" in str(db_path)
-        assert db_path.name == "default.db"
-
-    def test_returns_path_on_windows(self, monkeypatch):
-        """Test returns correct path on Windows."""
-        monkeypatch.delenv("AENGLISC_TOOLKIT_DB_PATH", raising=False)
-        monkeypatch.delenv("AENGLISC_TOOLKIT_DATA_PATH", raising=False)
-        monkeypatch.setattr(sys, "platform", "win32")
-        db_path = get_project_db_path()
-        assert isinstance(db_path, Path)
-        assert "AppData" in str(db_path)
-        assert "Local" in str(db_path)
-        assert "Ænglisc Toolkit" in str(db_path)
-        assert db_path.name == "default.db"
-
-    def test_raises_value_error_for_unsupported_platform(self, monkeypatch):
-        """Test raises ValueError for unsupported platform."""
-        monkeypatch.delenv("AENGLISC_TOOLKIT_DB_PATH", raising=False)
-        monkeypatch.delenv("AENGLISC_TOOLKIT_DATA_PATH", raising=False)
-        monkeypatch.setattr(sys, "platform", "unsupported")
-        with pytest.raises(ValueError, match="Unsupported platform"):
-            get_project_db_path()
+        monkeypatch.setattr(
+            "oeapp.db.get_app_data_path", lambda: Path("/x/Ænglisc Toolkit")
+        )
+        with patch.object(Path, "mkdir"):
+            db_path = get_project_db_path()
+        assert db_path == Path("/x/Ænglisc Toolkit/projects/default.db")
 
     def test_creates_directory_if_not_exists(self, monkeypatch, tmp_path):
         """Test creates directory if it doesn't exist."""
-        monkeypatch.delenv("AENGLISC_TOOLKIT_DATA_PATH", raising=False)
-        monkeypatch.setattr(sys, "platform", "darwin")
-        # Mock Path.home() to return tmp_path
-        with patch("pathlib.Path.home", return_value=tmp_path):
-            db_path = get_project_db_path()
-            assert db_path.parent.exists()
+        monkeypatch.delenv("AENGLISC_TOOLKIT_DB_PATH", raising=False)
+        monkeypatch.setenv("AENGLISC_TOOLKIT_DATA_PATH", str(tmp_path))
+        db_path = get_project_db_path()
+        assert db_path.parent == tmp_path / "projects"
+        assert db_path.parent.exists()
 
 
 class TestCreateEngineWithPath:
