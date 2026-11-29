@@ -14,7 +14,7 @@ from oeapp.ui.menus import (
     ToolsMenu,
     ViewMenu,
 )
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QMenu
 
 
@@ -323,7 +323,41 @@ class TestViewMenu:
 
         view_menu = ViewMenu(main_menu, mock_main_window)
 
-        assert _non_separator_action_texts(view_menu.view_menu) == ["&Reset Layout"]
+        assert _non_separator_action_texts(view_menu.view_menu) == [
+            "Token Details",
+            "&Reset Layout",
+        ]
+
+    def test_view_menu_toggle_is_the_docks_action(
+        self, db_session, mock_main_window, qapp
+    ):
+        """The first entry is the dock's own toggle, so Qt keeps it in sync."""
+        mock_main_window.window_state = MagicMock()
+        view_menu = ViewMenu(MainMenu(mock_main_window), mock_main_window)
+
+        assert (
+            view_menu.view_menu.actions()[0]
+            is mock_main_window.token_details_dock.toggleViewAction()
+        )
+
+    def test_toggle_action_has_shortcut(self, db_session, mock_main_window, qapp):
+        """Ctrl+Shift+D shows and hides the details dock."""
+        mock_main_window.window_state = MagicMock()
+        view_menu = ViewMenu(MainMenu(mock_main_window), mock_main_window)
+
+        assert view_menu.details_action.shortcut() == QKeySequence("Ctrl+Shift+D")
+
+    def test_toggle_action_checks_follow_dock(self, db_session, mock_main_window, qapp):
+        """The toggle is checked while the dock is visible."""
+        mock_main_window.window_state = MagicMock()
+        view_menu = ViewMenu(MainMenu(mock_main_window), mock_main_window)
+        mock_main_window.show()
+        dock = mock_main_window.token_details_dock
+
+        dock.show()
+        assert view_menu.details_action.isChecked()
+        dock.hide()
+        assert not view_menu.details_action.isChecked()
 
     def test_reset_layout_calls_store(self, db_session, mock_main_window, qapp):
         """Choosing Reset Layout resets the saved window state."""

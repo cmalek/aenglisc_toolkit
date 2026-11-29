@@ -14,7 +14,7 @@ from oeapp.state import AppContext
 from oeapp.ui.main_window import MainWindow, Messages
 from oeapp.ui.screen_fit import ScreenFit
 from PySide6.QtCore import QByteArray, QPoint, QRect, QSettings, QSize, Qt
-from PySide6.QtGui import QCloseEvent
+from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import QDockWidget, QLabel, QStatusBar, QWidget
 
 from tests.conftest import create_test_project, create_test_sentence
@@ -787,6 +787,14 @@ class TestDetailsDock:
         assert not dock.isVisible()
         dock.toggleViewAction().trigger()
         assert dock.isVisible()
+
+    def test_ctrl_shift_d_is_unique(self, main_window):
+        matches = [
+            action
+            for action in main_window.findChildren(QAction)
+            if action.shortcut() == QKeySequence("Ctrl+Shift+D")
+        ]
+        assert len(matches) == 1
 
     def test_dock_floats_and_redocks(self, main_window):
         dock = main_window.token_details_dock
