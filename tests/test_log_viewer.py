@@ -2,6 +2,7 @@
 # ruff: noqa: S101, PLR2004, ARG001, ARG005, PTH123
 
 import json
+import time
 from datetime import datetime
 
 import pytest
@@ -184,11 +185,39 @@ def test_naive_and_unparseable_timestamps_do_not_raise():
     assert model.data(model.index(1, 0)) == "not a date"
 
 
-def test_local_time_toggle_does_not_reorder_rows(qtbot, log_file, monkeypatch):
-    dialog = _dialog(qtbot, log_file, monkeypatch)
-    before = _messages(dialog.proxy)
-    dialog.local_time_btn.click()
-    assert _messages(dialog.proxy) == before
+def test_local_time_toggle_does_not_reorder_rows(monkeypatch):
+    """
+    Order follows the true instant in both display modes.
+
+    The timestamps mix UTC offsets, straddle midnight in New York, and include
+    same-second lines, so a plain string sort or a sort on the displayed text
+    would give a different order.
+    """
+    monkeypatch.setenv("TZ", "America/New_York")
+    time.tzset()
+    try:
+        model = LogTableModel()
+        model.set_logs(
+            [
+                _line("2026-12-31T23:59:59.900000Z", "a"),
+                _line("2027-01-01T00:00:00.000001Z", "b"),
+                _line("2026-12-31T23:59:59.100000Z", "c"),
+                _line("2026-12-31T23:00:00-05:00", "d"),  # 2027-01-01 04:00Z
+                _line("2027-01-01T01:00:00+02:00", "e"),  # 2026-12-31 23:00Z
+            ]
+        )
+        proxy = _newest_first(model)
+        newest_first = ["d", "b", "a", "c", "e"]
+        assert _messages(proxy) == newest_first
+        utc_text = proxy.index(1, 0).data()  # row b, written in UTC
+        model.set_display_local_time(True)
+        assert proxy.index(1, 0).data() != utc_text  # the toggle took effect
+        assert _messages(proxy) == newest_first
+        proxy.sort(0, Qt.SortOrder.AscendingOrder)
+        assert _messages(proxy) == newest_first[::-1]
+    finally:
+        monkeypatch.undo()
+        time.tzset()
 
 
 def test_add_logs_trims_oldest_rows_and_emits_remove():
