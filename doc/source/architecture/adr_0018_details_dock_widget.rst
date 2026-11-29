@@ -72,6 +72,21 @@ dock holding a 200 pixel widget stood in for the main window.
 On the offscreen test platform a floating dock still reads the docked
 minimum (835 px), unlike Cocoa (504 px); see D7.
 
+A second spike (real Cocoa) tried a custom title bar on the dock:
+
+- A custom widget set with ``setTitleBarWidget`` receives enter and leave
+  events, so a hover tint, an open-hand cursor and a tooltip work.
+- Double-clicking it floats the dock and a second double-click re-docks
+  it. A synthesized press, move and release detached it. Our own float
+  and close buttons work, the View toggle follows the close button, and
+  ``saveState`` and ``restoreState`` still succeed.
+- A stylesheet ``:hover`` rule showed no change in the probes. A
+  ``paintEvent`` that blends ``palette(window)`` with ``palette(highlight)``
+  while hovered does not depend on it. In the test environment
+  ``midlight`` equalled ``window``, so a ``midlight`` hover would be
+  invisible.
+- With a blank title the toggle action's text is empty, so D1 sets it.
+
 Not covered by the spike, and left to a manual check: a monitor that is no
 longer attached (the spike had one screen), floating docks when another
 application is active, and dark-theme styling of the dock title bar.
@@ -200,6 +215,28 @@ on the offscreen platform at implementation: 835 by 202 docked, 629 by
 202 with the dock hidden. A floating dock still read 835 by 202 there,
 unlike the Cocoa spike (504); the real-desktop value is a manual check.
 
+D8 — Custom title bar that shows the dock can be detached
+----------------------------------------------------------
+
+*Added after D1-D7 were accepted; awaiting review.* The native title bar
+gives no hint that the dock can be pulled off the window. ``oeapp.ui``
+gains ``DockTitleBar``, a ``QWidget`` set as the dock's title bar widget:
+
+- A grip glyph at the left, a float button (detach or reattach) and a
+  close button at the right.
+- While the mouse is over it the bar is tinted by blending
+  ``palette(window)`` with ``palette(highlight)`` in ``paintEvent``, and the
+  cursor is an open hand. Both follow the light and dark themes. No
+  stylesheet ``:hover`` is used.
+- Tooltip on the bar: "Drag to detach, double-click to detach or
+  reattach". The float button's tooltip changes between "Detach" and
+  "Reattach" as the dock floats.
+- Dragging and double-clicking the bar use Qt's own dock handling.
+- The bar has no title text: the sidebar already says "Word details".
+
+The dock's ``objectName``, the toggle action and the saved state do not
+change. The help topic says the sidebar can be detached and reattached.
+
 Consequences
 ============
 
@@ -241,6 +278,14 @@ Consequences
 
 Alternatives considered
 =======================
+
+Keep the native title bar and add only a cursor and tooltip
+    Cheap, but the bar cannot be highlighted, so nothing shows that it can
+    be dragged. Rejected for D8.
+
+Style the native title with ``QDockWidget::title:hover``
+    The hover rule did not apply in the spike, and styling the title also
+    replaces the native buttons. Rejected.
 
 Keep the splitter and add a hide button
     Reinvents ``toggleViewAction``, gives no floating, and keeps the
