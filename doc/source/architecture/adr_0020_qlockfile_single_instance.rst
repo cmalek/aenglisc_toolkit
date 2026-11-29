@@ -4,7 +4,7 @@
 ADR 0020: Guard the database with a QLockFile
 ==========================================================
 
-:Status: Proposed
+:Status: Accepted
 :Date: 2026-11-29
 
 Context
