@@ -147,3 +147,32 @@ def test_reset_leaves_maximized_state(qapp):
     window.setWindowState(Qt.WindowState.WindowMaximized)
     _store(window, splitter).reset()
     assert not window.isMaximized()
+
+
+def _like_main_window(splitter):
+    # MainWindow: content column has a minimum width; the sidebar does not stretch.
+    splitter.widget(0).setMinimumWidth(100)
+    splitter.widget(1).setMinimumWidth(50)
+    splitter.setStretchFactor(0, 1)
+    splitter.setStretchFactor(1, 0)
+
+
+def test_splitter_state_from_wider_window_is_scaled_down(qapp):
+    wide, wide_splitter = _parts()
+    _like_main_window(wide_splitter)
+    wide.resize(790, 400)
+    wide.show()
+    qapp.processEvents()
+    wide_splitter.setSizes([490, 300])
+    _store(wide, wide_splitter).save()
+    # Qt rejects geometry saved on a much wider screen; the splitter remains.
+    QSettings().remove(GEOMETRY_KEY)
+    narrow, narrow_splitter = _parts()
+    _like_main_window(narrow_splitter)
+    narrow.resize(500, 400)
+    _store(narrow, narrow_splitter).restore()
+    narrow.show()
+    qapp.processEvents()
+    sizes = narrow_splitter.sizes()
+    assert sum(sizes) <= 500
+    assert sizes[1] < 250  # the sidebar keeps its share, not its pixels

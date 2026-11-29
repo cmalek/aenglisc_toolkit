@@ -90,7 +90,25 @@ class WindowStateStore:
             self.window.setGeometry(frame)
         state = self._read_bytes(SPLITTER_KEY)
         if state is not None:
+            width = self.window.width()
             self.splitter.restoreState(state)
+            self._scale_splitter_to(width)
+
+    def _scale_splitter_to(self, width: int) -> None:
+        """
+        Shrink restored splitter sizes that came from a wider window.
+
+        Saved sizes are absolute pixels. Restored into a narrower window
+        they would take the sidebar's pixels, not its share.
+
+        Args:
+            width: the window width the sizes must fit in
+
+        """
+        sizes = self.splitter.sizes()
+        total = sum(sizes)
+        if 0 < width < total:
+            self.splitter.setSizes([size * width // total for size in sizes])
 
     def reset(self) -> None:
         """
