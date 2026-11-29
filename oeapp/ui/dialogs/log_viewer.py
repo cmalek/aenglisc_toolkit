@@ -1,17 +1,11 @@
 """Log viewer dialog for Ænglisc Toolkit."""
 
 import json
-from datetime import datetime
 from pathlib import Path
-from typing import Any, Final, Literal, cast
+from typing import Any
 
-from PySide6.QtCore import (
-    QAbstractTableModel,
-    QModelIndex,
-    QPersistentModelIndex,
-    Qt,
-    QTimer,
-)
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -26,315 +20,9 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from oeapp.models.qt.log_table_model import LogFilterProxy, LogTableModel
 from oeapp.services.logs import get_log_file_path
-
-#: Log Level.
-LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
-
-
-class LogTableModel(QAbstractTableModel):
-    """
-    Table model for displaying log entries.
-
-    Args:
-        parent: Parent.
-
-    """
-
-    #: A list of the column names.
-    COLUMNS: Final[list[str]] = ["Timestamp", "Level", "Message"]
-    #: A dictionary of the column names to their indexes.
-    COLUMN_INDEXES: Final[dict[str, int]] = {
-        val: index for index, val in enumerate(COLUMNS)
-    }
-    #: A dictionary of the log levels to their integer values.
-    LEVEL_MAP: Final[dict[str, int]] = {
-        "DEBUG": 10,
-        "INFO": 20,
-        "WARNING": 30,
-        "ERROR": 40,
-        "CRITICAL": 50,
-    }
-
-    def __init__(self, parent: Any = None) -> None:
-        """
-        Initialize the instance.
-
-        Args:
-            parent: Parent.
-
-        """
-        super().__init__(parent)
-        #: Logs.
-        self._logs: list[dict[str, Any]] = []
-        #: Display local time.
-        self._display_local_time = False
-        #: Filter text.
-        self._filter_text = ""
-        #: Filter level.
-        self._filter_level = "INFO"
-        #: All logs.
-        self._all_logs: list[dict[str, Any]] = []
-        #: Max lines.
-        self._max_lines = 1000
-
-    def rowCount(  # noqa: N802
-        self, parent: QModelIndex | QPersistentModelIndex | None = None
-    ) -> int:
-        """
-        Get the number of rows in the model.
-
-        Args:
-            parent: The parent index.
-
-
-        Returns:
-            The computed value.
-
-        """
-        if parent is not None and parent.isValid():
-            return 0
-        return len(self._logs)
-
-    def columnCount(  # noqa: N802
-        self, parent: QModelIndex | QPersistentModelIndex | None = None
-    ) -> int:
-        """
-        Get the number of columns in the model.
-
-        Args:
-            parent: The parent index.
-
-
-        Returns:
-            The computed value.
-
-        """
-        if parent is not None and parent.isValid():
-            return 0
-        return len(self.COLUMNS)
-
-    def headerData(  # noqa: N802
-        self,
-        section: int,
-        orientation: Qt.Orientation,
-        role: int = Qt.ItemDataRole.DisplayRole,
-    ) -> Any:
-        """
-        Get the header data for the given section.  This is used to display the
-        column headers in the table view.
-
-        Args:
-            section: The section index.
-            orientation: The orientation of the header.
-            role: The role of the header.
-
-
-        Returns:
-            The computed value.
-
-        """
-        if (
-            orientation == Qt.Orientation.Horizontal
-            and role == Qt.ItemDataRole.DisplayRole
-        ):
-            return self.COLUMNS[section]
-        return None
-
-    def format_message(self, log: dict[str, Any]) -> str:
-        """
-        Format the log message with extra key-value pairs.
-
-        Args:
-            log: Log.
-
-        Returns:
-            The computed value.
-
-        """
-        event = str(log.get("event", ""))
-        extra_parts = []
-        for key, value in log.items():
-            if key not in ("event", "level", "timestamp"):
-                extra_parts.append(f"{key}={value}")
-
-        if extra_parts:
-            return f"{event} {' '.join(extra_parts)}"
-        return event
-
-    def data(  # noqa: PLR0911
-        self,
-        index: QModelIndex | QPersistentModelIndex,
-        role: int = Qt.ItemDataRole.DisplayRole,
-    ) -> Any:
-        """
-        Data.
-
-        Args:
-            index: Index.
-            role: Role.
-
-        Returns:
-            The computed value.
-
-        """
-        if not index.isValid() or not (0 <= index.row() < len(self._logs)):
-            return None
-
-        log = self._logs[index.row()]
-        column = index.column()
-
-        if role == Qt.ItemDataRole.DisplayRole:
-            if column == self.COLUMN_INDEXES["Timestamp"]:  # Timestamp
-                ts_str = log.get("timestamp", "")
-                try:
-                    dt = datetime.fromisoformat(ts_str)
-                    if self._display_local_time:
-                        return dt.astimezone().strftime("%Y-%m-%d %H:%M:%S")
-                    return dt.strftime("%Y-%m-%d %H:%M:%S")
-                except (ValueError, TypeError):
-                    return ts_str
-            elif column == self.COLUMN_INDEXES["Level"]:  # Level
-                return log.get("level", "").upper()
-            elif column == self.COLUMN_INDEXES["Message"]:  # Message
-                return self.format_message(log)
-
-        return None
-
-    def set_logs(self, logs: list[dict[str, Any]]) -> None:
-        """
-        Set the complete list of log lines and apply filters.
-
-        Args:
-            logs: The new list of log lines.
-
-        """
-        self._all_logs = logs
-        self._apply_filters()
-
-    def add_log(self, log: dict[str, Any]) -> None:
-        """
-        Add a one log line and apply filters, maintaining 1000 line limit.
-
-        ``log`` is a dictionary with the following keys:
-
-        - timestamp: The timestamp of the log line.
-        - level: The log level of the log line.
-        - event: The message text of the log line.
-        - any other keys will be appended to the message.
-
-        Args:
-            log: The new log line.
-
-        """
-        self.add_logs([log])
-
-    def add_logs(self, logs: list[dict[str, Any]]) -> None:
-        """
-        Add multiple log lines and apply filters, maintaining 1000 line limit.
-
-        Args:
-            logs: The new log lines.
-
-        """
-        if not logs:
-            return
-
-        self._all_logs.extend(logs)
-        if len(self._all_logs) > self._max_lines:
-            self._all_logs = self._all_logs[-self._max_lines :]
-        self._apply_filters()
-
-    def set_display_local_time(self, local: bool) -> None:
-        """
-        Set the display local time flag.  This toggles the display of the
-        timestamp from UTC to local time and vice versa.  Default is False
-        (UTC).
-
-        Args:
-            local: The new display local time flag.
-
-        """
-        self._display_local_time = local
-        if self._logs:
-            self.dataChanged.emit(
-                self.index(0, 0),
-                self.index(len(self._logs) - 1, len(self.COLUMNS) - 1),
-            )
-
-    def set_filter_text(self, text: str) -> None:
-        """
-        Set the filter text.  This filters the logs by the message text.  If the
-        text is empty, all logs are displayed.
-
-        Args:
-            text: The new filter text.
-
-        """
-        self._filter_text = text.lower()
-        self._apply_filters()
-
-    def set_filter_level(self, level: LogLevel) -> None:
-        """
-        Set the filter level.  This filters the logs by log level.  If the level
-        is empty, all logs are displayed.
-
-        Valid levels are: ``DEBUG``, ``INFO``, ``WARNING``, ``ERROR``, ``CRITICAL``.
-
-        Args:
-            level: The new filter level.
-
-        """
-        self._filter_level = level.upper()
-        self._apply_filters()
-
-    def _apply_filters(self) -> None:
-        """
-        Apply the filters to the logs and update the model.
-
-        This will reset the model and display the logs that match the filters.
-
-        The filters are:
-        - Text: The message text.
-        - Level: The log level.
-
-        Args:
-            None
-
-        """
-        self.beginResetModel()
-        min_level_val = self.LEVEL_MAP.get(self._filter_level, 0)
-
-        self._logs = []
-        # Display in reverse chronological order
-        for log in reversed(self._all_logs):
-            level = log.get("level", "").upper()
-            level_val = self.LEVEL_MAP.get(level, 0)
-            message = self.format_message(log).lower()
-
-            if level_val >= min_level_val and (
-                not self._filter_text or self._filter_text in message
-            ):
-                self._logs.append(log)
-
-            if len(self._logs) >= self._max_lines:
-                break
-        self.endResetModel()
-
-    def get_log_at(self, row: int) -> dict[str, Any]:
-        """
-        Get the log line at the given row.
-
-        Args:
-            row: The row index.
-
-        Returns:
-            The log at the given row.
-
-        """
-        if 0 <= row < len(self._logs):
-            return self._logs[row]
-        return {}
+from oeapp.ui.screen_fit import ScreenFit
 
 
 class LogViewerDialog(QDialog):
@@ -356,8 +44,9 @@ class LogViewerDialog(QDialog):
         """
         super().__init__(parent)
         self.setWindowTitle("Application Logs")
-        self.resize(800, 600)
         self.setModal(False)
+        #: Whether the first-show geometry has been applied.
+        self._geometry_applied = False
 
         #: Log file.
         self._log_file: Path = get_log_file_path()
@@ -424,7 +113,13 @@ class LogViewerDialog(QDialog):
         # Log table
         self.table_view = QTableView()
         self.model = LogTableModel(self)
-        self.table_view.setModel(self.model)
+        #: Filter and ordering proxy over ``model``.
+        self.proxy = LogFilterProxy(self)
+        self.proxy.setSourceModel(self.model)
+        self.proxy.set_filter("", "INFO")
+        self.table_view.setModel(self.proxy)
+        self.table_view.setSortingEnabled(True)
+        self.table_view.sortByColumn(0, Qt.SortOrder.DescendingOrder)
         self.table_view.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.Interactive
         )
@@ -437,9 +132,25 @@ class LogViewerDialog(QDialog):
         self.table_view.setWordWrap(True)
         layout.addWidget(self.table_view)
 
-        # Initial column widths
-        self.table_view.setColumnWidth(0, 150)
+        # Initial column widths: the timestamp column fits the full microsecond text
+        sample = "2026-11-29 19:52:53.327359"
+        self.table_view.setColumnWidth(
+            0, self.table_view.fontMetrics().horizontalAdvance(sample) + 24
+        )
         self.table_view.setColumnWidth(1, 80)
+
+    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802
+        """
+        Size the dialog to the screen once on first show.
+
+        Args:
+            event: The show event.
+
+        """
+        super().showEvent(event)
+        if not self._geometry_applied:
+            self._geometry_applied = True
+            self.setGeometry(ScreenFit.for_widget(self).default_geometry(800, 600))
 
     def load_initial_logs(self) -> None:
         """
@@ -521,13 +232,10 @@ class LogViewerDialog(QDialog):
         """
         Handle the filter text and level changes.
 
-        This will update the model with the new filter text and level.
+        This will update the proxy with the new filter text and level.
 
         """
-        self.model.set_filter_text(self.search_input.text())
-        self.model.set_filter_level(
-            cast("LogLevel", self.level_combo.currentText().upper())
-        )
+        self.proxy.set_filter(self.search_input.text(), self.level_combo.currentText())
 
     def on_live_toggled(self, checked: bool) -> None:
         """
@@ -562,11 +270,30 @@ class LogViewerDialog(QDialog):
             self.local_time_btn.setText("Local Time: OFF")
         self.model.set_display_local_time(checked)
 
+    def _export_source_rows(self, selected: list[Any]) -> list[int]:
+        """
+        Map the rows to export to source rows, in display order.
+
+        Args:
+            selected: Selected proxy indexes; empty exports every visible row.
+
+        Returns:
+            Source-model rows, one per proxy row, ordered as the table shows them.
+
+        """
+        if selected:
+            proxy_rows = sorted({index.row() for index in selected})
+        else:
+            proxy_rows = list(range(self.proxy.rowCount()))
+        return [
+            self.proxy.mapToSource(self.proxy.index(row, 0)).row() for row in proxy_rows
+        ]
+
     def on_export_clicked(self) -> None:
         """
-        On export clicked.
+        Export the selected rows, or all visible rows, in display order.
         """
-        selection = self.table_view.selectionModel().selectedRows()
+        selected = self.table_view.selectionModel().selectedIndexes()
 
         file_path, _ = QFileDialog.getSaveFileName(
             self,
@@ -582,19 +309,8 @@ class LogViewerDialog(QDialog):
 
         try:
             with _file_path.open(mode="w", encoding="utf-8") as f:
-                if selection:
-                    # Export selected rows
-                    # Sort by row index to maintain the order shown in UI (which
-                    # is reverse chronological)
-                    rows = sorted([idx.row() for idx in selection])
-                    for row in rows:
-                        log = self.model.get_log_at(row)
-                        self._write_log_line(f, log)
-                else:
-                    # Export all visible logs
-                    for row in range(self.model.rowCount()):
-                        log = self.model.get_log_at(row)
-                        self._write_log_line(f, log)
+                for source_row in self._export_source_rows(selected):
+                    self._write_log_line(f, self.model.get_log_at(source_row))
         except OSError as e:
             app = QApplication.instance()
             if app and hasattr(app, "main_window"):

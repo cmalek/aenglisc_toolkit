@@ -1,13 +1,16 @@
-"""Tests for the log viewer dialog."""
+"""Tests for the log viewer dialog, its table model and its filter proxy."""
+# ruff: noqa: S101, PLR2004, ARG005, PTH123
 
 import json
-from datetime import UTC, datetime
-from pathlib import Path
+from datetime import datetime
 
 import pytest
-from PySide6.QtCore import Qt
+from oeapp.models.qt.log_table_model import LogFilterProxy, LogTableModel
+from oeapp.ui.dialogs.log_viewer import LogViewerDialog
+from oeapp.ui.screen_fit import ScreenFit
+from PySide6.QtCore import QItemSelectionModel, QModelIndex, QRect, Qt
 
-from oeapp.ui.dialogs.log_viewer import LogTableModel, LogViewerDialog
+FMT = "%Y-%m-%d %H:%M:%S.%f"
 
 
 @pytest.fixture
@@ -19,141 +22,347 @@ def log_file(tmp_path):
 
     logs = [
         {"timestamp": "2026-01-01T10:00:00Z", "level": "info", "event": "First log"},
-        {"timestamp": "2026-01-01T10:01:00Z", "level": "warning", "event": "Second log", "user": "alice"},
-        {"timestamp": "2026-01-01T10:02:00Z", "level": "error", "event": "Third log", "status": 500},
+        {
+            "timestamp": "2026-01-01T10:01:00Z",
+            "level": "warning",
+            "event": "Second log",
+            "user": "alice",
+        },
+        {
+            "timestamp": "2026-01-01T10:02:00Z",
+            "level": "error",
+            "event": "Third log",
+            "status": 500,
+        },
     ]
 
     with open(log_path, "w", encoding="utf-8") as f:
-        for log in logs:
-            f.write(json.dumps(log) + "\n")
+        f.writelines(json.dumps(log) + "\n" for log in logs)
 
     return log_path
 
 
-def test_log_table_model():
-    """Test the LogTableModel filtering and data retrieval."""
+def _line(ts, event="m", level="info", **extra):
+    log = {"level": level, "event": event, **extra}
+    if ts is not None:
+        log["timestamp"] = ts
+    return log
+
+
+def _newest_first(model):
+    proxy = LogFilterProxy()
+    proxy.setSourceModel(model)
+    proxy.set_filter("", "DEBUG")
+    proxy.sort(0, Qt.SortOrder.DescendingOrder)
+    return proxy
+
+
+def _messages(proxy):
+    return [proxy.index(r, 2).data() for r in range(proxy.rowCount())]
+
+
+def _dialog(qtbot, log_file, monkeypatch):
+    monkeypatch.setattr(
+        "oeapp.ui.dialogs.log_viewer.get_log_file_path", lambda: log_file
+    )
+    dialog = LogViewerDialog()
+    qtbot.addWidget(dialog)
+    return dialog
+
+
+def test_log_table_model_keeps_file_order_and_formats():
     model = LogTableModel()
-    logs = [
-        {"timestamp": "2026-01-01T10:00:00Z", "level": "info", "event": "Info message"},
-        {"timestamp": "2026-01-01T10:01:00Z", "level": "error", "event": "Error message", "extra": "data"},
-    ]
-    model.set_logs(logs)
-
-    # Check reverse order and formatting
+    model.set_logs(
+        [
+            _line("2026-01-01T10:00:00Z", "Info message"),
+            _line("2026-01-01T10:01:00Z", "Error message", "error", extra="data"),
+        ]
+    )
     assert model.rowCount() == 2
-    assert model.data(model.index(0, 2)) == "Error message extra=data"
-    assert model.data(model.index(1, 2)) == "Info message"
-
-    # Test level filtering
-    model.set_filter_level("ERROR")
-    assert model.rowCount() == 1
-    assert model.data(model.index(0, 2)) == "Error message extra=data"
-
-    # Test text filtering on extra data
-    model.set_filter_level("INFO")
-    model.set_filter_text("extra=data")
-    assert model.rowCount() == 1
-    assert model.data(model.index(0, 2)) == "Error message extra=data"
-
-    model.set_filter_text("info")
-    assert model.rowCount() == 1
     assert model.data(model.index(0, 2)) == "Info message"
+    assert model.data(model.index(1, 2)) == "Error message extra=data"
+    assert model.data(model.index(1, 1)) == "ERROR"
+
+
+def test_log_filter_proxy_filters_text_and_level():
+    model = LogTableModel()
+    model.set_logs(
+        [
+            _line("2026-01-01T10:00:00Z", "Info message"),
+            _line("2026-01-01T10:01:00Z", "Error message", "error", extra="data"),
+        ]
+    )
+    proxy = _newest_first(model)
+    proxy.set_filter("", "INFO")
+    assert _messages(proxy) == ["Error message extra=data", "Info message"]
+
+    proxy.set_filter("", "ERROR")
+    assert _messages(proxy) == ["Error message extra=data"]
+
+    proxy.set_filter("extra=data", "INFO")
+    assert _messages(proxy) == ["Error message extra=data"]
+
+    proxy.set_filter("INFO", "INFO")  # case-insensitive substring
+    assert _messages(proxy) == ["Info message"]
+
+
+def test_level_threshold_uses_standard_names():
+    model = LogTableModel()
+    model.set_logs(
+        [
+            _line("2026-01-01T10:00:00Z", "i", "info"),
+            _line("2026-01-01T10:01:00Z", "w", "warning"),
+            _line("2026-01-01T10:02:00Z", "e", "error"),
+            _line("2026-01-01T10:03:00Z", "b", "bogus"),
+        ]
+    )
+    proxy = _newest_first(model)
+    proxy.set_filter("", "WARNING")
+    assert sorted(_messages(proxy)) == ["e", "w"]
+    proxy.set_filter("", "WARN")
+    assert sorted(_messages(proxy)) == ["e", "w"]
+    proxy.set_filter("", "INFO")
+    assert "b" not in _messages(proxy)
+    # Unknown names rank 0 and only an empty threshold shows them.
+    proxy.set_filter("", "DEBUG")
+    assert "b" not in _messages(proxy)
+    proxy.set_filter("", "")
+    assert "b" in _messages(proxy)
+
+
+def test_timestamp_display_has_microseconds():
+    model = LogTableModel()
+    a, b = "2026-11-29T19:52:53.327359Z", "2026-11-29T19:52:53.498824Z"
+    model.set_logs([_line(a), _line(b)])
+    assert model.data(model.index(0, 0)) == "2026-11-29 19:52:53.327359"
+    assert model.data(model.index(1, 0)) == "2026-11-29 19:52:53.498824"
+    model.set_display_local_time(True)
+    for row, ts in enumerate((a, b)):
+        want = datetime.fromisoformat(ts).astimezone().strftime(FMT)
+        assert model.data(model.index(row, 0)) == want
+        assert model.data(model.index(row, 0)).endswith(ts[-8:-1])
+
+
+def test_same_second_lines_sort_newest_first():
+    model = LogTableModel()
+    model.set_logs(
+        [
+            _line("2026-11-29T19:52:53.100000Z", "a"),
+            _line("2026-11-29T19:52:53.900000Z", "c"),
+            _line("2026-11-29T19:52:53.500000Z", "b"),
+            _line("2026-11-29T19:52:54.000000Z", "d1"),
+            _line("2026-11-29T19:52:54.000000Z", "d2"),
+        ]
+    )
+    proxy = _newest_first(model)
+    # d2 is the later source row with the identical timestamp, so it is newer.
+    assert _messages(proxy) == ["d2", "d1", "c", "b", "a"]
+    proxy.sort(0, Qt.SortOrder.AscendingOrder)
+    assert _messages(proxy) == ["a", "b", "c", "d1", "d2"]
+    proxy.sort(0, Qt.SortOrder.DescendingOrder)
+    assert _messages(proxy) == ["d2", "d1", "c", "b", "a"]
+
+
+def test_naive_and_unparseable_timestamps_do_not_raise():
+    model = LogTableModel()
+    model.set_logs(
+        [
+            _line("2026-01-01T10:00:00Z", "utc"),
+            _line("not a date", "bad"),
+            _line(None, "missing"),
+            _line("2026-01-01T09:00:00", "naive"),
+        ]
+    )
+    proxy = _newest_first(model)
+    proxy.sort(0, Qt.SortOrder.AscendingOrder)
+    assert _messages(proxy) == ["bad", "missing", "naive", "utc"]
+    assert model.data(model.index(1, 0), LogTableModel.SORT_ROLE) == -1
+    assert model.data(model.index(3, 0), LogTableModel.SORT_ROLE) == int(
+        datetime.fromisoformat("2026-01-01T09:00:00+00:00").timestamp() * 1_000_000
+    )
+    model.set_display_local_time(True)
+    assert model.data(model.index(1, 0)) == "not a date"
+
+
+def test_local_time_toggle_does_not_reorder_rows(qtbot, log_file, monkeypatch):
+    dialog = _dialog(qtbot, log_file, monkeypatch)
+    before = _messages(dialog.proxy)
+    dialog.local_time_btn.click()
+    assert _messages(dialog.proxy) == before
+
+
+def test_add_logs_trims_oldest_rows_and_emits_remove():
+    model = LogTableModel()
+    model._max_lines = 3
+    model.set_logs(
+        [_line("2026-01-01T10:00:00Z", "a"), _line("2026-01-01T10:01:00Z", "b")]
+    )
+    removed = []
+    model.rowsRemoved.connect(lambda *a: removed.append(a))
+    model.add_logs([_line(f"2026-01-01T11:0{i}:00Z", f"n{i}") for i in range(5)])
+    assert [model.data(model.index(r, 2)) for r in range(model.rowCount())] == [
+        "n2",
+        "n3",
+        "n4",
+    ]
+    assert removed
+
+
+def test_add_logs_appends_without_reset():
+    model = LogTableModel()
+    model.set_logs([_line("2026-01-01T10:00:00Z", "a")])
+    resets = []
+    inserts = []
+    model.modelReset.connect(lambda: resets.append(1))
+    model.rowsInserted.connect(lambda *a: inserts.append(a))
+    model.add_logs(
+        [_line("2026-01-01T10:01:00Z", "b"), _line("2026-01-01T10:02:00Z", "c")]
+    )
+    assert resets == []
+    assert len(inserts) == 1
+    assert model.rowCount() == 3
 
 
 def test_log_viewer_dialog_initial_load(qtbot, log_file, monkeypatch):
-    """Test that LogViewerDialog loads initial logs."""
-    monkeypatch.setattr("oeapp.ui.dialogs.log_viewer.get_log_file_path", lambda: log_file)
+    """Test that LogViewerDialog loads initial logs, newest first."""
+    dialog = _dialog(qtbot, log_file, monkeypatch)
+    assert dialog.proxy.rowCount() == 3
+    assert dialog.proxy.index(0, 2).data() == "Third log status=500"
+    assert dialog.proxy.index(1, 2).data() == "Second log user=alice"
 
-    dialog = LogViewerDialog()
-    qtbot.addWidget(dialog)
 
-    assert dialog.model.rowCount() == 3
-    # Check order (reverse chronological) and formatting
-    assert dialog.model.data(dialog.model.index(0, 2)) == "Third log status=500"
-    assert dialog.model.data(dialog.model.index(1, 2)) == "Second log user=alice"
+def test_default_sort_is_newest_first(qtbot, log_file, monkeypatch):
+    dialog = _dialog(qtbot, log_file, monkeypatch)
+    header = dialog.table_view.horizontalHeader()
+    assert header.sortIndicatorSection() == 0
+    assert header.sortIndicatorOrder() == Qt.SortOrder.DescendingOrder
+    assert _messages(dialog.proxy)[0] == "Third log status=500"
 
 
 def test_log_viewer_dialog_filtering(qtbot, log_file, monkeypatch):
     """Test UI filtering controls."""
-    monkeypatch.setattr("oeapp.ui.dialogs.log_viewer.get_log_file_path", lambda: log_file)
+    dialog = _dialog(qtbot, log_file, monkeypatch)
 
-    dialog = LogViewerDialog()
-    qtbot.addWidget(dialog)
-
-    # Test text filter
     dialog.search_input.setText("Second")
-    assert dialog.model.rowCount() == 1
-    assert dialog.model.data(dialog.model.index(0, 2)) == "Second log user=alice"
+    assert dialog.proxy.rowCount() == 1
+    assert dialog.proxy.index(0, 2).data() == "Second log user=alice"
 
-    # Test level filter
     dialog.search_input.setText("")
     dialog.level_combo.setCurrentText("ERROR")
-    assert dialog.model.rowCount() == 1
-    assert dialog.model.data(dialog.model.index(0, 2)) == "Third log status=500"
-
-
-def test_log_viewer_export(qtbot, log_file, tmp_path, monkeypatch):
-    """Test log export functionality."""
-    monkeypatch.setattr("oeapp.ui.dialogs.log_viewer.get_log_file_path", lambda: log_file)
-
-    dialog = LogViewerDialog()
-    qtbot.addWidget(dialog)
-
-    export_path = tmp_path / "exported_logs.txt"
-
-    # Mock QFileDialog to return our export path
-    monkeypatch.setattr(
-        "PySide6.QtWidgets.QFileDialog.getSaveFileName",
-        lambda *args, **kwargs: (str(export_path), "Text Files (*.txt)")
-    )
-
-    dialog.on_export_clicked()
-
-    assert export_path.exists()
-    content = export_path.read_text(encoding="utf-8")
-    assert "First log" in content
-    assert "Second log user=alice" in content
-    assert "Third log status=500" in content
+    assert dialog.proxy.rowCount() == 1
+    assert dialog.proxy.index(0, 2).data() == "Third log status=500"
 
 
 def test_log_viewer_local_time(qtbot, log_file, monkeypatch):
     """Test local time toggle and dataChanged signal."""
-    monkeypatch.setattr("oeapp.ui.dialogs.log_viewer.get_log_file_path", lambda: log_file)
+    dialog = _dialog(qtbot, log_file, monkeypatch)
 
-    dialog = LogViewerDialog()
-    qtbot.addWidget(dialog)
-
-    # Check initial UTC display (YYYY-MM-DD HH:MM:SS)
-    utc_time = dialog.model.data(dialog.model.index(0, 0))
+    utc_time = dialog.proxy.index(0, 0).data()
     assert "2026-01-01 10:02:00" in utc_time
 
-    # Toggle local time
-    # This triggers dataChanged.emit with the fix
     dialog.local_time_btn.click()
     assert dialog.model._display_local_time is True
 
-    # Data should still be there (though formatting might differ based on system tz)
-    local_time = dialog.model.data(dialog.model.index(0, 0))
+    local_time = dialog.proxy.index(0, 0).data()
     assert local_time is not None
     assert local_time != ""
 
 
 def test_log_viewer_live_update(qtbot, log_file, monkeypatch):
     """Test live update with new log lines."""
-    monkeypatch.setattr("oeapp.ui.dialogs.log_viewer.get_log_file_path", lambda: log_file)
+    dialog = _dialog(qtbot, log_file, monkeypatch)
+    assert dialog.proxy.rowCount() == 3
 
-    dialog = LogViewerDialog()
-    qtbot.addWidget(dialog)
-
-    assert dialog.model.rowCount() == 3
-
-    # Append a new log line to the file
     new_log = {"timestamp": "2026-01-01T10:03:00Z", "level": "info", "event": "New log"}
     with open(log_file, "a", encoding="utf-8") as f:
         f.write(json.dumps(new_log) + "\n")
-
-    # Trigger manual update
     dialog.update_logs()
 
-    assert dialog.model.rowCount() == 4
-    assert dialog.model.data(dialog.model.index(0, 2)) == "New log"
+    assert dialog.proxy.rowCount() == 4
+    assert dialog.proxy.index(0, 2).data() == "New log"
+
+
+def test_live_update_keeps_selection(qtbot, log_file, monkeypatch):
+    dialog = _dialog(qtbot, log_file, monkeypatch)
+    dialog.table_view.selectRow(1)
+    assert dialog.proxy.index(1, 2).data() == "Second log user=alice"
+    new_log = {"timestamp": "2026-01-01T10:03:00Z", "level": "info", "event": "New log"}
+    with open(log_file, "a", encoding="utf-8") as f:
+        f.write(json.dumps(new_log) + "\n")
+    dialog.update_logs()
+    rows = dialog.table_view.selectionModel().selectedRows()
+    assert len(rows) == 1
+    assert dialog.proxy.index(rows[0].row(), 2).data() == "Second log user=alice"
+
+
+def _export(dialog, tmp_path, monkeypatch):
+    export_path = tmp_path / "exported_logs.txt"
+    monkeypatch.setattr(
+        "PySide6.QtWidgets.QFileDialog.getSaveFileName",
+        lambda *args, **kwargs: (str(export_path), "Text Files (*.txt)"),
+    )
+    dialog.on_export_clicked()
+    return export_path.read_text(encoding="utf-8").splitlines()
+
+
+def test_log_viewer_export(qtbot, log_file, tmp_path, monkeypatch):
+    """Test log export functionality."""
+    dialog = _dialog(qtbot, log_file, monkeypatch)
+    content = "\n".join(_export(dialog, tmp_path, monkeypatch))
+    assert "First log" in content
+    assert "Second log user=alice" in content
+    assert "Third log status=500" in content
+
+
+def test_export_with_filter_writes_only_visible_rows_in_display_order(
+    qtbot, log_file, tmp_path, monkeypatch
+):
+    dialog = _dialog(qtbot, log_file, monkeypatch)
+    dialog.level_combo.setCurrentText("WARNING")
+    dialog.search_input.setText("log")
+    lines = _export(dialog, tmp_path, monkeypatch)
+    assert len(lines) == 2
+    assert "Third log" in lines[0]
+    assert "Second log" in lines[1]
+
+
+def test_export_selected_rows_non_contiguous_multi_column(
+    qtbot, log_file, tmp_path, monkeypatch
+):
+    dialog = _dialog(qtbot, log_file, monkeypatch)
+    dialog.level_combo.setCurrentText("DEBUG")
+    sm = dialog.table_view.selectionModel()
+    for row in (0, 2):  # newest and oldest; middle row skipped
+        for col in range(3):
+            sm.select(
+                dialog.proxy.index(row, col), QItemSelectionModel.SelectionFlag.Select
+            )
+    lines = _export(dialog, tmp_path, monkeypatch)
+    assert len(lines) == 2
+    assert "Third log" in lines[0]
+    assert "First log" in lines[1]
+
+
+def test_dialog_geometry_clamped_and_timestamp_column_fits(
+    qtbot, log_file, monkeypatch
+):
+    monkeypatch.setattr(
+        ScreenFit,
+        "for_widget",
+        classmethod(lambda cls, widget: ScreenFit(QRect(0, 0, 600, 400))),
+    )
+    dialog = _dialog(qtbot, log_file, monkeypatch)
+    dialog.show()
+    qtbot.waitExposed(dialog)
+    assert dialog.width() <= int(600 * 0.9)
+    sample = "2026-11-29 19:52:53.327359"
+    assert (
+        dialog.table_view.columnWidth(0)
+        >= dialog.table_view.fontMetrics().horizontalAdvance(sample) + 16
+    )
+
+
+def test_log_table_model_ignores_invalid_index():
+    model = LogTableModel()
+    assert model.data(QModelIndex()) is None
+    assert model.get_log_at(5) == {}
