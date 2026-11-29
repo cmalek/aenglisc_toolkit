@@ -11,6 +11,7 @@ from oeapp.db import get_runtime_session
 from oeapp.models import AnnotationJson
 from oeapp.models.note import Note
 from oeapp.state import AppContext
+from oeapp.ui.dock_title_bar import DockTitleBar
 from oeapp.ui.main_window import MainWindow, Messages
 from oeapp.ui.screen_fit import ScreenFit
 from PySide6.QtCore import QByteArray, QPoint, QRect, QSettings, QSize, Qt
@@ -758,6 +759,9 @@ class TestDetailsDock:
             Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea
         )
         assert dock.testAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
+
+    def test_dock_uses_title_bar(self, main_window):
+        assert isinstance(main_window.token_details_dock.titleBarWidget(), DockTitleBar)
 
     def test_dock_holds_the_sidebar(self, main_window):
         assert main_window.token_details_dock.widget() is (

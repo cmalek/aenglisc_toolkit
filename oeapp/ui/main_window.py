@@ -67,6 +67,7 @@ from oeapp.ui.dialogs import (
     UnknownRevisionDialog,
 )
 from oeapp.ui.dialogs.help_center_dialog import HelpCenterDialog
+from oeapp.ui.dock_title_bar import DockTitleBar
 from oeapp.ui.menus import MainMenu
 from oeapp.ui.project_workspace import ProjectUI
 from oeapp.ui.screen_fit import ScreenFit
@@ -825,6 +826,7 @@ class MainWindow(QMainWindow):
         dock = QDockWidget(self)
         dock.toggleViewAction().setText("Word Details")
         dock.setAccessibleName("Word Details")
+        dock.setTitleBarWidget(DockTitleBar(dock))
         dock.setObjectName("token_details_dock")
         dock.setWidget(sidebar)
         dock.setFeatures(
