@@ -85,7 +85,9 @@ path function and a ``mkdir`` step.
   ``/tmp/runtime-<user>`` with a warning when the variable is unset.) On
   macOS Qt returns ``~/Library/Application Support`` (probed), which the
   system does not purge; macOS has no tmpfs-style runtime folder. On Windows
-  the value is unverified and is pinned by the first implementation task.
+  the value is unverified and is pinned by the first implementation task
+  (``test_runtime_location_is_usable_and_not_the_cache`` prints it per
+  platform; macOS is confirmed as above).
 - On macOS and Windows this folder can be the data directory itself. That is
   harmless: the legacy migration is Linux-only, and the app creates that
   directory anyway.
@@ -230,6 +232,14 @@ from the same host whose PID is dead (not a Chrome process) is deleted
 silently. That is the same dead-PID rule this ADR relies on from
 ``QLockFile``.
 
+What Qt compares (probed with a real lock file, macOS, Qt 6.12; pinned by
+``tests/test_qlockfile_assumptions.py``): the lock file holds five lines (PID,
+process name, hostname, machine id, boot id). "Same machine" is decided by
+the machine id, not the hostname: renaming the host does not make a lock
+foreign. A lock with a different machine id is never taken over, even with a
+dead PID. A lock from an earlier boot (different boot id) is taken over when
+its PID is dead.
+
 D6a — Dead-PID recovery is verified only for the dev interpreter
 ----------------------------------------------------------------
 
@@ -241,7 +251,12 @@ process name is that of the interpreter. The PyInstaller bundle and
 against the PID's current name was not verified. The first implementation
 task is to test the guard against a frozen build (dead PID recovered, live
 holder refused) and record the result here. PID reuse after a reboot with a
-leftover lock is a known residual risk.
+leftover lock is a known residual risk, and it is real: a lock from an
+earlier boot whose PID now belongs to an unrelated live process stays held
+(probed). On Linux the lock lives in a tmpfs that is emptied at reboot (D2),
+so the case cannot arise. On macOS and Windows the user would see the held
+dialog naming a PID that is not the app, and must delete the lock file named
+there.
 
 D7 — Help and tests
 -------------------
