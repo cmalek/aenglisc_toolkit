@@ -1,5 +1,7 @@
 """Unit tests for Menus."""
 
+from unittest.mock import MagicMock
+
 import pytest
 from oeapp.db import get_runtime_session
 from oeapp.help.topics import HELP_TOPICS
@@ -10,6 +12,7 @@ from oeapp.ui.menus import (
     PreferencesMenu,
     ProjectMenu,
     ToolsMenu,
+    ViewMenu,
 )
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QMenu
@@ -308,3 +311,40 @@ class TestPreferencesMenu:
         )
         settings_action.trigger()
         mock_main_window.show_settings_dialog.assert_called_once()
+
+
+class TestViewMenu:
+    """Test cases for ViewMenu."""
+
+    def test_view_menu_lists_reset_layout(self, db_session, mock_main_window, qapp):
+        """The View menu offers Reset Layout."""
+        mock_main_window.window_state = MagicMock()
+        main_menu = MainMenu(mock_main_window)
+
+        view_menu = ViewMenu(main_menu, mock_main_window)
+
+        assert _non_separator_action_texts(view_menu.view_menu) == ["&Reset Layout"]
+
+    def test_reset_layout_calls_store(self, db_session, mock_main_window, qapp):
+        """Choosing Reset Layout resets the saved window state."""
+        mock_main_window.window_state = MagicMock()
+        main_menu = MainMenu(mock_main_window)
+        view_menu = ViewMenu(main_menu, mock_main_window)
+
+        view_menu.reset_layout_action.trigger()
+
+        mock_main_window.window_state.reset.assert_called_once_with()
+
+    def test_view_menu_sits_between_edit_and_project(
+        self, db_session, mock_main_window, qapp
+    ):
+        """View comes right after Edit and before Project."""
+        mock_main_window.window_state = MagicMock()
+        menu = MainMenu(mock_main_window)
+
+        menu.build()
+
+        titles = [
+            a.text().replace("&", "") for a in mock_main_window.menuBar().actions()
+        ]
+        assert titles[:4] == ["File", "Edit", "View", "Project"]

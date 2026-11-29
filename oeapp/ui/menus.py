@@ -84,6 +84,7 @@ class MainMenu:
         self.file_menu_obj = FileMenu(self, self.main_window)
         self.file_menu = self.file_menu_obj.file_menu
         self.edit_menu = EditMenu(self, self.main_window)
+        self.view_menu_obj = ViewMenu(self, self.main_window)
         self.project_menu = ProjectMenu(self, self.main_window)
         self.tools_menu = ToolsMenu(self, self.main_window)
         self.window_menu_obj = WindowMenu(self, self.main_window)
@@ -92,6 +93,52 @@ class MainMenu:
         # the menu entry based on OS; on macOS, it goes in the application menu,
         # on Windows/Linux, it goes in the File menu.
         self.preferences_menu = PreferencesMenu(self, self.main_window)
+
+
+class ViewMenu:
+    """
+    A "View" menu to be added to the main menu bar.
+
+    Args:
+        main_menu: Main menu.
+        main_window: Main window.
+
+    """
+
+    def __init__(self, main_menu: MainMenu, main_window: "MainWindow") -> None:
+        """
+        Initialize the instance.
+
+        Args:
+            main_menu: Main menu.
+            main_window: Main window.
+
+        """
+        #: Main window.
+        self.main_window = main_window
+        #: Main menu.
+        self.main_menu = main_menu
+        self.populate()
+
+    def populate(self) -> None:
+        """
+        Populate the view menu with the following actions:
+
+        - Reset Layout
+        """
+        #: The View menu.
+        self.view_menu = self.main_menu.add_menu("&View")
+
+        #: Restores the default window size and splitter layout.
+        self.reset_layout_action = QAction("&Reset Layout", self.view_menu)
+        self.reset_layout_action.triggered.connect(self._reset_layout)
+        self.view_menu.addAction(self.reset_layout_action)
+
+    def _reset_layout(self) -> None:
+        """
+        Event handler for Reset Layout: forget the saved window layout.
+        """
+        self.main_window.window_state.reset()
 
 
 class WindowMenu:
