@@ -218,7 +218,7 @@ unlike the Cocoa spike (504); the real-desktop value is a manual check.
 D8 — Custom title bar that shows the dock can be detached
 ----------------------------------------------------------
 
-*Added after D1-D7 were accepted; awaiting review.* The native title bar
+*Added after D1-D7 were accepted; accepted on review.* The native title bar
 gives no hint that the dock can be pulled off the window. ``oeapp.ui``
 gains ``DockTitleBar``, a ``QWidget`` set as the dock's title bar widget:
 

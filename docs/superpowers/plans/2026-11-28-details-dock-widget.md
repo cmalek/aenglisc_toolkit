@@ -182,7 +182,7 @@ The hint fires on any render while hidden (selection, or refresh after an edit);
 
 ### Task 7: Dock title bar that shows it can be detached (ADR 0018 D8)
 
-Start only after the user accepts D8.
+D8 is accepted.
 
 **Files:**
 - Create: `oeapp/ui/dock_title_bar.py`
@@ -202,7 +202,7 @@ Start only after the user accepts D8.
 
 ## Self-Review
 
-- **Spec coverage:** D1 dock, attributes, allowed areas, Mac tool window (Task 2); D2 toggle and shortcut (Task 3); D3 store changes, stale key, restore order, no version (Task 1); D3a default layout and Reset Layout (Task 2, `test_default_layout_redocks_floating_hidden_dock`); D4 hidden dock and hint (Task 4); D5 toolbars untouched (no task); D6 styling (Task 2); D7 minimum size (Task 2, remeasure in Step 5); D8 title bar (Task 7, awaiting acceptance); Consequences tests, help, changelog (Tasks 1-5); manual checks including the unplugged-monitor, other-application and dark-theme cases (Task 6). The ADR's "Full Translation window" difference stays with Trello card kxz3gLoC.
+- **Spec coverage:** D1 dock, attributes, allowed areas, Mac tool window (Task 2); D2 toggle and shortcut (Task 3); D3 store changes, stale key, restore order, no version (Task 1); D3a default layout and Reset Layout (Task 2, `test_default_layout_redocks_floating_hidden_dock`); D4 hidden dock and hint (Task 4); D5 toolbars untouched (no task); D6 styling (Task 2); D7 minimum size (Task 2, remeasure in Step 5); D8 title bar (Task 7); Consequences tests, help, changelog (Tasks 1-5); manual checks including the unplugged-monitor, other-application and dark-theme cases (Task 6). The ADR's "Full Translation window" difference stays with Trello card kxz3gLoC.
 - **Type consistency:** `token_details_dock`, `token_details_sidebar`, `apply_default_layout`, `_cap_minimum_size`, `_on_details_rendered`, `_hidden_hint_shown`, `HIDDEN_HINT`, `STATE_KEY`, `LEGACY_SPLITTER_KEY`, `WindowStateStore(window, settings, apply_defaults)` are spelled the same in every task.
 - **Ordering:** Task 1 changes the store constructor, so `MainWindow` is broken between Tasks 1 and 2; the plan says not to run the whole suite until Task 2. Execute them back to back.
 - **Known open item:** the three minimum-size numbers come from Task 2 Step 5 and are written into ADR 0018 D7. ADR 0018 stays Proposed until the user accepts it.

@@ -24,9 +24,9 @@
     "semantic_hash": ""
   },
   "oeapp/__init__.py": {
-    "mtime": 1791133745.1381514,
-    "seen": 1792864741.578878,
-    "ast_hash": "2b608ef1db7db744b2f64467c588928a",
+    "mtime": 1794937292.4579298,
+    "seen": 1795913380.993514,
+    "ast_hash": "5e4b2c9ae1a9131348411b326471fcb2",
     "semantic_hash": ""
   },
   "oeapp/commands/__init__.py": {
@@ -120,10 +120,10 @@
     "semantic_hash": ""
   },
   "oeapp/main.py": {
-    "mtime": 1768260110.8437324,
-    "seen": 1788325402.344244,
-    "ast_hash": "87a9455eb58b4314619fdd0bbccf1466",
-    "semantic_hash": "87a9455eb58b4314619fdd0bbccf1466"
+    "mtime": 1795913373.021924,
+    "seen": 1795913380.99353,
+    "ast_hash": "679ed4c80dfe8f51189a3caf9bac8eb2",
+    "semantic_hash": ""
   },
   "oeapp/mixins.py": {
     "mtime": 1790992737.412623,
@@ -750,15 +750,15 @@
     "semantic_hash": ""
   },
   "oeapp/utils.py": {
-    "mtime": 1792873707.5511234,
-    "seen": 1792879612.5985768,
-    "ast_hash": "48b82bd8428739b57442e4a2762c0b76",
+    "mtime": 1795913373.0221543,
+    "seen": 1795913380.993633,
+    "ast_hash": "c19c8a57c804b861773902b22384ca31",
     "semantic_hash": ""
   },
   "pyproject.toml": {
-    "mtime": 1792873707.5514817,
-    "seen": 1792879612.598578,
-    "ast_hash": "17fa046bbdba8ad2f3b8600f816720a3",
+    "mtime": 1794937292.4596863,
+    "seen": 1795913380.993633,
+    "ast_hash": "c2015e5770ab4b250e97888b10be12bb",
     "semantic_hash": ""
   },
   "scripts/build_help.py": {
@@ -894,9 +894,9 @@
     "semantic_hash": "7721ca7c453d3fa7bc52579d6176aaa3"
   },
   "tests/test_db.py": {
-    "mtime": 1791133189.7049634,
-    "seen": 1792864741.581399,
-    "ast_hash": "cae7f70e39b918b7163d4afd05dc20cb",
+    "mtime": 1795913373.0223794,
+    "seen": 1795913380.993655,
+    "ast_hash": "0e1f9b190d4a3a1c00b752c12f8df96a",
     "semantic_hash": ""
   },
   "tests/test_db_indexes.py": {
@@ -1236,10 +1236,10 @@
     "semantic_hash": ""
   },
   "tests/test_utils.py": {
-    "mtime": 1792380495.7795765,
-    "seen": 1792864741.5822878,
-    "ast_hash": "7bd61957d837f773770f5da7c0f62b42",
-    "semantic_hash": "7bd61957d837f773770f5da7c0f62b42"
+    "mtime": 1795913373.022542,
+    "seen": 1795913380.993718,
+    "ast_hash": "8e6e84aabbcdfa8ba54ab74256d39862",
+    "semantic_hash": ""
   },
   "tests/test_wyrdcraeft_ingest.py": {
     "mtime": 1794782576.437497,
@@ -1284,188 +1284,188 @@
     "semantic_hash": "c45558d84c8dd04a0431ff5f4b6c64a8"
   },
   "oeapp/help/assets/annotation-guide.html": {
-    "mtime": 1794787575.97444,
-    "seen": 1794787588.6986392,
+    "mtime": 1794937342.8790333,
+    "seen": 1795913380.993768,
     "ast_hash": "f2ada052aa8a54ebc6251eefb78c5fa0",
     "semantic_hash": ""
   },
   "oeapp/help/assets/automatic-backups.html": {
-    "mtime": 1794787576.0011818,
-    "seen": 1794787588.6986399,
+    "mtime": 1794937342.904148,
+    "seen": 1795913380.993769,
     "ast_hash": "9b3662fbf6c864acf50150d3f5883168",
     "semantic_hash": ""
   },
   "oeapp/help/assets/export-formatting.html": {
-    "mtime": 1794787575.9926736,
-    "seen": 1794787588.6986408,
+    "mtime": 1794937342.896062,
+    "seen": 1795913380.99377,
     "ast_hash": "e10d91e1518f41b8398efd0b129fe0c7",
     "semantic_hash": ""
   },
   "oeapp/help/assets/full-translation-window.html": {
-    "mtime": 1794787575.9876375,
-    "seen": 1794787588.698642,
+    "mtime": 1794937342.8911893,
+    "seen": 1795913380.99377,
     "ast_hash": "d3fe0c0da3466b10f26c0050cd5a7364",
     "semantic_hash": ""
   },
   "oeapp/help/assets/idioms-guide.html": {
-    "mtime": 1794787575.978607,
-    "seen": 1794787588.6986449,
+    "mtime": 1794937342.8828528,
+    "seen": 1795913380.993772,
     "ast_hash": "da46a3beb0daa5b48562f103b52b7460",
     "semantic_hash": ""
   },
   "oeapp/help/assets/incremental-annotation.html": {
-    "mtime": 1794787575.9806895,
-    "seen": 1794787588.698646,
+    "mtime": 1794937342.8848958,
+    "seen": 1795913380.993773,
     "ast_hash": "6c41e6fbb4a4dc1036c0799434e8f835",
     "semantic_hash": ""
   },
   "oeapp/help/assets/index.html": {
-    "mtime": 1794787576.0102262,
-    "seen": 1794787588.698647,
+    "mtime": 1794937342.91299,
+    "seen": 1795913380.993773,
     "ast_hash": "5d1252c9b69e3b06a010436ad5da74f2",
     "semantic_hash": "5d1252c9b69e3b06a010436ad5da74f2"
   },
   "oeapp/help/assets/keybindings.html": {
-    "mtime": 1794787575.970212,
-    "seen": 1794787588.698648,
+    "mtime": 1794937342.8753533,
+    "seen": 1795913380.9937742,
     "ast_hash": "e83dfebd4fc628e2cde6fbb6f4c038cc",
     "semantic_hash": ""
   },
   "oeapp/help/assets/morphological-reference.html": {
-    "mtime": 1794787576.0067985,
-    "seen": 1794787588.698648,
+    "mtime": 1794937342.9096007,
+    "seen": 1795913380.9937751,
     "ast_hash": "2de9a6bb4d73b29575835bcd2aab38db",
     "semantic_hash": "2de9a6bb4d73b29575835bcd2aab38db"
   },
   "oeapp/help/assets/notes-guide.html": {
-    "mtime": 1794787575.9839354,
-    "seen": 1794787588.6986501,
+    "mtime": 1794937342.8877752,
+    "seen": 1795913380.993776,
     "ast_hash": "a90351c5abf7bd31ea54bd6da7a4cfb0",
     "semantic_hash": "a90351c5abf7bd31ea54bd6da7a4cfb0"
   },
   "oeapp/help/assets/project-export-import.html": {
-    "mtime": 1794787575.9979727,
-    "seen": 1794787588.6986508,
+    "mtime": 1794937342.9009614,
+    "seen": 1795913380.9937768,
     "ast_hash": "14ff1c274bde34c876322f6aa13ea8e4",
     "semantic_hash": ""
   },
   "oeapp/help/assets/remembered-annotations.html": {
-    "mtime": 1794787575.9767656,
-    "seen": 1794787588.6986518,
+    "mtime": 1794937342.8813565,
+    "seen": 1795913380.9937768,
     "ast_hash": "b4dcea85396102d702f5d45a2896319c",
     "semantic_hash": ""
   },
   "oeapp/help/assets/search-guide.html": {
-    "mtime": 1794787575.98564,
-    "seen": 1794787588.698653,
+    "mtime": 1794937342.889242,
+    "seen": 1795913380.993778,
     "ast_hash": "852cb80b72583cdda2d128d586f35f3c",
     "semantic_hash": "852cb80b72583cdda2d128d586f35f3c"
   },
   "oeapp/help/assets/settings.html": {
-    "mtime": 1794787575.9677694,
-    "seen": 1794787588.698653,
+    "mtime": 1794937342.8728426,
+    "seen": 1795913380.993779,
     "ast_hash": "8fd08b4bc4e943a85fa97466a83c3f19",
     "semantic_hash": "8fd08b4bc4e943a85fa97466a83c3f19"
   },
   "oeapp/help/assets/start-here.html": {
-    "mtime": 1794787575.9662075,
-    "seen": 1794787588.698654,
+    "mtime": 1794937342.8713887,
+    "seen": 1795913380.99378,
     "ast_hash": "d9e9b71effb31a30612e271119ba202d",
     "semantic_hash": "d9e9b71effb31a30612e271119ba202d"
   },
   "oeapp/help/assets/troubleshooting.html": {
-    "mtime": 1794787576.0100913,
-    "seen": 1794787588.698655,
+    "mtime": 1794937342.9128988,
+    "seen": 1795913380.99378,
     "ast_hash": "3fc2ac54d801c88f0793cd6609fe1b23",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/annotation-guide.html": {
-    "mtime": 1794787575.97444,
-    "seen": 1794787588.698657,
+    "mtime": 1794937342.8790333,
+    "seen": 1795913380.993781,
     "ast_hash": "f2ada052aa8a54ebc6251eefb78c5fa0",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/automatic-backups.html": {
-    "mtime": 1794787576.0011818,
-    "seen": 1794787588.698658,
+    "mtime": 1794937342.904148,
+    "seen": 1795913380.993782,
     "ast_hash": "9b3662fbf6c864acf50150d3f5883168",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/export-formatting.html": {
-    "mtime": 1794787575.9926736,
-    "seen": 1794787588.6986592,
+    "mtime": 1794937342.896062,
+    "seen": 1795913380.993783,
     "ast_hash": "e10d91e1518f41b8398efd0b129fe0c7",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/full-translation-window.html": {
-    "mtime": 1794787575.9876375,
-    "seen": 1794787588.6986601,
+    "mtime": 1794937342.8911893,
+    "seen": 1795913380.993784,
     "ast_hash": "d3fe0c0da3466b10f26c0050cd5a7364",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/idioms-guide.html": {
-    "mtime": 1794787575.978607,
-    "seen": 1794787588.6986618,
+    "mtime": 1794937342.8828528,
+    "seen": 1795913380.9937851,
     "ast_hash": "da46a3beb0daa5b48562f103b52b7460",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/incremental-annotation.html": {
-    "mtime": 1794787575.9806895,
-    "seen": 1794787588.698663,
+    "mtime": 1794937342.8848958,
+    "seen": 1795913380.993786,
     "ast_hash": "6c41e6fbb4a4dc1036c0799434e8f835",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/index.html": {
-    "mtime": 1794787576.0102262,
-    "seen": 1794787588.698664,
+    "mtime": 1794937342.91299,
+    "seen": 1795913380.9937868,
     "ast_hash": "5d1252c9b69e3b06a010436ad5da74f2",
     "semantic_hash": "5d1252c9b69e3b06a010436ad5da74f2"
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/keybindings.html": {
-    "mtime": 1794787575.970212,
-    "seen": 1794787588.698665,
+    "mtime": 1794937342.8753533,
+    "seen": 1795913380.9937868,
     "ast_hash": "e83dfebd4fc628e2cde6fbb6f4c038cc",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/morphological-reference.html": {
-    "mtime": 1794787576.0067985,
-    "seen": 1794787588.698666,
+    "mtime": 1794937342.9096007,
+    "seen": 1795913380.993788,
     "ast_hash": "2de9a6bb4d73b29575835bcd2aab38db",
     "semantic_hash": "2de9a6bb4d73b29575835bcd2aab38db"
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/notes-guide.html": {
-    "mtime": 1794787575.9839354,
-    "seen": 1794787588.698667,
+    "mtime": 1794937342.8877752,
+    "seen": 1795913380.993789,
     "ast_hash": "a90351c5abf7bd31ea54bd6da7a4cfb0",
     "semantic_hash": "a90351c5abf7bd31ea54bd6da7a4cfb0"
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/project-export-import.html": {
-    "mtime": 1794787575.9979727,
-    "seen": 1794787588.698668,
+    "mtime": 1794937342.9009614,
+    "seen": 1795913380.99379,
     "ast_hash": "14ff1c274bde34c876322f6aa13ea8e4",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/search-guide.html": {
-    "mtime": 1794787575.98564,
-    "seen": 1794787588.6986701,
+    "mtime": 1794937342.889242,
+    "seen": 1795913380.9937909,
     "ast_hash": "852cb80b72583cdda2d128d586f35f3c",
     "semantic_hash": "852cb80b72583cdda2d128d586f35f3c"
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/settings.html": {
-    "mtime": 1794787575.9677694,
-    "seen": 1794787588.698671,
+    "mtime": 1794937342.8728426,
+    "seen": 1795913380.993792,
     "ast_hash": "8fd08b4bc4e943a85fa97466a83c3f19",
     "semantic_hash": "8fd08b4bc4e943a85fa97466a83c3f19"
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/start-here.html": {
-    "mtime": 1794787575.9662075,
-    "seen": 1794787588.698672,
+    "mtime": 1794937342.8713887,
+    "seen": 1795913380.993793,
     "ast_hash": "d9e9b71effb31a30612e271119ba202d",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/troubleshooting.html": {
-    "mtime": 1794787576.0100913,
-    "seen": 1794787588.698673,
+    "mtime": 1794937342.9128988,
+    "seen": 1795913380.993793,
     "ast_hash": "3fc2ac54d801c88f0793cd6609fe1b23",
     "semantic_hash": ""
   },
@@ -1639,8 +1639,8 @@
   },
   "assets/tectonic/manifest.json": {
     "mtime": 1772155453.2452073,
-    "seen": 1788325402.344227,
-    "ast_hash": "",
+    "seen": 1795913380.993505,
+    "ast_hash": "b9b74983ed196bfaeb7063031c211f54",
     "semantic_hash": ""
   },
   "oeapp/ui/theming.py": {
@@ -1698,9 +1698,9 @@
     "semantic_hash": ""
   },
   "doc/source/conf.py": {
-    "mtime": 1791133745.140609,
-    "seen": 1792864741.578877,
-    "ast_hash": "fd61bcf3c699610b129710993905da4c",
+    "mtime": 1794937292.4599168,
+    "seen": 1795913380.9935129,
+    "ast_hash": "54df34947463cf4bdcd7749df1bea7ea",
     "semantic_hash": ""
   },
   "oeapp/services/export_reading_text.py": {
@@ -1752,15 +1752,15 @@
     "semantic_hash": ""
   },
   "doc/source/architecture/index.rst": {
-    "mtime": 1794854191.8123288,
-    "seen": 1794854296.525664,
-    "ast_hash": "94ea11b970728fda8b356de045828d62",
+    "mtime": 1795913373.0211842,
+    "seen": 1795913380.9937432,
+    "ast_hash": "dd195acc7fc6e5519f0a16c19c05b4b3",
     "semantic_hash": ""
   },
   "doc/source/changelog.rst": {
-    "mtime": 1793419060.3127465,
-    "seen": 1793576801.2944949,
-    "ast_hash": "941eb5a863bbe50387f1298d804a608a",
+    "mtime": 1795913373.021417,
+    "seen": 1795913380.993744,
+    "ast_hash": "a540c8ba96614676f6bf80ee51daf853",
     "semantic_hash": ""
   },
   "doc/source/index.rst": {
@@ -1788,9 +1788,9 @@
     "semantic_hash": ""
   },
   "doc/source/overview/faq.rst": {
-    "mtime": 1792873707.42493,
-    "seen": 1792879612.59998,
-    "ast_hash": "4d124f52eba623d018b310806b710804",
+    "mtime": 1795913373.0215938,
+    "seen": 1795913380.993748,
+    "ast_hash": "4275be92aa258314c1cc037392c8c948",
     "semantic_hash": ""
   },
   "doc/source/overview/installation.rst": {
@@ -1872,8 +1872,8 @@
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/remembered-annotations.html": {
-    "mtime": 1794787575.9767656,
-    "seen": 1794787588.698669,
+    "mtime": 1794937342.8813565,
+    "seen": 1795913380.99379,
     "ast_hash": "b4dcea85396102d702f5d45a2896319c",
     "semantic_hash": ""
   },
@@ -2381,18 +2381,6 @@
     "ast_hash": "ebeb3095de058667b166d0d9c96aa1a8",
     "semantic_hash": ""
   },
-  "The_Institutes_of_Polity_(2)-oe.txt": {
-    "mtime": 1794784576.0314138,
-    "seen": 1794785108.089548,
-    "ast_hash": "811be26949116fbf25c2bdedd017ae18",
-    "semantic_hash": ""
-  },
-  "The_Story_of_C\u00e6dmon-oe.txt": {
-    "mtime": 1794784600.7325027,
-    "seen": 1794785108.089549,
-    "ast_hash": "60555113c27565246c4227d7697cbcc7",
-    "semantic_hash": ""
-  },
   "doc/screenshot_shotlist.md": {
     "mtime": 1794782576.407286,
     "seen": 1794785108.089587,
@@ -2423,15 +2411,9 @@
     "ast_hash": "430ae4e6ecf757d4becf8f1fe9048a46",
     "semantic_hash": ""
   },
-  "graphify-out/converted/polity_a9bafde7.md": {
-    "mtime": 1794785102.309586,
-    "seen": 1794785108.0902882,
-    "ast_hash": "5f9d36b867518b32da91e5ed6dc16dff",
-    "semantic_hash": ""
-  },
   "oeapp/help/assets/headings.html": {
-    "mtime": 1794787575.9892561,
-    "seen": 1794787588.698643,
+    "mtime": 1794937342.8927832,
+    "seen": 1795913380.993771,
     "ast_hash": "79ababca5b16a2b27b95ca35d75e452b",
     "semantic_hash": ""
   },
@@ -2439,12 +2421,6 @@
     "mtime": 1794782576.4277942,
     "seen": 1794785108.090751,
     "ast_hash": "36a6a4382192d7e5eb08531af5476502",
-    "semantic_hash": ""
-  },
-  "\u00c6lfric's_Life_of_St_Edmund-oe.txt": {
-    "mtime": 1794784874.3961234,
-    "seen": 1794785108.091,
-    "ast_hash": "d7dcba03041f8d7143a147a396b3068c",
     "semantic_hash": ""
   },
   "doc/source/_static/screenshot-heading-chapter-menu.png": {
@@ -2502,8 +2478,8 @@
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/headings.html": {
-    "mtime": 1794787575.9892561,
-    "seen": 1794787588.698661,
+    "mtime": 1794937342.8927832,
+    "seen": 1795913380.993784,
     "ast_hash": "79ababca5b16a2b27b95ca35d75e452b",
     "semantic_hash": ""
   },
@@ -2517,6 +2493,30 @@
     "mtime": 1794854184.930195,
     "seen": 1794854296.525662,
     "ast_hash": "05ea3b0d013a27ed7fafd6bd70fc9813",
+    "semantic_hash": ""
+  },
+  "texts/The_Story_of_C\u00e6dmon.json": {
+    "mtime": 1788412389.0520759,
+    "seen": 1795913380.993721,
+    "ast_hash": "b3acf956fcc06e13ecd48308a117f356",
+    "semantic_hash": ""
+  },
+  "doc/source/architecture/adr_0016_qstandardpaths_app_data.rst": {
+    "mtime": 1795913274.3025835,
+    "seen": 1795913380.993741,
+    "ast_hash": "b4f2857b950295fa674d1920792e9276",
+    "semantic_hash": ""
+  },
+  "doc/source/architecture/adr_0017_window_state_persistence.rst": {
+    "mtime": 1795913005.2072294,
+    "seen": 1795913380.993742,
+    "ast_hash": "075755b3d1e35d7931273e6716ba79b8",
+    "semantic_hash": ""
+  },
+  "doc/source/architecture/adr_0018_details_dock_widget.rst": {
+    "mtime": 1795913005.379705,
+    "seen": 1795913380.9937432,
+    "ast_hash": "c7c1b17c8328fe995314242838826765",
     "semantic_hash": ""
   }
 }
