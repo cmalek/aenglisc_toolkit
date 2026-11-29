@@ -11,6 +11,7 @@ from oeapp.ui.screen_fit import ScreenFit
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QMainWindow, QSplitter
 
+#: Module logger.
 logger = get_logger(__name__)
 
 #: ``QSettings`` key holding ``QMainWindow.saveGeometry()``.
@@ -41,6 +42,16 @@ class WindowStateStore:
         settings: QSettings,
         apply_defaults: Callable[[], None],
     ) -> None:
+        """
+        Initialize the instance.
+
+        Args:
+            window: the window whose geometry is stored
+            splitter: the splitter whose sizes are stored
+            settings: the settings object to read and write
+            apply_defaults: called by ``reset`` to reapply the default layout
+
+        """
         #: The window whose geometry is stored.
         self.window = window
         #: The splitter whose sizes are stored.

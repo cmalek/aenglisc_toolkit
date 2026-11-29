@@ -28,6 +28,13 @@ class ScreenFit:
     DEFAULT_FRACTION: Final[float] = 0.9
 
     def __init__(self, available: QRect) -> None:
+        """
+        Initialize the instance.
+
+        Args:
+            available: the usable area of the screen to fit to
+
+        """
         #: The usable area of the screen.
         self.available: QRect = available
 
