@@ -192,7 +192,7 @@ class MainWindow(QMainWindow):
     SIDEBAR_WIDTH: Final[int] = 350
     #: Status bar hint shown once when details render into a hidden dock
     HIDDEN_HINT: Final[str] = (
-        "Token details are hidden. Show them with View > Token Details."
+        "Word details are hidden. Show them with View > Word Details."
     )
     #: Sidebar Style
     SIDEBAR_STYLE: Final[str] = "#sidebar { background-color: palette(base); }"
@@ -823,8 +823,8 @@ class MainWindow(QMainWindow):
         # No visible title: the sidebar already says "Word details" in its
         # body. The View menu entry and screen readers keep the name.
         dock = QDockWidget(self)
-        dock.toggleViewAction().setText("Token Details")
-        dock.setAccessibleName("Token Details")
+        dock.toggleViewAction().setText("Word Details")
+        dock.setAccessibleName("Word Details")
         dock.setObjectName("token_details_dock")
         dock.setWidget(sidebar)
         dock.setFeatures(

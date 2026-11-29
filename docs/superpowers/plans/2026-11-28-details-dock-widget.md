@@ -14,11 +14,11 @@
 
 - Python: `.venv/bin/python`, `.venv/bin/pytest`, `.venv/bin/ruff`, `.venv/bin/mypy`; change directory only with `/usr/bin/cd`. Run `ruff format` only on files you changed.
 - Settings keys, exactly: `window/geometry` (`saveGeometry()`), `window/state` (`window.saveState()`, no version argument). The 0017 key `window/splitter` is never written again and is removed on every `save()` and `reset()` (hygiene for 0017 development builds; 0017 never shipped). No `LAYOUT_VERSION`.
-- Dock: `objectName` `token_details_dock`, title `Token Details`, right area, allowed areas left and right only, features closable + movable + floatable, `WA_MacAlwaysShowToolWindow` set. Initial width `MainWindow.SIDEBAR_WIDTH` (350) via `resizeDocks`, called **before** `show()`.
+- Dock: `objectName` `token_details_dock`, blank title (menu action and accessible name `Word Details`), right area, allowed areas left and right only, features closable + movable + floatable, `WA_MacAlwaysShowToolWindow` set. Initial width `MainWindow.SIDEBAR_WIDTH` (350) via `resizeDocks`, called **before** `show()`.
 - `MainWindow.token_details_sidebar` stays the inner `TokenDetailsSidebar`; `MainWindow.token_details_dock` is the dock. No caller of `render_token`, `clear_sidebar`, `show_empty` changes.
 - Restore order: geometry, screen-fit clamp, then state. `save()` never raises, syncs, and logs a non-clean `QSettings.status()`.
 - Shortcut for the dock toggle: `Ctrl+Shift+D` (no other action uses it).
-- Hint text, exactly: `Token details are hidden. Show them with View > Token Details.` Shown once per session.
+- Hint text, exactly: `Word details are hidden. Show them with View > Word Details.` Shown once per session.
 - `SIDEBAR_STYLE` keeps `#sidebar` and `palette(base)`; the 3 px `palette(highlight)` left border is removed.
 - Window minimum: no unconditional `setMinimumSize`; set one only when `minimumSizeHint` exceeds the screen's usable area, using `ScreenFit.bound_minimum`.
 - Docstring contract and `#:` attribute comments per AGENTS.md; methods at most 60 lines. No Alembic migration. Do not commit or push unless the user asks.
@@ -80,10 +80,10 @@
 
 **Interfaces:**
 - Consumes: `WindowStateStore(window, settings, apply_defaults)` (Task 1); `ScreenFit.for_widget`, `ScreenFit.for_launch_screen`, `ScreenFit.default_geometry`, `ScreenFit.bound_minimum`.
-- Produces: `MainWindow.token_details_dock: QDockWidget`; `MainWindow.build_sidebar_area(self) -> QDockWidget`; `MainWindow.apply_default_layout(self) -> None`; `MainWindow._cap_minimum_size(self, *_args: object) -> None`, which clears any earlier cap, re-applies `ScreenFit.bound_minimum`, runs from `build_main_window` and `apply_default_layout`, and is connected to the dock's `visibilityChanged` and `topLevelChanged` (review fix: the cap went stale when the dock was shown on a narrow screen). `MockMainWindow.token_details_dock` is a real `QDockWidget("Token Details", self)`. Tasks 3 and 4 use the dock attribute.
+- Produces: `MainWindow.token_details_dock: QDockWidget`; `MainWindow.build_sidebar_area(self) -> QDockWidget`; `MainWindow.apply_default_layout(self) -> None`; `MainWindow._cap_minimum_size(self, *_args: object) -> None`, which clears any earlier cap, re-applies `ScreenFit.bound_minimum`, runs from `build_main_window` and `apply_default_layout`, and is connected to the dock's `visibilityChanged` and `topLevelChanged` (review fix: the cap went stale when the dock was shown on a narrow screen). `MockMainWindow.token_details_dock` is a real `QDockWidget(self)` (the menu action text is set to `Word Details`; the conftest mock keeps a `Word Details` title)``. Tasks 3 and 4 use the dock attribute.
 
 - [ ] **Step 1: Write failing tests** in `tests/test_main_window.py`. Replace `TestSidebarResizing` with `TestDetailsDock`; use a helper that patches `ScreenFit.for_launch_screen` and `ScreenFit.for_widget` to `ScreenFit(QRect(0, 25, 1440, 875))`:
-  - `test_dock_identity`: `objectName() == "token_details_dock"`, `windowTitle() == "Token Details"`, `main_window.dockWidgetArea(dock) == Qt.DockWidgetArea.RightDockWidgetArea`, features are exactly closable, movable, floatable, allowed areas are left and right, `testAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)` is true.
+  - `test_dock_identity`: `objectName() == "token_details_dock"`, `windowTitle() == ""` and the toggle action text `"Word Details"`, `main_window.dockWidgetArea(dock) == Qt.DockWidgetArea.RightDockWidgetArea`, features are exactly closable, movable, floatable, allowed areas are left and right, `testAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)` is true.
   - `test_dock_holds_the_sidebar`: `dock.widget() is main_window.token_details_sidebar`; `main_window.token_details_sidebar.objectName() == "sidebar"`.
   - `test_no_splitter`: `not hasattr(main_window, "main_splitter")`.
   - `test_dock_starts_at_default_width`: apply default layout under the laptop patch, `show()`, `processEvents()`; `dock.width() == MainWindow.SIDEBAR_WIDTH`.
@@ -93,10 +93,10 @@
   - `test_minimum_follows_dock` **(review focus)**: under a large patched screen, `main_window.minimumSize() == QSize(0, 0)`; and with a patched `ScreenFit(QRect(0, 0, 400, 300))`, building a window gives `minimumSize().width() <= 400`.
   
   Update `TestWindowStatePersistence`: `test_close_event_saves_layout` asserts `window/geometry` and `window/state` exist and `window/splitter` does not; add `test_second_window_restores_hidden_dock` (hide, close, build another; its dock `isHidden()`), `test_stale_splitter_key_is_removed_on_close` **(review focus)** and `test_legacy_preferences_open_with_default_dock` **(review focus)** (only `window/splitter` set; a fresh window's dock `isVisible()` and `not isFloating()` after `show()`). Delete `test_sidebar_lives_in_a_splitter` and `test_splitter_panes_are_not_collapsible`; keep `test_sidebar_is_not_fixed_width`.
-  In `tests/conftest.py` add `self.token_details_dock = QDockWidget("Token Details", self)` to `MockMainWindow` (import `QDockWidget`).
+  In `tests/conftest.py` add `self.token_details_dock = QDockWidget(self)` (the menu action text is set to `Word Details`; the conftest mock keeps a `Word Details` title)`` to `MockMainWindow` (import `QDockWidget`).
 - [ ] **Step 2: Run** `.venv/bin/pytest tests/test_main_window.py -q`. Expected: the new tests FAIL (no `token_details_dock`), nothing errors at import.
 - [ ] **Step 3: Implement.**
-  - `build_sidebar_area() -> QDockWidget`: build the `TokenDetailsSidebar` as today (object name `sidebar`, minimum width 200, `SIDEBAR_STYLE`), wrap it in a `QDockWidget("Token Details", self)` with object name `token_details_dock`, features and allowed areas per Global Constraints, and `setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow, True)`.
+  - `build_sidebar_area() -> QDockWidget`: build the `TokenDetailsSidebar` as today (object name `sidebar`, minimum width 200, `SIDEBAR_STYLE`), wrap it in a `QDockWidget(self)` (the menu action text is set to `Word Details`; the conftest mock keeps a `Word Details` title)`` with object name `token_details_dock`, features and allowed areas per Global Constraints, and `setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow, True)`.
   - `SIDEBAR_STYLE`: `"#sidebar { background-color: palette(base); }"`.
   - `build_main_window`: make `content_column` the central widget; delete `central_widget`, `main_layout`, `main_splitter` and the `QSplitter` import if unused; `self.token_details_dock = self.build_sidebar_area()`, `self.token_details_sidebar = cast(TokenDetailsSidebar, dock.widget())`; `addDockWidget(RightDockWidgetArea, dock)`; call `apply_default_layout()`, then create `self.window_state = WindowStateStore(self, self.app_context.settings, self.apply_default_layout)`, `restore()`, then `self._cap_minimum_size()`.
   - `apply_default_layout`: per ADR D3a. Leave maximized state when visible, `setGeometry(ScreenFit...default_geometry(...))`, then `removeDockWidget(dock)`, `addDockWidget(Right, dock)`, `dock.setFloating(False)`, `dock.show()`, `resizeDocks([dock], [self.SIDEBAR_WIDTH], Qt.Orientation.Horizontal)`. Update the docstring, and the `build_sidebar_area` docstring (it says "sized by the enclosing splitter").
@@ -117,7 +117,7 @@
 - Produces: `ViewMenu.view_menu` lists the dock's `toggleViewAction` first, then a separator, then **Reset Layout**. The toggle action's shortcut is `QKeySequence("Ctrl+Shift+D")`.
 
 - [ ] **Step 1: Write failing tests** in `TestViewMenu` (using `mock_main_window`, which now has a real `token_details_dock`):
-  - Update `test_view_menu_lists_reset_layout` to expect non-separator texts `["Token Details", "&Reset Layout"]`.
+  - Update `test_view_menu_lists_reset_layout` to expect non-separator texts `["Word Details", "&Reset Layout"]`.
   - `test_view_menu_toggle_is_the_docks_action`: `view_menu.view_menu.actions()[0] is mock_main_window.token_details_dock.toggleViewAction()`.
   - `test_toggle_action_has_shortcut`: that action's `shortcut() == QKeySequence("Ctrl+Shift+D")`.
   - `test_toggle_action_checks_follow_dock`: `dock.show()` then the action `isChecked()`; `dock.hide()` then not checked (the dock must be a visible child: show `mock_main_window` first).
@@ -157,8 +157,8 @@ The hint fires on any render while hidden (selection, or refresh after an edit);
 - Modify: `oeapp/help/topics/start-here.md`, `oeapp/help/topics/keybindings.md`, `doc/source/changelog.rst`, `doc/source/architecture/adr_0017_window_state_persistence.rst`
 - Rebuilt: compiled help via `make help-assets`
 
-- [ ] **Step 1:** In `start-here.md`, rewrite the **Details sidebar** bullet to say it is a dock you can hide, float and restore with **View > Token Details** (**Ctrl+Shift+D**), and change the 0017 sentence's "splitter position" to "the details panel's position and size". In `keybindings.md`, add a new **View** section (no window-level section exists) with a table in the topic's existing format and one row: `Show or hide Token Details (View > Token Details)` with `Ctrl+Shift+D`.
-- [ ] **Step 2:** In `doc/source/changelog.rst` under `1.3.0 (unreleased)` Enhancements, add: the token details sidebar is now a dock; hide it from **View > Token Details** or with Ctrl+Shift+D, drag it, or float it onto another monitor; **Reset Layout** brings it back; the layout is remembered. Rewrite the two existing 1.3.0 bullets from 0017 that mention the splitter ("remembers … the splitter between the sentence column and the details sidebar" and "Reset Layout restores … splitter") to say the details dock instead. Add no **Changed** note: 0017 is unreleased, so no user has a saved splitter.
+- [ ] **Step 1:** In `start-here.md`, rewrite the **Details sidebar** bullet to say it is a dock you can hide, float and restore with **View > Word Details** (**Ctrl+Shift+D**), and change the 0017 sentence's "splitter position" to "the details panel's position and size". In `keybindings.md`, add a new **View** section (no window-level section exists) with a table in the topic's existing format and one row: `Show or hide Word Details (View > Word Details)` with `Ctrl+Shift+D`.
+- [ ] **Step 2:** In `doc/source/changelog.rst` under `1.3.0 (unreleased)` Enhancements, add: the token details sidebar is now a dock; hide it from **View > Word Details** or with Ctrl+Shift+D, drag it, or float it onto another monitor; **Reset Layout** brings it back; the layout is remembered. Rewrite the two existing 1.3.0 bullets from 0017 that mention the splitter ("remembers … the splitter between the sentence column and the details sidebar" and "Reset Layout restores … splitter") to say the details dock instead. Add no **Changed** note: 0017 is unreleased, so no user has a saved splitter.
 - [ ] **Step 3:** In ADR 0017, add one sentence to D1 and Consequences saying ADR 0018 replaces `window/splitter` with `window/state` and removes the splitter. Do not change ADR 0018's status; the user does that.
 - [ ] **Step 4: Run** `make help-assets`. Expected: succeeds, compiled `.qch`/`.qhc` change. For each changed topic, if `git show HEAD:oeapp/help/assets/<topic>.html` equals the macOS help-book copy under `oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/`, copy the new HTML over it; for `keybindings.html` (which has hand-written `Command` wording on macOS) edit the macOS copy by hand to add the View section with `Command+Shift+D`. Run `.venv/bin/pytest tests/test_help_paths.py tests/test_help_center_dialog.py tests/test_edit_menu.py -q`; expected pass.
 
@@ -171,8 +171,8 @@ The hint fires on any render while hidden (selection, or refresh after an edit);
 - [ ] **Step 3: Run** `make napoleon-gate`. Expected: no violations in touched files; report the pre-existing baseline problem separately.
 - [ ] **Step 4: Run** `graphify update .`.
 - [ ] **Step 5: Manual real-desktop checks on macOS** (offscreen tests cannot prove these); record results in the final report:
-  1. Launch: the dock opens about 350 px wide on the right with the title "Token Details".
-  2. Hide it from **View > Token Details**, and again with **Ctrl+Shift+D**; the sentence column widens. Select a token: the hint appears once (it may be replaced by an autosave message within seconds).
+  1. Launch: the dock opens about 350 px wide on the right with a blank title bar.
+  2. Hide it from **View > Word Details**, and again with **Ctrl+Shift+D**; the sentence column widens. Select a token: the hint appears once (it may be replaced by an autosave message within seconds).
   3. Float the dock, switch to another application: the dock stays visible.
   4. Float it on a second monitor, quit, unplug the monitor, relaunch: the dock is on screen, or **View > Reset Layout** brings it back docked.
   5. Drag the dock to the left edge, quit, relaunch: it is still on the left. Drag it wide, quit, relaunch on a smaller display: the sentence column stays usable.

@@ -124,7 +124,7 @@ class ViewMenu:
         """
         Populate the view menu with the following actions:
 
-        - Token Details (the dock's own toggle, Ctrl+Shift+D)
+        - Word Details (the dock's own toggle, Ctrl+Shift+D)
         - Reset Layout
         """
         #: The View menu.

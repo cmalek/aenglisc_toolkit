@@ -747,7 +747,7 @@ class TestDetailsDock:
         dock = main_window.token_details_dock
         assert dock.objectName() == "token_details_dock"
         assert dock.windowTitle() == ""
-        assert dock.toggleViewAction().text() == "Token Details"
+        assert dock.toggleViewAction().text() == "Word Details"
         assert main_window.dockWidgetArea(dock) == Qt.DockWidgetArea.RightDockWidgetArea
         assert dock.features() == (
             QDockWidget.DockWidgetFeature.DockWidgetClosable

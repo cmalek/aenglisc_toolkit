@@ -38,7 +38,7 @@
 
 | Action | Shortcut |
 |--------|----------|
-| Show or hide Token Details (View > Token Details) | **Ctrl+Shift+D** |
+| Show or hide Word Details (View > Word Details) | **Ctrl+Shift+D** |
 
 ## Editing
 

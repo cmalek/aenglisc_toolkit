@@ -82,8 +82,8 @@ Decision
 D1 — Wrap the sidebar in a QDockWidget
 --------------------------------------
 
-``build_sidebar_area`` returns a ``QDockWidget`` titled "Token Details"
-with ``objectName`` ``token_details_dock``, containing the existing
+``build_sidebar_area`` returns a ``QDockWidget`` with a blank title bar (the sidebar already says "Word details") and
+``objectName`` ``token_details_dock``, containing the existing
 ``TokenDetailsSidebar``. The dock is added to the right dock area with
 ``addDockWidget``. Features: closable, movable, floatable. Allowed areas:
 left and right only. A top or bottom dock would be wider than the content
@@ -162,7 +162,7 @@ showing the dock later displays the current token. A render happens on
 selection and also on a refresh after an annotation save or undo. This differs from the
 Full Translation window (see Context). Silence would look broken, so the
 first time the sidebar renders while the dock is hidden in a session, the
-status bar shows "Token details are hidden. Show them with View > Token
+status bar shows "Word details are hidden. Show them with View > Word
 Details." The message appears once per session, not on every render. Other status
 bar messages (autosave, backups) can overwrite it within seconds; that
 is acceptable for a hint shown only once.

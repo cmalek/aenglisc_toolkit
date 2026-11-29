@@ -27,7 +27,7 @@ Enhancements
 
 - The main window now remembers its size, position, and the details dock, and
   reopens the way you left it (ADR 0017).
-- The token details sidebar is now a dock. Hide it from **View > Token
+- The token details sidebar is now a dock. Hide it from **View > Word
   Details** or with Ctrl+Shift+D, drag it to either side, or float it onto
   another monitor. **Reset Layout** brings it back (ADR 0018).
 - The main window now opens sized to fit your screen: on first run it takes

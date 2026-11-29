@@ -324,7 +324,7 @@ class TestViewMenu:
         view_menu = ViewMenu(main_menu, mock_main_window)
 
         assert _non_separator_action_texts(view_menu.view_menu) == [
-            "Token Details",
+            "Word Details",
             "&Reset Layout",
         ]
 

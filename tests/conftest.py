@@ -280,7 +280,7 @@ class MockMainWindow(QWidget):
         self.app_context.set_main_window(self)
         self.app_context.current_project_id = None
 
-        self.token_details_dock = QDockWidget("Token Details", self)
+        self.token_details_dock = QDockWidget("Word Details", self)
         self.menuBar = MagicMock()
         self.menuBar.return_value = QMenuBar()
 
