@@ -95,11 +95,14 @@ class InstanceLockNotice:
         if self.result is LockResult.HELD:
             return self._held_message()
         folder = self.guard.lock_path.parent
+        details = (
+            f"Details: {self.guard.last_error}\n\n" if self.guard.last_error else ""
+        )
         return (
             f"{_REASONS.get(self.result, _REASONS[LockResult.FAILED])} It will "
             "not run without the lock, so that two copies cannot damage your "
             "data.\n\n"
-            f"Lock folder: {folder}\n\n{self._fix_hint()}"
+            f"Lock folder: {folder}\n\n{details}{self._fix_hint()}"
         )
 
     def stderr_line(self) -> str:
@@ -118,10 +121,11 @@ class InstanceLockNotice:
             )
         if self.result is LockResult.HELD:
             return f"Ænglisc Toolkit cannot tell who holds {self.guard.lock_path}"
+        error = f"; {self.guard.last_error}" if self.guard.last_error else ""
         return (
             f"Ænglisc Toolkit cannot lock its database ({self.result.value}); "
-            f"lock folder: {self.guard.lock_path.parent}"
-        )
+            f"lock folder: {self.guard.lock_path.parent}{error}"
+        ).replace("\n", " ")
 
     def show(self) -> None:
         """Show the notice in a modal critical message box."""

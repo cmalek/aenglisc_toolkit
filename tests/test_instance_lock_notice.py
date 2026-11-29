@@ -19,6 +19,7 @@ class _Guard:
 
     def __init__(self, holder: LockHolder | None = None) -> None:
         self.lock_path = LOCK
+        self.last_error = ""
         self._holder = holder
 
     def holder(self) -> LockHolder | None:
@@ -126,3 +127,17 @@ def test_held_message_shows_process_name_and_how_to_clear_a_wrong_holder():
     assert "not Ænglisc Toolkit" in text
     assert "delete the lock file" in text
     assert str(LOCK) in text
+
+
+@pytest.mark.parametrize("result", [LockResult.NO_PERMISSION, LockResult.FAILED])
+def test_failure_message_and_stderr_include_the_error_text(result):
+    guard = _Guard()
+    guard.last_error = "[Errno 13] Permission denied: '/run/x'"
+    notice = InstanceLockNotice(guard, result, "linux")
+    assert "Permission denied: '/run/x'" in notice.message()
+    assert "Permission denied: '/run/x'" in notice.stderr_line()
+    assert "\n" not in notice.stderr_line()
+
+
+def test_failure_message_without_error_text_has_no_empty_details_line():
+    assert "Details" not in _notice(LockResult.FAILED).message()

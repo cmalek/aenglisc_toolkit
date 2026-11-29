@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import sys
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -10,7 +11,7 @@ from typing import Final
 
 from PySide6.QtCore import QLockFile, QStandardPaths
 
-from oeapp.utils import APP_DATA_DIRNAME
+from oeapp.utils import APP_DATA_DIRNAME, get_app_data_path
 
 
 class LockResult(StrEnum):
@@ -72,6 +73,8 @@ class SingleInstanceGuard:
         self._lock_path = lock_path
         #: The held ``QLockFile``, or ``None`` when not held.
         self._lock: QLockFile | None = None
+        #: Text of the last failure from :meth:`acquire`, or ``""``.
+        self.last_error = ""
 
     @property
     def lock_path(self) -> Path:
@@ -92,10 +95,15 @@ class SingleInstanceGuard:
         The name is keyed by the resolved database path, so one database has
         one lock however it is spelled, and different databases do not collide.
 
+        On macOS and Windows the path is lower-cased before hashing, because
+        their file systems ignore case by default, so ``Proj.db`` and
+        ``proj.db`` are one database and one lock. Linux keeps the case.
+
         Args:
             db_path: The database file (it need not exist yet).
             lock_dir: Folder for the lock; defaults to
-                ``<RuntimeLocation>/Ænglisc Toolkit``.
+                ``<RuntimeLocation>/Ænglisc Toolkit``, or the app data folder
+                when Qt reports no runtime location.
 
         Returns:
             ``<lock_dir>/db-<16 hex of sha256 of the resolved path>.lock``.
@@ -105,8 +113,13 @@ class SingleInstanceGuard:
             runtime = QStandardPaths.writableLocation(
                 QStandardPaths.StandardLocation.RuntimeLocation
             )
-            lock_dir = Path(runtime) / APP_DATA_DIRNAME
-        digest = hashlib.sha256(str(db_path.resolve()).encode()).hexdigest()[:16]
+            lock_dir = (
+                Path(runtime) / APP_DATA_DIRNAME if runtime else get_app_data_path()
+            )
+        key = str(db_path.resolve())
+        if sys.platform in {"darwin", "win32"}:
+            key = key.casefold()
+        digest = hashlib.sha256(key.encode()).hexdigest()[:16]
         return lock_dir / f"db-{digest}.lock"
 
     def acquire(self) -> LockResult:
@@ -118,23 +131,28 @@ class SingleInstanceGuard:
 
         Returns:
             ``ACQUIRED``, ``HELD`` (another live process), ``NO_PERMISSION``
-            or ``FAILED``.
+            or ``FAILED``. On the last two, :attr:`last_error` holds the error.
 
         """
         if self._lock is not None:
             return LockResult.ACQUIRED
+        self.last_error = ""
         try:
             self._lock_path.parent.mkdir(parents=True, exist_ok=True)
-        except PermissionError:
-            return LockResult.NO_PERMISSION
-        except OSError:
+        except OSError as exc:
+            self.last_error = str(exc)
+            if isinstance(exc, PermissionError):
+                return LockResult.NO_PERMISSION
             return LockResult.FAILED
         lock = QLockFile(str(self._lock_path))
         lock.setStaleLockTime(0)
         if lock.tryLock(self.LOCK_TIMEOUT_MS):
             self._lock = lock
             return LockResult.ACQUIRED
-        return _FAILURES.get(lock.error(), LockResult.FAILED)
+        result = _FAILURES.get(lock.error(), LockResult.FAILED)
+        if result is not LockResult.HELD:
+            self.last_error = f"Qt reported {lock.error().name} for {self._lock_path}"
+        return result
 
     def holder(self) -> LockHolder | None:
         """

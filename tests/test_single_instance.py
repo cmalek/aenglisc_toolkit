@@ -15,6 +15,7 @@ from oeapp.services.single_instance import (
     LockResult,
     SingleInstanceGuard,
 )
+from oeapp.utils import get_app_data_path
 from PySide6.QtCore import QStandardPaths
 
 from tests.support.lockproc import start_holder
@@ -148,10 +149,81 @@ def test_lock_path_for_is_keyed_by_resolved_db_path(tmp_path, monkeypatch):
     assert SingleInstanceGuard.lock_path_for(Path("c.db"), lock_dir) != here
 
 
-def test_default_lock_dir_is_under_runtime_location(tmp_path):
-    runtime = Path(QStandardPaths.writableLocation(QStandardPaths.RuntimeLocation))
+def test_default_lock_dir_is_the_runtime_location(tmp_path, monkeypatch):
+    """The folder comes from Qt's RuntimeLocation (not a copied formula)."""
+    asked = []
+
+    def fake(location):
+        asked.append(location)
+        return str(tmp_path / "rt")
+
+    monkeypatch.setattr(QStandardPaths, "writableLocation", staticmethod(fake))
     path = SingleInstanceGuard.lock_path_for(tmp_path / "a.db")
-    assert path.parent == runtime / NAME
+    assert asked == [QStandardPaths.StandardLocation.RuntimeLocation]
+    assert path.parent == tmp_path / "rt" / NAME
+
+
+def test_empty_runtime_location_falls_back_to_the_app_data_folder(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(QStandardPaths, "writableLocation", staticmethod(lambda _l: ""))
+    path = SingleInstanceGuard.lock_path_for(tmp_path / "a.db")
+    assert path.is_absolute()
+    assert path.parent == get_app_data_path()
+
+
+@pytest.mark.parametrize("platform", ["darwin", "win32"])
+def test_case_variants_share_a_lock_on_case_insensitive_platforms(
+    platform, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(sys, "platform", platform)
+    lock_dir = tmp_path / "locks"
+    upper = SingleInstanceGuard.lock_path_for(tmp_path / "Proj.DB", lock_dir)
+    lower = SingleInstanceGuard.lock_path_for(tmp_path / "proj.db", lock_dir)
+    assert upper == lower
+    assert upper.name == upper.name.lower()
+
+
+def test_case_variants_stay_distinct_on_linux(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
+    lock_dir = tmp_path / "locks"
+    upper = SingleInstanceGuard.lock_path_for(tmp_path / "Proj.db", lock_dir)
+    lower = SingleInstanceGuard.lock_path_for(tmp_path / "proj.db", lock_dir)
+    assert upper != lower
+
+
+def test_last_error_is_empty_before_and_after_a_good_lock(lock_path):
+    guard = SingleInstanceGuard(lock_path)
+    assert guard.last_error == ""
+    try:
+        assert guard.acquire() is LockResult.ACQUIRED
+        assert guard.last_error == ""
+    finally:
+        guard.release()
+
+
+def test_mkdir_failure_records_the_os_error(tmp_path):
+    blocker = tmp_path / "blocker"
+    blocker.write_text("a file where the lock folder should be")
+    guard = SingleInstanceGuard(blocker / NAME / "x.lock")
+    assert guard.acquire() is LockResult.FAILED
+    assert str(blocker) in guard.last_error or "Not a directory" in guard.last_error
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32" or (hasattr(os, "geteuid") and os.geteuid() == 0),
+    reason="needs POSIX permissions and a non-root user",
+)
+def test_permission_failure_records_the_error(tmp_path):
+    parent = tmp_path / "locked"
+    parent.mkdir()
+    parent.chmod(0o500)
+    try:
+        guard = SingleInstanceGuard(parent / NAME / "x.lock")
+        assert guard.acquire() is LockResult.NO_PERMISSION
+        assert "ermission" in guard.last_error
+    finally:
+        parent.chmod(0o700)
 
 
 def test_env_db_override_changes_the_lock_path(tmp_path, monkeypatch):

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 from oeapp import main as main_module
+from oeapp.db import resolve_project_db_path
 from oeapp.services.single_instance import LockResult, SingleInstanceGuard
 from oeapp.ui import application
 from oeapp.ui.dialogs.instance_lock_notice import InstanceLockNotice
@@ -37,8 +38,14 @@ def session(tmp_path, monkeypatch, qapp):
     """Patch the lock path to ``tmp_path`` and record migration and logging calls."""
     lock_path = tmp_path / "run" / NAME / "db-test.lock"
     calls: list[str] = []
+    lock_args: list[Path] = []
+
+    def lock_path_for(db_path, lock_dir=None):
+        lock_args.append(db_path)
+        return lock_path
+
     monkeypatch.setattr(
-        SingleInstanceGuard, "lock_path_for", staticmethod(lambda *a, **k: lock_path)
+        SingleInstanceGuard, "lock_path_for", staticmethod(lock_path_for)
     )
     monkeypatch.setattr(
         application, "migrate_legacy_data_path", lambda: calls.append("migrate")
@@ -49,7 +56,16 @@ def session(tmp_path, monkeypatch, qapp):
     monkeypatch.setattr(application, "get_logger", lambda *_a: _Logger(calls))
     shown: list[InstanceLockNotice] = []
     monkeypatch.setattr(InstanceLockNotice, "show", lambda self: shown.append(self))
-    yield type("S", (), {"lock_path": lock_path, "calls": calls, "shown": shown})
+    yield type(
+        "S",
+        (),
+        {
+            "lock_path": lock_path,
+            "calls": calls,
+            "shown": shown,
+            "lock_args": lock_args,
+        },
+    )
     if application._guard is not None:
         application._guard.release()
         application._guard = None
@@ -74,6 +90,12 @@ def test_order_is_lock_then_migrate_then_logging(session, qapp, monkeypatch):
     guard = application.begin_session(qapp)
     assert session.calls == ["lock", "migrate", "logging", "log:Application starting"]
     assert application._guard is guard
+
+
+def test_begin_session_keys_the_lock_by_the_resolved_db_path(session, qapp):
+    """Keying uses the pure path, so nothing is created to compute it."""
+    application.begin_session(qapp)
+    assert session.lock_args == [resolve_project_db_path()]
 
 
 def test_refused_launch_changes_nothing(session, qapp, holders, capsys):

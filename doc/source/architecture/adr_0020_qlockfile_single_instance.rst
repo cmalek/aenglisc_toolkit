@@ -72,7 +72,16 @@ creating directories. That needs ``get_project_db_path`` split into a pure
 path function and a ``mkdir`` step.
 
 - Keyed by database path, so the override still gives tests and users with a
-  custom database an independent lock.
+  custom database an independent lock. On macOS and Windows the resolved path
+  is lower-cased before hashing, because their file systems ignore case by
+  default and ``Proj.db`` and ``proj.db`` are one database. Linux keeps the
+  case, where they are two files.
+- If Qt reports no runtime location (an empty string; it does when it cannot
+  determine or create the folder, for example ``$XDG_RUNTIME_DIR`` unset and
+  ``/tmp`` unusable), the lock goes in the app data folder, so the guard still
+  works. On Linux that folder is created before the legacy migration runs,
+  which can then skip it; this needs the runtime folder to be unavailable and a
+  legacy folder to exist, and is accepted.
 - Stable across the legacy rename, because it is not under either data
   directory.
 - The guard creates its own directory (``mkdir(parents=True,
@@ -177,7 +186,8 @@ D5 — What a failed lock does
   text only; there is still no button.
 - ``PermissionError`` and ``UnknownError`` (ruled): the app does not start
   without the lock, because starting anyway would bypass the guard entirely.
-  A ``QMessageBox`` states what failed (the lock path and the error), why the
+  A ``QMessageBox`` states what failed (the lock path and the error text, from
+  the operating system or Qt, on a ``Details:`` line), why the
   app will not run without it, and how to fix it for the current OS, then the
   app exits. Nothing is written to the data directory or the log file first
   (D3).
