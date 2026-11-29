@@ -59,6 +59,10 @@ dock holding a 200 pixel widget stood in for the main window.
 - Resetting by ``removeDockWidget``, ``addDockWidget``, ``setFloating(False)``,
   ``show()`` and ``resizeDocks`` returned a floating, hidden dock to docked,
   visible, 350 pixels.
+- A floating dock saved at (300, 324) and a hidden dock both restore
+  correctly when ``restoreState`` runs **before** ``show()``, which is
+  when ``MainWindow`` restores. The floating dock came back floating at
+  the same place.
 - A hidden dock stays hidden after ``saveState`` and ``restoreState``.
   ``restoreState`` returns ``False`` for garbage or an empty value and
   leaves the dock as built.
@@ -114,7 +118,8 @@ store changes as follows:
   apply_defaults)``. It no longer takes a splitter.
 - ``save()`` writes ``window/geometry`` and ``window/state``
   (``window.saveState()``), syncs, and checks the status as before. It
-  also removes the stale ``window/splitter`` key written by 0017 releases.
+  also removes the stale ``window/splitter`` key written by development
+  builds of 0017 (0017 has not been released, so no user has one).
 - ``restore()`` applies, in this order: geometry, the screen-fit clamp,
   then ``window/state``. State comes last because the dock changes the
   central widget's width. A missing, wrong-typed or rejected value skips
@@ -148,13 +153,16 @@ first launch always agree.
 D4 — Hidden dock stays hidden
 -----------------------------
 
-Selecting a token while the dock is hidden does not re-show it. The user
-hid it on purpose, and the sidebar widget still receives the selection, so
-showing the dock later displays the current token. This differs from the
+Rendering a token while the dock is hidden does not re-show it. The user
+hid it on purpose, and the sidebar widget still receives the render, so
+showing the dock later displays the current token. A render happens on
+selection and also on a refresh after an annotation save or undo. This differs from the
 Full Translation window (see Context). Silence would look broken, so the
-first time a token is selected while the dock is hidden in a session, the
+first time the sidebar renders while the dock is hidden in a session, the
 status bar shows "Token details are hidden. Show them with View > Token
-Details." The message appears once per session, not on every selection.
+Details." The message appears once per session, not on every render. Other status
+bar messages (autosave, backups) can overwrite it within seconds; that
+is acceptable for a hint shown only once.
 
 D5 — Toolbars stay as they are
 ------------------------------
@@ -222,8 +230,8 @@ Consequences
   **Reset Layout** brings it back); read the dock title bar in the light
   and dark themes; confirm ``resizeDocks`` gives about 350 pixels at
   launch.
-- The old ``window/splitter`` value of 0017 users is deleted on their
-  first save.
+- The old ``window/splitter`` value of 0017 development builds is deleted
+  on their first save.
 - Depends on ADR 0017, which is implemented and merged.
 
 Alternatives considered
