@@ -190,6 +190,10 @@ class MainWindow(QMainWindow):
     MAIN_WINDOW_GEOMETRY: Final[tuple[int, int, int, int]] = (100, 100, 1600, 800)
     #: Sidebar Width
     SIDEBAR_WIDTH: Final[int] = 350
+    #: Status bar hint shown once when details render into a hidden dock
+    HIDDEN_HINT: Final[str] = (
+        "Token details are hidden. Show them with View > Token Details."
+    )
     #: Sidebar Style
     SIDEBAR_STYLE: Final[str] = "#sidebar { background-color: palette(base); }"
 
@@ -304,6 +308,9 @@ class MainWindow(QMainWindow):
         self.addDockWidget(
             Qt.DockWidgetArea.RightDockWidgetArea, self.token_details_dock
         )
+        #: Whether the hidden-dock hint was shown this session.
+        self._hidden_hint_shown = False
+        self.token_details_sidebar.rendered.connect(self._on_details_rendered)
 
         self.show_empty(self.content_layout)
 
@@ -315,6 +322,18 @@ class MainWindow(QMainWindow):
         )
         self.window_state.restore()
         self._cap_minimum_size()
+
+    def _on_details_rendered(self) -> None:
+        """
+        Hint once per session that details rendered into a hidden dock.
+
+        Side Effects:
+            Shows a status bar message the first time only.
+        """
+        if self._hidden_hint_shown or not self.token_details_dock.isHidden():
+            return
+        self._hidden_hint_shown = True
+        self.messages.show_message(self.HIDDEN_HINT, 6000)
 
     def _cap_minimum_size(self) -> None:
         """

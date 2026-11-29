@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING, Any, Final, cast
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont, QPalette
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -234,6 +234,9 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
 
     """
 
+    #: Emitted after every ``render_token`` or ``render_idiom`` call.
+    rendered = Signal()
+
     #: Size of the book icon in pixels.
     BOOK_ICON_SIZE: Final[int] = 16
     #: SVG data for the book icon.
@@ -455,7 +458,9 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
             value_widget.setStyleSheet(self.field_renderer.SET_VALUE_STYLE)
             root_layout.addWidget(value_widget)
             dict_button = QPushButton(self.content_widget)
-            icon_color = dict_button.palette().color(QPalette.ColorRole.WindowText).name()
+            icon_color = (
+                dict_button.palette().color(QPalette.ColorRole.WindowText).name()
+            )
             dict_button.setIcon(
                 render_svg(
                     self.BOOK_ICON_SVG.replace("white", icon_color), self.BOOK_ICON_SIZE
@@ -608,6 +613,21 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
         """
         Update the sidebar with token details.
 
+        Side Effects:
+            Emits ``rendered``.
+
+        Args:
+            token: Token to display
+            sentence: Sentence to display
+
+        """
+        self._render_token(token, sentence)
+        self.rendered.emit()
+
+    def _render_token(self, token: "Token", sentence: "Sentence") -> None:
+        """
+        Build the token details; ``render_token`` announces the result.
+
         Args:
             token: Token to display
             sentence: Sentence to display
@@ -640,6 +660,21 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
     def render_idiom(self, idiom: "Idiom", sentence: "Sentence") -> None:
         """
         Update the sidebar with idiom details.
+
+        Side Effects:
+            Emits ``rendered``.
+
+        Args:
+            idiom: Idiom to display
+            sentence: Sentence to display
+
+        """
+        self._render_idiom(idiom, sentence)
+        self.rendered.emit()
+
+    def _render_idiom(self, idiom: "Idiom", sentence: "Sentence") -> None:
+        """
+        Build the idiom details; ``render_idiom`` announces the result.
 
         Args:
             idiom: Idiom to display

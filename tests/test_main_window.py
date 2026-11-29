@@ -796,6 +796,40 @@ class TestDetailsDock:
         ]
         assert len(matches) == 1
 
+    def test_hint_shown_once_when_dock_hidden(self, main_window, qapp):
+        with _laptop_screen():
+            main_window.show()
+            qapp.processEvents()
+        main_window.token_details_dock.hide()
+        with patch.object(main_window.messages, "show_message") as show:
+            main_window.token_details_sidebar.rendered.emit()
+            main_window.token_details_sidebar.rendered.emit()
+        assert show.call_count == 1
+        assert show.call_args.args[0] == MainWindow.HIDDEN_HINT
+        assert main_window.token_details_dock.isHidden()
+
+    def test_no_hint_when_dock_visible(self, main_window, qapp):
+        with _laptop_screen():
+            main_window.show()
+            qapp.processEvents()
+        with patch.object(main_window.messages, "show_message") as show:
+            main_window.token_details_sidebar.rendered.emit()
+        show.assert_not_called()
+
+    def test_hint_flag_is_per_window(self, main_window, db_session, mock_services):
+        main_window.token_details_dock.setHidden(True)
+        with patch.object(main_window.messages, "show_message"):
+            main_window.token_details_sidebar.rendered.emit()
+        other = MainWindow(app_context=AppContext(session=db_session))
+        try:
+            other.token_details_dock.setHidden(True)
+            with patch.object(other.messages, "show_message") as show:
+                other.token_details_sidebar.rendered.emit()
+            assert show.call_count == 1
+        finally:
+            other.close()
+            other.deleteLater()
+
     def test_dock_floats_and_redocks(self, main_window):
         dock = main_window.token_details_dock
         dock.setFloating(True)
