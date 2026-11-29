@@ -13,6 +13,7 @@ from oeapp.db import (
     create_engine_with_path,
     get_project_db_path,
     read_alembic_revision,
+    resolve_project_db_path,
     run_pragma_optimize,
     table_to_model_name,
 )
@@ -51,6 +52,30 @@ class TestGetProjectDbPath:
         db_path = get_project_db_path()
         assert db_path.parent == tmp_path / "projects"
         assert db_path.parent.exists()
+
+
+class TestResolveProjectDbPath:
+    """Test cases for resolve_project_db_path(), which creates nothing."""
+
+    def test_resolve_creates_nothing(self, monkeypatch, tmp_path):
+        monkeypatch.delenv("AENGLISC_TOOLKIT_DB_PATH", raising=False)
+        monkeypatch.setenv("AENGLISC_TOOLKIT_DATA_PATH", str(tmp_path / "fresh"))
+        path = resolve_project_db_path()
+        assert path == tmp_path / "fresh" / "projects" / "default.db"
+        assert not (tmp_path / "fresh").exists()
+
+    def test_resolve_honours_db_override(self, monkeypatch, tmp_path):
+        override = tmp_path / "elsewhere" / "my.db"
+        monkeypatch.setenv("AENGLISC_TOOLKIT_DB_PATH", str(override))
+        assert resolve_project_db_path() == override
+        assert not override.parent.exists()
+
+    def test_get_still_creates_projects_dir(self, monkeypatch, tmp_path):
+        monkeypatch.delenv("AENGLISC_TOOLKIT_DB_PATH", raising=False)
+        monkeypatch.setenv("AENGLISC_TOOLKIT_DATA_PATH", str(tmp_path / "fresh"))
+        path = get_project_db_path()
+        assert path == resolve_project_db_path()
+        assert path.parent.is_dir()
 
 
 class TestCreateEngineWithPath:

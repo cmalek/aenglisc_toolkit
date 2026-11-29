@@ -172,24 +172,39 @@ def _sqlite_pragma_settings() -> dict[str, str | int]:
     }
 
 
-def get_project_db_path() -> Path:
+def resolve_project_db_path() -> Path:
     """
-    Get the path to the project database.
+    Return the project database path without creating anything.
 
     - If AENGLISC_TOOLKIT_DB_PATH environment variable is set, use that.
-    - Otherwise, use the "projects" subdirectory in the app data path.
+    - Otherwise, ``<app data path>/projects/default.db``.
 
     Returns:
-        Path to the database file
+        Path to the database file (it and its folders may not exist yet)
 
     """
     env_path = os.environ.get("AENGLISC_TOOLKIT_DB_PATH")
     if env_path:
         return Path(env_path)
+    return get_app_data_path() / "projects" / DEFAULT_DB_NAME
 
-    db_path = get_app_data_path() / "projects"
-    db_path.mkdir(parents=True, exist_ok=True)
-    return db_path / DEFAULT_DB_NAME
+
+def get_project_db_path() -> Path:
+    """
+    Get the path to the project database, creating ``projects/`` if needed.
+
+    Side Effects:
+        For the default path (no AENGLISC_TOOLKIT_DB_PATH), creates the
+        ``projects`` folder under the app data path.
+
+    Returns:
+        Path to the database file
+
+    """
+    path = resolve_project_db_path()
+    if not os.environ.get("AENGLISC_TOOLKIT_DB_PATH"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def create_engine_with_path(db_path: Path | None = None) -> Engine:
