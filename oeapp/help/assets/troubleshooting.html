@@ -48,9 +48,20 @@
           <h1>Troubleshooting</h1>
 <h2>Common Issues and Solutions</h2>
 <h3>Database Issues</h3>
-<p><strong>Problem</strong>: "Database locked" error</p>
+<p><strong>Problem</strong>: A message says "Ænglisc Toolkit is already running", or the database is reported as locked</p>
 <ul>
-<li><strong>Solution</strong>: Close other instances of the application. The database uses SQLite WAL mode for concurrent access, but multiple instances can conflict.</li>
+<li><strong>Solution</strong>: The app allows one copy per database. The message names the copy that holds the lock, with its process ID. Close that copy and start the app again. If it is stuck, end it from Activity Monitor on macOS or Task Manager on Windows. A copy that crashed is recovered automatically, so you do not need to clean up after a crash.</li>
+<li>If the message says it could not tell which copy holds the lock, and no other copy is running, delete the lock file whose path the message shows, then start the app again.</li>
+</ul>
+<p><strong>Problem</strong>: A message says "Ænglisc Toolkit cannot start" because it cannot lock its database</p>
+<ul>
+<li><strong>Solution</strong>: The app could not create its lock file in the folder named in the message. It will not run without the lock, so that two copies can never damage your data.<ul>
+<li><strong>macOS</strong>: In Finder, select the folder, choose <strong>File &gt; Get Info</strong>, and under Sharing &amp; Permissions give your account Read &amp; Write access.</li>
+<li><strong>Windows</strong>: Right-click the folder, choose <strong>Properties &gt; Security</strong>, and make sure your account can write to it. Check that antivirus software or a device-management policy is not blocking it.</li>
+<li><strong>Linux</strong>: Check that <code>$XDG_RUNTIME_DIR</code> is set (normally <code>/run/user/&lt;your user id&gt;</code>) and that you own the folder.</li>
+</ul>
+</li>
+<li>Keep your data folder on a local disk. A database on a network drive is not supported, and the lock cannot protect it there.</li>
 </ul>
 <p><strong>Problem</strong>: Data not saving</p>
 <ul>

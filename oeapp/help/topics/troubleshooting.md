@@ -4,9 +4,18 @@
 
 ### Database Issues
 
-**Problem**: "Database locked" error
+**Problem**: A message says "Ænglisc Toolkit is already running", or the database is reported as locked
 
-- **Solution**: Close other instances of the application. The database uses SQLite WAL mode for concurrent access, but multiple instances can conflict.
+- **Solution**: The app allows one copy per database. The message names the copy that holds the lock, with its process ID. Close that copy and start the app again. If it is stuck, end it from Activity Monitor on macOS or Task Manager on Windows. A copy that crashed is recovered automatically, so you do not need to clean up after a crash.
+- If the message says it could not tell which copy holds the lock, and no other copy is running, delete the lock file whose path the message shows, then start the app again.
+
+**Problem**: A message says "Ænglisc Toolkit cannot start" because it cannot lock its database
+
+- **Solution**: The app could not create its lock file in the folder named in the message. It will not run without the lock, so that two copies can never damage your data.
+    - **macOS**: In Finder, select the folder, choose **File > Get Info**, and under Sharing & Permissions give your account Read & Write access.
+    - **Windows**: Right-click the folder, choose **Properties > Security**, and make sure your account can write to it. Check that antivirus software or a device-management policy is not blocking it.
+    - **Linux**: Check that `$XDG_RUNTIME_DIR` is set (normally `/run/user/<your user id>`) and that you own the folder.
+- Keep your data folder on a local disk. A database on a network drive is not supported, and the lock cannot protect it there.
 
 **Problem**: Data not saving
 
