@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 _HINT_DARWIN: Final[str] = (
     "The folder is under ~/Library/Application Support. In Finder, select it, "
     "choose File > Get Info, and under Sharing & Permissions give your account "
-    "Read & Write access. Deleting the lock folder and starting again also works."
+    "Read & Write access. Do not delete the folder: it also holds your projects."
 )
 #: Fix for a lock folder that cannot be written, Windows.
 _HINT_WIN32: Final[str] = (
@@ -148,8 +148,11 @@ class InstanceLockNotice:
             where += " (another computer)"
         return (
             "Ænglisc Toolkit is already running with this database.\n\n"
-            f"Process ID: {holder.pid}\nComputer: {where}\nLock file: {path}\n\n"
-            "Close the other copy, then start Ænglisc Toolkit again."
+            f"Process ID: {holder.pid}\nProcess name: {holder.process_name}\n"
+            f"Computer: {where}\nLock file: {path}\n\n"
+            "Close the other copy, then start Ænglisc Toolkit again. If that "
+            "process is not Ænglisc Toolkit (for example after a restart reused "
+            "its number), delete the lock file and start again."
         )
 
     def _fix_hint(self) -> str:

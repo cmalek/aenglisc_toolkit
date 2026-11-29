@@ -165,7 +165,10 @@ D5 — What a failed lock does
   already running, with PID and host from ``getLockInfo`` when available,
   and the exit. No option to "remove the lock and continue" in the dialog: a
   wrong guess corrupts data, and the stale cases Qt can detect it already
-  clears.
+  clears. The dialog also shows the recorded process name and says that if
+  that process is not Ænglisc Toolkit (a restart can give its PID to another
+  program, and Qt does not treat that as stale; probed), the user may delete
+  the named lock file.
 - Held, but ``getLockInfo`` gives no holder (PID 0, which is what an empty or
   garbage lock file returns; probed): a crash between Qt creating the file and
   writing it, or a full disk, leaves such a file, and Qt then reports it as
@@ -184,7 +187,9 @@ D5 — What a failed lock does
 
   - macOS: the folder is under ``~/Library/Application Support``; check that
     it is owned by the user and writable (Finder, Get Info, Sharing &
-    Permissions), or delete the lock folder and relaunch.
+    Permissions). The hint warns against deleting the folder: on macOS the
+    lock folder is the data folder itself, so deleting it would delete the
+    user's projects. No hint on any platform tells the user to delete it.
   - Windows: the folder is in the user's profile; check the folder's
     Security tab, and check whether antivirus or a managed-device policy
     blocks writes there.

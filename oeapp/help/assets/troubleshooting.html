@@ -50,8 +50,8 @@
 <h3>Database Issues</h3>
 <p><strong>Problem</strong>: A message says "Ænglisc Toolkit is already running", or the database is reported as locked</p>
 <ul>
-<li><strong>Solution</strong>: The app allows one copy per database. The message names the copy that holds the lock, with its process ID. Close that copy and start the app again. If it is stuck, end it from Activity Monitor on macOS or Task Manager on Windows. A copy that crashed is recovered automatically, so you do not need to clean up after a crash.</li>
-<li>If the message says it could not tell which copy holds the lock, and no other copy is running, delete the lock file whose path the message shows, then start the app again.</li>
+<li><strong>Solution</strong>: The app allows one copy per database. The message names the copy that holds the lock, with its process ID. Close that copy and start the app again. If it is stuck, end it from Activity Monitor on macOS or Task Manager on Windows. A copy that crashed is recovered automatically, except after a restart of your computer: the lock can then name a process number that now belongs to another program.</li>
+<li>If the process named in the message is not Ænglisc Toolkit, or the message says it could not tell which copy holds the lock and no other copy is running, delete the lock file whose path the message shows (only that file, not its folder), then start the app again.</li>
 </ul>
 <p><strong>Problem</strong>: A message says "Ænglisc Toolkit cannot start" because it cannot lock its database</p>
 <ul>

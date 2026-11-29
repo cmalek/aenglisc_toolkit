@@ -108,3 +108,21 @@ def test_stderr_line_is_single_line():
         assert "\n" not in line
         assert line
     assert "4242" in _notice(LockResult.HELD, _here()).stderr_line()
+
+
+@pytest.mark.parametrize("platform", ["darwin", "win32", "linux"])
+@pytest.mark.parametrize("result", [LockResult.NO_PERMISSION, LockResult.FAILED])
+def test_failure_messages_never_suggest_deleting_the_folder(platform, result):
+    """On macOS the lock folder is the app's data folder: never advise deleting."""
+    text = _notice(result, platform=platform).message().lower()
+    warning = "do not delete the folder"
+    assert "delet" not in text.replace(warning, "")
+    assert (warning in text) == (platform == "darwin")
+
+
+def test_held_message_shows_process_name_and_how_to_clear_a_wrong_holder():
+    text = _notice(LockResult.HELD, _here()).message()
+    assert "Python" in text  # the recorded process name
+    assert "not Ænglisc Toolkit" in text
+    assert "delete the lock file" in text
+    assert str(LOCK) in text
