@@ -29,6 +29,8 @@ Think of it as an efficiency scaffold for the translator: it provides structure,
 - **Chapter/Section toolbar**: Navigate project hierarchy at the top of the main window.
 - **Menus**: Project lifecycle, import/export, presets, backups, and Help Center.
 
+The main window reopens at the size, position, and splitter position you last used, and it always fits the screen it opens on. If the layout ever looks wrong, choose **View > Reset Layout** to restore the default size and layout.
+
 ## Data Safety Model
 
 - Project data is stored locally in SQLite.

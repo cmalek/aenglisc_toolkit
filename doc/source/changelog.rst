@@ -22,6 +22,17 @@ Breaking changes
   ``~/Library/Application Support/Ænglisc Toolkit`` (macOS) and
   ``%LOCALAPPDATA%\Ænglisc Toolkit`` (Windows), and nothing is moved.
 
+Enhancements
+^^^^^^^^^^^^
+
+- The main window now remembers its size, position, and the splitter between
+  the sentence column and the details sidebar, and reopens the way you left
+  it (ADR 0017).
+- The main window now opens sized to fit your screen: on first run it takes
+  at most 90% of the usable area, and a saved size is never larger than the
+  screen it opens on. This helps on small laptop screens.
+- **View > Reset Layout** restores the default window size and splitter.
+
 Changed
 ^^^^^^^
 

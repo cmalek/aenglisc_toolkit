@@ -116,8 +116,11 @@ bar, Dock and taskbar). It is used twice:
 
 The helper also gives the window a minimum size of at most the available
 area, so the window cannot be sized below what its toolbars need yet
-never demands more than the screen has. The exact minimum is chosen
-during implementation after measuring the toolbars, and recorded here.
+never demands more than the screen has. Measured with the toolbars,
+sentence column and sidebar in place, the window's ``minimumSizeHint`` is
+833 by 202 pixels, so a usable area 833 pixels wide or more is never
+squeezed below what the content needs. On a narrower screen the minimum is
+capped at the screen width.
 
 D6 — Reset Layout
 -----------------
