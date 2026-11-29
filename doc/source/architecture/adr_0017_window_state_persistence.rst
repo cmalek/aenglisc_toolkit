@@ -48,8 +48,9 @@ Two ``QSettings`` keys in a ``window/`` group, named like the existing
 
 ``saveState`` and its layout version are not part of this ADR. They have
 nothing to record until the dock exists, so ADR 0018 adds
-``window/state`` and ``LAYOUT_VERSION`` together with the dock. The
-splitter key is removed by ADR 0018.
+``window/state`` together with the dock (without a layout version). ADR
+0018 replaces ``window/splitter`` with ``window/state`` and removes the
+splitter.
 
 D2 — Typed, validated reads
 ---------------------------
@@ -77,8 +78,11 @@ D4 — Save on close, never break shutdown
 
 ``closeEvent`` calls ``save()`` first, wrapped so that no exception can
 escape: a failure is logged and shutdown continues. ``save()`` ends with
-``QSettings.sync()``. Nothing is saved before close, so a crash or
-force-quit loses the layout of that session. We accept this.
+``QSettings.sync()`` and then checks ``QSettings.status()``, because Qt
+reports a failed write (for example a read-only preferences file) through
+the status, not an exception; a non-clean status is logged. ``reset()``
+also syncs, so a reset survives a crash. Nothing else is saved before
+close, so a crash or force-quit loses the layout of that session. We accept this.
 
 D5 — Safe fallback
 ------------------
@@ -103,9 +107,9 @@ cursor (``QGuiApplication.screenAt``), falls back to the primary screen,
 and returns that screen's ``availableGeometry`` (the screen minus the menu
 bar, Dock and taskbar). It is used twice:
 
-1. **Default size.** ``create_application`` sizes the first-run window as
-   ``MAIN_WINDOW_GEOMETRY``'s width and height, capped at 90% of the
-   available area, centred in it. ``MAIN_WINDOW_GEOMETRY`` stays as the
+1. **Default size.** ``MainWindow.apply_default_layout`` sizes the
+   first-run window as ``MAIN_WINDOW_GEOMETRY``'s width and height, capped
+   at 90% of the available area, centred in it. ``MAIN_WINDOW_GEOMETRY`` stays as the
    upper bound on large screens. **Reset Layout** applies the same default.
 2. **Restored size.** After ``restoreGeometry``, ``ScreenFit`` takes the
    screen the window actually landed on and, if the window's frame is
@@ -113,6 +117,20 @@ bar, Dock and taskbar). It is used twice:
    it fully on screen. A saved size is therefore never larger than the
    screen it opens on. A user's own saved size is allowed up to the full
    available area, not only 90% of it.
+
+   In practice Qt acts first. On macOS, ``restoreGeometry`` returns
+   ``False`` when the saved screen differs a lot in width from the current
+   one, so a window saved on a large monitor opens at the default size on a
+   laptop rather than as a shrunken copy of the saved size. The clamp is
+   the safety net behind Qt's own check. It measures ``frameGeometry``
+   before the window is shown, when there is no title bar yet, so in the
+   unlikely case that it fires at full screen height the shown window can
+   be one title bar (about 32 pixels) taller than the usable area. We
+   accept this.
+
+   Splitter sizes saved on a wide window are scaled down to the current
+   window width on restore, so the sidebar keeps its share, not its
+   pixels.
 
 The helper also gives the window a minimum size of at most the available
 area, so the window cannot be sized below what its toolbars need yet
@@ -145,6 +163,8 @@ Consequences
 ============
 
 - Quit and relaunch reopens the same size, position and splitter layout.
+  ADR 0018 later replaces the splitter with the details dock, whose state
+  is saved under ``window/state``.
 - On Wayland, Qt does not report window position. Size restores, position
   does not. We accept this.
 - Qt's handling of a saved screen that no longer exists, and of mixed-DPI

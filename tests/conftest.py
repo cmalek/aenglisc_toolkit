@@ -46,7 +46,7 @@ from oeapp.db import clear_runtime_session, get_runtime_session, set_runtime_ses
 from oeapp.models import *
 from oeapp.state import AppContext
 from PySide6.QtGui import QUndoStack
-from PySide6.QtWidgets import QMenuBar, QWidget
+from PySide6.QtWidgets import QDockWidget, QMenuBar, QWidget
 
 # CRITICAL: Create QApplication BEFORE any Qt imports to prevent segmentation faults
 # This must happen at module import time, before any test modules are imported
@@ -280,6 +280,7 @@ class MockMainWindow(QWidget):
         self.app_context.set_main_window(self)
         self.app_context.current_project_id = None
 
+        self.token_details_dock = QDockWidget("Word Details", self)
         self.menuBar = MagicMock()
         self.menuBar.return_value = QMenuBar()
 

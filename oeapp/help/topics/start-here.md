@@ -25,11 +25,11 @@ Think of it as an efficiency scaffold for the translator: it provides structure,
 
 - **Sentence cards**: Work area for OE text, Modern English translation, note actions, and sentence-level structure actions.
 - **Token table**: Row-by-row token view for annotation details.
-- **Details sidebar**: Focused view of selected token or idiom annotation data.
+- **Details sidebar**: Focused view of selected token or idiom annotation data. It is a dock you can detach and reattach: drag its title bar off the window (or double-click the title bar) to detach it as a floating panel you can move to another monitor; drag it back to the left or right edge of the window, or double-click its title bar again, to reattach it. Hide or show it from **View > Word Details** (**Ctrl+Shift+D**). **View > Reset Layout** always reattaches it on the right.
 - **Chapter/Section toolbar**: Navigate project hierarchy at the top of the main window.
 - **Menus**: Project lifecycle, import/export, presets, backups, and Help Center.
 
-The main window reopens at the size, position, and splitter position you last used, and it always fits the screen it opens on. If the layout ever looks wrong, choose **View > Reset Layout** to restore the default size and layout.
+The main window reopens at the size, position, and details panel position and size you last used, and it always fits the screen it opens on. If the layout ever looks wrong, choose **View > Reset Layout** to restore the default size and layout.
 
 ## Data Safety Model
 

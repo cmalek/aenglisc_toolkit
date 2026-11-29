@@ -124,12 +124,20 @@ class ViewMenu:
         """
         Populate the view menu with the following actions:
 
+        - Word Details (the dock's own toggle, Ctrl+Shift+D)
         - Reset Layout
         """
         #: The View menu.
         self.view_menu = self.main_menu.add_menu("&View")
 
-        #: Restores the default window size and splitter layout.
+        #: Shows or hides the token details dock; Qt keeps its check state
+        #: in sync with closing, floating and re-docking.
+        self.details_action = self.main_window.token_details_dock.toggleViewAction()
+        self.details_action.setShortcut(QKeySequence("Ctrl+Shift+D"))
+        self.view_menu.addAction(self.details_action)
+        self.view_menu.addSeparator()
+
+        #: Restores the default window size and dock layout.
         self.reset_layout_action = QAction("&Reset Layout", self.view_menu)
         self.reset_layout_action.triggered.connect(self._reset_layout)
         self.view_menu.addAction(self.reset_layout_action)

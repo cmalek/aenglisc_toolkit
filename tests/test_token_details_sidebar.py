@@ -44,6 +44,18 @@ class TestTokenDetailsSidebar:
         assert sidebar._current_token == token
         assert sidebar._current_sentence == sentence
 
+    def test_render_token_emits_rendered(self, db_session, qapp):
+        """Rendering a token announces it, so the window can react."""
+        project = create_test_project(db_session, name="Test", text="Se cyning")
+        sentence = project.sentences[0]
+        sidebar = TokenDetailsSidebar(parent=None)
+        emitted = []
+        sidebar.rendered.connect(lambda: emitted.append(True))
+
+        sidebar.render_token(sentence.tokens[0], sentence)
+
+        assert emitted == [True]
+
     def test_token_details_sidebar_updates_token(self, db_session, qapp):
         """Test TokenDetailsSidebar updates when token changes."""
         project = create_test_project(db_session, name="Test", text="Se cyning. Þæt scip.")

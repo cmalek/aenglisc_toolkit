@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING, Any, Final, cast
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont, QPalette
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -234,6 +234,9 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
 
     """
 
+    #: Emitted after every ``render_token`` or ``render_idiom`` call.
+    rendered = Signal()
+
     #: Size of the book icon in pixels.
     BOOK_ICON_SIZE: Final[int] = 16
     #: SVG data for the book icon.
@@ -455,7 +458,9 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
             value_widget.setStyleSheet(self.field_renderer.SET_VALUE_STYLE)
             root_layout.addWidget(value_widget)
             dict_button = QPushButton(self.content_widget)
-            icon_color = dict_button.palette().color(QPalette.ColorRole.WindowText).name()
+            icon_color = (
+                dict_button.palette().color(QPalette.ColorRole.WindowText).name()
+            )
             dict_button.setIcon(
                 render_svg(
                     self.BOOK_ICON_SVG.replace("white", icon_color), self.BOOK_ICON_SIZE
@@ -528,7 +533,7 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
             # No setMaximumWidth() clamp here: it used to snapshot the
             # sidebar's width at render time (`parentWidget().width()`),
             # which was correct under the old fixed-width sidebar but goes
-            # stale the moment the splitter (see main_window.py) makes the
+            # stale the moment the dock (see main_window.py) makes the
             # sidebar resizable -- widening it left the label clamped
             # narrow, and narrowing it could leave the label's maximum
             # wider than its container. Word wrap plus the layout is enough
@@ -583,7 +588,7 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
             # See the matching comment in mod_e_meaning() above: no
             # setMaximumWidth() clamp here, since it snapshotted the
             # sidebar's width at render time and goes stale now that the
-            # sidebar is resizable via a splitter. Word wrap plus the
+            # sidebar is resizable as a dock. Word wrap plus the
             # layout keeps this label sized to its container.
             sense_value_label.setMinimumWidth(0)
             sense_value_label.setMaximumHeight(16777215)
@@ -607,6 +612,21 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
     def render_token(self, token: "Token", sentence: "Sentence") -> None:
         """
         Update the sidebar with token details.
+
+        Side Effects:
+            Emits ``rendered``.
+
+        Args:
+            token: Token to display
+            sentence: Sentence to display
+
+        """
+        self._render_token(token, sentence)
+        self.rendered.emit()
+
+    def _render_token(self, token: "Token", sentence: "Sentence") -> None:
+        """
+        Build the token details; ``render_token`` announces the result.
 
         Args:
             token: Token to display
@@ -640,6 +660,21 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
     def render_idiom(self, idiom: "Idiom", sentence: "Sentence") -> None:
         """
         Update the sidebar with idiom details.
+
+        Side Effects:
+            Emits ``rendered``.
+
+        Args:
+            idiom: Idiom to display
+            sentence: Sentence to display
+
+        """
+        self._render_idiom(idiom, sentence)
+        self.rendered.emit()
+
+    def _render_idiom(self, idiom: "Idiom", sentence: "Sentence") -> None:
+        """
+        Build the idiom details; ``render_idiom`` announces the result.
 
         Args:
             idiom: Idiom to display

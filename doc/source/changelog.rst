@@ -25,13 +25,17 @@ Breaking changes
 Enhancements
 ^^^^^^^^^^^^
 
-- The main window now remembers its size, position, and the splitter between
-  the sentence column and the details sidebar, and reopens the way you left
-  it (ADR 0017).
+- The main window now remembers its size, position, and the details dock, and
+  reopens the way you left it (ADR 0017).
+- The token details sidebar is now a dock. Hide it from **View > Word
+  Details** or with Ctrl+Shift+D. Drag its title bar off the window, or
+  double-click it, to detach it (for example onto another monitor); drag it
+  back to either side, or double-click again, to reattach it. **Reset Layout**
+  reattaches it on the right (ADR 0018).
 - The main window now opens sized to fit your screen: on first run it takes
   at most 90% of the usable area, and a saved size is never larger than the
   screen it opens on. This helps on small laptop screens.
-- **View > Reset Layout** restores the default window size and splitter.
+- **View > Reset Layout** restores the default window size and details dock.
 
 Changed
 ^^^^^^^
