@@ -165,6 +165,7 @@ def test_edit_while_filtered_keeps_filter_and_sort(qtbot, three, monkeypatch) ->
     dialog = _dialog(qtbot)
     _filtered_descending(dialog)
     order_before = _tokens(dialog)
+    edited = dialog.proxy.index(0, 0).data()
     dialog.table.setCurrentIndex(dialog.proxy.index(0, 0))
 
     def fake_exec(self) -> bool:
@@ -178,6 +179,14 @@ def test_edit_while_filtered_keeps_filter_and_sort(qtbot, three, monkeypatch) ->
     assert header.sortIndicatorOrder() == Qt.SortOrder.DescendingOrder
     assert _tokens(dialog) == order_before
     assert dialog.proxy.rowCount() == 2
+    # The edit was saved and the table reloaded: the edited row shows the new
+    # meaning, and the other row is untouched.
+    meaning = {
+        dialog.proxy.index(r, 0).data(): dialog.proxy.index(r, 4).data()
+        for r in range(dialog.proxy.rowCount())
+    }
+    assert meaning[edited] == "changed"
+    assert [v for k, v in meaning.items() if k != edited] != ["changed"]
 
 
 def test_escape_clears_filter_then_closes(qtbot, three) -> None:
