@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan: Dialog List Proxy Models</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#66665f;--card:#fff;--line:#deddd5;--acc:#2f5d8a;--ok:#2d7a4b;--warn:#a8650c;--bad:#a8322d;--chip:#eef1f5}
+@media (prefers-color-scheme:dark){:root{--bg:#161715;--fg:#ececE6;--mut:#a3a39a;--card:#1f201e;--line:#34352f;--acc:#7fb0e0;--ok:#6fc08b;--warn:#e0a252;--bad:#e8837d;--chip:#262a30}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:32px 16px 80px}
+h1{font-size:1.7rem;margin:0 0 4px}h2{font-size:1.2rem;margin:40px 0 12px;border-bottom:1px solid var(--line);padding-bottom:6px}
+h3{font-size:1rem;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 20px}
+code{font:13px ui-monospace,Menlo,monospace;background:var(--chip);padding:1px 5px;border-radius:4px}
+.grid{display:grid;gap:12px}.two{grid-template-columns:1fr 1fr}
+@media(max-width:720px){.two{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.tag{display:inline-block;font-size:12px;border-radius:999px;padding:1px 9px;margin-right:6px;background:var(--chip);color:var(--mut)}
+.tag.blk{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.tag.sf{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.tag.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+svg{width:100%;height:auto}
+svg text{font:13px -apple-system,Segoe UI,sans-serif;fill:var(--fg)}
+svg .box{fill:var(--card);stroke:var(--line)}svg .k{fill:var(--mut);font-size:11px}
+svg .edge{stroke:var(--mut);fill:none;stroke-width:1.5}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:10px 0;padding:0 16px}
+summary{cursor:pointer;padding:12px 0;font-weight:600}
+details .body{padding:0 0 14px}
+ul{margin:6px 0 6px 20px;padding:0}li{margin:3px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}th{color:var(--mut);font-weight:600}
+.mut{color:var(--mut)}
+</style>
+</head>
+<body><main>
+<h1>Dialog list proxy models</h1>
+<p class="sub">Implementation plan for ADR 0019 (Proposed) · Trello card 127 + audit finding B2 · plan reviewed adversarially, revised once · nothing implemented yet</p>
+
+<div class="grid two">
+  <div class="card"><h3>What ships</h3>
+    <ul>
+      <li>Remembered Annotations: filter-as-you-type, sortable columns, Old English-aware</li>
+      <li>Log Viewer: proxy-based filter + sort, standard level names, microsecond timestamps</li>
+      <li>Help pages updated; both dialogs fit 1280×720</li>
+    </ul></div>
+  <div class="card"><h3>What does not</h3>
+    <ul>
+      <li>Other dialogs (presets, backups, open project, restore): one follow-up card each</li>
+      <li>A shared filter widget (wait for a third user)</li>
+      <li>Selection restore after reload (stated non-goal)</li>
+      <li>Any change to what is written to the log file</li>
+    </ul></div>
+</div>
+
+<h2>Task flow</h2>
+<svg viewBox="0 0 960 250" role="img" aria-label="Task dependency diagram">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--mut)"/></marker></defs>
+  <rect class="box" x="10" y="95" width="150" height="62" rx="8"/><text x="22" y="120">1 · Pin Qt behaviour</text><text class="k" x="22" y="140">test file only</text>
+  <rect class="box" x="210" y="20" width="170" height="62" rx="8"/><text x="222" y="45">2 · Table model</text><text class="k" x="222" y="65">+ ORM summary property</text>
+  <rect class="box" x="430" y="20" width="170" height="62" rx="8"/><text x="442" y="45">3 · Remembered dialog</text><text class="k" x="442" y="65">view + proxy + Esc/focus</text>
+  <rect class="box" x="210" y="170" width="390" height="62" rx="8"/><text x="222" y="195">5 · Log viewer on a proxy (one green commit)</text><text class="k" x="222" y="215">model · LogFilterProxy · dialog · export</text>
+  <rect class="box" x="650" y="95" width="130" height="62" rx="8"/><text x="662" y="120">4 · Help</text><text class="k" x="662" y="140">one asset rebuild</text>
+  <rect class="box" x="820" y="95" width="130" height="62" rx="8"/><text x="832" y="120">6 · Verify</text><text class="k" x="832" y="140">baseline diff, gates</text>
+  <path class="edge" marker-end="url(#a)" d="M160 112 L210 55"/>
+  <path class="edge" marker-end="url(#a)" d="M160 140 L210 200"/>
+  <path class="edge" marker-end="url(#a)" d="M380 51 L430 51"/>
+  <path class="edge" marker-end="url(#a)" d="M600 51 L690 95"/>
+  <path class="edge" marker-end="url(#a)" d="M600 201 L690 157"/>
+  <path class="edge" marker-end="url(#a)" d="M780 126 L820 126"/>
+</svg>
+<p class="mut">Tasks 2→3 and 5 are independent after Task 1 and can run in parallel. Task 4 documents behaviour from both.</p>
+
+<h2>Tasks</h2>
+
+<details open><summary>1 · Pin the Qt behaviours the ADR relies on</summary><div class="body">
+<p><code>tests/test_qt_proxy_assumptions.py</code> (new). Records the baseline (failing tests, ruff, mypy) first.</p>
+<ul>
+<li>Scalar sort roles (int, fixed-width str) order rows; a tuple role does not (documents the probe)</li>
+<li>Sort ties are stable; the literal descending-tie order is pinned</li>
+<li><code>FilterRole</code> is tested per column with <code>filterKeyColumn == -1</code> (no cross-column matches)</li>
+<li>Sort indicator survives a model reset; selection survives insert/remove rows</li>
+</ul></div></details>
+
+<details><summary>2 · <code>RememberedAnnotation.summary</code> and the table model</summary><div class="body">
+<p><code>oeapp/models/remembered_annotation.py</code> (property), <code>oeapp/models/qt/</code> package (new, not imported by <code>oeapp.models</code>; a "why" comment in both <code>__init__</code> files), <code>remembered_annotation_table_model.py</code> (new), <code>AGENTS.md</code> wording.</p>
+<ul>
+<li>Row snapshots (<code>RememberedRow</code>), not ORM objects; one <code>reload_rows</code> reset</li>
+<li>Roles: entry id, filter (folded Old English, that column only), sort (fixed-width collation string for Token/Root)</li>
+<li>Tests assert the sort order equals <code>Glossary.sort_key</code> order, not just a type</li>
+</ul></div></details>
+
+<details><summary>3 · Remembered Annotations dialog</summary><div class="body">
+<p><code>remembered_annotations_dialog.py</code>; <code>tests/test_remembered_annotations_dialog.py</code> (new, 12 tests).</p>
+<ul>
+<li>Stock proxy, fixed-string filter with the query folded once; regex characters match literally</li>
+<li>Selection and delete go through <code>mapToSource</code>; stale selection after reload returns nothing</li>
+<li>Two empty states, recomputed on every keystroke and every reload</li>
+<li>Esc clears the filter, second Esc closes; filter box focused first; geometry clamped via <code>ScreenFit</code></li>
+<li>Freeze test expected to need no change</li>
+</ul></div></details>
+
+<details><summary>4 · Help</summary><div class="body">
+<p><code>remembered-annotations.md</code>, <code>troubleshooting.md</code>, then <code>make help-assets</code> once (rewrites tracked <code>.qch/.qhc/.qhcp</code>).</p>
+<ul><li>Says plainly that the filter ignores macrons, unlike matching</li></ul></div></details>
+
+<details><summary>5 · Log viewer on a proxy</summary><div class="body">
+<p><code>oeapp/models/qt/log_table_model.py</code> (model moved here + new proxy), <code>oeapp/ui/dialogs/log_viewer.py</code>, <code>tests/test_log_viewer.py</code>. One commit, so the suite stays green.</p>
+<ul>
+<li>Model stops filtering; rows in file order; insert/remove rows instead of resets; microsecond display format</li>
+<li><code>LogFilterProxy</code>: level threshold from <code>logging.getLevelNamesMapping()</code>, text match, <code>lessThan</code> on an integer microsecond role with source-row tie-break</li>
+<li>Naive, unparseable and missing timestamps handled (no <code>TypeError</code>)</li>
+<li>Export maps through the proxy: filtered, non-contiguous, multi-column selections, no duplicates</li>
+<li>Timestamp column sized from font metrics; dialog clamped to the screen</li>
+</ul></div></details>
+
+<details><summary>6 · Final verification</summary><div class="body">
+<ul>
+<li>Failing-test list identical to the baseline; ruff and mypy counts not above baseline</li>
+<li><code>graphify update .</code>; the new test files run twice and under xdist</li>
+<li>Report each ADR decision D1–D9 against the test that covers it</li>
+</ul></div></details>
+
+<h2>Review focus (inputs that bite)</h2>
+<table>
+<tr><th>#</th><th>Input / condition</th><th>Expected</th><th>Task</th></tr>
+<tr><td>1</td><td>Filter text <code>(</code>, <code>*</code>, <code>[</code></td><td>No error; literal match</td><td>3</td></tr>
+<tr><td>2</td><td>Edit/delete while filtered and sorted; stale selection after reload</td><td>Acts on the clicked row, or on nothing</td><td>3</td></tr>
+<tr><td>3</td><td>Filter matches nothing; delete leaves proxy empty</td><td>Correct label; filter box stays; clearing restores</td><td>3</td></tr>
+<tr><td>4</td><td>Same-second / same-microsecond lines; naive or bad timestamps</td><td>True newest-first order; no exception</td><td>5</td></tr>
+<tr><td>5</td><td>Export with filter, non-contiguous multi-column selection</td><td>Exactly the chosen lines, once, in display order</td><td>5</td></tr>
+</table>
+
+<h2>Adversarial review of this plan</h2>
+<p class="mut">A fresh reviewer read the plan and ADR against the code. I reproduced the top finding myself before acting.</p>
+<table>
+<tr><th>Finding</th><th>Verdict</th><th>Change made</th></tr>
+<tr><td><span class="tag blk">blocker</span>Tuple sort role does not sort on a stock proxy</td><td>Reproduced: <code>c,a,b</code> → <code>b,a,c</code></td><td>Sort role is a fixed-width string; ADR D3 amended; pinned in Task 1</td></tr>
+<tr><td><span class="tag blk">blocker</span>Datetime sort role fragile (aware vs naive, stock proxy)</td><td>Aware datetime also failed to sort</td><td>Integer microseconds, <code>-1</code> for bad values; ADR D6 amended</td></tr>
+<tr><td><span class="tag blk">blocker</span>Task 5 left the suite red between commits</td><td>Dialog still called removed methods</td><td>Merged log tasks into one green commit</td></tr>
+<tr><td><span class="tag sf">should-fix</span>Tautological tie test, weak small-screen test, freeze-test wording, help rebuilt twice, napoleon policy redefined, <code>pytest-randomly</code> not installed, baseline captured as summary only</td><td>Accepted</td><td>Each fixed in the plan text</td></tr>
+<tr><td><span class="tag sf">should-fix</span>Three bugs tests would miss: stale selection after reload, mixed timestamps, non-contiguous export</td><td>Accepted</td><td>One test added for each</td></tr>
+<tr><td><span class="tag">nit</span>Column-width test trivially true; selection test wording; deviation from ADR "script" wording</td><td>Accepted</td><td>Font-metric assertion; wording fixed; Task 1 notes the deviation</td></tr>
+</table>
+
+<h2>Still needs your ruling</h2>
+<div class="grid two">
+<div class="card"><h3>Before or during implementation</h3>
+<ul>
+<li class="mut"><b>D2a ruled:</b> Qt models in <code>oeapp.models.qt</code>, not imported by <code>oeapp.models</code></li>
+<li class="mut"><b>D4 ruled:</b> Old English folding in the filter (drops macrons)</li>
+<li>No open rulings for ADR 0019.</li>
+</ul></div>
+<div class="card"><h3>Could not be verified by review</h3>
+<ul>
+<li>Offscreen focus and Esc behaviour (tests written defensively; may need adjusting)</li>
+<li>Baseline <code>make napoleon-gate</code> state (18 violations seen in unrelated files)</li>
+</ul></div>
+</div>
+
+<p class="mut" style="margin-top:40px">Source: <code>docs/superpowers/plans/2026-11-29-dialog-list-proxy-models.md</code> · ADR: <code>doc/source/architecture/adr_0019_dialog_list_proxy_models.rst</code></p>
+</main></body></html>

@@ -80,6 +80,16 @@
 
 - **Solution**: The application loads all sentences into memory. For very large texts, consider splitting into multiple projects.
 
+### Log Viewer
+
+Open it with **Window -> View Logs**. It shows the application log, newest entries first.
+
+- **Filter** narrows the list to messages that contain your text. Capitalization does not matter, and it also searches the extra details after the message.
+- **Level** shows entries at that level or higher. The default is INFO, so debug messages are hidden until you choose DEBUG.
+- Click a column header to change the sort order. Timestamps show microseconds, so entries logged in the same second stay in order.
+- **Local Time** switches the timestamps between UTC and your computer's time zone. It does not change the order.
+- **Export...** saves the selected rows, or every row that matches your filter when none is selected, in the order shown.
+
 ## Getting Help
 
 ### Check Documentation

@@ -31,3 +31,5 @@ writing instructions.
    adr_0016_qstandardpaths_app_data
    adr_0017_window_state_persistence
    adr_0018_details_dock_widget
+   adr_0019_dialog_list_proxy_models
+   adr_0020_qlockfile_single_instance

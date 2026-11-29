@@ -14,6 +14,10 @@ from oeapp.models.section import Section
 from oeapp.models.sentence import Sentence
 from oeapp.models.token import Token
 
+# Do not import oeapp.models.qt here. This package is the ORM namespace
+# (mapped classes, imported by Alembic); the Qt table/proxy models in
+# oeapp.models.qt are not mapped and import ORM classes from here, so
+# re-exporting them would be circular. Import them by full path.
 __all__ = [
     "Annotation",
     "AnnotationEdit",

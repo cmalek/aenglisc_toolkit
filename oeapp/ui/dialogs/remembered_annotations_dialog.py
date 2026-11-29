@@ -2,30 +2,36 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final, cast
+from typing import TYPE_CHECKING, Final
 
+from PySide6.QtCore import QSortFilterProxyModel, Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,
     QHBoxLayout,
     QInputDialog,
     QLabel,
+    QLineEdit,
     QMessageBox,
     QPushButton,
-    QTableWidget,
-    QTableWidgetItem,
+    QTableView,
     QVBoxLayout,
     QWidget,
 )
 
 from oeapp.db import get_runtime_session
 from oeapp.models import RememberedAnnotation
+from oeapp.models.qt.remembered_annotation_table_model import (
+    RememberedAnnotationTableModel,
+)
 from oeapp.models.remembered_annotation import AmbiguousRememberedSpellingError
 from oeapp.services.remembered_annotation_service import RememberedAnnotationService
 from oeapp.ui.dialogs.annotation_modal import AnnotationModal
+from oeapp.ui.screen_fit import ScreenFit
+from oeapp.utils import normalize_old_english
 
 if TYPE_CHECKING:
-    from oeapp.models.annotation import Annotation
+    from PySide6.QtGui import QKeyEvent, QShowEvent
 
 
 class RememberedAnnotationsDialog(QDialog):
@@ -42,6 +48,10 @@ class RememberedAnnotationsDialog(QDialog):
     DIALOG_WIDTH: Final[int] = 760
     #: Default dialog height in pixels.
     DIALOG_HEIGHT: Final[int] = 420
+    #: Empty-state text when the scope has no entries.
+    NO_ENTRIES_TEXT: Final[str] = "No remembered annotations in this scope."
+    #: Empty-state text when the filter hides every entry.
+    NO_MATCH_TEXT: Final[str] = "No entries match the filter."
 
     def __init__(self, project_id: int | None, parent: QWidget | None = None) -> None:
         """
@@ -57,6 +67,8 @@ class RememberedAnnotationsDialog(QDialog):
         self.project_id = project_id
         #: Service used to persist remembered annotation edits.
         self.service = RememberedAnnotationService()
+        #: Whether the first-show geometry has been applied.
+        self._geometry_applied = False
         self._build()
         self._reload_entries()
 
@@ -77,23 +89,20 @@ class RememberedAnnotationsDialog(QDialog):
         """Build the remembered annotation management UI."""
         self.setWindowTitle(self.title)
         self.setModal(True)
-        self.resize(self.DIALOG_WIDTH, self.DIALOG_HEIGHT)
 
         layout = QVBoxLayout(self)
 
-        self.empty_label = QLabel("No remembered annotations in this scope.")
+        self.filter_edit = QLineEdit(self)
+        self.filter_edit.setClearButtonEnabled(True)
+        self.filter_edit.setPlaceholderText("Filter entries...")
+        self.filter_edit.setAccessibleName("Filter remembered annotations")
+        self.filter_edit.textChanged.connect(self._on_filter_changed)
+        layout.addWidget(self.filter_edit)
+
+        self.empty_label = QLabel(self.NO_ENTRIES_TEXT)
         layout.addWidget(self.empty_label)
 
-        self.table = QTableWidget(0, 5, self)
-        self.table.setHorizontalHeaderLabels(
-            ["Token", "POS", "Summary", "Root", "Modern English"]
-        )
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.verticalHeader().setVisible(False)
-        self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.doubleClicked.connect(self._edit_selected)
+        self._build_table()
         layout.addWidget(self.table)
 
         button_row = QHBoxLayout()
@@ -111,35 +120,91 @@ class RememberedAnnotationsDialog(QDialog):
         close_button.clicked.connect(self.accept)
         button_row.addWidget(close_button)
         layout.addLayout(button_row)
+        self.setTabOrder(self.filter_edit, self.table)
+
+    def _build_table(self) -> None:
+        """Build the table view over the filter/sort proxy and the source model."""
+        #: Source model holding row snapshots.
+        self.source_model = RememberedAnnotationTableModel(self)
+        #: Stock proxy: custom roles carry the folded filter text and sort scalar.
+        self.proxy = QSortFilterProxyModel(self)
+        self.proxy.setSourceModel(self.source_model)
+        self.proxy.setFilterKeyColumn(-1)
+        self.proxy.setFilterRole(RememberedAnnotationTableModel.FILTER_ROLE)
+        self.proxy.setSortRole(RememberedAnnotationTableModel.SORT_ROLE)
+        self.proxy.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self.proxy.setSortCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+
+        self.table = QTableView(self)
+        self.table.setModel(self.proxy)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.verticalHeader().setVisible(False)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.setSortingEnabled(True)
+        self.table.sortByColumn(0, Qt.SortOrder.AscendingOrder)
+        self.table.doubleClicked.connect(self._edit_selected)
+
+    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802
+        """
+        Size the dialog to the screen once, and focus the filter box.
+
+        Args:
+            event: The show event.
+
+        """
+        super().showEvent(event)
+        if not self._geometry_applied:
+            self._geometry_applied = True
+            self.setGeometry(
+                ScreenFit.for_widget(self).default_geometry(
+                    self.DIALOG_WIDTH, self.DIALOG_HEIGHT
+                )
+            )
+        self.filter_edit.setFocus()
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802
+        """
+        Clear the filter on Esc when it has text; otherwise close as usual.
+
+        Args:
+            event: The key event.
+
+        """
+        if event.key() == Qt.Key.Key_Escape and self.filter_edit.text():
+            self.filter_edit.clear()
+            return
+        super().keyPressEvent(event)
+
+    def _on_filter_changed(self, text: str) -> None:
+        """
+        Apply the filter text, folded like project search, to the proxy.
+
+        Args:
+            text: Raw text from the filter box.
+
+        """
+        self.proxy.setFilterFixedString(normalize_old_english(text) or "")
+        self._update_empty_state()
+
+    def _update_empty_state(self) -> None:
+        """Show the right empty-state label and hide the table when nothing shows."""
+        total = self.source_model.rowCount()
+        shown = self.proxy.rowCount()
+        self.empty_label.setText(
+            self.NO_ENTRIES_TEXT if total == 0 else self.NO_MATCH_TEXT
+        )
+        self.empty_label.setVisible(shown == 0)
+        self.table.setVisible(shown > 0)
 
     def _reload_entries(self) -> None:
         """Reload remembered entries for the current scope into the table."""
         session = get_runtime_session()
-        entries = RememberedAnnotation.list_for_scope(self.project_id, session=session)
-        self.table.setRowCount(len(entries))
-        for row, entry in enumerate(entries):
-            summary = " ".join(
-                part
-                for part in (
-                    entry.format_pos(cast("Annotation", entry)),
-                    entry.format_gender(cast("Annotation", entry)),
-                    entry.format_context(cast("Annotation", entry)),
-                )
-                if part
-            )
-            values = [
-                entry.token_text,
-                entry.pos or "",
-                summary,
-                entry.root or "",
-                entry.modern_english_meaning or "",
-            ]
-            for column, value in enumerate(values):
-                item = QTableWidgetItem(value)
-                item.setData(1, entry.id)
-                self.table.setItem(row, column, item)
-        self.empty_label.setVisible(len(entries) == 0)
-        self.table.setVisible(len(entries) > 0)
+        self.source_model.reload(
+            RememberedAnnotation.list_for_scope(self.project_id, session=session)
+        )
+        self._update_empty_state()
 
     def _selected_entry(self) -> RememberedAnnotation | None:
         """
@@ -151,14 +216,11 @@ class RememberedAnnotationsDialog(QDialog):
 
         """
         session = get_runtime_session()
-        current_row = self.table.currentRow()
-        if current_row < 0:
+        index = self.table.currentIndex()
+        if not index.isValid():
             return None
-        item = self.table.item(current_row, 0)
-        if item is None:
-            return None
-        entry_id = item.data(1)
-        if not isinstance(entry_id, int):
+        entry_id = self.source_model.row_id(self.proxy.mapToSource(index).row())
+        if entry_id is None:
             return None
         return RememberedAnnotation.get(entry_id, session=session)
 

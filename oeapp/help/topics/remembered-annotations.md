@@ -37,6 +37,16 @@ There are two remembered-annotation scopes:
 
 If both a global and project remembered annotation exist for the same partially normalized spelling, the **project** one wins inside that project. Those two are not a conflict.
 
+## Finding an Entry
+
+In the management dialog, the filter box at the top narrows the list as you type. It looks at every column, so you can find an entry by its spelling, grammar summary, root, or Modern English meaning.
+
+The filter is looser than the matching rules above. Capitalization, eth and thorn, hyphens, the dots on `ċ` and `ġ`, and length marks are all ignored here, so typing `gōd` or `god` shows both. This only changes what you see in the list. Matching and applying still use the stricter rules.
+
+Click a column header to sort by that column, and click it again to reverse the order. Token and Root sort in Old English alphabetical order. Press **Esc** once to clear the filter, and press it again to close the dialog.
+
+If the filter hides every entry, the dialog says "No entries match the filter." Clear the box to see the full list again.
+
 ## Remembering an Annotation From Text
 
 To save a token's current annotation as a remembered annotation:
