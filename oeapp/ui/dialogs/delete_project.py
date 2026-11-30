@@ -1,25 +1,23 @@
 from typing import TYPE_CHECKING, Final, cast
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
-    QHeaderView,
     QLabel,
-    QLineEdit,
     QMessageBox,
     QPushButton,
-    QTableWidget,
     QVBoxLayout,
 )
 
 from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
+from oeapp.ui.screen_fit import ScreenFit
 from oeapp.utils import get_logo_pixmap
 
 from .new_project import NewProjectDialog
 from .open_project import OpenProjectDialog
-from .utils import filter_projects_table, load_projects_into_table
+from .project_list_panel import ProjectListPanel
 
 if TYPE_CHECKING:
     from oeapp.ui.main_window import MainWindow
@@ -39,6 +37,8 @@ class DeleteProjectDialog:
     DIALOG_WIDTH: Final[int] = 600
     #: Dialog height
     DIALOG_HEIGHT: Final[int] = 500
+    #: Panel text shown when there are no projects at all.
+    EMPTY_TEXT: Final[str] = "No projects to delete."
 
     def __init__(self, main_window: "MainWindow") -> None:
         """
@@ -52,16 +52,24 @@ class DeleteProjectDialog:
         self.main_window = main_window
         #: App context.
         self.app_context = main_window.app_context
-        #: Selected project id.
-        self.selected_project_id: int | None = None
 
     def build(self) -> None:
         """
         Build the delete project dialog.
+
+        Side Effects:
+            Creates the dialog and its widgets, loads the project list, leaves
+            both delete buttons disabled until a project is selected and gives
+            the filter box keyboard focus.
+
         """
         self.dialog = QDialog(self.main_window)
         self.dialog.setWindowTitle("Delete Project")
-        self.dialog.setMinimumSize(self.DIALOG_WIDTH, self.DIALOG_HEIGHT)
+        self.dialog.setMinimumSize(
+            ScreenFit.for_widget(self.main_window).bound_minimum(
+                QSize(self.DIALOG_WIDTH, self.DIALOG_HEIGHT)
+            )
+        )
         self.layout = QVBoxLayout(self.dialog)
 
         # Add confirmation message
@@ -72,97 +80,44 @@ class DeleteProjectDialog:
         message_label.setWordWrap(True)
         self.layout.addWidget(message_label)
 
-        # Add search box
-        search_label = QLabel("Search:")
-        self.search_box = QLineEdit(self.dialog)
-        self.search_box.setPlaceholderText("Search projects...")
-        self.search_box.textChanged.connect(self._filter_projects)
-        search_layout = QHBoxLayout()
-        search_layout.addWidget(search_label)
-        search_layout.addWidget(self.search_box)
-        self.layout.addLayout(search_layout)
-
-        # Create table widget
-        self.project_table = QTableWidget(self.dialog)
-        self.project_table.setColumnCount(3)
-        self.project_table.setHorizontalHeaderLabels(
-            ["Project Name", "Last Modified", "Created"]
+        #: Shared project list; typing a filter never selects a project here.
+        self.panel = ProjectListPanel(
+            self.EMPTY_TEXT, select_first_match=False, parent=self.dialog
         )
-        self.project_table.setSortingEnabled(True)
-        self.project_table.setSelectionBehavior(
-            QTableWidget.SelectionBehavior.SelectRows
-        )
-        self.project_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
-        self.project_table.setAlternatingRowColors(True)
-        self.project_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-
-        # Connect selection change to enable/disable buttons
-        self.project_table.itemSelectionChanged.connect(self._on_selection_changed)
-
-        # Configure column widths
-        header = self.project_table.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-
-        self.layout.addWidget(self.project_table)
-        self.load_project_list()
+        self.layout.addWidget(self.panel)
+        self.panel.reload()
         self._add_button_box()
+        # Connect only once the buttons exist: the slot reads both of them.
+        self.panel.selection_changed.connect(self._update_buttons_enabled)
+        self._update_buttons_enabled()
+        self.panel.focus_filter()
 
-    def load_project_list(self) -> None:
+    def _update_buttons_enabled(self) -> None:
         """
-        Update the project list in the table widget by loading projects from the
-        database.
-        """
-        projects = load_projects_into_table(self.project_table, self.main_window)
-        # Store all projects for filtering
-        self.all_projects = projects
+        Enable the delete buttons only while a visible project is selected.
 
-    def _filter_projects(self, search_text: str) -> None:
-        """
-        Filter the project table based on search text.
-
-        Args:
-            search_text: Text to search for in project names
+        Side Effects:
+            Enables or disables the "Export & Delete" and "Delete" buttons.
 
         """
-        filter_projects_table(self.project_table, search_text)
-
-    def _on_selection_changed(self) -> None:
-        """
-        Handle selection change to enable/disable buttons.
-        """
-        selected_row = self.project_table.currentRow()
-        has_selection = selected_row >= 0
-
-        # Enable/disable buttons based on selection
+        has_selection = self.panel.selected_project_id() is not None
         self.export_delete_button.setEnabled(has_selection)
         self.delete_button.setEnabled(has_selection)
 
     def _get_selected_project(self) -> Project | None:
         """
-        Get the currently selected project.
+        Get the currently selected, visible project.
 
         Returns:
-            Selected Project or None if no selection
+            Selected Project or None if no visible project is selected
 
         """
-        session = get_runtime_session()
-        selected_row = self.project_table.currentRow()
-        if selected_row < 0:
-            return None
-
-        name_item = self.project_table.item(selected_row, 0)
-        if not name_item:
-            return None
-
-        project_id = name_item.data(Qt.ItemDataRole.UserRole)
+        project_id = self.panel.selected_project_id()
         if project_id is None:
             return None
-
         return cast(
             "Project",
-            Project.get(project_id, session=session),
+            Project.get(project_id, session=get_runtime_session()),
         )
 
     def _export_and_delete(self) -> None:

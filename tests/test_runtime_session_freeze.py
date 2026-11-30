@@ -405,9 +405,6 @@ ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
         "RememberedAnnotationsDialog._reload_entries": {"get_runtime_session": 1},
         "RememberedAnnotationsDialog._selected_entry": {"get_runtime_session": 1},
     },
-    "oeapp/ui/dialogs/utils.py": {
-        "load_projects_into_table": {"get_runtime_session": 1}
-    },
     "oeapp/ui/main_window.py": {
         "MainWindow._show_startup_dialog": {
             "app_context.session": 1,

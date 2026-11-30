@@ -1,64 +1,258 @@
-"""Unit tests for DeleteProjectDialog."""
+"""Tests for ``DeleteProjectDialog`` (shared list, destructive selection safety)."""
+# ruff: noqa: ARG001, S101, PLR2004
 
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
+
+import pytest
+from oeapp.models.project import Project
 from oeapp.ui.dialogs.delete_project import DeleteProjectDialog
+from oeapp.ui.dialogs.project_list_panel import ProjectListPanel
+from oeapp.ui.screen_fit import ScreenFit
+from PySide6.QtCore import QRect, Qt
+from PySide6.QtWidgets import QDialog, QMessageBox
+
 from tests.conftest import create_test_project
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
-class TestDeleteProjectDialog:
-    """Test cases for DeleteProjectDialog."""
+EMPTY_TEXT = "No projects to delete."
 
-    def test_delete_project_dialog_initializes(self, mock_main_window, qapp):
-        """Test DeleteProjectDialog initializes correctly."""
 
-        dialog = DeleteProjectDialog(mock_main_window)
+def _at(month: int, day: int) -> datetime:
+    """Return a naive UTC moment in 2026, as the database stores it."""
+    # The database column is naive UTC: build an aware moment, then drop tzinfo.
+    return datetime(2026, month, day, 9, tzinfo=UTC).replace(tzinfo=None)
 
-        assert dialog.main_window == mock_main_window
-        assert dialog.selected_project_id is None
 
-    def test_delete_project_dialog_builds(self, mock_main_window, qapp):
-        """Test DeleteProjectDialog builds correctly."""
+def _make(db_session: Any, names: list[str]) -> dict[str, int]:
+    """Create projects, first name newest by ``updated_at``; return ``{name: id}``."""
+    ids: dict[str, int] = {}
+    for offset, name in enumerate(names):
+        project = create_test_project(db_session, name=name)
+        project.updated_at = _at(3, 28 - offset)
+        project.created_at = _at(1, 1 + offset)
+        project.save()
+        ids[name] = project.id
+    return ids
 
-        dialog = DeleteProjectDialog(mock_main_window)
-        dialog.build()
 
-        assert dialog.dialog is not None
-        assert dialog.dialog.windowTitle() == "Delete Project"
-        assert dialog.project_table is not None
+def _select(dialog: DeleteProjectDialog, name: str) -> None:
+    """Select the visible row showing ``name``."""
+    proxy = dialog.panel.proxy
+    for row in range(proxy.rowCount()):
+        if proxy.index(row, 0).data() == name:
+            dialog.panel.table.selectRow(row)
+            return
+    pytest.fail(f"{name!r} not visible")
 
-    def test_delete_project_dialog_loads_projects(self, mock_main_window, qapp):
-        """Test DeleteProjectDialog loads projects into table."""
-        # Create test projects
-        db_session = mock_main_window.app_context.session
-        project1 = create_test_project(db_session, name="Project 1", text="")
-        project2 = create_test_project(db_session, name="Project 2", text="")
 
-        dialog = DeleteProjectDialog(mock_main_window)
-        dialog.build()
+def _remaining(db_session: Any) -> set[str]:
+    """Return the names of the projects still in the database."""
+    return {project.name for project in Project.list(session=db_session)}
 
-        # Should have projects in table
-        assert dialog.project_table.rowCount() >= 2
 
-    def test_delete_project_dialog_filters_projects(self, mock_main_window, qapp):
-        """Test DeleteProjectDialog filters projects by search."""
-        # Create test projects
-        db_session = mock_main_window.app_context.session
-        project1 = create_test_project(db_session, name="Alpha Project", text="")
-        project2 = create_test_project(db_session, name="Beta Project", text="")
+@pytest.fixture
+def build(qtbot: Any, mock_main_window: Any) -> Callable[[], DeleteProjectDialog]:
+    """Return a builder for a built (not shown) Delete Project dialog."""
 
-        dialog = DeleteProjectDialog(mock_main_window)
-        dialog.build()
-
-        # Set search text - the textChanged signal should call _filter_projects
-        dialog.search_box.setText("Alpha")
-
-        # Should filter projects (exact behavior depends on implementation)
-        assert dialog.search_box.text() == "Alpha"
-
-    def test_delete_project_dialog_handles_no_projects(self,  mock_main_window, qapp):
-        """Test DeleteProjectDialog handles case with no projects."""
+    def _build() -> DeleteProjectDialog:
         dialog = DeleteProjectDialog(mock_main_window)
         dialog.build()
+        qtbot.addWidget(dialog.dialog)
+        return dialog
 
-        # Should still build without error
-        assert dialog.dialog is not None
-        assert dialog.project_table is not None
+    return _build
+
+
+def test_builds_with_panel_and_title(db_session, build) -> None:
+    _make(db_session, ["Alpha", "Beta"])
+    dialog = build()
+    assert dialog.dialog.windowTitle() == "Delete Project"
+    assert isinstance(dialog.panel, ProjectListPanel)
+
+    dialog.panel.filter_edit.setText("alpha")
+
+    # Destructive dialog: typing a filter never selects a project.
+    assert dialog.panel.visible_count() == 1
+    assert dialog.panel.selected_project_id() is None
+
+
+def test_buttons_disabled_until_selection(db_session, build) -> None:
+    _make(db_session, ["Alpha", "Beta"])
+    dialog = build()
+    assert not dialog.export_delete_button.isEnabled()
+    assert not dialog.delete_button.isEnabled()
+
+    dialog.panel.table.selectRow(0)
+    assert dialog.export_delete_button.isEnabled()
+    assert dialog.delete_button.isEnabled()
+
+    dialog.panel.filter_edit.setText("zzz")
+    assert not dialog.export_delete_button.isEnabled()
+    assert not dialog.delete_button.isEnabled()
+
+
+def test_get_selected_project_returns_visible_selection(db_session, build) -> None:
+    ids = _make(db_session, ["Cedric Homily", "Aelfric Homily", "Wulfstan Sermon"])
+    dialog = build()
+    dialog.panel.table.sortByColumn(0, Qt.SortOrder.DescendingOrder)
+    dialog.panel.filter_edit.setText("homily")
+    assert dialog.panel.visible_count() == 2
+    dialog.panel.table.selectRow(1)
+    shown = dialog.panel.proxy.index(1, 0).data()
+    assert shown == "Aelfric Homily"
+
+    project = dialog._get_selected_project()
+
+    assert project is not None
+    assert project.id == ids[shown]
+
+
+def test_hidden_selection_is_not_deletable(db_session, build, mock_main_window) -> None:
+    ids = _make(db_session, ["Alpha", "Beta"])
+    dialog = build()
+    _select(dialog, "Alpha")
+    dialog.panel.filter_edit.setText("beta")
+    # Qt must not have moved the selection onto the neighbouring row.
+    assert dialog.panel.selected_project_id() is None
+    assert dialog._get_selected_project() is None
+    assert not dialog.delete_button.isEnabled()
+
+    with patch.object(QMessageBox, "exec") as confirm:
+        dialog._delete_project()
+
+    confirm.assert_not_called()
+    mock_main_window.messages.show_warning.assert_called_once_with(
+        "Please select a project to delete.", "Warning"
+    )
+    assert {project.id for project in Project.list(session=db_session)} == set(
+        ids.values()
+    )
+
+
+def test_disabled_delete_buttons_do_nothing_when_clicked(
+    db_session, build, mock_main_window
+) -> None:
+    _make(db_session, ["Alpha", "Beta"])
+    dialog = build()
+    _select(dialog, "Alpha")
+    dialog.panel.filter_edit.setText("zzz")
+    assert not dialog.delete_button.isEnabled()
+    assert not dialog.export_delete_button.isEnabled()
+
+    with patch.object(QMessageBox, "exec") as confirm:
+        dialog.delete_button.click()
+        dialog.export_delete_button.click()
+
+    confirm.assert_not_called()
+    mock_main_window.action_service.export_project_json.assert_not_called()
+    assert _remaining(db_session) == {"Alpha", "Beta"}
+
+
+def test_export_and_delete_on_hidden_selection_never_exports(
+    db_session, build, mock_main_window
+) -> None:
+    _make(db_session, ["Alpha", "Beta"])
+    dialog = build()
+    _select(dialog, "Alpha")
+    dialog.panel.filter_edit.setText("zzz")
+
+    dialog._export_and_delete()
+
+    mock_main_window.action_service.export_project_json.assert_not_called()
+    mock_main_window.messages.show_warning.assert_called_once_with(
+        "Please select a project to delete.", "Warning"
+    )
+    assert _remaining(db_session) == {"Alpha", "Beta"}
+
+
+def test_delete_confirmed_removes_selected_project(db_session, build) -> None:
+    _make(db_session, ["Alpha", "Beta", "Gamma"])
+    dialog = build()
+    _select(dialog, "Beta")
+
+    with patch.object(
+        QMessageBox, "exec", return_value=QMessageBox.StandardButton.Yes
+    ) as confirm:
+        dialog._delete_project()
+
+    confirm.assert_called_once()
+    assert _remaining(db_session) == {"Alpha", "Gamma"}
+    assert dialog.dialog.result() == QDialog.DialogCode.Accepted
+
+
+def test_delete_button_click_deletes_selected_project(db_session, build) -> None:
+    _make(db_session, ["Alpha", "Beta"])
+    dialog = build()
+    _select(dialog, "Alpha")
+    assert dialog.delete_button.isEnabled()
+
+    with patch.object(
+        QMessageBox, "exec", return_value=QMessageBox.StandardButton.Yes
+    ) as confirm:
+        dialog.delete_button.click()
+
+    confirm.assert_called_once()
+    assert _remaining(db_session) == {"Beta"}
+
+
+def test_delete_declined_keeps_project(db_session, build) -> None:
+    _make(db_session, ["Alpha", "Beta"])
+    dialog = build()
+    _select(dialog, "Beta")
+
+    with patch.object(
+        QMessageBox, "exec", return_value=QMessageBox.StandardButton.No
+    ) as confirm:
+        dialog._delete_project()
+
+    confirm.assert_called_once()
+    assert _remaining(db_session) == {"Alpha", "Beta"}
+    assert dialog.dialog.result() != QDialog.DialogCode.Accepted
+
+
+def test_export_and_delete_deletes_only_after_successful_export(
+    db_session, build, mock_main_window
+) -> None:
+    ids = _make(db_session, ["Alpha", "Beta"])
+    dialog = build()
+    _select(dialog, "Alpha")
+    mock_main_window.action_service.export_project_json.return_value = False
+
+    with patch.object(QMessageBox, "exec") as confirm:
+        dialog._export_and_delete()
+
+    mock_main_window.action_service.export_project_json.assert_called_once_with(
+        project_id=ids["Alpha"], parent=dialog.dialog
+    )
+    confirm.assert_not_called()
+    assert _remaining(db_session) == {"Alpha", "Beta"}
+
+    mock_main_window.action_service.export_project_json.return_value = True
+    with patch.object(QMessageBox, "exec", return_value=QMessageBox.StandardButton.Yes):
+        dialog._export_and_delete()
+
+    assert _remaining(db_session) == {"Beta"}
+
+
+def test_empty_database_shows_inline_message(
+    db_session, build, mock_main_window
+) -> None:
+    dialog = build()
+    mock_main_window.messages.show_information.assert_not_called()
+    assert not dialog.panel.empty_label.isHidden()
+    assert dialog.panel.empty_label.text() == EMPTY_TEXT
+    assert not dialog.delete_button.isEnabled()
+
+
+def test_minimum_size_is_bounded_by_screen(db_session, build) -> None:
+    small = ScreenFit(QRect(0, 0, 640, 480))
+    with patch.object(ScreenFit, "for_widget", return_value=small):
+        dialog = build()
+    assert dialog.dialog.minimumWidth() == 600
+    assert dialog.dialog.minimumHeight() == 480
