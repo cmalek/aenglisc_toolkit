@@ -3,8 +3,9 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
 
 import pytest
 from oeapp.models.project import Project
@@ -30,7 +31,8 @@ NO_MATCH = "No projects match the filter."
 
 def _at(month: int, day: int, hour: int = 0) -> datetime:
     """Return a naive UTC moment in 2026, as the database stores it."""
-    return datetime(2026, month, day, hour, tzinfo=UTC).replace(tzinfo=None)
+    # The database columns are naive UTC, so a naive datetime is what we want.
+    return datetime(2026, month, day, hour)  # noqa: DTZ001
 
 
 #: Three projects: (name, updated_at, created_at). Alpha newest, Gamma oldest.
@@ -41,7 +43,9 @@ ABG = [
 ]
 
 
-def _make(db_session: Any, specs: list[tuple[str, datetime, datetime]]) -> dict:
+def _make(
+    db_session: Any, specs: list[tuple[str, datetime, datetime]]
+) -> dict[str, int]:
     """Create projects with explicit dates; return ``{name: id}``."""
     ids: dict[str, int] = {}
     for name, updated_at, created_at in specs:
@@ -214,9 +218,26 @@ def test_select_first_match_true_selects_top_row(db_session, show) -> None:
     assert panel.selected_project_id() == ids["Beta"]
     panel.filter_edit.clear()
     assert panel.selected_project_id() == ids["Beta"]
-    _select(panel, "Alpha")
-    panel.filter_edit.setText("beta")
-    assert panel.selected_project_id() == ids["Beta"]
+
+
+def test_hidden_selection_is_replaced_by_top_match_not_qt_neighbour(
+    db_session, show
+) -> None:
+    """Qt would move Bob's selection to Beta (row 1); the policy picks row 0."""
+    ids = _make(
+        db_session,
+        [
+            ("Alpha", _at(3, 4), _at(1, 1)),
+            ("Bob", _at(3, 3), _at(1, 1)),
+            ("Beta", _at(3, 2), _at(1, 1)),
+            ("Abe", _at(3, 1), _at(1, 1)),
+        ],
+    )
+    _, panel = show(select_first_match=True)
+    _select(panel, "Bob")
+    panel.filter_edit.setText("a")
+    assert _names(panel) == ["Alpha", "Beta", "Abe"]
+    assert panel.selected_project_id() == ids["Alpha"]
 
 
 def test_select_first_match_false_never_selects(db_session, show) -> None:
@@ -396,18 +417,41 @@ def test_panel_configuration(db_session, show) -> None:
     assert ProjectListPanel.NO_MATCH_TEXT == NO_MATCH
 
 
-# Offscreen, hasFocus() is false unless the window is made active this way;
-# activateWindow() does not do it.
-@pytest.mark.filterwarnings("ignore:Function. 'QApplication.setActiveWindow")
-def test_focus_moves_to_filter_when_table_hides(db_session, show) -> None:
-    _make(db_session, ABG)
-    dialog, panel = show()
+#: ``QApplication.setActiveWindow`` emits a deprecation warning; see ``_focus_table``.
+_ACTIVE_WINDOW_WARNING = pytest.mark.filterwarnings(
+    "ignore:Function. 'QApplication.setActiveWindow"
+)
+
+
+def _focus_table(dialog: QDialog, panel: ProjectListPanel) -> None:
+    """Make ``dialog`` the active window and focus the table."""
+    # Tried ``dialog.activateWindow()`` + ``qtbot.waitActive(dialog)`` instead:
+    # offscreen, waitActive returns but ``hasFocus()`` stays False, so the focus
+    # assertions cannot hold. ``setActiveWindow`` (deprecated, but
+    # still functional) is the only call found that works here.
     QApplication.setActiveWindow(dialog)
     panel.table.setFocus()
     assert panel.table.hasFocus() is True
+
+
+@_ACTIVE_WINDOW_WARNING
+def test_focus_moves_to_filter_when_table_hides(db_session, show) -> None:
+    _make(db_session, ABG)
+    dialog, panel = show()
+    _focus_table(dialog, panel)
     panel.filter_edit.setText("zzz")
     assert panel.table.isHidden() is True
     assert panel.filter_edit.hasFocus() is True
+
+
+@_ACTIVE_WINDOW_WARNING
+def test_focus_stays_on_table_when_filter_leaves_it_visible(db_session, show) -> None:
+    _make(db_session, ABG)
+    dialog, panel = show()
+    _focus_table(dialog, panel)
+    panel.filter_edit.setText("al")
+    assert panel.table.isHidden() is False
+    assert panel.table.hasFocus() is True
 
 
 def test_reload_leaves_no_selection(db_session, show) -> None:
@@ -416,5 +460,25 @@ def test_reload_leaves_no_selection(db_session, show) -> None:
     _select(panel, "Beta")
     spy = QSignalSpy(panel.selection_changed)
     panel.reload()
+    # The model reset alone clears the selection (``reload`` has no explicit
+    # ``clearSelection``); this pins that behaviour.
+    assert panel.table.selectionModel().selectedRows() == []
     assert panel.selected_project_id() is None
     assert spy.count() >= 1
+
+
+def test_reload_failure_propagates_and_keeps_rows_and_selection(
+    db_session, show
+) -> None:
+    ids = _make(db_session, ABG)
+    _, panel = show()
+    _select(panel, "Beta")
+
+    with (
+        patch.object(Project, "list", side_effect=RuntimeError("db gone")),
+        pytest.raises(RuntimeError, match="db gone"),
+    ):
+        panel.reload()
+
+    assert _names(panel) == ["Alpha", "Beta", "Gamma"]
+    assert panel.selected_project_id() == ids["Beta"]

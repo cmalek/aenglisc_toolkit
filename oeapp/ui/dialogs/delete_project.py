@@ -63,6 +63,7 @@ class DeleteProjectDialog:
             the filter box keyboard focus.
 
         """
+        #: The modal dialog.
         self.dialog = QDialog(self.main_window)
         self.dialog.setWindowTitle("Delete Project")
         self.dialog.setMinimumSize(
@@ -70,6 +71,7 @@ class DeleteProjectDialog:
                 QSize(self.DIALOG_WIDTH, self.DIALOG_HEIGHT)
             )
         )
+        #: Top-level vertical layout of the dialog.
         self.layout = QVBoxLayout(self.dialog)
 
         # Add confirmation message
@@ -232,7 +234,16 @@ class DeleteProjectDialog:
 
     def _add_button_box(self) -> None:
         """
-        Add the button box to the dialog with three buttons.
+        Add the button row to the dialog with three buttons.
+
+        No button is the dialog's default, so pressing Enter in the filter box
+        or the table does nothing (it can never delete or silently close).
+
+        Side Effects:
+            Creates the Cancel, "Export & Delete" and "Delete" buttons (both
+            delete buttons disabled), connects their signals and adds the row
+            to the dialog layout.
+
         """
         # Create custom button layout
         button_layout = QHBoxLayout()
@@ -245,17 +256,23 @@ class DeleteProjectDialog:
         # Add stretch to push other buttons to the right
         button_layout.addStretch()
 
-        # Add "Export & Delete" button
-        self.export_delete_button = QPushButton("Export & Delete")
+        # Add "Export & Delete" button ("&&" is Qt's escape for a literal "&")
+        #: Exports the selected project, then deletes it; needs a selection.
+        self.export_delete_button = QPushButton("Export && Delete")
         self.export_delete_button.setEnabled(False)  # Disabled until selection
         self.export_delete_button.clicked.connect(self._export_and_delete)
         button_layout.addWidget(self.export_delete_button)
 
         # Add "Delete" button
+        #: Deletes the selected project after confirmation; needs a selection.
         self.delete_button = QPushButton("Delete")
         self.delete_button.setEnabled(False)  # Disabled until selection
         self.delete_button.clicked.connect(lambda: self._delete_project())  # noqa: PLW0108
         button_layout.addWidget(self.delete_button)
+
+        for button in (cancel_button, self.export_delete_button, self.delete_button):
+            button.setAutoDefault(False)
+            button.setDefault(False)
 
         self.layout.addLayout(button_layout)
 

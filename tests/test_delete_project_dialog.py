@@ -3,9 +3,9 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 from oeapp.db import get_runtime_session
@@ -16,7 +16,8 @@ from oeapp.ui.dialogs.open_project import OpenProjectDialog
 from oeapp.ui.dialogs.project_list_panel import ProjectListPanel
 from oeapp.ui.screen_fit import ScreenFit
 from PySide6.QtCore import QRect, Qt
-from PySide6.QtWidgets import QDialog, QMessageBox
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QDialog, QMessageBox, QPushButton
 
 from tests.conftest import create_test_project
 
@@ -28,8 +29,8 @@ EMPTY_TEXT = "No projects to delete."
 
 def _at(month: int, day: int) -> datetime:
     """Return a naive UTC moment in 2026, as the database stores it."""
-    # The database column is naive UTC: build an aware moment, then drop tzinfo.
-    return datetime(2026, month, day, 9, tzinfo=UTC).replace(tzinfo=None)
+    # The database columns are naive UTC, so a naive datetime is what we want.
+    return datetime(2026, month, day, 9)  # noqa: DTZ001
 
 
 def _make(db_session: Any, names: list[str]) -> dict[str, int]:
@@ -142,25 +143,78 @@ def test_hidden_selection_is_not_deletable(db_session, build, mock_main_window) 
     )
 
 
-def test_disabled_delete_buttons_do_nothing_when_clicked(
+def test_delete_guards_warn_when_nothing_is_selected(
     db_session, build, mock_main_window
 ) -> None:
+    """The dialog's own guard, not Qt's ignoring of disabled buttons."""
     _make(db_session, ["Alpha", "Beta"])
     dialog = build()
-    _select(dialog, "Alpha")
-    assert dialog.delete_button.isEnabled()
-    assert dialog.export_delete_button.isEnabled()
-    dialog.panel.filter_edit.setText("zzz")
-    assert not dialog.delete_button.isEnabled()
-    assert not dialog.export_delete_button.isEnabled()
+    assert dialog.panel.selected_project_id() is None
 
     with patch.object(QMessageBox, "exec") as confirm:
-        dialog.delete_button.click()
-        dialog.export_delete_button.click()
+        dialog._delete_project()
+        dialog._export_and_delete()
 
     confirm.assert_not_called()
     mock_main_window.action_service.export_project_json.assert_not_called()
+    assert mock_main_window.messages.show_warning.call_args_list == [
+        call("Please select a project to delete.", "Warning"),
+        call("Please select a project to delete.", "Warning"),
+    ]
     assert _remaining(db_session) == {"Alpha", "Beta"}
+
+
+def test_enter_in_delete_dialog_does_nothing(
+    db_session, build, mock_main_window
+) -> None:
+    """No button is the default, so Enter neither closes nor deletes."""
+    _make(db_session, ["Alpha", "Beta"])
+    dialog = build()
+    dialog.dialog.show()
+    _select(dialog, "Alpha")
+    clicked: list[str] = []
+    dialog.delete_button.clicked.connect(lambda: clicked.append("delete"))
+    dialog.export_delete_button.clicked.connect(lambda: clicked.append("export"))
+
+    with patch.object(
+        QMessageBox, "exec", side_effect=AssertionError("confirmation shown")
+    ):
+        QTest.keyClick(dialog.panel.filter_edit, Qt.Key.Key_Return)
+        QTest.keyClick(dialog.panel.filter_edit, Qt.Key.Key_Enter)
+        QTest.keyClick(dialog.panel.table, Qt.Key.Key_Return)
+        QTest.keyClick(dialog.panel.table, Qt.Key.Key_Enter)
+
+    assert dialog.dialog.isVisible() is True
+    assert clicked == []
+    mock_main_window.action_service.export_project_json.assert_not_called()
+    assert _remaining(db_session) == {"Alpha", "Beta"}
+
+
+def test_no_delete_dialog_button_is_default(db_session, build) -> None:
+    dialog = build()
+    buttons = dialog.dialog.findChildren(QPushButton)
+    assert len(buttons) == 3
+    for button in buttons:
+        assert button.isDefault() is False
+        assert button.autoDefault() is False
+
+
+def test_escape_still_closes_delete_dialog(db_session, build) -> None:
+    _make(db_session, ["Alpha"])
+    dialog = build()
+    dialog.dialog.show()
+    dialog.panel.filter_edit.setText("alp")
+    QTest.keyClick(dialog.panel.filter_edit, Qt.Key.Key_Escape)
+    assert dialog.panel.filter_edit.text() == ""
+    assert dialog.dialog.isVisible() is True
+    QTest.keyClick(dialog.panel.filter_edit, Qt.Key.Key_Escape)
+    assert dialog.dialog.isVisible() is False
+
+
+def test_export_delete_button_shows_ampersand(db_session, build) -> None:
+    dialog = build()
+    # "&&" is Qt's escape for a literal "&"; a single "&" would make a mnemonic.
+    assert dialog.export_delete_button.text() == "Export && Delete"
 
 
 def test_export_and_delete_on_hidden_selection_never_exports(

@@ -6,7 +6,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt
+from PySide6.QtCore import (
+    QAbstractTableModel,
+    QModelIndex,
+    QObject,
+    QPersistentModelIndex,
+    Qt,
+)
 
 from oeapp.utils import normalize_old_english
 
@@ -15,14 +21,27 @@ if TYPE_CHECKING:
 
     from oeapp.models.project import Project
 
-#: Display format for the date columns (naive UTC, unlabeled).
-_DATE_FORMAT: Final[str] = "%b %d, %Y %I:%M %p"
-
 #: Unix epoch as an aware datetime, the origin for sort values.
 _EPOCH: Final[datetime] = datetime(1970, 1, 1, tzinfo=UTC)
 
 #: One microsecond, the unit of the date sort values.
 _MICROSECOND: Final[timedelta] = timedelta(microseconds=1)
+
+
+def _as_utc(moment: datetime) -> datetime:
+    """
+    Return ``moment`` as an aware UTC datetime.
+
+    Args:
+        moment: A naive datetime (read as UTC) or an aware one.
+
+    Returns:
+        The same instant in UTC.
+
+    """
+    if moment.tzinfo is None:
+        return moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC)
 
 
 @dataclass(frozen=True)
@@ -33,9 +52,9 @@ class ProjectRow:
     id: int
     #: Project name.
     name: str
-    #: When the project was last modified (naive UTC, or aware).
+    #: When the project was last modified (naive means UTC, or aware).
     updated_at: datetime
-    #: When the project was created (naive UTC, or aware).
+    #: When the project was created (naive means UTC, or aware).
     created_at: datetime
 
     def values(self) -> tuple[str, str, str]:
@@ -46,10 +65,11 @@ class ProjectRow:
             Name, last-modified text and created text.
 
         """
+        fmt = ProjectTableModel.DATE_FORMAT
         return (
             self.name,
-            self.updated_at.strftime(_DATE_FORMAT),
-            self.created_at.strftime(_DATE_FORMAT),
+            _as_utc(self.updated_at).strftime(fmt),
+            _as_utc(self.created_at).strftime(fmt),
         )
 
 
@@ -66,8 +86,8 @@ class ProjectTableModel(QAbstractTableModel):
 
     #: Column headers.
     COLUMNS: Final[list[str]] = ["Project Name", "Last Modified", "Created"]
-    #: Display format for the date columns.
-    DATE_FORMAT: Final[str] = _DATE_FORMAT
+    #: Display format for the date columns (UTC wall time, unlabeled).
+    DATE_FORMAT: Final[str] = "%b %d, %Y %I:%M %p"
     #: Role returning the project's database id.
     ENTRY_ID_ROLE: Final = Qt.ItemDataRole.UserRole
     #: Role returning Old English-folded text of the requested column.
@@ -75,7 +95,7 @@ class ProjectTableModel(QAbstractTableModel):
     #: Role returning a scalar the stock proxy can order.
     SORT_ROLE: Final = Qt.ItemDataRole.UserRole + 2
 
-    def __init__(self, parent: Any = None) -> None:
+    def __init__(self, parent: QObject | None = None) -> None:
         """
         Create an empty model.
 
@@ -223,7 +243,7 @@ class ProjectTableModel(QAbstractTableModel):
         if role == self.ENTRY_ID_ROLE:
             return row.id
         if role == self.FILTER_ROLE:
-            return normalize_old_english(row.name) or "" if column == 0 else None
+            return (normalize_old_english(row.name) or "") if column == 0 else None
         if role == self.SORT_ROLE:
             return self._sort_value(row, column)
         return None
@@ -245,6 +265,4 @@ class ProjectTableModel(QAbstractTableModel):
         if column == 0:
             return row.name
         moment = row.updated_at if column == 1 else row.created_at
-        if moment.tzinfo is None:
-            moment = moment.replace(tzinfo=UTC)
-        return (moment.astimezone(UTC) - _EPOCH) // _MICROSECOND
+        return (_as_utc(moment) - _EPOCH) // _MICROSECOND

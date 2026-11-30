@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from oeapp.models.project import Project
 from oeapp.models.qt.project_table_model import ProjectRow, ProjectTableModel
@@ -14,6 +14,12 @@ from tests.conftest import create_test_project
 ROLE_ID = ProjectTableModel.ENTRY_ID_ROLE
 ROLE_FILTER = ProjectTableModel.FILTER_ROLE
 ROLE_SORT = ProjectTableModel.SORT_ROLE
+
+
+#: 20:04 at +05:00 is 15:04 UTC, the same instant as the naive ``first`` below.
+_PLUS_FIVE_AT_1504_UTC = datetime(
+    2026, 1, 2, 20, 4, tzinfo=timezone(timedelta(hours=5))
+)
 
 
 def _row(**kw: object) -> ProjectRow:
@@ -61,6 +67,22 @@ def test_display_roles() -> None:
     )
 
 
+def test_display_converts_aware_datetimes_to_utc() -> None:
+    model = _model(
+        _row(
+            updated_at=_PLUS_FIVE_AT_1504_UTC,
+            # 02:30 on Jan 3 at +05:00 is 21:30 on Jan 2 UTC (date changes too).
+            created_at=datetime(2026, 1, 3, 2, 30, tzinfo=timezone(timedelta(hours=5))),
+        )
+    )
+    assert (
+        model.index(0, 1).data(Qt.ItemDataRole.DisplayRole) == "Jan 02, 2026 03:04 PM"
+    )
+    assert (
+        model.index(0, 2).data(Qt.ItemDataRole.DisplayRole) == "Jan 02, 2026 09:30 PM"
+    )
+
+
 def test_entry_id_role_on_every_column() -> None:
     model = _model(_row(id=7))
     assert [model.index(0, c).data(ROLE_ID) for c in range(3)] == [7, 7, 7]
@@ -95,8 +117,8 @@ def test_sort_role_name_and_dates() -> None:
         ),
         _row(
             id=3,
-            updated_at=datetime(2026, 1, 2, 15, 4, tzinfo=UTC),
-            created_at=datetime(2026, 1, 2, 15, 4, tzinfo=UTC),
+            updated_at=_PLUS_FIVE_AT_1504_UTC,
+            created_at=_PLUS_FIVE_AT_1504_UTC,
         ),
     )
     assert model.index(0, 0).data(ROLE_SORT) == "Beowulf"

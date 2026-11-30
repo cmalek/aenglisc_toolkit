@@ -82,6 +82,10 @@ class OpenProjectDialog:
     def _update_ok_enabled(self) -> None:
         """
         Enable OK only while a visible project is selected.
+
+        Side Effects:
+            Enables or disables the OK button.
+
         """
         self.ok_button.setEnabled(self.panel.selected_project_id() is not None)
 

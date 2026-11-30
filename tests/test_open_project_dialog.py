@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock, patch
 
@@ -27,7 +27,8 @@ EMPTY_TEXT = "No projects yet. Use New project to create one."
 
 def _at(month: int, day: int) -> datetime:
     """Return a naive UTC moment in 2026, as the database stores it."""
-    return datetime(2026, month, day, 9, tzinfo=UTC).replace(tzinfo=None)
+    # The database columns are naive UTC, so a naive datetime is what we want.
+    return datetime(2026, month, day, 9)  # noqa: DTZ001
 
 
 def _make(db_session: Any, names: list[str]) -> dict[str, int]:
@@ -78,6 +79,7 @@ def build(qtbot: Any, window: Any) -> Callable[[], OpenProjectDialog]:
 @pytest.fixture
 def patch_build(
     monkeypatch: pytest.MonkeyPatch,
+    qtbot: Any,
 ) -> Callable[[QDialogButtonBox.StandardButton], dict[str, bool]]:
     """
     Return a patcher that makes ``build`` select row 0 and click a button.
@@ -96,6 +98,7 @@ def patch_build(
 
         def patched(self: OpenProjectDialog) -> None:
             original(self)
+            qtbot.addWidget(self.dialog)
             self.panel.table.selectRow(0)
             button = self.button_box.button(which)
             QTimer.singleShot(0, button.click)
@@ -174,6 +177,7 @@ def test_enter_opens_top_match_once(db_session, build, window) -> None:
     ids = _make(db_session, ["Alpha", "Beta"])
     dialog = build()
     dialog.dialog.show()
+    assert not dialog.ok_button.isEnabled()
     QTest.keyClick(dialog.panel.filter_edit, Qt.Key.Key_Return)
     window.load_project.assert_not_called()
 

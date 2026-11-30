@@ -128,13 +128,20 @@ class ProjectListPanel(QWidget):
         """
         Reload all projects from the database, leaving nothing selected.
 
+        The model reset clears the table's selection itself, so no explicit
+        ``clearSelection`` is needed.
+
         Side Effects:
             Reads the runtime session, resets the source model, updates the
             empty state and emits ``selection_changed``.
 
+        Raises:
+            Exception: Whatever ``Project.list`` raises. The error propagates
+                (the dialogs do not catch it) before the model is touched, so
+                the previous rows and selection stay as they were.
+
         """
         self.source_model.reload(Project.list(session=get_runtime_session()))
-        self.table.clearSelection()
         self._update_empty_state()
         self.selection_changed.emit()
 
