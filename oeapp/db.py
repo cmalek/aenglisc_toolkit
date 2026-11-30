@@ -312,10 +312,14 @@ class _DefaultEngineSession(Session):
         try:
             return super().get_bind(*args, **kwargs)
         except UnboundExecutionError:
-            return get_engine()
+            pass  # fall through: an engine-creation error must not chain to this
+        return get_engine()
 
 
-#: Session factory for the default engine.
+#: Session factory for the default engine. It has no ``bind`` (so
+#: ``session.bind`` and ``SessionLocal.kw["bind"]`` are ``None``); sessions
+#: resolve their engine through ``get_bind()``, which falls back to
+#: :func:`get_engine`. An explicit ``SessionLocal(bind=...)`` still wins.
 SessionLocal = sessionmaker(
     autocommit=False, autoflush=False, class_=_DefaultEngineSession
 )
