@@ -95,6 +95,7 @@ def rig(qtbot: Any) -> _Rig:
     r = _Rig()
     qtbot.addWidget(r.view)
     r.view.show()
+    qtbot.waitExposed(r.view)
     return r
 
 

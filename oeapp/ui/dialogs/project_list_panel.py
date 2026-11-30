@@ -136,9 +136,10 @@ class ProjectListPanel(QWidget):
             empty state and emits ``selection_changed``.
 
         Raises:
-            Exception: Whatever ``Project.list`` raises. The error propagates
-                (the dialogs do not catch it) before the model is touched, so
-                the previous rows and selection stay as they were.
+            sqlalchemy.exc.SQLAlchemyError: A database error from
+                ``Project.list``. It propagates (the dialogs do not catch it)
+                before the model is touched, so the previous rows and
+                selection stay as they were.
 
         """
         self.source_model.reload(Project.list(session=get_runtime_session()))

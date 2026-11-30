@@ -2,6 +2,7 @@
 """Tests for the macOS Help Book page-copy step."""
 
 import importlib.util
+import re
 from pathlib import Path
 from types import ModuleType
 
@@ -52,6 +53,24 @@ def test_keybindings_page_has_macos_shortcuts(built: Path) -> None:
     assert "<code>Command+Shift+Z</code>" in html
 
 
+#: ``Ctrl`` shortcuts that stay as ``Ctrl`` on macOS (the Mac-native menu
+#: shortcuts are rewritten to Command by MACOS_KEYBINDING_REWRITES). A new
+#: ``Ctrl+`` row in keybindings.md must either be added to that table or, if it
+#: really is Ctrl on macOS too, to this allowlist.
+CTRL_ALLOWLIST = frozenset({"Ctrl+C", "Ctrl+E", "Ctrl+S", "Ctrl+V"})
+
+
+def test_every_remaining_ctrl_shortcut_is_allowlisted(built: Path) -> None:
+    html = (built / "keybindings.html").read_text(encoding="utf-8")
+    remaining = set(re.findall(r"Ctrl\+\w+(?:\+\w+)*", html))
+    unlisted = sorted(remaining - CTRL_ALLOWLIST)
+    assert not unlisted, (
+        f"Unrewritten Ctrl shortcuts on the macOS keybindings page: {unlisted}. "
+        "Add them to MACOS_KEYBINDING_REWRITES in scripts/build_macos_helpbook.py, "
+        "or to CTRL_ALLOWLIST if they really are Ctrl on macOS."
+    )
+
+
 def test_keybindings_page_matches_committed_macos_page(built: Path) -> None:
     committed = (COMMITTED_MACOS / "keybindings.html").read_bytes()
     assert (built / "keybindings.html").read_bytes() == committed
@@ -68,5 +87,5 @@ def test_drifted_keybindings_source_fails_loudly(tmp_path: Path) -> None:
     source = tmp_path / "src"
     source.mkdir()
     (source / "keybindings.html").write_text("<p>no shortcuts</p>", encoding="utf-8")
-    with pytest.raises(ValueError, match="Ctrl"):
+    with pytest.raises(ValueError, match="Expected exactly one"):
         _load_script().copy_html_pages(source, tmp_path / "out")

@@ -190,6 +190,56 @@ def test_enter_in_delete_dialog_does_nothing(
     assert _remaining(db_session) == {"Alpha", "Beta"}
 
 
+def test_enter_with_no_selection_does_nothing(
+    db_session, build, mock_main_window
+) -> None:
+    _make(db_session, ["Alpha", "Beta"])
+    dialog = build()
+    dialog.dialog.show()
+    assert dialog.panel.selected_project_id() is None
+
+    with patch.object(
+        QMessageBox, "exec", side_effect=AssertionError("confirmation shown")
+    ):
+        QTest.keyClick(dialog.panel.filter_edit, Qt.Key.Key_Return)
+        QTest.keyClick(dialog.panel.filter_edit, Qt.Key.Key_Enter)
+        QTest.keyClick(dialog.panel.table, Qt.Key.Key_Return)
+        QTest.keyClick(dialog.panel.table, Qt.Key.Key_Enter)
+
+    assert dialog.dialog.isVisible() is True
+    mock_main_window.messages.show_warning.assert_not_called()
+    mock_main_window.action_service.export_project_json.assert_not_called()
+    assert _remaining(db_session) == {"Alpha", "Beta"}
+
+
+def test_enter_on_focused_buttons_does_nothing_but_space_clicks(
+    db_session, build, mock_main_window
+) -> None:
+    _make(db_session, ["Alpha", "Beta"])
+    dialog = build()
+    dialog.dialog.show()
+    _select(dialog, "Alpha")
+
+    with patch.object(
+        QMessageBox, "exec", return_value=QMessageBox.StandardButton.No
+    ) as confirm:
+        for button in (dialog.delete_button, dialog.export_delete_button):
+            button.setFocus()
+            QTest.keyClick(button, Qt.Key.Key_Return)
+            QTest.keyClick(button, Qt.Key.Key_Enter)
+        confirm.assert_not_called()
+        assert dialog.dialog.isVisible() is True
+        mock_main_window.action_service.export_project_json.assert_not_called()
+
+        # Space is the keyboard way to press a focused button: it reaches the
+        # confirmation (declined here, so nothing is deleted).
+        dialog.delete_button.setFocus()
+        QTest.keyClick(dialog.delete_button, Qt.Key.Key_Space)
+        confirm.assert_called_once()
+
+    assert _remaining(db_session) == {"Alpha", "Beta"}
+
+
 def test_no_delete_dialog_button_is_default(db_session, build) -> None:
     dialog = build()
     buttons = dialog.dialog.findChildren(QPushButton)

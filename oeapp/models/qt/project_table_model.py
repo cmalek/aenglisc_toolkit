@@ -21,6 +21,9 @@ if TYPE_CHECKING:
 
     from oeapp.models.project import Project
 
+#: Display format for the date columns (UTC wall time, unlabeled).
+DATE_FORMAT: Final[str] = "%b %d, %Y %I:%M %p"
+
 #: Unix epoch as an aware datetime, the origin for sort values.
 _EPOCH: Final[datetime] = datetime(1970, 1, 1, tzinfo=UTC)
 
@@ -65,7 +68,7 @@ class ProjectRow:
             Name, last-modified text and created text.
 
         """
-        fmt = ProjectTableModel.DATE_FORMAT
+        fmt = DATE_FORMAT
         return (
             self.name,
             _as_utc(self.updated_at).strftime(fmt),
@@ -86,8 +89,8 @@ class ProjectTableModel(QAbstractTableModel):
 
     #: Column headers.
     COLUMNS: Final[list[str]] = ["Project Name", "Last Modified", "Created"]
-    #: Display format for the date columns (UTC wall time, unlabeled).
-    DATE_FORMAT: Final[str] = "%b %d, %Y %I:%M %p"
+    #: Display format for the date columns; alias of the module constant.
+    DATE_FORMAT: Final[str] = DATE_FORMAT
     #: Role returning the project's database id.
     ENTRY_ID_ROLE: Final = Qt.ItemDataRole.UserRole
     #: Role returning Old English-folded text of the requested column.

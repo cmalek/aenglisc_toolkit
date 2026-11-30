@@ -41,6 +41,10 @@ Enhancements
   ``god``), and you can sort the list by any column. In Open Project, typing
   highlights the first match so Enter opens it; Delete Project never
   highlights a project for you (ADR 0021).
+- The app now allows one copy per database and tells you which copy holds
+  the lock if you start a second one. **Window > View Logs** opens a Log
+  Viewer you can filter, sort and export, and the remembered-annotations
+  dialog has a filter box and sortable columns.
 
 Fixes
 ^^^^^
@@ -50,9 +54,9 @@ Fixes
   buttons never act on a project you cannot see.
 - Pressing Enter in the Delete Project dialog no longer closes it. Click
   **Delete** or **Export & Delete** to delete a project.
-- The macOS help book now shows the macOS shortcuts (Command instead of Ctrl
-  for Undo, Redo, Find, and Word Details) and includes the new Opening and
-  Deleting Projects section in its search.
+- The macOS help book keeps its macOS shortcuts (Command instead of Ctrl)
+  when it is rebuilt, and its search now finds the new Opening and Deleting
+  Projects section.
 
 Changed
 ^^^^^^^
