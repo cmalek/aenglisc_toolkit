@@ -41,10 +41,11 @@ Enhancements
   ``god``), and you can sort the list by any column. In Open Project, typing
   highlights the first match so Enter opens it; Delete Project never
   highlights a project for you (ADR 0021).
-- The app now allows one copy per database and tells you which copy holds
-  the lock if you start a second one. **Window > View Logs** opens a Log
-  Viewer you can filter, sort and export, and the remembered-annotations
-  dialog has a filter box and sortable columns.
+- The app now allows one copy per database. If you start a second one, it
+  tells you which process holds the lock (its process ID, computer name and
+  program name). The remembered-annotations dialog has a filter box and
+  sortable columns, and the Log Viewer can now be sorted by any column and
+  shows timestamps with microseconds.
 
 Fixes
 ^^^^^
