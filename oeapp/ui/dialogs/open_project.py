@@ -1,23 +1,20 @@
-from typing import TYPE_CHECKING, Final, cast
+from typing import TYPE_CHECKING, Final
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QHBoxLayout,
-    QHeaderView,
-    QLabel,
-    QLineEdit,
     QPushButton,
-    QTableWidget,
     QVBoxLayout,
 )
 
 from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
+from oeapp.ui.screen_fit import ScreenFit
 
 from .new_project import NewProjectDialog
-from .utils import filter_projects_table, load_projects_into_table
+from .project_list_panel import ProjectListPanel
 
 if TYPE_CHECKING:
     from oeapp.ui.main_window import MainWindow
@@ -37,6 +34,8 @@ class OpenProjectDialog:
     DIALOG_WIDTH: Final[int] = 600
     #: Dialog height
     DIALOG_HEIGHT: Final[int] = 500
+    #: Panel text shown when there are no projects at all.
+    EMPTY_TEXT: Final[str] = "No projects yet. Use New project to create one."
 
     def __init__(self, main_window: "MainWindow") -> None:
         """
@@ -54,68 +53,37 @@ class OpenProjectDialog:
     def build(self) -> None:
         """
         Build the open project dialog.
+
+        Side Effects:
+            Creates the dialog and its widgets, loads the project list and
+            gives the filter box keyboard focus.
+
         """
         self.dialog = QDialog(self.main_window)
         self.dialog.setWindowTitle("Open Project")
-        self.dialog.setMinimumSize(self.DIALOG_WIDTH, self.DIALOG_HEIGHT)
+        self.dialog.setMinimumSize(
+            ScreenFit.for_widget(self.main_window).bound_minimum(
+                QSize(self.DIALOG_WIDTH, self.DIALOG_HEIGHT)
+            )
+        )
         self.layout = QVBoxLayout(self.dialog)
-
-        # Add search box
-        search_label = QLabel("Search:")
-        self.search_box = QLineEdit(self.dialog)
-        self.search_box.setPlaceholderText("Search projects...")
-        self.search_box.textChanged.connect(self._filter_projects)
-        search_layout = QHBoxLayout()
-        search_layout.addWidget(search_label)
-        search_layout.addWidget(self.search_box)
-        self.layout.addLayout(search_layout)
-
-        # Create table widget
-        self.project_table = QTableWidget(self.dialog)
-        self.project_table.setColumnCount(3)
-        self.project_table.setHorizontalHeaderLabels(
-            ["Project Name", "Last Modified", "Created"]
+        #: Shared project list: filter box, empty state and sortable table.
+        self.panel = ProjectListPanel(
+            self.EMPTY_TEXT, select_first_match=True, parent=self.dialog
         )
-        self.project_table.setSortingEnabled(True)
-        self.project_table.setSelectionBehavior(
-            QTableWidget.SelectionBehavior.SelectRows
-        )
-        self.project_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
-        self.project_table.setAlternatingRowColors(True)
-        self.project_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-
-        # Configure column widths
-        header = self.project_table.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-
-        self.layout.addWidget(self.project_table)
-        self.load_project_list()
+        self.layout.addWidget(self.panel)
+        self.panel.reload()
         self._add_button_box()
+        # Connect only once the buttons exist: the slot reads ``ok_button``.
+        self.panel.selection_changed.connect(self._update_ok_enabled)
+        self._update_ok_enabled()
+        self.panel.focus_filter()
 
-    def load_project_list(self) -> None:
+    def _update_ok_enabled(self) -> None:
         """
-        Update the project list in the table widget by loading projects from the
-        database.
-
-        This looks up projects in the database and adds them to the table widget.
-        If there are no projects, it shows a message and returns.
-        If there are projects, it adds them to the table widget.
+        Enable OK only while a visible project is selected.
         """
-        projects = load_projects_into_table(self.project_table, self.main_window)
-        # Store all projects for filtering
-        self.all_projects = projects
-
-    def _filter_projects(self, search_text: str) -> None:
-        """
-        Filter the project table based on search text.
-
-        Args:
-            search_text: Text to search for in project names
-
-        """
-        filter_projects_table(self.project_table, search_text)
+        self.ok_button.setEnabled(self.panel.selected_project_id() is not None)
 
     def _open_new_project_dialog(self) -> None:
         """
@@ -143,7 +111,8 @@ class OpenProjectDialog:
 
         # Add the standard button box on the right
         self.button_box = QDialogButtonBox(self.dialog)
-        self.button_box.addButton(QDialogButtonBox.StandardButton.Ok)
+        #: The OK button; enabled only while a project is selected.
+        self.ok_button = self.button_box.addButton(QDialogButtonBox.StandardButton.Ok)
         self.button_box.addButton(QDialogButtonBox.StandardButton.Cancel)
         self.button_box.accepted.connect(self.open_project)
         self.button_box.rejected.connect(self.dialog.reject)
@@ -153,31 +122,33 @@ class OpenProjectDialog:
 
     def open_project(self) -> None:
         """
-        Open an existing project.
+        Open the selected project.
+
+        Does nothing when no visible project is selected.  When the project has
+        been deleted since the list was loaded, warns instead of opening.
+
+        Side Effects:
+            Loads the project into the main window, sets the window title,
+            shows a status message and accepts the dialog.
         """
-        session = get_runtime_session()
-        # Get the selected row from the table.
-        selected_row = self.project_table.currentRow()
-        if selected_row >= 0:
-            name_item = self.project_table.item(selected_row, 0)
-            if name_item:
-                self.project_id = name_item.data(Qt.ItemDataRole.UserRole)
-                # Get the project from the database.
-                project = cast("Project", Project.get(self.project_id, session=session))
-                if project is None:
-                    self.app_context.show_warning("Project not found")
-                    return
-                # Configure the app for the project.
-                self.main_window.load_project(project)
-                # Set the window title to the project name.
-                self.main_window.setWindowTitle(f"Ænglisc Toolkit - {project.name}")
-                self.app_context.show_message("Project opened")
-                self.dialog.accept()
+        project_id = self.panel.selected_project_id()
+        if project_id is None:
+            return
+        project = Project.get(project_id, session=get_runtime_session())
+        if project is None:
+            self.app_context.show_warning("Project not found")
+            return
+        self.main_window.load_project(project)
+        self.main_window.setWindowTitle(f"Ænglisc Toolkit - {project.name}")
+        self.app_context.show_message("Project opened")
+        self.dialog.accept()
 
     def execute(self) -> None:
         """
-        Open an existing project.
+        Show the dialog modally.
+
+        Opening happens in ``open_project`` through the OK button's
+        ``accepted`` signal, never from the result of ``exec()``.
         """
         self.build()
-        if self.dialog.exec():
-            self.open_project()
+        self.dialog.exec()

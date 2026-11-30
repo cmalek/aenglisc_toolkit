@@ -1,59 +1,230 @@
-"""Unit tests for OpenProjectDialog."""
+"""Tests for ``OpenProjectDialog`` (shared project list, selection policy, accept)."""
+# ruff: noqa: ARG001, S101, PLR2004
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Any
+from unittest.mock import MagicMock, patch
 
 import pytest
-from unittest.mock import MagicMock
-from PySide6.QtWidgets import QWidget
-
+from oeapp.models.project import Project
 from oeapp.ui.dialogs.open_project import OpenProjectDialog
+from oeapp.ui.dialogs.project_list_panel import ProjectListPanel
+from oeapp.ui.screen_fit import ScreenFit
+from PySide6.QtCore import QRect, Qt, QTimer
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QDialogButtonBox
+
 from tests.conftest import create_test_project
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
-class TestOpenProjectDialog:
-    """Test cases for OpenProjectDialog."""
+EMPTY_TEXT = "No projects yet. Use New project to create one."
 
-    def test_open_project_dialog_initializes(self, db_session, mock_main_window, qapp):
-        """Test OpenProjectDialog initializes correctly."""
 
-        dialog = OpenProjectDialog(mock_main_window)
+def _at(month: int, day: int) -> datetime:
+    """Return a naive UTC moment in 2026, as the database stores it."""
+    return datetime(2026, month, day, 9, tzinfo=UTC).replace(tzinfo=None)
 
-        assert dialog.main_window == mock_main_window
 
-    def test_open_project_dialog_builds(self, db_session, mock_main_window, qapp):
-        """Test OpenProjectDialog builds correctly."""
+def _make(db_session: Any, names: list[str]) -> dict[str, int]:
+    """Create projects, first name newest by ``updated_at``; return ``{name: id}``."""
+    ids: dict[str, int] = {}
+    for offset, name in enumerate(names):
+        project = create_test_project(db_session, name=name)
+        project.updated_at = _at(3, 28 - offset)
+        project.created_at = _at(1, 1 + offset)
+        project.save()
+        ids[name] = project.id
+    return ids
 
-        dialog = OpenProjectDialog(mock_main_window)
+
+def _select(dialog: OpenProjectDialog, name: str) -> None:
+    """Select the visible row showing ``name``."""
+    proxy = dialog.panel.proxy
+    for row in range(proxy.rowCount()):
+        if proxy.index(row, 0).data() == name:
+            dialog.panel.table.selectRow(row)
+            return
+    pytest.fail(f"{name!r} not visible")
+
+
+@pytest.fixture
+def window(mock_main_window: Any) -> Any:
+    """Return the mock main window with ``load_project`` replaced by a mock."""
+    mock_main_window.load_project = MagicMock()
+    return mock_main_window
+
+
+@pytest.fixture
+def build(qtbot: Any, window: Any) -> Callable[[], OpenProjectDialog]:
+    """Return a builder for a built (not shown) Open Project dialog."""
+
+    def _build() -> OpenProjectDialog:
+        dialog = OpenProjectDialog(window)
         dialog.build()
+        qtbot.addWidget(dialog.dialog)
+        return dialog
 
-        assert dialog.dialog is not None
-        assert dialog.dialog.windowTitle() == "Open Project"
-        assert dialog.project_table is not None
-
-    def test_open_project_dialog_loads_projects(self, db_session, mock_main_window, qapp):
-        """Test OpenProjectDialog loads projects into table."""
-        # Create test projects
-        project1 = create_test_project(db_session, name="Project 1", text="")
-        project2 = create_test_project(db_session, name="Project 2", text="")
+    return _build
 
 
-        dialog = OpenProjectDialog(mock_main_window)
-        dialog.build()
+@pytest.fixture
+def patch_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[[QDialogButtonBox.StandardButton], None]:
+    """
+    Return a patcher that makes ``build`` select row 0 and click a button.
 
-        # Should have projects in table
-        assert dialog.project_table.rowCount() >= 2
+    The click is queued on the event loop so ``execute()`` is the real
+    ``exec()`` path; a parented single-shot timer rejects the dialog so a
+    regression cannot hang the run.
+    """
 
-    def test_open_project_dialog_filters_projects(self, db_session, mock_main_window, qapp):
-        """Test OpenProjectDialog filters projects by search."""
-        # Create test projects
-        project1 = create_test_project(db_session, name="Alpha Project", text="")
-        project2 = create_test_project(db_session, name="Beta Project", text="")
+    def _patch(which: QDialogButtonBox.StandardButton) -> None:
+        original = OpenProjectDialog.build
+
+        def patched(self: OpenProjectDialog) -> None:
+            original(self)
+            self.panel.table.selectRow(0)
+            button = self.button_box.button(which)
+            QTimer.singleShot(0, button.click)
+            safety = QTimer(self.dialog)
+            safety.setSingleShot(True)
+            safety.timeout.connect(self.dialog.reject)
+            safety.start(5000)
+
+        monkeypatch.setattr(OpenProjectDialog, "build", patched)
+
+    return _patch
 
 
-        dialog = OpenProjectDialog(mock_main_window)
-        dialog.build()
+def test_builds_with_panel_and_title(db_session, build) -> None:
+    dialog = build()
+    assert dialog.dialog.windowTitle() == "Open Project"
+    assert isinstance(dialog.panel, ProjectListPanel)
 
-        # Set search text
-        dialog.search_box.setText("Alpha")
 
-        # Should filter projects
-        assert dialog.search_box.text() == "Alpha"
+def test_ok_disabled_until_selection(db_session, build) -> None:
+    _make(db_session, ["Alpha", "Beta"])
+    dialog = build()
+    assert not dialog.ok_button.isEnabled()
+    dialog.panel.table.selectRow(0)
+    assert dialog.ok_button.isEnabled()
+    dialog.panel.filter_edit.setText("zzz")
+    assert not dialog.ok_button.isEnabled()
 
+
+def test_partial_filter_selects_visible_top_match(db_session, build) -> None:
+    ids = _make(db_session, ["Alpha", "Beta", "Gamma"])
+    dialog = build()
+    _select(dialog, "Alpha")
+    dialog.panel.filter_edit.setText("bet")
+    assert dialog.ok_button.isEnabled()
+    assert dialog.panel.selected_project_id() == ids["Beta"]
+
+
+def test_opens_clicked_project_from_filtered_sorted_view(
+    db_session, build, window
+) -> None:
+    ids = _make(db_session, ["Cedric Homily", "Aelfric Homily", "Wulfstan Sermon"])
+    dialog = build()
+    dialog.panel.table.sortByColumn(0, Qt.SortOrder.AscendingOrder)
+    dialog.panel.filter_edit.setText("homily")
+    assert dialog.panel.visible_count() == 2
+    dialog.panel.table.selectRow(1)
+    shown = dialog.panel.proxy.index(1, 0).data()
+    assert shown == "Cedric Homily"
+
+    dialog.open_project()
+
+    window.load_project.assert_called_once()
+    assert window.load_project.call_args.args[0].id == ids[shown]
+    window.setWindowTitle.assert_called_once_with(f"Ænglisc Toolkit - {shown}")
+
+
+def test_enter_opens_top_match_once(db_session, build, window) -> None:
+    ids = _make(db_session, ["Alpha", "Beta"])
+    dialog = build()
+    dialog.dialog.show()
+    QTest.keyClick(dialog.panel.filter_edit, Qt.Key.Key_Return)
+    window.load_project.assert_not_called()
+
+    QTest.keyClicks(dialog.panel.filter_edit, "beta")
+    QTest.keyClick(dialog.panel.filter_edit, Qt.Key.Key_Return)
+
+    window.load_project.assert_called_once()
+    assert window.load_project.call_args.args[0].id == ids["Beta"]
+
+
+def test_filter_has_initial_focus(db_session, build) -> None:
+    dialog = build()
+    dialog.dialog.show()
+    assert dialog.dialog.focusWidget() is dialog.panel.filter_edit
+
+
+def test_hidden_selection_never_opens(db_session, build, window) -> None:
+    _make(db_session, ["Alpha", "Beta"])
+    dialog = build()
+    _select(dialog, "Alpha")
+    dialog.panel.filter_edit.setText("zzz")
+    assert not dialog.ok_button.isEnabled()
+
+    dialog.open_project()
+
+    window.load_project.assert_not_called()
+
+
+def test_missing_project_warns(db_session, build, window) -> None:
+    ids = _make(db_session, ["Alpha"])
+    dialog = build()
+    dialog.panel.table.selectRow(0)
+    project = Project.get(ids["Alpha"], session=db_session)
+    assert project is not None
+    project.delete()
+
+    dialog.open_project()
+
+    window.messages.show_warning.assert_called_once_with("Project not found", "Warning")
+    window.load_project.assert_not_called()
+
+
+def test_accept_loads_project_exactly_once(
+    db_session, window, qapp, patch_build
+) -> None:
+    """Regression: ``accepted`` and ``exec()``'s result both used to open."""
+    _make(db_session, ["Alpha"])
+    patch_build(QDialogButtonBox.StandardButton.Ok)
+
+    OpenProjectDialog(window).execute()
+
+    assert window.load_project.call_count == 1
+    assert window.messages.show_message.call_count == 1
+
+
+def test_cancel_loads_nothing(db_session, window, qapp, patch_build) -> None:
+    _make(db_session, ["Alpha"])
+    patch_build(QDialogButtonBox.StandardButton.Cancel)
+
+    OpenProjectDialog(window).execute()
+
+    window.load_project.assert_not_called()
+
+
+def test_empty_database_shows_inline_message_no_popup(
+    db_session, build, window
+) -> None:
+    dialog = build()
+    window.messages.show_information.assert_not_called()
+    assert not dialog.panel.empty_label.isHidden()
+    assert dialog.panel.empty_label.text() == EMPTY_TEXT
+
+
+def test_minimum_size_is_bounded_by_screen(db_session, build) -> None:
+    small = ScreenFit(QRect(0, 0, 640, 480))
+    with patch.object(ScreenFit, "for_widget", return_value=small):
+        dialog = build()
+    assert dialog.dialog.minimumWidth() == 600
+    assert dialog.dialog.minimumHeight() == 480
