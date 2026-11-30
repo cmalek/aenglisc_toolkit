@@ -1,5 +1,5 @@
 """Pin the Qt selection and Esc behaviours that ADR 0021 relies on."""
-# ruff: noqa: S101, PLR2004, ARG001, ARG005
+# ruff: noqa: S101, PLR2004
 
 from __future__ import annotations
 
