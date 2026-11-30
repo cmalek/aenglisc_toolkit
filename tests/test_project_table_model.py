@@ -66,6 +66,13 @@ def test_entry_id_role_on_every_column() -> None:
     assert [model.index(0, c).data(ROLE_ID) for c in range(3)] == [7, 7, 7]
 
 
+def test_data_out_of_range_column_and_unknown_role_are_none() -> None:
+    model = _model(_row())
+    for role in (Qt.ItemDataRole.DisplayRole, ROLE_ID, ROLE_FILTER, ROLE_SORT):
+        assert model.data(model.createIndex(0, 99), role) is None
+    assert model.index(0, 0).data(Qt.ItemDataRole.ToolTipRole) is None
+
+
 def test_filter_role_folds_old_english() -> None:
     model = _model(
         _row(id=1, name="Ġiefu"),

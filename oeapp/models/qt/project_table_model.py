@@ -210,7 +210,11 @@ class ProjectTableModel(QAbstractTableModel):
             The value for ``role``, or ``None``.
 
         """
-        if not index.isValid() or not 0 <= index.row() < len(self._rows):
+        if (
+            not index.isValid()
+            or not 0 <= index.row() < len(self._rows)
+            or not 0 <= index.column() < self.columnCount()
+        ):
             return None
         row = self._rows[index.row()]
         column = index.column()

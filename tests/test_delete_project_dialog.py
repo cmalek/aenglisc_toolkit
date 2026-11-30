@@ -5,11 +5,14 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
+from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
 from oeapp.ui.dialogs.delete_project import DeleteProjectDialog
+from oeapp.ui.dialogs.new_project import NewProjectDialog
+from oeapp.ui.dialogs.open_project import OpenProjectDialog
 from oeapp.ui.dialogs.project_list_panel import ProjectListPanel
 from oeapp.ui.screen_fit import ScreenFit
 from PySide6.QtCore import QRect, Qt
@@ -41,13 +44,16 @@ def _make(db_session: Any, names: list[str]) -> dict[str, int]:
     return ids
 
 
-def _select(dialog: DeleteProjectDialog, name: str) -> None:
-    """Select the visible row showing ``name``."""
+def _select(dialog: DeleteProjectDialog, name: str) -> int:
+    """Select the visible row showing ``name``; return and verify its id."""
     proxy = dialog.panel.proxy
     for row in range(proxy.rowCount()):
         if proxy.index(row, 0).data() == name:
             dialog.panel.table.selectRow(row)
-            return
+            selected = dialog.panel.selected_project_id()
+            assert selected is not None
+            assert Project.get(selected, session=get_runtime_session()).name == name
+            return selected
     pytest.fail(f"{name!r} not visible")
 
 
@@ -117,6 +123,7 @@ def test_hidden_selection_is_not_deletable(db_session, build, mock_main_window) 
     ids = _make(db_session, ["Alpha", "Beta"])
     dialog = build()
     _select(dialog, "Alpha")
+    assert dialog.delete_button.isEnabled()
     dialog.panel.filter_edit.setText("beta")
     # Qt must not have moved the selection onto the neighbouring row.
     assert dialog.panel.selected_project_id() is None
@@ -141,6 +148,8 @@ def test_disabled_delete_buttons_do_nothing_when_clicked(
     _make(db_session, ["Alpha", "Beta"])
     dialog = build()
     _select(dialog, "Alpha")
+    assert dialog.delete_button.isEnabled()
+    assert dialog.export_delete_button.isEnabled()
     dialog.panel.filter_edit.setText("zzz")
     assert not dialog.delete_button.isEnabled()
     assert not dialog.export_delete_button.isEnabled()
@@ -160,7 +169,9 @@ def test_export_and_delete_on_hidden_selection_never_exports(
     _make(db_session, ["Alpha", "Beta"])
     dialog = build()
     _select(dialog, "Alpha")
+    assert dialog.export_delete_button.isEnabled()
     dialog.panel.filter_edit.setText("zzz")
+    assert not dialog.export_delete_button.isEnabled()
 
     dialog._export_and_delete()
 
@@ -248,6 +259,89 @@ def test_empty_database_shows_inline_message(
     assert not dialog.panel.empty_label.isHidden()
     assert dialog.panel.empty_label.text() == EMPTY_TEXT
     assert not dialog.delete_button.isEnabled()
+    assert not dialog.export_delete_button.isEnabled()
+
+
+def test_filter_hiding_selection_leaves_neighbour_unselected(
+    db_session, build, mock_main_window
+) -> None:
+    """Other rows stay visible, so Qt would select a neighbour if left alone."""
+    _make(db_session, ["Alpha", "Beta", "Gamma"])
+    dialog = build()
+    _select(dialog, "Alpha")
+    assert dialog.delete_button.isEnabled()
+    assert dialog.export_delete_button.isEnabled()
+
+    dialog.panel.filter_edit.setText("beta")
+
+    assert dialog.panel.visible_count() == 1
+    assert dialog.panel.selected_project_id() is None
+    assert dialog._get_selected_project() is None
+    assert not dialog.delete_button.isEnabled()
+    assert not dialog.export_delete_button.isEnabled()
+    dialog._export_and_delete()
+    mock_main_window.action_service.export_project_json.assert_not_called()
+    assert _remaining(db_session) == {"Alpha", "Beta", "Gamma"}
+
+
+@pytest.fixture
+def deleting_current(mock_main_window: Any) -> Any:
+    """Prepare the mock window for deleting the currently open project."""
+    context = mock_main_window.app_context
+    mock_main_window.content_layout = MagicMock()
+    mock_main_window.content_layout.count.return_value = 0
+    mock_main_window.autosave_service = MagicMock()
+    # ``reset`` would close the test session; the code under test only needs
+    # the calls to happen.
+    context.reset = MagicMock()
+    context.set_main_window = MagicMock()
+    return mock_main_window
+
+
+def test_deleting_current_project_with_others_left_opens_open_dialog(
+    db_session, build, deleting_current
+) -> None:
+    ids = _make(db_session, ["Alpha", "Beta"])
+    dialog = build()
+    selected = _select(dialog, "Alpha")
+    assert selected == ids["Alpha"]
+    deleting_current.app_context.current_project_id = selected
+
+    with (
+        patch.object(QMessageBox, "exec", return_value=QMessageBox.StandardButton.Yes),
+        patch.object(OpenProjectDialog, "execute") as open_execute,
+        patch.object(NewProjectDialog, "execute") as new_execute,
+    ):
+        dialog._delete_project()
+
+    open_execute.assert_called_once_with()
+    new_execute.assert_not_called()
+    assert deleting_current.app_context.current_project_id is None
+    deleting_current.app_context.reset.assert_called_once_with()
+    deleting_current.autosave_service.cancel.assert_called_once_with()
+    assert _remaining(db_session) == {"Beta"}
+
+
+def test_deleting_last_current_project_opens_new_dialog(
+    db_session, build, deleting_current
+) -> None:
+    ids = _make(db_session, ["Alpha"])
+    dialog = build()
+    selected = _select(dialog, "Alpha")
+    assert selected == ids["Alpha"]
+    deleting_current.app_context.current_project_id = selected
+
+    with (
+        patch.object(QMessageBox, "exec", return_value=QMessageBox.StandardButton.Yes),
+        patch.object(OpenProjectDialog, "execute") as open_execute,
+        patch.object(NewProjectDialog, "execute") as new_execute,
+    ):
+        dialog._delete_project()
+
+    new_execute.assert_called_once_with()
+    open_execute.assert_not_called()
+    assert deleting_current.app_context.current_project_id is None
+    assert _remaining(db_session) == set()
 
 
 def test_minimum_size_is_bounded_by_screen(db_session, build) -> None:

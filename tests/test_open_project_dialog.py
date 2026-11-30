@@ -8,13 +8,14 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
 from oeapp.ui.dialogs.open_project import OpenProjectDialog
 from oeapp.ui.dialogs.project_list_panel import ProjectListPanel
 from oeapp.ui.screen_fit import ScreenFit
 from PySide6.QtCore import QRect, Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QDialogButtonBox
+from PySide6.QtWidgets import QDialog, QDialogButtonBox
 
 from tests.conftest import create_test_project
 
@@ -42,11 +43,14 @@ def _make(db_session: Any, names: list[str]) -> dict[str, int]:
 
 
 def _select(dialog: OpenProjectDialog, name: str) -> None:
-    """Select the visible row showing ``name``."""
+    """Select the visible row showing ``name`` and verify the selection took."""
     proxy = dialog.panel.proxy
     for row in range(proxy.rowCount()):
         if proxy.index(row, 0).data() == name:
             dialog.panel.table.selectRow(row)
+            selected = dialog.panel.selected_project_id()
+            assert selected is not None
+            assert Project.get(selected, session=get_runtime_session()).name == name
             return
     pytest.fail(f"{name!r} not visible")
 
@@ -74,16 +78,20 @@ def build(qtbot: Any, window: Any) -> Callable[[], OpenProjectDialog]:
 @pytest.fixture
 def patch_build(
     monkeypatch: pytest.MonkeyPatch,
-) -> Callable[[QDialogButtonBox.StandardButton], None]:
+) -> Callable[[QDialogButtonBox.StandardButton], dict[str, bool]]:
     """
     Return a patcher that makes ``build`` select row 0 and click a button.
+
+    The patcher returns a state dict whose ``"safety_fired"`` flag turns true
+    only if the safety timer (not the click) ended the dialog.
 
     The click is queued on the event loop so ``execute()`` is the real
     ``exec()`` path; a parented single-shot timer rejects the dialog so a
     regression cannot hang the run.
     """
 
-    def _patch(which: QDialogButtonBox.StandardButton) -> None:
+    def _patch(which: QDialogButtonBox.StandardButton) -> dict[str, bool]:
+        state = {"safety_fired": False}
         original = OpenProjectDialog.build
 
         def patched(self: OpenProjectDialog) -> None:
@@ -93,10 +101,12 @@ def patch_build(
             QTimer.singleShot(0, button.click)
             safety = QTimer(self.dialog)
             safety.setSingleShot(True)
+            safety.timeout.connect(lambda: state.update(safety_fired=True))
             safety.timeout.connect(self.dialog.reject)
             safety.start(5000)
 
         monkeypatch.setattr(OpenProjectDialog, "build", patched)
+        return state
 
     return _patch
 
@@ -124,6 +134,21 @@ def test_partial_filter_selects_visible_top_match(db_session, build) -> None:
     dialog.panel.filter_edit.setText("bet")
     assert dialog.ok_button.isEnabled()
     assert dialog.panel.selected_project_id() == ids["Beta"]
+
+
+def test_hidden_selection_is_replaced_by_top_match_not_neighbour(
+    db_session, build
+) -> None:
+    ids = _make(db_session, ["Alpha Homily", "Beta", "Gamma Homily"])
+    dialog = build()
+    _select(dialog, "Beta")
+    assert dialog.ok_button.isEnabled()
+
+    dialog.panel.filter_edit.setText("homily")
+
+    # Beta is hidden; the policy picks the top visible match, never a neighbour
+    # Qt happened to choose.
+    assert dialog.panel.selected_project_id() == ids["Alpha Homily"]
 
 
 def test_opens_clicked_project_from_filtered_sorted_view(
@@ -169,6 +194,7 @@ def test_hidden_selection_never_opens(db_session, build, window) -> None:
     _make(db_session, ["Alpha", "Beta"])
     dialog = build()
     _select(dialog, "Alpha")
+    assert dialog.ok_button.isEnabled()
     dialog.panel.filter_edit.setText("zzz")
     assert not dialog.ok_button.isEnabled()
 
@@ -206,10 +232,14 @@ def test_accept_loads_project_exactly_once(
 
 def test_cancel_loads_nothing(db_session, window, qapp, patch_build) -> None:
     _make(db_session, ["Alpha"])
-    patch_build(QDialogButtonBox.StandardButton.Cancel)
+    state = patch_build(QDialogButtonBox.StandardButton.Cancel)
+    dialog = OpenProjectDialog(window)
 
-    OpenProjectDialog(window).execute()
+    dialog.execute()
 
+    # The Cancel click rejected the dialog; the safety timer did not have to.
+    assert not state["safety_fired"]
+    assert dialog.dialog.result() == QDialog.DialogCode.Rejected
     window.load_project.assert_not_called()
 
 
