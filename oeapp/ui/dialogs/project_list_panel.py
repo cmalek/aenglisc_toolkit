@@ -198,8 +198,9 @@ class ProjectListPanel(QWidget):
         """
         previous = self.selected_project_id()
         self.proxy.setFilterFixedString(normalize_old_english(text) or "")
-        if previous is not None and self.selected_project_id() != previous:
-            # Qt moved the selection to a neighbour; the user did not choose it.
+        if self.selected_project_id() != previous:
+            # Qt moved (or, from a bare current index, created) a selection on
+            # a neighbour; the user did not choose it.
             self.table.clearSelection()
             self.table.setCurrentIndex(QModelIndex())
         if (

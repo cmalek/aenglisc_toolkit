@@ -252,6 +252,61 @@ def test_tab_focus_and_ctrl_click_do_not_count_as_selected(db_session, show) -> 
     assert spy.count() >= 1
 
 
+def _set_current_only(panel: ProjectListPanel, name: str) -> None:
+    """Make the row showing ``name`` current without selecting it (Tab-in)."""
+    sel = panel.table.selectionModel()
+    sel.clearSelection()
+    row = _names(panel).index(name)
+    sel.setCurrentIndex(
+        panel.proxy.index(row, 0), QItemSelectionModel.SelectionFlag.NoUpdate
+    )
+    assert panel.selected_project_id() is None
+
+
+def test_filter_hiding_current_row_selects_nothing(db_session, show) -> None:
+    _make(db_session, ABG)
+    _, panel = show(select_first_match=False)
+    _set_current_only(panel, "Alpha")
+    panel.filter_edit.setText("am")
+    assert _names(panel) == ["Gamma"]
+    assert panel.selected_project_id() is None
+
+
+def test_ctrl_click_deselect_then_filter_selects_nothing(db_session, show) -> None:
+    _make(db_session, ABG)
+    _, panel = show(select_first_match=False)
+    _select(panel, "Alpha")
+    sel = panel.table.selectionModel()
+    sel.select(
+        sel.currentIndex(),
+        QItemSelectionModel.SelectionFlag.Deselect
+        | QItemSelectionModel.SelectionFlag.Rows,
+    )
+    assert panel.selected_project_id() is None
+    panel.filter_edit.setText("et")
+    assert _names(panel) == ["Beta"]
+    assert panel.selected_project_id() is None
+
+
+def test_select_first_match_after_hidden_current_picks_row_zero(
+    db_session, show
+) -> None:
+    ids = _make(
+        db_session,
+        [
+            ("Alpha", _at(3, 4), _at(1, 1)),
+            ("Bob", _at(3, 3), _at(1, 1)),
+            ("Beta", _at(3, 2), _at(1, 1)),
+            ("Abe", _at(3, 1), _at(1, 1)),
+        ],
+    )
+    _, panel = show(select_first_match=True)
+    _set_current_only(panel, "Bob")
+    panel.filter_edit.setText("a")
+    assert _names(panel) == ["Alpha", "Beta", "Abe"]
+    assert panel.selected_project_id() == ids["Alpha"]
+
+
 def test_empty_states(db_session, show) -> None:
     _, panel = show()
     assert panel.visible_count() == 0
