@@ -4,7 +4,7 @@
 ADR 0019: Back dialog lists with models and a filter proxy
 ==========================================================
 
-:Status: Proposed
+:Status: Accepted
 :Date: 2026-11-29
 
 Context
