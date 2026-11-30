@@ -33,3 +33,4 @@ writing instructions.
    adr_0018_details_dock_widget
    adr_0019_dialog_list_proxy_models
    adr_0020_qlockfile_single_instance
+   adr_0021_project_list_model_and_proxy
