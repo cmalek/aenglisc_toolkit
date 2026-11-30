@@ -17,7 +17,7 @@
 - `make napoleon-gate` needs the venv: `source .venv/bin/activate && make napoleon-gate`.
 - Python floor `>=3.13`.
 - Methods and function bodies at most 60 lines (split `__init__` into `_build_filter` and `_build_table`); Napoleon docstrings on non-test code; `#:` comments on class attributes, instance attributes set in `__init__`, and module globals.
-- New test files start with `# ruff: noqa: S101, PLR2004, ARG001, ARG005` (as `tests/test_remembered_annotations_dialog.py` does). `pyproject.toml` excludes `tests` from a plain `ruff check oeapp tests`, so name new test files explicitly.
+- New test files start with a `# ruff: noqa: ...` header listing only the codes the file actually uses (typically `S101, PLR2004`; add `ARG001`/`ARG005` only if triggered). An unused code is a new RUF100 finding (ruling during Task 1 review). `pyproject.toml` excludes `tests` from a plain `ruff check oeapp tests`, so name new test files explicitly.
 - Qt model classes live in `oeapp/models/qt/` and are imported by full path; do NOT import them from `oeapp/models/__init__.py` (ADR 0019 D2a). The panel is UI and lives in `oeapp/ui/dialogs/`.
 - No SQLAlchemy column changes, so no Alembic migration.
 - `tests/test_runtime_session_freeze.py` requires the scanned lookups to equal `ALLOWLIST` exactly, keyed by file path. Keep that test green at the end of every task: the new panel file adds a key in Task 3, and the whole `oeapp/ui/dialogs/utils.py` key is removed in Task 5.
