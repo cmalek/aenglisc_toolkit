@@ -397,6 +397,9 @@ ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
     "oeapp/ui/dialogs/open_project.py": {
         "OpenProjectDialog.open_project": {"get_runtime_session": 1}
     },
+    "oeapp/ui/dialogs/project_list_panel.py": {
+        "ProjectListPanel.reload": {"get_runtime_session": 1}
+    },
     "oeapp/ui/dialogs/remembered_annotations_dialog.py": {
         "RememberedAnnotationsDialog._create_new": {"get_runtime_session": 1},
         "RememberedAnnotationsDialog._reload_entries": {"get_runtime_session": 1},

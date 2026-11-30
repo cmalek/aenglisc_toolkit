@@ -1,0 +1,365 @@
+"""Tests for ``ProjectListPanel`` (filter box, empty state, table over a proxy)."""
+# ruff: noqa: S101, PLR2004
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Any
+
+import pytest
+from oeapp.models.project import Project
+from oeapp.ui.dialogs.project_list_panel import ProjectListPanel
+from PySide6.QtCore import QItemSelectionModel, Qt
+from PySide6.QtTest import QSignalSpy, QTest
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QApplication,
+    QDialog,
+    QMessageBox,
+    QVBoxLayout,
+)
+
+from tests.conftest import create_test_project
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+EMPTY_TEXT = "Nothing here yet."
+NO_MATCH = "No projects match the filter."
+
+
+def _at(month: int, day: int, hour: int = 0) -> datetime:
+    """Return a naive UTC moment in 2026, as the database stores it."""
+    return datetime(2026, month, day, hour, tzinfo=UTC).replace(tzinfo=None)
+
+
+#: Three projects: (name, updated_at, created_at). Alpha newest, Gamma oldest.
+ABG = [
+    ("Alpha", _at(3, 3, 9), _at(1, 2, 9)),
+    ("Beta", _at(3, 2, 9), _at(1, 3, 9)),
+    ("Gamma", _at(3, 1, 9), _at(1, 1, 9)),
+]
+
+
+def _make(db_session: Any, specs: list[tuple[str, datetime, datetime]]) -> dict:
+    """Create projects with explicit dates; return ``{name: id}``."""
+    ids: dict[str, int] = {}
+    for name, updated_at, created_at in specs:
+        project = create_test_project(db_session, name=name)
+        project.updated_at = updated_at
+        project.created_at = created_at
+        project.save()
+        ids[name] = project.id
+    return ids
+
+
+@pytest.fixture
+def show(
+    qtbot: Any, db_session: Any
+) -> Callable[..., tuple[QDialog, ProjectListPanel]]:
+    """Return a builder for a shown dialog holding a reloaded panel."""
+    assert db_session is not None
+
+    def build(
+        *, select_first_match: bool = False, empty_text: str = EMPTY_TEXT
+    ) -> tuple[QDialog, ProjectListPanel]:
+        dialog = QDialog()
+        panel = ProjectListPanel(
+            empty_text, select_first_match=select_first_match, parent=dialog
+        )
+        QVBoxLayout(dialog).addWidget(panel)
+        qtbot.addWidget(dialog)
+        dialog.show()
+        qtbot.waitExposed(dialog)
+        panel.reload()
+        return dialog, panel
+
+    return build
+
+
+def _names(panel: ProjectListPanel) -> list[str]:
+    proxy = panel.proxy
+    return [proxy.index(r, 0).data() for r in range(proxy.rowCount())]
+
+
+def _select(panel: ProjectListPanel, name: str) -> None:
+    for row in range(panel.proxy.rowCount()):
+        if panel.proxy.index(row, 0).data() == name:
+            panel.table.selectRow(row)
+            return
+    pytest.fail(f"{name!r} not visible")
+
+
+def test_default_order_is_newest_first(db_session, show) -> None:
+    _make(db_session, [ABG[1], ABG[2], ABG[0]])
+    _, panel = show()
+    assert _names(panel) == ["Alpha", "Beta", "Gamma"]
+
+
+def test_header_sort_by_name_and_created(db_session, show) -> None:
+    _make(
+        db_session,
+        [
+            ("Gamma", _at(3, 3), _at(1, 2)),
+            ("alpha", _at(3, 2), _at(1, 3)),
+            ("Beta", _at(3, 1), _at(1, 1)),
+        ],
+    )
+    _, panel = show()
+    panel.table.sortByColumn(0, Qt.SortOrder.AscendingOrder)
+    assert _names(panel) == ["alpha", "Beta", "Gamma"]
+    panel.table.sortByColumn(2, Qt.SortOrder.AscendingOrder)
+    assert _names(panel) == ["Beta", "Gamma", "alpha"]
+
+
+def test_filter_matches_name_case_insensitively(db_session, show) -> None:
+    _make(
+        db_session,
+        [
+            ("Alpha Project", _at(3, 3), _at(1, 1)),
+            ("Beta Project", _at(3, 2), _at(1, 1)),
+        ],
+    )
+    _, panel = show()
+    panel.filter_edit.setText("alp")
+    assert _names(panel) == ["Alpha Project"]
+    panel.filter_edit.setText("ALP")
+    assert _names(panel) == ["Alpha Project"]
+
+
+def test_filter_folds_old_english(db_session, show) -> None:
+    _make(
+        db_session,
+        [
+            ("Ġiefu", _at(3, 3), _at(1, 1)),
+            ("Gōd", _at(3, 2), _at(1, 1)),
+        ],
+    )
+    _, panel = show()
+    panel.filter_edit.setText("giefu")
+    assert _names(panel) == ["Ġiefu"]
+    panel.filter_edit.setText("god")
+    assert _names(panel) == ["Gōd"]
+
+
+def test_filter_ignores_date_text(db_session, show) -> None:
+    _make(db_session, ABG)
+    _, panel = show()
+    panel.filter_edit.setText("2026")
+    assert panel.visible_count() == 0
+    panel.filter_edit.setText(ABG[0][1].strftime("%b"))
+    assert panel.visible_count() == 0
+
+
+@pytest.mark.parametrize("text", ["(", "*", "["])
+def test_filter_text_is_literal(db_session, show, text) -> None:
+    _make(db_session, ABG)
+    _, panel = show()
+    panel.filter_edit.setText(text)
+    assert panel.visible_count() == 0
+
+
+def test_whitespace_filter_shows_all_and_selects_nothing(db_session, show) -> None:
+    _make(db_session, ABG)
+    _, panel = show(select_first_match=True)
+    panel.filter_edit.setText("   ")
+    assert panel.visible_count() == 3
+    assert panel.selected_project_id() is None
+
+
+def test_selected_id_follows_sort_and_filter(db_session, show) -> None:
+    ids = _make(
+        db_session,
+        [
+            ("Abby", _at(3, 4), _at(1, 1)),
+            ("Beta", _at(3, 3), _at(1, 1)),
+            ("Alpha", _at(3, 2), _at(1, 1)),
+            ("Bob", _at(3, 1), _at(1, 1)),
+        ],
+    )
+    _, panel = show()
+    panel.table.sortByColumn(0, Qt.SortOrder.DescendingOrder)
+    panel.filter_edit.setText("b")
+    panel.table.selectRow(0)
+    shown = panel.proxy.index(0, 0).data()
+    assert shown == "Bob"
+    assert panel.selected_project_id() == ids[shown]
+
+
+def test_filter_hiding_selection_clears_it(db_session, show) -> None:
+    _make(db_session, ABG)
+    _, panel = show(select_first_match=False)
+    _select(panel, "Alpha")
+    panel.filter_edit.setText("bet")
+    assert _names(panel) == ["Beta"]
+    assert panel.selected_project_id() is None
+    assert panel.table.currentIndex().isValid() is False
+    panel.filter_edit.clear()
+    assert panel.selected_project_id() is None
+
+
+def test_filter_keeping_selection_keeps_it(db_session, show) -> None:
+    ids = _make(db_session, ABG)
+    _, panel = show()
+    _select(panel, "Alpha")
+    panel.filter_edit.setText("al")
+    assert panel.selected_project_id() == ids["Alpha"]
+
+
+def test_select_first_match_true_selects_top_row(db_session, show) -> None:
+    ids = _make(db_session, ABG)
+    _, panel = show(select_first_match=True)
+    assert panel.selected_project_id() is None
+    panel.filter_edit.setText("beta")
+    assert panel.selected_project_id() == ids["Beta"]
+    panel.filter_edit.clear()
+    assert panel.selected_project_id() == ids["Beta"]
+    _select(panel, "Alpha")
+    panel.filter_edit.setText("beta")
+    assert panel.selected_project_id() == ids["Beta"]
+
+
+def test_select_first_match_false_never_selects(db_session, show) -> None:
+    _make(db_session, ABG)
+    _, panel = show(select_first_match=False)
+    panel.filter_edit.setText("beta")
+    assert panel.selected_project_id() is None
+    panel.filter_edit.clear()
+    assert panel.selected_project_id() is None
+
+
+def test_tab_focus_and_ctrl_click_do_not_count_as_selected(db_session, show) -> None:
+    _make(db_session, ABG)
+    _, panel = show()
+    sel = panel.table.selectionModel()
+    sel.clearSelection()
+    sel.setCurrentIndex(
+        panel.proxy.index(0, 0), QItemSelectionModel.SelectionFlag.NoUpdate
+    )
+    assert sel.currentIndex().isValid() is True
+    assert panel.selected_project_id() is None
+
+    _select(panel, "Beta")
+    assert panel.selected_project_id() is not None
+    spy = QSignalSpy(panel.selection_changed)
+    sel.select(
+        sel.currentIndex(),
+        QItemSelectionModel.SelectionFlag.Deselect
+        | QItemSelectionModel.SelectionFlag.Rows,
+    )
+    assert sel.currentIndex().isValid() is True
+    assert panel.selected_project_id() is None
+    assert spy.count() >= 1
+
+
+def test_empty_states(db_session, show) -> None:
+    _, panel = show()
+    assert panel.visible_count() == 0
+    assert panel.empty_label.text() == EMPTY_TEXT
+    assert panel.empty_label.isHidden() is False
+    assert panel.table.isHidden() is True
+
+    project = create_test_project(db_session, name="Alpha")
+    panel.reload()
+    assert panel.visible_count() == 1
+    assert panel.empty_label.isHidden() is True
+    assert panel.table.isHidden() is False
+
+    panel.filter_edit.setText("zzz")
+    assert panel.visible_count() == 0
+    assert panel.empty_label.text() == NO_MATCH
+    assert panel.empty_label.isHidden() is False
+    assert panel.table.isHidden() is True
+    assert panel.filter_edit.isHidden() is False
+
+    panel.filter_edit.clear()
+    assert panel.visible_count() == 1
+    assert panel.table.isHidden() is False
+    assert panel.empty_label.isHidden() is True
+
+    project.delete()
+    panel.reload()
+    assert panel.visible_count() == 0
+    assert panel.empty_label.text() == EMPTY_TEXT
+    assert panel.table.isHidden() is True
+
+
+def test_no_modal_when_empty(db_session, show, monkeypatch) -> None:
+    def fail(*args: object, **kwargs: object) -> None:
+        pytest.fail(f"modal shown: {args} {kwargs}")
+
+    monkeypatch.setattr(QMessageBox, "exec", fail)
+    monkeypatch.setattr(QMessageBox, "information", fail)
+    assert Project.list(session=db_session) == []
+    _, panel = show()
+    panel.reload()
+    assert panel.empty_label.text() == EMPTY_TEXT
+
+
+def test_escape_clears_filter_first_then_closes(db_session, show) -> None:
+    _make(db_session, ABG)
+    dialog, panel = show()
+    panel.filter_edit.setText("abc")
+    QTest.keyClick(panel.filter_edit, Qt.Key.Key_Escape)
+    assert panel.filter_edit.text() == ""
+    assert dialog.isVisible() is True
+    QTest.keyClick(panel.filter_edit, Qt.Key.Key_Escape)
+    assert dialog.isVisible() is False
+
+
+def test_escape_from_table_clears_filter(db_session, show) -> None:
+    _make(db_session, ABG)
+    dialog, panel = show()
+    panel.filter_edit.setText("a")
+    assert panel.visible_count() > 0
+    QTest.keyClick(panel.table, Qt.Key.Key_Escape)
+    assert panel.filter_edit.text() == ""
+    assert dialog.isVisible() is True
+
+
+def test_filter_box_is_first_in_tab_order_and_named(db_session, show) -> None:
+    _make(db_session, ABG)
+    dialog, panel = show()
+    assert panel.filter_edit.accessibleName() == "Filter projects"
+    panel.filter_edit.setFocus()
+    QTest.keyClick(panel.filter_edit, Qt.Key.Key_Tab)
+    assert dialog.focusWidget() is panel.table
+
+
+def test_panel_configuration(db_session, show) -> None:
+    _make(db_session, ABG)
+    _, panel = show()
+    assert panel.filter_edit.placeholderText() == "Search projects..."
+    assert panel.filter_edit.isClearButtonEnabled() is True
+    table = panel.table
+    assert table.selectionBehavior() == QAbstractItemView.SelectionBehavior.SelectRows
+    assert table.selectionMode() == QAbstractItemView.SelectionMode.SingleSelection
+    assert table.verticalHeader().isVisible() is False
+    assert table.isSortingEnabled() is True
+    layout = panel.layout()
+    assert layout.indexOf(panel.empty_label) < layout.indexOf(table)
+    assert ProjectListPanel.NO_MATCH_TEXT == NO_MATCH
+
+
+# Offscreen, hasFocus() is false unless the window is made active this way;
+# activateWindow() does not do it.
+@pytest.mark.filterwarnings("ignore:Function. 'QApplication.setActiveWindow")
+def test_focus_moves_to_filter_when_table_hides(db_session, show) -> None:
+    _make(db_session, ABG)
+    dialog, panel = show()
+    QApplication.setActiveWindow(dialog)
+    panel.table.setFocus()
+    assert panel.table.hasFocus() is True
+    panel.filter_edit.setText("zzz")
+    assert panel.table.isHidden() is True
+    assert panel.filter_edit.hasFocus() is True
+
+
+def test_reload_leaves_no_selection(db_session, show) -> None:
+    _make(db_session, ABG)
+    _, panel = show(select_first_match=True)
+    _select(panel, "Beta")
+    spy = QSignalSpy(panel.selection_changed)
+    panel.reload()
+    assert panel.selected_project_id() is None
+    assert spy.count() >= 1
