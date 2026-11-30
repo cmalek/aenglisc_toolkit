@@ -219,9 +219,11 @@ selected one (Context), the panel sets the policy itself. Before each
 filter is applied:
 
 - If that project is still visible, it stays selected.
-- If it is not visible, the panel clears the selection (``clearSelection()``
-  and an invalid current index) so the dialog never acts on a row the user did
-  not choose.
+- If it is not visible, or if there was no selection and Qt selected a
+  neighbour of a hidden current row (after Tab-in, or after a Ctrl+click
+  deselect), the panel clears the selection (``clearSelection()`` and an
+  invalid current index) so the dialog never acts on a row the user did not
+  choose.
 - If the filter text is non-empty (text that is empty after stripping counts
   as empty), ``select_first_match`` is true, and no row is selected, the
   panel selects the first visible row. Open passes true, so typing a name and
