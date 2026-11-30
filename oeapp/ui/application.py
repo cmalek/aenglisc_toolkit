@@ -5,7 +5,11 @@ from PySide6.QtGui import QFontDatabase, QGuiApplication, QIcon
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from oeapp import __version__
-from oeapp.utils import get_resource_path
+from oeapp.db import resolve_project_db_path
+from oeapp.services.logs import configure_logging, get_logger
+from oeapp.services.single_instance import LockResult, SingleInstanceGuard
+from oeapp.ui.dialogs.instance_lock_notice import InstanceLockNotice
+from oeapp.utils import get_resource_path, migrate_legacy_data_path
 
 from .main_window import MainWindow
 from .theming import apply_theme
@@ -17,6 +21,49 @@ FONTS = [
     "assets/Anvers-Regular.ttf",
     "assets/Anvers-SemiBold.ttf",
 ]
+
+
+#: The instance guard, kept for the life of the process so its lock is held and
+#: the ``aboutToQuit`` connection stays alive. ``None`` until the lock is taken.
+_guard: SingleInstanceGuard | None = None
+
+
+def begin_session(app: QApplication) -> SingleInstanceGuard:
+    """
+    Take the instance lock, then prepare the data directory and logging.
+
+    Order matters (ADR 0020 D3): a launch that cannot take the lock must not
+    rename the legacy data directory, create the log folder or write a log
+    line, because another copy may be using them.
+
+    Args:
+        app: The running application; the lock is released when it quits.
+
+    Side Effects:
+        Renames the legacy Linux data directory when needed, configures
+        logging and writes the first log line. When the lock cannot be taken,
+        prints one line to stderr, shows a dialog and exits with status 1.
+
+    Returns:
+        The guard holding the lock.
+
+    """
+    global _guard  # noqa: PLW0603
+    guard = SingleInstanceGuard(
+        SingleInstanceGuard.lock_path_for(resolve_project_db_path())
+    )
+    result = guard.acquire()
+    if result is not LockResult.ACQUIRED:
+        notice = InstanceLockNotice(guard, result)
+        print(notice.stderr_line(), file=sys.stderr)  # noqa: T201
+        notice.show()
+        sys.exit(1)
+    _guard = guard
+    app.aboutToQuit.connect(guard.release)
+    migrate_legacy_data_path()  # must precede anything that creates the data dir
+    configure_logging()
+    get_logger(__name__).info("Application starting")
+    return guard
 
 
 def create_application() -> QApplication:
@@ -31,6 +78,7 @@ def create_application() -> QApplication:
     QCoreApplication.setApplicationName("Ænglisc Toolkit")  # Name in the menu bar
 
     app = QApplication(sys.argv)
+    begin_session(app)
     settings = QSettings()
     apply_theme(settings.value("theme/name", "dark", type=str))
     # Create the icon

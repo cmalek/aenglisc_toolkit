@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, cast
 
 from sqlalchemy import Engine, create_engine, event, inspect, text
+from sqlalchemy.exc import UnboundExecutionError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 if TYPE_CHECKING:
@@ -171,24 +172,39 @@ def _sqlite_pragma_settings() -> dict[str, str | int]:
     }
 
 
-def get_project_db_path() -> Path:
+def resolve_project_db_path() -> Path:
     """
-    Get the path to the project database.
+    Return the project database path without creating anything.
 
     - If AENGLISC_TOOLKIT_DB_PATH environment variable is set, use that.
-    - Otherwise, use the "projects" subdirectory in the app data path.
+    - Otherwise, ``<app data path>/projects/default.db``.
 
     Returns:
-        Path to the database file
+        Path to the database file (it and its folders may not exist yet)
 
     """
     env_path = os.environ.get("AENGLISC_TOOLKIT_DB_PATH")
     if env_path:
         return Path(env_path)
+    return get_app_data_path() / "projects" / DEFAULT_DB_NAME
 
-    db_path = get_app_data_path() / "projects"
-    db_path.mkdir(parents=True, exist_ok=True)
-    return db_path / DEFAULT_DB_NAME
+
+def get_project_db_path() -> Path:
+    """
+    Get the path to the project database, creating ``projects/`` if needed.
+
+    Side Effects:
+        For the default path (no AENGLISC_TOOLKIT_DB_PATH), creates the
+        ``projects`` folder under the app data path.
+
+    Returns:
+        Path to the database file
+
+    """
+    path = resolve_project_db_path()
+    if not os.environ.get("AENGLISC_TOOLKIT_DB_PATH"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def create_engine_with_path(db_path: Path | None = None) -> Engine:
@@ -250,10 +266,63 @@ def read_alembic_revision(engine: Engine) -> str | None:
     return cast("str", row[0]) if row else None
 
 
-#: Create default engine and session factory
-_engine = create_engine_with_path()
-#: Session Local.
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=_engine)
+#: The default engine, created on first use so that importing this module never
+#: creates the data directory or the database file (ADR 0020 D3a).
+_DEFAULT_ENGINE: Engine | None = None
+#: Guards creation of the default engine across threads.
+_DEFAULT_ENGINE_LOCK = threading.Lock()
+
+
+def get_engine() -> Engine:
+    """
+    Return the default engine, creating it on first use.
+
+    Side Effects:
+        The first call creates the data directory and the database file.
+
+    Returns:
+        The shared engine for the default (or ``AENGLISC_TOOLKIT_DB_PATH``)
+        database.
+
+    """
+    global _DEFAULT_ENGINE  # noqa: PLW0603
+    with _DEFAULT_ENGINE_LOCK:
+        if _DEFAULT_ENGINE is None:
+            _DEFAULT_ENGINE = create_engine_with_path()
+        return _DEFAULT_ENGINE
+
+
+class _DefaultEngineSession(Session):
+    """Session that binds to the default engine when it was given no bind."""
+
+    def get_bind(self, *args: Any, **kwargs: Any) -> Any:
+        """
+        Return the session's bind, falling back to the default engine.
+
+        Args:
+            *args: Forwarded to :meth:`sqlalchemy.orm.Session.get_bind`.
+
+        Keyword Args:
+            **kwargs: Forwarded to :meth:`sqlalchemy.orm.Session.get_bind`.
+
+        Returns:
+            The configured bind, else :func:`get_engine`.
+
+        """
+        try:
+            return super().get_bind(*args, **kwargs)
+        except UnboundExecutionError:
+            pass  # fall through: an engine-creation error must not chain to this
+        return get_engine()
+
+
+#: Session factory for the default engine. It has no ``bind`` (so
+#: ``session.bind`` and ``SessionLocal.kw["bind"]`` are ``None``); sessions
+#: resolve their engine through ``get_bind()``, which falls back to
+#: :func:`get_engine`. An explicit ``SessionLocal(bind=...)`` still wins.
+SessionLocal = sessionmaker(
+    autocommit=False, autoflush=False, class_=_DefaultEngineSession
+)
 
 
 def get_runtime_session(create: bool = True) -> Session:
@@ -421,7 +490,7 @@ def run_pragma_optimize(engine: Engine | None = None) -> bool:
         True when optimize executes successfully, False otherwise.
 
     """
-    target_engine = _engine if engine is None else engine
+    target_engine = get_engine() if engine is None else engine
     try:
         with target_engine.connect() as conn:
             conn.exec_driver_sql("PRAGMA optimize")

@@ -17,20 +17,13 @@ if platform.system() == "Darwin":
         if sys.argv and len(sys.argv) > 0:
             sys.argv[0] = "Ænglisc Toolkit"
 
-from oeapp.services.logs import configure_logging, get_logger
 from oeapp.ui.application import create_application
-from oeapp.utils import migrate_legacy_data_path
 
 
 def main():
     """
     Run the Ænglisc Toolkit application.
     """
-    migrate_legacy_data_path()  # must precede anything that creates the data dir
-    configure_logging()
-    logger = get_logger(__name__)
-    logger.info("Application starting")
-
     app = create_application()
     sys.exit(app.exec())
 
