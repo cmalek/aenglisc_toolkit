@@ -35,17 +35,34 @@ HELPBOOK_TITLE = "Ænglisc Toolkit Help"
 KEYBINDINGS_PAGE = "keybindings.html"
 #: Exact ``(source, macOS)`` rewrites applied to ``keybindings.html``.
 #:
-#: The rule is not a blanket ``Ctrl+`` to ``Command+`` swap. Only the Edit
-#: menu bindings and Show or hide Word Details differ on macOS, where Qt maps
-#: Undo, Redo and Find to ``Command`` and Redo has no ``Ctrl+Y`` form.
-#: Everything else (``Ctrl+S``, ``Ctrl+E``, ``Ctrl+G``, ...) keeps its name.
+#: Qt reads ``Ctrl`` in a key sequence as the Command key on macOS (and
+#: ``Meta`` as the Control key), so every ``Ctrl+`` shortcut in the app is a
+#: ``Command+`` shortcut there. The rewrites are listed one by one, not done as
+#: a blanket text swap, because Redo also has no ``Ctrl+Y`` form on macOS and
+#: the Copy and Paste rows already name both platforms.
 #: ``tests/test_edit_menu.py`` freezes the result. Each source string must
 #: occur exactly once, so a change to ``keybindings.md`` fails the build
 #: instead of silently shipping the wrong key names.
 MACOS_KEYBINDING_REWRITES: tuple[tuple[str, str], ...] = (
     (
+        "<strong>Cmd+C</strong> / <strong>Ctrl+C</strong>",
+        "<strong>Command+C</strong>",
+    ),
+    (
+        "<strong>Cmd+V</strong> / <strong>Ctrl+V</strong>",
+        "<strong>Command+V</strong>",
+    ),
+    (
         "<strong>Ctrl+Shift+D</strong>",
         "<strong>Command+Shift+D</strong>",
+    ),
+    (
+        "<strong>Ctrl+S</strong>",
+        "<strong>Command+S</strong>",
+    ),
+    (
+        "<strong>Ctrl+E</strong>",
+        "<strong>Command+E</strong>",
     ),
     (
         "<strong>Ctrl+Z</strong> or <strong>Alt+Backspace</strong>",

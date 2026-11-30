@@ -39,6 +39,8 @@ ASSETS_FROZEN = [
     "Find",
 ]
 MACOS_FROZEN = [
+    "Command+S",
+    "Command+E",
     "Command+Z",
     "Command+Shift+Z",
     "Command+F",

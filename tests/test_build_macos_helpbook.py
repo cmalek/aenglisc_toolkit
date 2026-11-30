@@ -47,27 +47,29 @@ def test_every_asset_page_is_copied(built: Path) -> None:
 
 def test_keybindings_page_has_macos_shortcuts(built: Path) -> None:
     html = (built / "keybindings.html").read_text(encoding="utf-8")
-    for name in ("Command+Z", "Command+Shift+Z", "Command+F", "Command+Shift+D"):
+    names = (
+        "Command+C",
+        "Command+V",
+        "Command+S",
+        "Command+E",
+        "Command+Z",
+        "Command+Shift+Z",
+        "Command+F",
+        "Command+Shift+D",
+    )
+    for name in names:
         assert f"<strong>{name}</strong>" in html, name
     assert "Ctrl+Y" not in html
     assert "<code>Command+Shift+Z</code>" in html
 
 
-#: ``Ctrl`` shortcuts that stay as ``Ctrl`` on macOS (the Mac-native menu
-#: shortcuts are rewritten to Command by MACOS_KEYBINDING_REWRITES). A new
-#: ``Ctrl+`` row in keybindings.md must either be added to that table or, if it
-#: really is Ctrl on macOS too, to this allowlist.
-CTRL_ALLOWLIST = frozenset({"Ctrl+C", "Ctrl+E", "Ctrl+S", "Ctrl+V"})
-
-
-def test_every_remaining_ctrl_shortcut_is_allowlisted(built: Path) -> None:
+def test_no_ctrl_shortcut_remains(built: Path) -> None:
+    """Qt's ``Ctrl`` is the Command key on macOS, so none may be left."""
     html = (built / "keybindings.html").read_text(encoding="utf-8")
-    remaining = set(re.findall(r"Ctrl\+\w+(?:\+\w+)*", html))
-    unlisted = sorted(remaining - CTRL_ALLOWLIST)
-    assert not unlisted, (
-        f"Unrewritten Ctrl shortcuts on the macOS keybindings page: {unlisted}. "
-        "Add them to MACOS_KEYBINDING_REWRITES in scripts/build_macos_helpbook.py, "
-        "or to CTRL_ALLOWLIST if they really are Ctrl on macOS."
+    remaining = sorted(set(re.findall(r"Ctrl\+\w+(?:\+\w+)*", html)))
+    assert not remaining, (
+        f"Unrewritten Ctrl shortcuts on the macOS keybindings page: {remaining}. "
+        "Add them to MACOS_KEYBINDING_REWRITES in scripts/build_macos_helpbook.py."
     )
 
 

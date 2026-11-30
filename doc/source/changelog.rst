@@ -55,9 +55,10 @@ Fixes
   buttons never act on a project you cannot see.
 - Pressing Enter in the Delete Project dialog no longer closes it. Click
   **Delete** or **Export & Delete** to delete a project.
-- The macOS help book keeps its macOS shortcuts (Command instead of Ctrl)
-  when it is rebuilt, and its search now finds the new Opening and Deleting
-  Projects section.
+- The macOS help book now lists every shortcut with the Command key (for
+  example Command+S, Command+E, Command+C and Command+V) instead of Ctrl, keeps
+  doing so when it is rebuilt, and its search finds the new Opening and
+  Deleting Projects section.
 
 Changed
 ^^^^^^^
