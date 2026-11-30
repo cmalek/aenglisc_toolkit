@@ -36,6 +36,18 @@ Enhancements
   at most 90% of the usable area, and a saved size is never larger than the
   screen it opens on. This helps on small laptop screens.
 - **View > Reset Layout** restores the default window size and details dock.
+- The Open Project and Delete Project dialogs now filter the project list as
+  you type, ignoring upper and lower case and length marks (``gōd`` finds
+  ``god``), and you can sort the list by any column. In Open Project, typing
+  highlights the first match so Enter opens it; Delete Project never
+  highlights a project for you (ADR 0021).
+
+Fixes
+^^^^^
+
+- Opening a project from the Open Project dialog no longer loads it twice.
+- A filter can no longer leave a hidden project selected, so OK and the delete
+  buttons never act on a project you cannot see.
 
 Changed
 ^^^^^^^

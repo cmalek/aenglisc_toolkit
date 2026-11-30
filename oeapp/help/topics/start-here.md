@@ -21,6 +21,17 @@ Think of it as an efficiency scaffold for the translator: it provides structure,
 5. Review highlights, navigation, and translation text.
 6. Export to DOCX, PDF or JSON.
 
+## Opening and Deleting Projects
+
+**File > Open Project...** and **File > Delete Project...** show your projects in a list. The same tools work in both.
+
+- **Find a project by name**: type in the box above the list. The list narrows as you type. Capital and small letters count the same, length marks are ignored (`gōd` finds `god`), and `ð` is treated as `þ`. Only the project name is searched, not the dates.
+- **Sort the list**: click a column heading (**Project Name**, **Last Modified** or **Created**). The newest project is first until you choose another order.
+- **Open Project**: typing a name highlights the first match, so you can press **Enter** to open it. If you keep typing, the highlight stays on that project as long as it still matches. **OK** stays greyed out until a project is highlighted.
+- **Delete Project**: typing never highlights a project, so click the one you want to delete. **Export & Delete** and **Delete** stay greyed out until a project is highlighted.
+- **Esc**: the first press clears the box, and a second press closes the dialog.
+- If you have no projects, or nothing matches what you typed, the dialog says so in a message above the list.
+
 ## Main Interface Areas
 
 - **Sentence cards**: Work area for OE text, Modern English translation, note actions, and sentence-level structure actions.
