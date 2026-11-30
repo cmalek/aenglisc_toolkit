@@ -48,6 +48,11 @@ Fixes
 - Opening a project from the Open Project dialog no longer loads it twice.
 - A filter can no longer leave a hidden project selected, so OK and the delete
   buttons never act on a project you cannot see.
+- Pressing Enter in the Delete Project dialog no longer closes it. Click
+  **Delete** or **Export & Delete** to delete a project.
+- The macOS help book now shows the macOS shortcuts (Command instead of Ctrl
+  for Undo, Redo, Find, and Word Details) and includes the new Opening and
+  Deleting Projects section in its search.
 
 Changed
 ^^^^^^^

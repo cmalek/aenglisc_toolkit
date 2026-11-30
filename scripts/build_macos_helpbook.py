@@ -31,6 +31,50 @@ HELPBOOK_INDEX_PATH = HELPBOOK_LOCALE_DIR / "search.helpindex"
 HELPBOOK_BUNDLE_ID = "org.placodermi.aenglisc-toolkit.help"
 #: Visible Apple Help Book title.
 HELPBOOK_TITLE = "Ænglisc Toolkit Help"
+#: Page whose shortcut names are rewritten for macOS while it is copied.
+KEYBINDINGS_PAGE = "keybindings.html"
+#: Exact ``(source, macOS)`` rewrites applied to ``keybindings.html``.
+#:
+#: The rule is not a blanket ``Ctrl+`` to ``Command+`` swap. Only the Edit
+#: menu bindings and Show or hide Word Details differ on macOS, where Qt maps
+#: Undo, Redo and Find to ``Command`` and Redo has no ``Ctrl+Y`` form.
+#: Everything else (``Ctrl+S``, ``Ctrl+E``, ``Ctrl+G``, ...) keeps its name.
+#: ``tests/test_edit_menu.py`` freezes the result. Each source string must
+#: occur exactly once, so a change to ``keybindings.md`` fails the build
+#: instead of silently shipping the wrong key names.
+MACOS_KEYBINDING_REWRITES: tuple[tuple[str, str], ...] = (
+    (
+        "<strong>Ctrl+Shift+D</strong>",
+        "<strong>Command+Shift+D</strong>",
+    ),
+    (
+        "<strong>Ctrl+Z</strong> or <strong>Alt+Backspace</strong>",
+        "<strong>Command+Z</strong> or <strong>Alt+Backspace</strong>",
+    ),
+    (
+        (
+            "<strong>Ctrl+Y</strong> or <strong>Ctrl+Shift+Z</strong> or "
+            "<strong>Alt+Shift+Backspace</strong>"
+        ),
+        "<strong>Command+Shift+Z</strong> or <strong>Alt+Shift+Backspace</strong>",
+    ),
+    (
+        "<strong>Ctrl+F</strong>",
+        "<strong>Command+F</strong>",
+    ),
+    (
+        (
+            "undoable with <code>Ctrl+Z</code> or <code>Alt+Backspace</code> "
+            "(and redo with <code>Ctrl+Y</code>, <code>Ctrl+Shift+Z</code>, or "
+            "<code>Alt+Shift+Backspace</code>)"
+        ),
+        (
+            "undoable with <code>Command+Z</code> or <code>Alt+Backspace</code> "
+            "(and redo with <code>Command+Shift+Z</code> or "
+            "<code>Alt+Shift+Backspace</code>)"
+        ),
+    ),
+)
 
 
 def parse_args() -> argparse.Namespace:
@@ -61,7 +105,7 @@ def main() -> None:
     args = parse_args()
     _validate_source_html()
     _prepare_output_directory()
-    _copy_html_pages()
+    copy_html_pages()
     _write_helpbook_info_plist()
     _build_help_index(skip_index=args.skip_index)
     print(f"macOS Help Book ready at: {HELPBOOK_DIR}")  # noqa: T201
@@ -101,16 +145,59 @@ def _prepare_output_directory() -> None:
     HELPBOOK_LOCALE_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def _copy_html_pages() -> None:
+def copy_html_pages(
+    source_dir: Path = HTML_SOURCE_DIR,
+    locale_dir: Path = HELPBOOK_LOCALE_DIR,
+) -> None:
     """
     Copy rendered HTML pages into the Help Book locale directory.
 
-    Returns:
-        None
+    Every page is copied verbatim except ``keybindings.html``, which gets the
+    macOS shortcut names from ``MACOS_KEYBINDING_REWRITES``.
+
+    Side Effects:
+        Creates ``locale_dir`` if needed and writes one file per page into it.
+
+    Args:
+        source_dir: Directory holding the rendered HTML pages.
+        locale_dir: Directory the pages are written to.
 
     """
-    for html_path in HTML_SOURCE_DIR.glob("*.html"):
-        shutil.copy2(html_path, HELPBOOK_LOCALE_DIR / html_path.name)
+    locale_dir.mkdir(parents=True, exist_ok=True)
+    for html_path in source_dir.glob("*.html"):
+        target = locale_dir / html_path.name
+        if html_path.name == KEYBINDINGS_PAGE:
+            html = html_path.read_text(encoding="utf-8")
+            target.write_text(_macos_keybindings_html(html), encoding="utf-8")
+        else:
+            shutil.copy2(html_path, target)
+
+
+def _macos_keybindings_html(html: str) -> str:
+    """
+    Rewrite the keybindings page to use macOS shortcut names.
+
+    Args:
+        html: Rendered ``keybindings.html`` content.
+
+    Returns:
+        The page with every entry of ``MACOS_KEYBINDING_REWRITES`` applied.
+
+    Raises:
+        ValueError: If a rewrite source does not occur exactly once.
+
+    """
+    for source, replacement in MACOS_KEYBINDING_REWRITES:
+        count = html.count(source)
+        if count != 1:
+            msg = (
+                f"Expected exactly one occurrence of {source!r} in "
+                f"{KEYBINDINGS_PAGE} (Ctrl shortcut rewrite for macOS), "
+                f"found {count}. Update MACOS_KEYBINDING_REWRITES."
+            )
+            raise ValueError(msg)
+        html = html.replace(source, replacement)
+    return html
 
 
 def _write_helpbook_info_plist() -> None:
