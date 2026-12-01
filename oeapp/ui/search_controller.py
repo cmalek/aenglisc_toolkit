@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import QApplication
 
 from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
@@ -45,6 +46,13 @@ class SearchController(ThemeMixin):
 
     """
 
+    #: Delay between scroll retries while the scroll area has not laid out.
+    SCROLL_RETRY_MS: Final[int] = 10
+    #: Maximum scroll retries; bounds the wait for a short section (ADR 0022 D4).
+    SCROLL_RETRIES: Final[int] = 20
+    #: Typing pause before the first match is revealed (ADR 0022 D3).
+    REVEAL_DELAY_MS: Final[int] = 200
+
     def __init__(self, main_window: MainWindow, app_context: AppContext) -> None:
         """
         Initialize search controller state.
@@ -69,6 +77,14 @@ class SearchController(ThemeMixin):
         self._search_token_map: dict[int, set[int]] = {}
         #: Starting location when search mode first becomes active.
         self._search_origin: tuple[int, int, int] | None = None
+        #: Section a reveal moved the view into, away from the origin's section.
+        self._revealed_section_id: int | None = None
+        #: Section id current when the pending reveal was scheduled.
+        self._reveal_section_id: int | None = None
+        #: Single-shot debounce timer for revealing the first match.
+        self._reveal_timer = QTimer(main_window)
+        self._reveal_timer.setSingleShot(True)
+        self._reveal_timer.timeout.connect(self._on_reveal_timeout)
 
     @property
     def sentence_cards(self) -> list[SentenceCard]:
@@ -90,7 +106,10 @@ class SearchController(ThemeMixin):
             scope: Search scope ("OE Text", "ModE text", "Notes", "All").
 
         """
+        self.cancel_reveal()
         if not pattern.strip():
+            self._restore_origin_view()
+            self._revealed_section_id = None
             self._reset_search_matches()
             self._search_origin = None
             self._apply_visible_highlights("", scope, None, {})
@@ -115,7 +134,7 @@ class SearchController(ThemeMixin):
         self.current_match_index = (self.current_match_index + 1) % len(
             self.search_results
         )
-        self._focus_current_match()
+        self.focus_current_match()
 
     def prev_match(self) -> None:
         """Navigate to the previous matching search result."""
@@ -125,13 +144,13 @@ class SearchController(ThemeMixin):
         self.current_match_index = (self.current_match_index - 1) % len(
             self.search_results
         )
-        self._focus_current_match()
+        self.focus_current_match()
 
     def focus_first_match(self) -> None:
         """Focus the first match in search results."""
         if self.search_results:
             self.current_match_index = 0
-            self._focus_current_match()
+            self.focus_current_match()
 
     def clear_search(self, restore_origin_focus: bool = False) -> None:
         """
@@ -141,6 +160,8 @@ class SearchController(ThemeMixin):
             restore_origin_focus: Whether to restore focus to search origin ModE field.
 
         """
+        self.cancel_reveal()
+        self._revealed_section_id = None
         scope = self.main_window.search_scope_combo.currentText()
         self.main_window.search_input.blockSignals(True)  # noqa: FBT003
         self.main_window.search_input.clear()
@@ -153,6 +174,65 @@ class SearchController(ThemeMixin):
             self._restore_origin_focus()
         else:
             self._search_origin = None
+
+    def schedule_reveal(self) -> None:
+        """
+        Reveal the current match after a typing pause, without taking focus.
+
+        Side Effects:
+            Records the current section id and (re)starts the reveal timer.
+        """
+        self._reveal_section_id = self.app_context.current_section_id
+        self._reveal_timer.start(self.REVEAL_DELAY_MS)
+
+    def cancel_reveal(self) -> None:
+        """Stop a pending reveal."""
+        self._reveal_timer.stop()
+
+    def reveal_current_match(self) -> None:
+        """
+        Show the current match, if any, without moving focus.
+
+        Side Effects:
+            Remembers the section shown when it differs from the search origin's.
+        """
+        if not 0 <= self.current_match_index < len(self.search_results):
+            return
+        if self._show_result(self.search_results[self.current_match_index]) is None:
+            return
+        origin = self._search_origin
+        section_id = self.app_context.current_section_id
+        away = origin is not None and section_id != origin[1]
+        self._revealed_section_id = section_id if away else None
+
+    def _restore_origin_view(self) -> None:
+        """
+        Return the view to the search origin after a reveal moved it away.
+
+        Does nothing if the user has since chosen another section, and never
+        moves focus (ADR 0022 D6).
+        """
+        origin = self._search_origin
+        if origin is None or self._revealed_section_id != (
+            self.app_context.current_section_id
+        ):
+            return
+        self._revealed_section_id = None
+        if self.main_window.project_ui.navigate_to_sentence(*origin) is not None:
+            self._scroll_to_sentence_later(origin[2])
+
+    def _on_reveal_timeout(self) -> None:
+        """Reveal the current match unless the world changed since scheduling."""
+        window = self.main_window
+        if (
+            getattr(window, "project_ui", None) is None
+            or self.app_context.current_section_id != self._reveal_section_id
+            or QApplication.activeModalWidget() is not None
+            or not window.isActiveWindow()
+            or not window.search_input.isEnabled()
+        ):
+            return
+        self.reveal_current_match()
 
     def _project_search_matches(self, pattern: str, scope: str) -> ProjectSearchMatches:
         """
@@ -196,8 +276,10 @@ class SearchController(ThemeMixin):
         else:
             self.main_window.search_input.setStyleSheet("")
 
-    def _focus_current_match(self) -> None:
+    def focus_current_match(self) -> None:
         """Focus the current search result and update the search counter."""
+        self.cancel_reveal()
+        self._revealed_section_id = None  # the user's own move; never undone
         if 0 <= self.current_match_index < len(self.search_results):
             result = self.search_results[self.current_match_index]
             self._focus_result(result)
@@ -278,26 +360,77 @@ class SearchController(ThemeMixin):
             token_ids = token_map.get(card.sentence.id, set())
             card.highlight_search(pattern, scope, normalized_oe, token_ids)
 
-    def _focus_result(self, result: SearchResult) -> None:
+    def _scroll_to_sentence_later(
+        self, sentence_id: int, attempts_left: int = SCROLL_RETRIES
+    ) -> None:
         """
-        Navigate to and focus a specific search result.
+        Scroll a sentence card into view once layout has settled.
+
+        A freshly loaded section has a zero scrollbar maximum until Qt lays it
+        out, so this retries every ``SCROLL_RETRY_MS`` while that holds. The
+        card is looked up when the timer fires because the card shown now may
+        be deleted by a section reload first (ADR 0022 D4).
 
         Args:
-            result: Search result to focus.
+            sentence_id: Sentence whose card should become visible.
+            attempts_left: Remaining retries while the scrollbar maximum is 0.
+
+        """
+
+        def scroll() -> None:
+            card = self.main_window.project_ui.find_sentence_card(sentence_id)
+            if card is None:
+                return
+            bar = self.main_window.main_column.verticalScrollBar()
+            if bar.maximum() == 0 and attempts_left > 0:
+                QTimer.singleShot(
+                    self.SCROLL_RETRY_MS,
+                    self.main_window,
+                    lambda: self._scroll_to_sentence_later(
+                        sentence_id, attempts_left - 1
+                    ),
+                )
+                return
+            self.main_window.ensure_visible(card)
+
+        QTimer.singleShot(0, self.main_window, scroll)
+
+    def _show_result(self, result: SearchResult) -> SentenceCard | None:
+        """
+        Navigate to a search result and scroll it into view without focusing it.
+
+        Args:
+            result: Search result to show.
+
+        Returns:
+            The result's sentence card, or None if it cannot be found.
 
         """
         card = self.main_window.project_ui.navigate_to_sentence(
             result.chapter_id, result.section_id, result.sentence_id
         )
         if card is None:
-            return
+            return None
         query = self.main_window.search_input.text()
         scope = self.main_window.search_scope_combo.currentText()
         normalized_oe = self._normalized_oe_query(query, scope)
         self._apply_visible_highlights(
             query, scope, normalized_oe, self._search_token_map
         )
-        self.main_window.ensure_visible(card)
+        self._scroll_to_sentence_later(result.sentence_id)
+        return card
+
+    def _focus_result(self, result: SearchResult) -> None:
+        """
+        Navigate to, scroll to, and focus a specific search result.
+
+        Args:
+            result: Search result to focus.
+
+        """
+        card = self._show_result(result)
+        if card is None:
+            return
         if result.match_kind in {"oe_surface", "oe_root"}:
             card.focus_token_by_id(result.token_id)
             return
@@ -315,8 +448,11 @@ class SearchController(ThemeMixin):
             )
             if card is not None:
                 card.focus_translation()
+                self._scroll_to_sentence_later(sentence_id)
                 self._search_origin = None
                 return
         if self.sentence_cards:
-            self.sentence_cards[0].focus_translation()
+            first = self.sentence_cards[0]
+            first.focus_translation()
+            self._scroll_to_sentence_later(first.sentence.id)
         self._search_origin = None

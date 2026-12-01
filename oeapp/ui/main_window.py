@@ -416,7 +416,7 @@ class MainWindow(QMainWindow):
         self.search_input.setPlaceholderText("Enter tokens or phrases...")
         self.search_input.textChanged.connect(self._on_search_text_changed)
         self.search_input.returnPressed.connect(
-            self.search_controller.focus_first_match
+            self.search_controller.focus_current_match
         )
 
         # Intercept Escape key in search input
@@ -461,6 +461,8 @@ class MainWindow(QMainWindow):
         self.search_controller.perform_search(
             text, self.search_scope_combo.currentText()
         )
+        if self.search_controller.search_results:
+            self.search_controller.schedule_reveal()
 
     def _on_search_scope_changed(self, index: int) -> None:  # noqa: ARG002
         """
@@ -477,6 +479,8 @@ class MainWindow(QMainWindow):
         self.search_controller.perform_search(
             self.search_input.text(), self.search_scope_combo.currentText()
         )
+        if self.search_controller.search_results:
+            self.search_controller.schedule_reveal()
 
     def _on_clear_search_clicked(self) -> None:
         """Handle clear search button click."""
@@ -851,6 +855,7 @@ class MainWindow(QMainWindow):
         """
         # Save first: nothing below may stop the layout from being kept.
         self.window_state.save()
+        self.search_controller.cancel_reveal()
         # Stop backup timer
         if self.backup_timer:
             self.backup_timer.stop()
