@@ -1,59 +1,58 @@
-# Graph Report - aenglisc_toolkit  (2026-11-29)
+# Graph Report - aenglisc_toolkit  (2026-11-30)
 
 ## Corpus Check
-- 334 files · ~814,237 words
+- 337 files · ~825,944 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 30 file(s) not represented in the graph (top: (none) 9, .ttf 5, .cfg 1)
 
 ## Summary
-- 8550 nodes · 20458 edges · 364 communities (160 shown, 204 thin omitted)
-- Extraction: 87% EXTRACTED · 13% INFERRED · 0% AMBIGUOUS · INFERRED: 2753 edges (avg confidence: 0.91)
+- 8679 nodes · 20799 edges · 366 communities (167 shown, 199 thin omitted)
+- Extraction: 86% EXTRACTED · 14% INFERRED · 0% AMBIGUOUS · INFERRED: 2823 edges (avg confidence: 0.91)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `662ea375`
+- Built from commit: `8ddd34a4`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- ._map_canonical_to_project
+- WyrdcraeftIngestService
 - test_remembered_annotations_dialog.py
-- SplitParagraphCommand
+- headings.py
 - AnnotationModal
 - _failing_apply
 - Annotation
-- PosFieldCatalog
+- test_search.py
 - test_typed_run.py
-- DeleteProjectDialog
+- .save
 - TestSentence
 - ScreenFit
 - test_window_state_store.py
 - ProjectExporter
 - RememberedAnnotation
 - test_edit_menu.py
-- Section
+- Sentence
 - test_remembered_annotation_table_model.py
 - Start Here
-- TestAutosaveService
+- .build_main_window
 - test_runtime_session_freeze.py
 - AnnotationPreset
 - test_project_list_panel.py
-- TestSingleInstanceHighlighter
+- DOCXExporter
 - TestBackupService
-- test_annotation_modal.py
+- annotation_modal.py
 - .split_sentences
 - TestTokenize
+- MigrationMetadataService
 - SentenceCard
 - DockTitleBar
 - SearchController
 - check_napoleon_gate.py
-- WholeSentenceHighlighter
 - TestMainWindowActions
 - UnknownDatabaseRevision
 - test_migration_flow.py
-- OldEnglishTextEdit
-- AnnotationPresetManagementDialog
-- CommandLocators
+- .from_annotation
+- test_headings.py
 - _actions
 - .update_from_sentence
 - TokenTable
@@ -62,7 +61,7 @@
 - ProjectTableModel
 - token_details_sidebar.py
 - HelpCenterDialog
-- create_test_project
+- get_runtime_session
 - MigrationFailureDialog
 - ProjectListPanel
 - get_runtime_session
@@ -71,48 +70,45 @@
 - Glossary
 - TokenDetailsSidebar
 - Task 6: Typed Run
-- test_highlight_layers.py
+- OldEnglishTextEdit
 - BackupService
 - test_qlockfile_assumptions.py
-- Task 3: Migrate the three writers to layers (atomic)
+- TestSingleInstanceHighlighter
 - UndoPresenter
 - UndoCommand
-- AnnotationTableWidget
 - OldEnglishTextSelector
 - RestoreDialog
-- selection_ranges
-- FlakyCommand
+- TestEditModeAndRerender
+- Task 3: Return the view when the box is emptied (ADR D6)
 - test_remembered_annotations_dialog.py
 - pdf_engine.py
-- ProjectUI
 - AnnotateTokenCommand
+- .__init__
 - .get
 - ImportProjectDialog
 - TestPartOfSpeechFieldsBase
-- .create_from_sentence
-- TestRefusedMoves
+- test_qt_selection_assumptions.py
 - LogTableModel
 - test_open_project_dialog.py
 - build_help.py
 - test_qt_proxy_assumptions.py
 - 7cd945e38aff_repair_declension_and_verb_class_codes.py
-- ._build_ui
 - EditProjectDialog
 - Messages
 - test_log_viewer.py
 - AnnotationPropagationService
-- Sentence
+- DeleteSentenceCommand
 - apply_theme
-- 92ac9a3a52db_add_sentence_heading_role.py
-- Annotation
+- set_runtime_session
+- TestAnnotation
 - .test_line_initial_token_can_be_remembered_from_context_menu
 - test_migration_pos_codes.py
-- pathlib
+- BackupFailed
 - d6d8b613bc53_annotation_verb_metadata_and_normalized_.py
 - MainMenu
 - RestoreDialog
 - NotesPanel
-- alembic
+- migration.py
 - Review Focus
 - EditMenu
 - ADR NNNN: <short, decision-oriented title>
@@ -120,35 +116,34 @@
 - ThemeMixin
 - test_undo_navigation.py
 - TestOldEnglishTextEdit
-- DOCXExporter
+- TestDOCXExporter
 - Task 2: Dock the sidebar in `MainWindow`
 - SingleInstanceGuard
 - FullTranslationPDFExporter
-- EditSentenceCommand
+- search_project
 - SentenceCardController
 - test_remembered_annotation_table_model.py
 - PdfExportJob
-- NoteDialog
 - AppContext
 - read_text
 - TestAppContext
-- ._render_idiom
+- BaseTokenDetailsSidebar
 - push_command
-- Token
+- typing
 - MainWindowActions
 - promote_official_chapter_title
-- Command
+- _is_obsolete
 - prepare_tectonic_assets.py
-- SplitSectionCommand
+- TokenOccurrenceMixin
 - MockSentenceCard
 - Sentence Notes
 - AnnotationJson
-- .find_sentence_card
+- Task 4: Wire `structure_changed` in `ProjectWorkspace`
 - TestGetLogoPixmap
 - test_delete_project_dialog.py
 - Start Here
 - Morphological Annotation
-- 9c0e5c213b71_verse_spans_and_auto_titles.py
+- .highlight_text
 - LockResult
 - verify_tectonic_assets.py
 - start_session_task
@@ -158,11 +153,10 @@
 - _Signal
 - TestFullTranslationPDFExporter
 - test_help_paths.py
-- AnnotationLookupsMixin
+- TestSentenceFilters
 - TestFullTranslationWindow
 - Bundled Tectonic PDF Payload
 - create_engine_with_path
-- SingleInstanceHighlighter
 - _MockProjectUI
 - MockMainWindow
 - .refresh_theme_dependent_widgets
@@ -170,147 +164,144 @@
 - MainWindow
 - Annotation Modal
 - Ænglisc Toolkit
-- AnnotationFormState
+- ProjectUI
 - TestDOCXHeadingExport
-- TextInputMixin
-- AnnotationPosFormManager
+- NewProjectDialog
 - apply_theme Helper
 - LogFilterProxy
 - Scheduled Project Database Backup
 - DOCX Export
 - schema_1_0_0.sql
 - .get
-- FullTranslationSidebar
-- .ensure_visible
-- WyrdcraeftIngestService
+- shortcuts.py
+- _OkCommand
+- ._build_stanzas
 - Elderly Scholar (Tolkien-like)
 - Circular App Logo Icon
 - Circular App Icon
 - Aenglisc Toolkit 512px icon
 - Circular Library Reading Logo
 - Aenglisc Toolkit circular logo
-- NewProjectDialog
+- fixture
 - JSON Project Export
 - Aenglisc Toolkit
-- TestFromUtcIso
-- TestToUtcIso
-- import_export_schema.py
+- Annotation
+- _FocusPair
+- ProjectExportPayload
 - json
-- help_center_dialog.py
+- _Model
 - _sqlite_pragma_settings
 - Headings
-- FullProjectTextSelector
+- FullProjectOldEnglishTextEdit
 - build_macos_helpbook.py
-- TestSentenceCard
 - Circular App Icon
 - Circular Earth-Tone Emblem
 - Circular Logo Illustration
 - Circular App Logo Icon 32x32@2x
 - 32x32 Circular App Icon
 - Elderly Scholar in Glasses and Suit
-- _hit
+- TestResolveThemeName
 - Sentence Word-Range Notes
 - DOCX Export
 - Start Here
 - Annotation Metadata Fields
 - test_translation_undo_keys.py
 - TestProject
-- .set_tokens
+- Task 4: Edit menu and standard keys
 - test_import_side_effects.py
 - FullTranslationWindow
 - SettingsDialog
 - AlreadyExists
 - AppendTextDialog
 - _check_function_doc
-- test_wyrdcraeft_ingest.py
-- .create
-- get_project_db_path
+- Task 5: Log viewer on a proxy (model, proxy, dialog, export), one commit
+- test_db.py
 - Morphological Annotation
 - Reusable Token Annotation Template
 - test_log_viewer.py
-- ._latex_escape
+- HelpTextBrowser
 - Bespectacled Reader
 - FullProjectNoteWidget
 - PDF Export
 - FullProjectModernEnglishTextEdit
-- TestTitleWrites
+- create_application
 - .show_help
-- .format_field
-- AutosaveService
+- ._on_theme_changed
 - .render_text
 - TestNavigationButtonAffordances
-- test_remembered_annotations.py
+- _OkCommand
+- many_sentence_project
 - migrate_legacy_data_path
-- test_injected_engine_covers_success_failure_and_timeout
+- Task 7: DOCX headings
 - test_application_startup.py
-- begin_session
+- get_logger
 - TestNotesPanel
-- annotation_modal.py
+- PosFieldCatalog
 - TranslationUndoFilter
-- run_migrations_online
-- File Structure
+- read_alembic_revision
+- .import_project_json
 - .load_project
 - TestPDFHeadingPageBreak
+- .test_flash_added_applies_and_restores_background
 - check_help_rebuild.sh
-- .trigger
+- FailCommand
+- AutosaveService
 - Chris Malek
 - Contributor Covenant 3.0
-- TestCardDialogs
+- TestSettingsDialog
 - _accumulate_definition
-- test_undo_command.py
+- holders
+- LogCommand
 - ReadingTextExporter
 - File Structure
 - Narrow Qt App Context
 - Usability Overhaul Ready Slices Plan
+- card
 - TestEmptyStateStyling
 - table_to_model_name
-- .get_by_token
-- TestSessionLocal
+- Global Constraints
 - _build
 - Application Theme
-- TestBase
 - TestSidebarRendersFromCatalog
-- headings_illegal_after
-- DateTimeTableWidgetItem
-- test_autosave_waits_while_a_database_task_is_busy
-- AddSentenceCommand
 - _no_dialogs
-- _apply_message
-- _DefaultEngineSession
-- sentence
-- _actions
+- TestTokenSelectionRobustness
+- mock_services
+- .test_export_pdf_failure_shows_detailed_error
+- TestThemeSwitch
 - Setup
 - .root
 - _iter_module_globals
 - screenshot_shotlist.md
+- clear_layout
+- test_escape_clears_search_and_restores_origin_mode_focus
 - aenglisc_toolkit
 - sentence_card
 - log_file
 - _cleanup_mock_window
 
 ## God Nodes (most connected - your core abstractions)
-1. `get_runtime_session()` - 467 edges
-2. `create_test_project()` - 370 edges
-3. `Sentence` - 222 edges
+1. `get_runtime_session()` - 472 edges
+2. `create_test_project()` - 371 edges
+3. `Sentence` - 221 edges
 4. `Project` - 204 edges
 5. `SentenceCard` - 203 edges
 6. `Annotation` - 200 edges
 7. `Token` - 162 edges
 8. `create_test_sentence()` - 132 edges
-9. `MainWindow` - 128 edges
-10. `Section` - 121 edges
+9. `MainWindow` - 127 edges
+10. `Section` - 122 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Task 3: Allowlist the oeapp tree` --references--> `count_runtime_session_lookups()`  [INFERRED]
-  docs/superpowers/plans/2026-10-26-runtime-session-freeze.md → tests/test_runtime_session_freeze.py
-- `Task 7: Final verification` --references--> `MockMainWindow`  [INFERRED]
-  docs/superpowers/plans/2026-11-29-project-list-model-proxy.md → tests/conftest.py
 - `Task 5: Help, changelog and ADR text` --references--> `Command`  [INFERRED]
   docs/superpowers/plans/2026-11-28-details-dock-widget.md → oeapp/commands/abstract.py
+- `Task 7: Final verification` --references--> `MockMainWindow`  [INFERRED]
+  docs/superpowers/plans/2026-11-29-project-list-model-proxy.md → tests/conftest.py
 - `Task 1: Delete `get_session`` --references--> `get_runtime_session()`  [INFERRED]
   docs/superpowers/plans/2026-11-01-f7-annotation-apply-and-get-session.md → oeapp/db.py
-- `Global Constraints` --references--> `DateTimeTableWidgetItem`  [INFERRED]
-  docs/superpowers/plans/2026-11-29-project-list-model-proxy.md → oeapp/ui/dialogs/utils.py
+- `Task 3: Allowlist the oeapp tree` --references--> `count_runtime_session_lookups()`  [INFERRED]
+  docs/superpowers/plans/2026-10-26-runtime-session-freeze.md → tests/test_runtime_session_freeze.py
+- `Self-review notes` --references--> `ProjectRow`  [INFERRED]
+  docs/superpowers/plans/2026-11-29-project-list-model-proxy.md → oeapp/models/qt/project_table_model.py
 
 ## Import Cycles
 - None detected.
@@ -327,87 +318,99 @@
 - **Annotation workflow across token, idiom, incremental, and remembered templates** — oeapp_help_assets_annotation_guide_morphological_annotation, oeapp_help_assets_idioms_guide_idiom_annotation, oeapp_help_assets_incremental_annotation_philosophy, oeapp_help_assets_remembered_annotations_templates [INFERRED 0.85]
 - **Annotation Workflow** — oeapp_help_macos_aenglisctoolkit_help_contents_resources_en_lproj_annotation_guide_morphological_annotation, oeapp_help_macos_aenglisctoolkit_help_contents_resources_en_lproj_idioms_guide_idiom, oeapp_help_macos_aenglisctoolkit_help_contents_resources_en_lproj_incremental_annotation_iterative_refinement, oeapp_help_macos_aenglisctoolkit_help_contents_resources_en_lproj_morphological_reference_tag_codes [INFERRED 0.85]
 
-## Communities (364 total, 204 thin omitted)
+## Communities (366 total, 199 thin omitted)
 
-### Community 3 - "SplitParagraphCommand"
-Cohesion: 0.06
-Nodes (11): MergeParagraphCommand, SplitParagraphCommand, TestSplitParagraphCommand, test_paragraph_methods_cover_ordering_navigation_and_json(), _create_three_sentences_single_paragraph(), test_merge_paragraph_command_execute_and_undo(), test_merge_paragraph_command_fails_when_first_paragraph(), test_merge_paragraph_command_fails_when_sentence_not_paragraph_start() (+3 more)
+### Community 1 - "WyrdcraeftIngestService"
+Cohesion: 0.07
+Nodes (6): CanonicalRun, WyrdcraeftIngestService, _canonical_mixed(), test_ingest_mixed_creates_poem_chapter_and_prose_auto_titles(), test_ingest_official_chapter_title_becomes_heading_sentence(), test_ingest_pure_verse_chunks_sections_by_20_stanzas()
+
+### Community 3 - "headings.py"
+Cohesion: 0.08
+Nodes (19): _chapter_is_named(), _earlier_chapters_named(), HeadingMoveGuard, _insert_title_sentence(), _is_verse_project(), _layout_is_legal(), _layout_is_verse(), _needs_official_title() (+11 more)
 
 ### Community 4 - "AnnotationModal"
-Cohesion: 0.03
-Nodes (5): AnnotationModal, test_all_pos_fields_save_via_modal(), TestAnnotationModal, __init__(), TestAnnotationModalLifecycle
+Cohesion: 0.02
+Nodes (7): AnnotationModal, test_all_pos_fields_save_via_modal(), TestAnnotationModal, __init__(), TestAnnotationModalLifecycle, test_idiom_modal_navigation(), test_idiom_selection_ui()
 
 ### Community 5 - "_failing_apply"
-Cohesion: 0.06
-Nodes (19): InMemoryMigrationMetadataService, migration_service_with_temp_db(), temp_db_engine(), temp_db_path(), _backups(), _failing_apply(), apply(), flow() (+11 more)
+Cohesion: 0.07
+Nodes (17): MigrationResult, InMemoryMigrationMetadataService, _backups(), _failing_apply(), apply(), flow(), _set(), _succeeding_apply() (+9 more)
 
 ### Community 6 - "Annotation"
 Cohesion: 0.07
-Nodes (4): Task 4b: Display helpers tolerate unrecognised codes, AnnotationTextualMixin, TestAnnotationTextualMixin, TestAnnotationTextualMixinUnknownCodes
+Nodes (6): Task 4b: Display helpers tolerate unrecognised codes, AnnotationTextualMixin, create_test_sentence(), test_sentence_json_round_trips_heading_role(), TestAnnotationTextualMixin, TestAnnotationTextualMixinUnknownCodes
 
-### Community 7 - "PosFieldCatalog"
-Cohesion: 0.15
-Nodes (13): _PosEntry, PosFieldCatalog, _check_codes(), test_check_parser_finds_known_columns(), test_declension_and_verb_class_opt_out_of_clear(), test_every_attr_is_an_annotation_column(), test_field_less_and_unknown_pos_have_no_fields(), test_lookup_map_codes_match_check_constraints() (+5 more)
+### Community 7 - "test_search.py"
+Cohesion: 0.09
+Nodes (30): Task 2: Debounced reveal, staleness guards, Enter focuses current (ADR D1, D3, D8), _activate(), _card_fully_visible(), _settle(), test_all_scope_combines_oe_mode_and_notes(), test_clear_button_cancels_pending_reveal(), test_close_stops_reveal_timer(), test_emptying_box_does_not_navigate_when_no_reveal_moved_the_view() (+22 more)
 
 ### Community 8 - "test_typed_run.py"
-Cohesion: 0.05
-Nodes (44): Task 1: Pin the Qt selection and Esc behaviours the ADR relies on, _EscRecorder, _Model, rig(), _Rig, test_ctrl_click_deselect_emits_selection_changed_only(), test_escape_reaches_parent_key_handler_from_table_and_box(), test_filter_hiding_every_row_clears_current() (+36 more)
+Cohesion: 0.11
+Nodes (33): _assert_new_step_after(), _assert_same_step_after(), card(), mock_services(), run(), test_add_note_dismissed_ends_run(), test_annotation_modal_dismissed_ends_run(), test_app_undo_and_redo_end_the_run() (+25 more)
 
-### Community 9 - "DeleteProjectDialog"
-Cohesion: 0.12
-Nodes (6): Review Focus, Task 5: Convert `DeleteProjectDialog`; delete the old helpers, Task 6: Help, changelog and docs, Task 7: Final verification, DeleteProjectDialog, _build()
+### Community 10 - "TestSentence"
+Cohesion: 0.03
+Nodes (5): Task 1: Persist `heading_role`, AnnotationPropagationService, create_test_project(), TestAnnotationPropagationService, TestSentence
 
 ### Community 11 - "ScreenFit"
-Cohesion: 0.09
-Nodes (20): Global Constraints, Global Constraints, Review Focus, Self-Review, Task 1: `ScreenFit`, Task 5: Help, changelog, Task 6: Quality gate and manual checks, Window Geometry and Splitter Persistence Implementation Plan (+12 more)
+Cohesion: 0.13
+Nodes (14): Global Constraints, Task 1: `ScreenFit`, ScreenFit, isolated_qsettings(), _StubScreen, test_bound_minimum_never_exceeds_available(), test_clamp_leaves_fitting_frame_alone(), test_clamp_moves_overhanging_frame_back() (+6 more)
 
 ### Community 12 - "test_window_state_store.py"
-Cohesion: 0.13
-Nodes (22): Task 1: `WindowStateStore` saves `window/state`, Task 2: `WindowStateStore`, WindowStateStore, big_screen(), _parts(), _store(), test_bad_geometry_does_not_block_state(), test_corrupt_bytes_are_ignored() (+14 more)
+Cohesion: 0.24
+Nodes (21): Task 1: `WindowStateStore` saves `window/state`, Task 2: `WindowStateStore`, big_screen(), _parts(), _store(), test_bad_geometry_does_not_block_state(), test_corrupt_bytes_are_ignored(), test_reset_leaves_maximized_state() (+13 more)
 
 ### Community 13 - "ProjectExporter"
 Cohesion: 0.09
 Nodes (5): ProjectExporter, _assert_no_row_ids(), _build_full_project(), TestProjectExporter, test_import_keeps_and_names_ambiguous_remembered_spellings()
 
 ### Community 14 - "RememberedAnnotation"
-Cohesion: 0.06
-Nodes (6): AmbiguousRememberedSpellingError, RememberedAnnotation, RememberedAnnotationApplyPlan, partially_normalize_old_english(), test_editor_can_correct_one_row_of_an_ambiguous_pair(), test_remember_refuses_when_partial_spelling_is_ambiguous()
+Cohesion: 0.03
+Nodes (25): AmbiguousRememberedSpellingError, RememberedAnnotation, RememberedAnnotationApplyPlan, RememberedAnnotationService, AnnotationFormState, TestAnnotationFormState, _run_apply_dialog(), _sorted_tokens() (+17 more)
 
 ### Community 15 - "test_edit_menu.py"
-Cohesion: 0.11
-Nodes (16): _edit_menu(), _editing_section(), mock_services(), _OkCommand, _runtime_bindings(), test_actions_follow_the_new_stack_after_reset(), test_edit_menu_roles_and_standard_keys(), test_find_focuses_search_input() (+8 more)
+Cohesion: 0.26
+Nodes (8): _editing_section(), _runtime_bindings(), test_keybindings_drop_ctrl_r(), test_keybindings_list_frozen_bindings(), test_keybindings_list_runtime_bindings(), test_window_shortcuts_drop_edit_chords(), _undo_support_paragraph(), _window_shortcut_keys()
 
-### Community 16 - "Section"
+### Community 16 - "Sentence"
 Cohesion: 0.02
-Nodes (75): F4: Finish SentenceCard Controller Split; Stop Widget ORM Writes — Implementation Plan, Global Constraints, Task 1: Fold idiom creation into `AnnotateTokenCommand`, Task 3: Rewire `SentenceCard` — require `command_manager`, delete ORM-direct writes, add `structure_changed`, ApplyAnnotationPropagationCommand, ApplyRememberedAnnotationsCommand, TokenBatchLocators, _clear_role() (+67 more)
+Nodes (48): SplitChapterCommand, MergeParagraphCommand, SplitParagraphCommand, downgrade(), _find_hyphenated_words(), _map_tokens_to_positions(), _merge_tokens_for_hyphenated_word(), upgrade() (+40 more)
 
 ### Community 18 - "Start Here"
 Cohesion: 0.06
 Nodes (39): Annotation Guide, Annotation metadata fields, Morphological annotation, Automatic Backups, Local database backup files, Export Formatting, DOCX export, Export glossary (+31 more)
+
+### Community 19 - ".build_main_window"
+Cohesion: 0.09
+Nodes (10): Details Dock Widget Implementation Plan, Global Constraints, Self-Review, Review Focus, Self-Review, Task 3: Wire the store into `MainWindow`, Task 5: Help, changelog, Task 6: Quality gate and manual checks (+2 more)
 
 ### Community 20 - "test_runtime_session_freeze.py"
 Cohesion: 0.14
 Nodes (13): Task 2: Count app_context.session loads, _accumulate(), _call_kind(), count_runtime_session_lookups(), _is_app_context_session_load(), _lookup_kind(), _record(), scan_runtime_session_lookups() (+5 more)
 
 ### Community 21 - "AnnotationPreset"
-Cohesion: 0.03
-Nodes (4): AnnotationPreset, AnnotationPresetService, TestAnnotationPreset, TestAnnotationPresetService
+Cohesion: 0.02
+Nodes (7): AnnotationPreset, AnnotationPresetService, AnnotationPresetManagementDialog, _field(), TestAnnotationPresetManagementDialog, TestAnnotationPreset, TestAnnotationPresetService
 
 ### Community 22 - "test_project_list_panel.py"
-Cohesion: 0.14
-Nodes (31): Task 3: `ProjectListPanel`, _at(), _make(), _names(), _select(), _set_current_only(), show(), test_ctrl_click_deselect_then_filter_selects_nothing() (+23 more)
+Cohesion: 0.12
+Nodes (35): Task 3: `ProjectListPanel`, _at(), _focus_table(), _make(), _names(), _select(), _set_current_only(), show() (+27 more)
 
 ### Community 24 - "TestBackupService"
 Cohesion: 0.03
-Nodes (6): Task 4: WAL-safe `restore_backup` that never prunes first (D3), _make_sqlite(), _read_value(), test_worker_backup_keeps_the_path_name(), TestBackupService, partial()
+Nodes (7): Task 4: WAL-safe `restore_backup` that never prunes first (D3), _create_backup(), _make_sqlite(), _read_value(), test_worker_backup_keeps_the_path_name(), TestBackupService, partial()
 
-### Community 25 - "test_annotation_modal.py"
+### Community 25 - "annotation_modal.py"
+Cohesion: 0.03
+Nodes (14): Task 2: Annotation modal builds from the catalog, AdjectiveFields, AdverbFields, AnnotationPosFormManager, ArticleFields, ConjunctionFields, InterjectionFields, NoneFields (+6 more)
+
+### Community 28 - "MigrationMetadataService"
 Cohesion: 0.06
-Nodes (5): Task 2: Annotation modal builds from the catalog, VerbFields, TestModalBuildsFromCatalog, TestPartOfSpeechSubclasses, TestPOSFieldModelMapping
+Nodes (6): MigrationMetadataService, migration_service_with_temp_db(), temp_db_engine(), temp_db_path(), TestFreshDatabaseStamp, TestMigrationMetadataWriteGuards
 
 ### Community 29 - "SentenceCard"
-Cohesion: 0.04
-Nodes (25): Self-Review Notes, Task 3: Mark, clear, and the menu, HierarchyPosition, SentenceCard, _select_card(), _card_for(), test_token_selection_edge_cases(), _action_texts() (+17 more)
+Cohesion: 0.03
+Nodes (24): Self-Review Notes, Task 3: Rewire `SentenceCard` — require `command_manager`, delete ORM-direct writes, add `structure_changed`, HierarchyPosition, SentenceCard, _select_card(), _card_for(), test_token_selection_edge_cases(), _action_texts() (+16 more)
 
 ### Community 30 - "DockTitleBar"
 Cohesion: 0.08
@@ -418,88 +421,88 @@ Cohesion: 0.13
 Nodes (12): _check_file(), _constructor_has_args(), _first_doc_line(), _has_doc_comment(), _is_test_path(), _iter_class_attributes(), _iter_python_files(), _load_baseline_keys() (+4 more)
 
 ### Community 35 - "UnknownDatabaseRevision"
-Cohesion: 0.10
-Nodes (18): Task 10: Startup handles `UnknownDatabaseRevision` (D6), Task 6: Delete skip/abort and dead code (D9, D10), UnknownDatabaseRevision, describe_unknown_revision(), UnknownRevisionDialog, test_unknown_revision_shows_the_dialog_then_exits(), test_dialog_builds_with_the_message(), test_message_names_the_version_when_it_is_known() (+10 more)
+Cohesion: 0.08
+Nodes (26): File Structure, Global Constraints, Migration and Backup Consolidation Implementation Plan, Review Focus, Task 0: Branch and baseline, Task 10: Startup handles `UnknownDatabaseRevision` (D6), Task 11: User-facing documentation (D6b), Task 12: Full verification and close-out (+18 more)
 
 ### Community 36 - "test_migration_flow.py"
-Cohesion: 0.03
-Nodes (19): main(), File Structure, Global Constraints, Migration and Backup Consolidation Implementation Plan, Review Focus, Task 0: Branch and baseline, Task 11: User-facing documentation (D6b), Task 12: Full verification and close-out (+11 more)
-
-### Community 38 - "AnnotationPresetManagementDialog"
-Cohesion: 0.04
-Nodes (3): AnnotationPresetManagementDialog, _field(), TestAnnotationPresetManagementDialog
-
-### Community 39 - "CommandLocators"
 Cohesion: 0.05
-Nodes (11): Task 8: Stack entries follow the sentence and the token, CommandLocators, StackAdjustment, AddNoteCommand, DeleteNoteCommand, _moved_sentence(), _note_locators(), UpdateNoteCommand (+3 more)
+Nodes (7): Task 7: New `migrate()` flow (D1, D2a stamping, D4, D5), Task 8: Unknown database revision and version resolution (D6), Task 9: Unknown-revision dialog and Restore refusal (D6, D6a), MigrationFailed, MigrationService, TestMigrationFailed, test_migration_promotes_official_chapter_titles()
+
+### Community 39 - "test_headings.py"
+Cohesion: 0.02
+Nodes (44): Global Constraints, Task 3: Mark, clear, and the menu, Command, CommandLocators, StackAdjustment, ApplyAnnotationPropagationCommand, TokenBatchLocators, _clear_role() (+36 more)
 
 ### Community 40 - "_actions"
-Cohesion: 0.10
-Nodes (4): _actions(), _select_card(), TestCopyAnnotation, TestPasteAnnotation
+Cohesion: 0.09
+Nodes (5): _actions(), _select_card(), TestCopyAnnotation, TestCopyPasteIntegration, TestPasteAnnotation
+
+### Community 41 - ".update_from_sentence"
+Cohesion: 0.04
+Nodes (8): Token, test_annotation_preserved_on_multiple_typo_fixes(), test_annotation_preserved_on_typo_fix(), test_annotation_shift_on_deletion(), test_annotation_shift_on_insertion(), test_annotation_stability_with_duplicate_surfaces(), TestUndoStackCommands, TestUpdateFromSentence
+
+### Community 43 - "TokenTable"
+Cohesion: 0.03
+Nodes (5): AnnotationTableWidget, TokenTable, _prep_obj_case_cell_text(), TestAnnotationTableWidget, TestTokenTable
+
+### Community 45 - "TokenTableModel"
+Cohesion: 0.09
+Nodes (4): Dialog List Proxy Models Implementation Plan, Global Constraints, TokenTableModel, TestTokenTableModel
 
 ### Community 46 - "ProjectTableModel"
-Cohesion: 0.10
-Nodes (12): Task 2: `ProjectTableModel`, ProjectRow, ProjectTableModel, _model(), _row(), test_display_roles(), test_entry_id_role_on_every_column(), test_filter_role_folds_old_english() (+4 more)
+Cohesion: 0.09
+Nodes (15): Task 2: `ProjectTableModel`, _as_utc(), ProjectRow, ProjectTableModel, _model(), _row(), test_data_out_of_range_column_and_unknown_role_are_none(), test_display_converts_aware_datetimes_to_utc() (+7 more)
 
 ### Community 47 - "token_details_sidebar.py"
 Cohesion: 0.10
 Nodes (13): Task 4: Sidebar renders from the catalog, AbstractPartOfSpeechRenderer, AdjectiveRenderer, AdverbRenderer, ArticleRenderer, ConjunctionRenderer, InterjectionRenderer, NoneRenderer (+5 more)
 
+### Community 49 - "get_runtime_session"
+Cohesion: 0.04
+Nodes (3): get_runtime_session(), TestCreateFromSentence, TestToken
+
 ### Community 50 - "MigrationFailureDialog"
-Cohesion: 0.08
+Cohesion: 0.09
 Nodes (3): MigrationFailureDialog, TestHonestRestoreText, TestMigrationFailureDialog
 
 ### Community 51 - "ProjectListPanel"
-Cohesion: 0.12
-Nodes (5): Global Constraints, Project List Model and Proxy Implementation Plan, Self-review notes, ProjectListPanel, build()
+Cohesion: 0.06
+Nodes (11): Global Constraints, Project List Model and Proxy Implementation Plan, Review Focus, Self-review notes, Task 5: Convert `DeleteProjectDialog`; delete the old helpers, Task 6: Help, changelog and docs, Task 7: Final verification, DeleteProjectDialog (+3 more)
 
 ### Community 52 - "get_runtime_session"
-Cohesion: 0.03
-Nodes (16): get_runtime_session(), sample_project(), _mark_verse(), _require_n_sentences(), TestReadingTextExporter, full_window(), TestNote, test_project_updated_at_on_annotation_update() (+8 more)
+Cohesion: 0.05
+Nodes (18): File map, Task 1: `ReadingTextExporter` (strings only), Task 3: Export submenu, enablement, save-then-write, Task 4: Help copy for the three Project Export items, Task 8: Plain-text exports, ReadingTextExporter, sample_project(), _mark_verse() (+10 more)
 
 ### Community 54 - "ProjectImporter"
-Cohesion: 0.05
-Nodes (4): Task 2: Import rejects reading-text files, ProjectImporter, _import_fixture_project(), TestProjectImporter
+Cohesion: 0.08
+Nodes (3): Task 2: Import rejects reading-text files, ProjectImporter, TestProjectImporter
 
 ### Community 56 - "TokenDetailsSidebar"
 Cohesion: 0.09
-Nodes (4): TokenDetailsSidebar, TestTokenDetailsSidebar, collect_labels(), collect_labels()
+Nodes (5): TokenDetailsSidebar, TestSidebarMinimumWidth, TestTokenDetailsSidebar, collect_labels(), collect_labels()
 
 ### Community 57 - "Task 6: Typed Run"
-Cohesion: 0.06
-Nodes (13): File Structure, Global Constraints, Review Focus, Self-review, Spec coverage, Task 2: One project-scoped stack, Task 4: Edit menu and standard keys, Task 5: Translation undo is the application undo (+5 more)
+Cohesion: 0.09
+Nodes (8): Review Focus, Self-review, Spec coverage, Task 6: Typed Run, Undo History Implementation Plan, TypedRun, test_end_closes_the_open_command_and_clears_fields(), test_failed_translation_write_does_not_merge_into_open_run()
 
-### Community 58 - "test_highlight_layers.py"
-Cohesion: 0.06
-Nodes (13): File Structure, Task 1: `HighlightLayers` core (types, resolution, compose), Task 2: Editor owns the layers (API + capability flag), Task 5: Theme switching recomposes all layers, FullProjectOldEnglishTextEdit, HighlightEntry, HighlightLayer, HighlightLayers (+5 more)
+### Community 58 - "OldEnglishTextEdit"
+Cohesion: 0.02
+Nodes (35): F3 Highlight Layers Implementation Plan, File Structure, Global Constraints, Review Focus, Self-Review, Task 1: `HighlightLayers` core (types, resolution, compose), Task 2: Editor owns the layers (API + capability flag), Task 3: Migrate the three writers to layers (atomic) (+27 more)
 
 ### Community 60 - "test_qlockfile_assumptions.py"
-Cohesion: 0.11
-Nodes (18): Task 1: Pin the `QLockFile` behaviours the ADR relies on, holders(), _lock(), lock_path(), _rewritten_lock(), test_deleting_a_held_lock_file_lets_a_second_lock_in(), test_hostname_alone_does_not_make_a_lock_foreign(), test_killed_holder_is_recovered() (+10 more)
-
-### Community 61 - "Task 3: Migrate the three writers to layers (atomic)"
-Cohesion: 0.05
-Nodes (7): Task 3: Migrate the three writers to layers (atomic), SearchHighlighter, TestSearchBeforeFirstRender, TestSearchLayerEntryPoints, TestThemeSwitch, TestSearchHighlighterClear, TestSingleInstanceHighlighter
-
-### Community 62 - "UndoPresenter"
-Cohesion: 0.12
-Nodes (3): Task 7: Undo returns to that sentence, _heading_sentence_id(), UndoPresenter
+Cohesion: 0.10
+Nodes (19): Task 1: Pin the `QLockFile` behaviours the ADR relies on, get_app_data_path(), holders(), _lock(), lock_path(), _rewritten_lock(), test_deleting_a_held_lock_file_lets_a_second_lock_in(), test_hostname_alone_does_not_make_a_lock_foreign() (+11 more)
 
 ### Community 63 - "UndoCommand"
-Cohesion: 0.08
-Nodes (5): Task 1: UndoCommand wrapper, Task 3: Plain undo names, _translation_sentence_id(), UndoCommand, test_id_and_merge_defaults()
+Cohesion: 0.07
+Nodes (8): File Structure, Global Constraints, Task 1: UndoCommand wrapper, Task 3: Plain undo names, Task 5: Translation undo is the application undo, _translation_sentence_id(), UndoCommand, test_id_and_merge_defaults()
 
 ### Community 66 - "RestoreDialog"
 Cohesion: 0.09
 Nodes (4): RestoreDialog, _dialog(), TestRestoreDialog, TestRestoreRefusalAndExit
 
-### Community 67 - "selection_ranges"
-Cohesion: 0.06
-Nodes (12): F3 Highlight Layers Implementation Plan, Global Constraints, Review Focus, Self-Review, Task 4: Edit mode, re-render and `reapply_search`, normalized_oe_query(), annotate_pos(), backgrounds() (+4 more)
-
-### Community 68 - "FlakyCommand"
-Cohesion: 0.17
-Nodes (3): FlakyCommand, test_failed_redo_drops_command(), test_failed_undo_keeps_command_undoable()
+### Community 68 - "Task 3: Return the view when the box is emptied (ADR D6)"
+Cohesion: 0.13
+Nodes (6): Task 3: Return the view when the box is emptied (ADR D6), _reveal_into_chapter_two(), test_clear_button_clears_reveal_state(), test_clear_restores_origin_mode_focus(), test_emptying_box_returns_view_without_taking_focus(), test_next_query_after_restore_captures_real_origin()
 
 ### Community 69 - "test_remembered_annotations_dialog.py"
 Cohesion: 0.19
@@ -510,16 +513,28 @@ Cohesion: 0.10
 Nodes (13): _bundle_has_required_index(), compile_latex_with_tectonic(), _normalize_platform(), PDFEngineError, resolve_tectonic_engine_paths(), tectonic_compile_command(), TectonicEnginePaths, test_compile_omits_bundle_flags_when_bundle_missing() (+5 more)
 
 ### Community 73 - "AnnotateTokenCommand"
-Cohesion: 0.10
-Nodes (23): F7 Annotation Apply and get_session Deletion Implementation Plan, File map, In, Pre-existing gate failures, Self-review, Spec, Task 0: Record the gate baseline, Task 1: Delete `get_session` (+15 more)
+Cohesion: 0.05
+Nodes (27): F7 Annotation Apply and get_session Deletion Implementation Plan, File map, In, Out, Pre-existing gate failures, Self-review, Spec, Task 0: Record the gate baseline (+19 more)
+
+### Community 75 - ".get"
+Cohesion: 0.06
+Nodes (3): TestAddNoteCommand, TestDeleteNoteCommand, TestUpdateNoteCommand
+
+### Community 78 - "TestPartOfSpeechFieldsBase"
+Cohesion: 0.04
+Nodes (5): TestModalBuildsFromCatalog, TestPartOfSpeechFieldsBase, TestPartOfSpeechFormManager, TestPartOfSpeechSubclasses, TestPOSFieldModelMapping
+
+### Community 80 - "test_qt_selection_assumptions.py"
+Cohesion: 0.20
+Nodes (10): Task 1: Pin the Qt selection and Esc behaviours the ADR relies on, _EscRecorder, _Rig, test_ctrl_click_deselect_emits_selection_changed_only(), test_escape_reaches_parent_key_handler_from_table_and_box(), test_filter_hiding_every_row_clears_current(), test_filter_moves_selection_to_neighbour(), test_real_ctrl_click_deselects_without_changing_current() (+2 more)
 
 ### Community 81 - "LogTableModel"
-Cohesion: 0.12
+Cohesion: 0.11
 Nodes (3): LogTableModel, test_log_table_model_ignores_invalid_index(), test_timestamp_display_has_microseconds()
 
 ### Community 82 - "test_open_project_dialog.py"
 Cohesion: 0.09
-Nodes (22): Task 4: Convert `OpenProjectDialog`, OpenProjectDialog, _at(), build(), _build(), _make(), patch_build(), _patch() (+14 more)
+Nodes (23): Task 4: Convert `OpenProjectDialog`, OpenProjectDialog, _at(), build(), _build(), _make(), patch_build(), _patch() (+15 more)
 
 ### Community 83 - "build_help.py"
 Cohesion: 0.12
@@ -534,44 +549,40 @@ Cohesion: 0.20
 Nodes (11): _add_preset_checks(), _check_constraint_exists(), _column_exists(), downgrade(), _in_list(), _inspector(), _normalise(), _repair() (+3 more)
 
 ### Community 87 - "EditProjectDialog"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (3): EditProjectDialog, test_edit_project_leaves_history(), TestEditProjectDialog
 
+### Community 88 - "Messages"
+Cohesion: 0.05
+Nodes (3): run_pragma_optimize(), Messages, TestMessagesSeverity
+
 ### Community 89 - "test_log_viewer.py"
-Cohesion: 0.27
-Nodes (12): _line(), _messages(), _newest_first(), test_add_logs_appends_without_reset(), test_add_logs_trims_oldest_rows_and_emits_remove(), test_default_sort_is_newest_first(), test_level_threshold_uses_standard_names(), test_local_time_toggle_does_not_reorder_rows() (+4 more)
+Cohesion: 0.34
+Nodes (10): _line(), _messages(), _newest_first(), test_default_sort_is_newest_first(), test_level_threshold_uses_standard_names(), test_local_time_toggle_does_not_reorder_rows(), test_log_filter_proxy_filters_text_and_level(), test_log_table_model_keeps_file_order_and_formats() (+2 more)
 
-### Community 90 - "AnnotationPropagationService"
-Cohesion: 0.12
-Nodes (3): AnnotationPropagationPlan, AnnotationPropagationService, TestAnnotationPropagationService
-
-### Community 91 - "Sentence"
-Cohesion: 0.02
-Nodes (25): Task 1: Persist `heading_role`, DeleteSentenceCommand, _idiom_ids(), MergeSentenceCommand, _token_ids(), Note, touch_project_on_change(), Sentence (+17 more)
+### Community 91 - "DeleteSentenceCommand"
+Cohesion: 0.07
+Nodes (4): Task 8: Stack entries follow the sentence and the token, ApplyRememberedAnnotationsCommand, DeleteSentenceCommand, test_delete_sentence_recalculates()
 
 ### Community 92 - "apply_theme"
-Cohesion: 0.07
-Nodes (8): main(), create_application(), apply_theme(), resolve_theme_name(), get_resource_path(), TestApplyTheme, TestResolveThemeName, TestGetResourcePath
+Cohesion: 0.22
+Nodes (3): apply_theme(), resolve_theme_name(), TestApplyTheme
 
-### Community 93 - "92ac9a3a52db_add_sentence_heading_role.py"
-Cohesion: 0.38
-Nodes (3): clear_runtime_session(), _promote_official_chapter_titles(), upgrade()
-
-### Community 94 - "Annotation"
-Cohesion: 0.03
-Nodes (9): Annotation, test_undo_snapshot_keeps_grammatical_and_lexical_fields_only(), TestAnnotation, TestAnnotationFromAnnotation, TestUndoStackCommands, test_idiom_creation(), test_idiom_deletion_on_token_removal(), test_idiom_preservation_on_insertion_in_middle() (+1 more)
+### Community 93 - "set_runtime_session"
+Cohesion: 0.17
+Nodes (5): Global Constraints, clear_runtime_session(), set_runtime_session(), _promote_official_chapter_titles(), upgrade()
 
 ### Community 95 - ".test_line_initial_token_can_be_remembered_from_context_menu"
 Cohesion: 0.09
 Nodes (3): TestAnnotationPropagationMenu, text(), __init__()
 
 ### Community 96 - "test_migration_pos_codes.py"
-Cohesion: 0.13
-Nodes (16): Global Constraints, POS Field Catalog (F2) Implementation Plan, Review Focus, Self-Review, Task 5: Data migration and preset CHECK constraints, _check_names(), _column(), engine() (+8 more)
+Cohesion: 0.09
+Nodes (20): Task 5: Data migration and preset CHECK constraints, built(), _load_script(), test_drifted_keybindings_source_fails_loudly(), test_every_asset_page_is_copied(), test_keybindings_page_has_macos_shortcuts(), test_keybindings_page_matches_committed_macos_page(), test_no_ctrl_shortcut_remains() (+12 more)
 
-### Community 97 - "pathlib"
-Cohesion: 0.04
-Nodes (13): BackupFailed, DoesNotExist, MigrationCreationFailed, MigrationFailed, NoAnnotationAvailable, MigrationMetadataService, ProjectFoldersMixin, TestBackupFailed (+5 more)
+### Community 97 - "BackupFailed"
+Cohesion: 0.07
+Nodes (5): BackupFailed, DoesNotExist, NoAnnotationAvailable, TestBackupFailed, TestDoesNotExist
 
 ### Community 98 - "d6d8b613bc53_annotation_verb_metadata_and_normalized_.py"
 Cohesion: 0.11
@@ -579,103 +590,103 @@ Nodes (14): _backfill_annotation_roots(), _column_exists(), downgrade(), _normal
 
 ### Community 99 - "MainMenu"
 Cohesion: 0.02
-Nodes (21): Task 3: View menu dock toggle and shortcut, Task 4: View menu with Reset Layout, FileMenu, HelpMenu, _is_offscreen_qt_platform(), MainMenu, PreferencesMenu, ProjectMenu (+13 more)
+Nodes (20): Task 3: View menu dock toggle and shortcut, Task 4: View menu with Reset Layout, FileMenu, HelpMenu, _is_offscreen_qt_platform(), MainMenu, PreferencesMenu, ProjectMenu (+12 more)
+
+### Community 100 - "RestoreDialog"
+Cohesion: 0.10
+Nodes (3): BackupsViewDialog, DateTimeTableWidgetItem, TestBackupsViewDialog
 
 ### Community 101 - "NotesPanel"
 Cohesion: 0.06
 Nodes (4): ClickableNoteLabel, NotesPanel, TestClickableNoteLabel, on_clicked()
 
-### Community 102 - "alembic"
+### Community 102 - "migration.py"
 Cohesion: 0.06
-Nodes (4): _alembic_config(), _fetch_indexes(), TestFreshSchemaIndexes, TestMigrationUpgradeIndexes
+Nodes (7): main(), MigrationCreationFailed, FieldMappingService, MigrationCreationResult, ProjectFoldersMixin, RevisionVersionResolver, TestMigrationCreationFailed
 
 ### Community 103 - "Review Focus"
-Cohesion: 0.33
-Nodes (5): Dialog List Proxy Models Implementation Plan, Global Constraints, Review Focus, Task 4: Help for both dialogs, Task 6: Final verification
+Cohesion: 0.67
+Nodes (3): Review Focus, Task 4: Help for both dialogs, Task 6: Final verification
 
 ### Community 105 - "ADR NNNN: <short, decision-oriented title>"
 Cohesion: 0.29
 Nodes (6): ADR NNNN: <short, decision-oriented title>, Alternatives considered, Consequences, Context, Decision, Related
 
 ### Community 108 - "test_undo_navigation.py"
-Cohesion: 0.24
-Nodes (11): blink_translation(), _card(), _in_view(), test_blink_translation_restores_style_without_push(), test_chapter_change_focuses_first_old_english_editor(), test_redo_after_chapter_change_returns_to_sentence(), test_section_change_focuses_first_old_english_editor(), test_undo_after_section_change_returns_to_sentence() (+3 more)
-
-### Community 110 - "DOCXExporter"
-Cohesion: 0.04
-Nodes (4): Global Constraints, Task 7: DOCX headings, DOCXExporter, TestDOCXExporter
+Cohesion: 0.22
+Nodes (12): blink_translation(), _card(), _in_view(), test_blink_translation_restores_style_without_push(), test_chapter_change_focuses_first_old_english_editor(), test_redo_after_chapter_change_returns_to_sentence(), test_search_navigation_to_other_chapter_keeps_focus_choice(), test_section_change_focuses_first_old_english_editor() (+4 more)
 
 ### Community 111 - "Task 2: Dock the sidebar in `MainWindow`"
-Cohesion: 0.10
-Nodes (9): Details Dock Widget Implementation Plan, Review Focus, Self-Review, Task 2: Dock the sidebar in `MainWindow`, Task 4: One-time hint when the dock is hidden, Task 5: Help, changelog and ADR text, Task 6: Quality gate and manual checks, _laptop_screen() (+1 more)
+Cohesion: 0.11
+Nodes (8): Review Focus, Task 2: Dock the sidebar in `MainWindow`, Task 4: One-time hint when the dock is hidden, Task 5: Help, changelog and ADR text, Task 6: Quality gate and manual checks, _laptop_screen(), TestDetailsDock, TestWindowStatePersistence
 
 ### Community 112 - "SingleInstanceGuard"
 Cohesion: 0.12
-Nodes (21): Task 4: `SingleInstanceGuard`, SingleInstanceGuard, holders(), lock_path(), test_acquire_then_second_guard_is_held(), test_case_variants_share_a_lock_on_case_insensitive_platforms(), test_case_variants_stay_distinct_on_linux(), test_default_lock_dir_is_the_runtime_location() (+13 more)
+Nodes (24): Task 4: `SingleInstanceGuard`, Task 6: Take the lock at startup, before anything touches the data directory, SingleInstanceGuard, begin_session(), test_about_to_quit_releases_the_lock(), test_failed_result_exits(), test_order_is_lock_then_migrate_then_logging(), test_acquire_then_second_guard_is_held() (+16 more)
 
-### Community 114 - "EditSentenceCommand"
-Cohesion: 0.11
-Nodes (4): EditSentenceCommand, test_edit_oe_updates_chapter_title(), test_needs_full_reload_by_field(), test_failed_translation_write_does_not_merge_into_open_run()
+### Community 113 - "FullTranslationPDFExporter"
+Cohesion: 0.06
+Nodes (4): FullTranslationPDFExporter, test_injected_engine_covers_success_failure_and_timeout(), succeed(), fake_compile()
+
+### Community 114 - "search_project"
+Cohesion: 0.15
+Nodes (8): Global Constraints, Reveal the First Search Match Implementation Plan, Review Focus, Task 1: Show/focus split and deferred scroll (ADR D2, D4), Task 4: Help text, regenerated help assets, changelog (ADR D7), Task 5: Quality gate and real-execution check, SearchResult, search_project()
+
+### Community 115 - "SentenceCardController"
+Cohesion: 0.06
+Nodes (4): F4: Finish SentenceCard Controller Split; Stop Widget ORM Writes — Implementation Plan, Task 1: Fold idiom creation into `AnnotateTokenCommand`, Task 2: Move hierarchy dispatch and position query into `SentenceCardController`, SentenceCardController
 
 ### Community 116 - "test_remembered_annotation_table_model.py"
-Cohesion: 0.22
+Cohesion: 0.20
 Nodes (14): Task 2: `RememberedAnnotation.summary` and the table model, RememberedRow, _model(), _row(), test_display_role_returns_column_text(), test_entry_id_role_returns_id_on_every_column(), test_filter_role_folds_old_english(), test_filter_role_returns_only_that_column() (+6 more)
 
 ### Community 117 - "PdfExportJob"
-Cohesion: 0.06
-Nodes (7): PdfExportJob, _stub_async_pdf_export(), _job(), test_pdf_job_cancel(), test_pdf_job_failed_to_start(), test_pdf_job_failure(), test_pdf_job_success()
+Cohesion: 0.08
+Nodes (6): PdfExportJob, _job(), test_pdf_job_cancel(), test_pdf_job_failed_to_start(), test_pdf_job_failure(), test_pdf_job_success()
 
 ### Community 119 - "AppContext"
-Cohesion: 0.05
-Nodes (6): AppContext, main_window(), main_window(), mock_services(), context(), window_context()
+Cohesion: 0.04
+Nodes (7): AppContext, MockMainWindow, main_window(), main_window(), mock_services(), context(), window_context()
 
 ### Community 120 - "read_text"
 Cohesion: 0.18
 Nodes (6): read_text(), test_macos_build_verifies_tectonic_assets(), test_make_dmg_uses_single_applications_link_strategy(), test_spec_includes_alembic_runtime_assets(), test_spec_includes_tectonic_assets(), test_windows_build_verifies_tectonic_assets()
 
 ### Community 121 - "TestAppContext"
-Cohesion: 0.09
-Nodes (4): OkCommand, test_project_change_and_close_clear_history(), test_same_project_id_keeps_history(), test_undo_limit_is_50()
+Cohesion: 0.06
+Nodes (8): FlakyCommand, OkCommand, test_failed_redo_drops_command(), test_failed_undo_keeps_command_undoable(), test_project_change_and_close_clear_history(), test_same_project_id_keeps_history(), test_undo_limit_is_50(), TestAppContext
 
 ### Community 124 - "push_command"
-Cohesion: 0.11
-Nodes (26): push_command(), undo_step(), add_sentence_before(), annotate(), delete_sentence(), edit_old_english(), edit_translation(), entries() (+18 more)
+Cohesion: 0.10
+Nodes (33): maintain_stack(), settle(), push_command(), redo_step(), undo_step(), add_note(), add_sentence_before(), annotate() (+25 more)
 
-### Community 125 - "Token"
+### Community 125 - "typing"
 Cohesion: 0.03
-Nodes (19): drop_ui_db_idle(), on_ui_db_idle(), set_runtime_session(), ui_db_busy(), TokenOccurrenceMixin, Token, _wait_until_db_idle(), TokenTableColumn (+11 more)
+Nodes (17): drop_ui_db_idle(), on_ui_db_idle(), ui_db_busy(), HelpTopic, ProjectSearchMatches, NoteDialog, CaseFilterDialog, NumberFilterDialog (+9 more)
 
 ### Community 126 - "MainWindowActions"
-Cohesion: 0.05
-Nodes (7): Task 3: Refuse and log an invalid copy, Global Constraints, _export_docx(), _export_json(), _import_project(), MainWindowActions, _write_reading_text()
+Cohesion: 0.04
+Nodes (6): Task 2: One project-scoped stack, _export_docx(), _export_json(), _import_project(), MainWindowActions, _write_reading_text()
 
 ### Community 127 - "promote_official_chapter_title"
-Cohesion: 0.21
-Nodes (6): Task 9: Promote official chapter titles, promote_official_chapter_title(), SentenceJson, _chapter_sentences(), TestPromoteOfficialChapterTitle, _titled()
-
-### Community 128 - "Command"
-Cohesion: 0.09
-Nodes (6): Command, _is_obsolete(), is_orphaned(), maintain_stack(), settle(), redo_step()
+Cohesion: 0.24
+Nodes (5): Task 9: Promote official chapter titles, promote_official_chapter_title(), _chapter_sentences(), TestPromoteOfficialChapterTitle, _titled()
 
 ### Community 129 - "prepare_tectonic_assets.py"
 Cohesion: 0.21
 Nodes (6): build_manifest(), copy_binary(), copy_bundle(), file_sha256(), main(), parse_args()
-
-### Community 130 - "SplitSectionCommand"
-Cohesion: 0.10
-Nodes (3): SplitSectionCommand, TestMovedHeadingTitles, test_split_section_command_execute_and_undo()
 
 ### Community 132 - "Sentence Notes"
 Cohesion: 0.18
 Nodes (13): Preterite-Present Requires Infinitive Shortcut, Export Formatting, PDF Glossary, PDF Export, Sentence Notes as PDF Footnotes, Full Translation Window, LaTeX PDF Layout Pipeline, Side-by-Side Full Translation View (+5 more)
 
 ### Community 133 - "AnnotationJson"
-Cohesion: 0.07
-Nodes (10): Copied Annotation as a Validated AnnotationJson Implementation Plan, Global Constraints, Review Focus, Task 1: Move `AnnotationJson` to `oeapp.models`, Task 2: `AppContext` holds a validated `AnnotationJson`, Task 4: Docs, help, final gates, AnnotationJson, IdiomJson (+2 more)
+Cohesion: 0.06
+Nodes (18): Copied Annotation as a Validated AnnotationJson Implementation Plan, Global Constraints, Review Focus, Task 1: Move `AnnotationJson` to `oeapp.models`, Task 2: `AppContext` holds a validated `AnnotationJson`, Task 3: Refuse and log an invalid copy, Task 4: Docs, help, final gates, AnnotationJson (+10 more)
 
 ### Community 136 - "test_delete_project_dialog.py"
-Cohesion: 0.19
-Nodes (17): _at(), build(), _make(), _remaining(), _select(), test_builds_with_panel_and_title(), test_buttons_disabled_until_selection(), test_delete_button_click_deletes_selected_project() (+9 more)
+Cohesion: 0.12
+Nodes (28): Task 8: Enter in Delete, `&&`, and the deferred code and test minors, _at(), build(), deleting_current(), _make(), _remaining(), _select(), test_builds_with_panel_and_title() (+20 more)
 
 ### Community 138 - "Start Here"
 Cohesion: 0.21
@@ -685,12 +696,8 @@ Nodes (13): Annotation Guide, Automatic Backups, Export Formatting, Idioms Guide
 Cohesion: 0.22
 Nodes (10): Annotation Modal, Morphological Annotation, POS Keyboard Shortcuts, Idiom, Idiom Range Selection, Incremental Annotation, Morphological Tag Reference, Old English Morphological Tags (+2 more)
 
-### Community 140 - "9c0e5c213b71_verse_spans_and_auto_titles.py"
-Cohesion: 0.52
-Nodes (4): _column_exists(), downgrade(), _table_exists(), upgrade()
-
 ### Community 141 - "LockResult"
-Cohesion: 0.13
+Cohesion: 0.14
 Nodes (19): Task 5: The refusal and failure dialog text, LockHolder, LockResult, InstanceLockNotice, _Guard, _here(), _notice(), test_failed_result_uses_the_same_fix_text() (+11 more)
 
 ### Community 142 - "verify_tectonic_assets.py"
@@ -699,7 +706,7 @@ Nodes (6): build_macos.sh script, file_sha256(), main(), parse_args(), verify_ma
 
 ### Community 143 - "start_session_task"
 Cohesion: 0.05
-Nodes (11): thread_runtime_session(), _copy_object(), _copy_pending(), _ModalSessionTask, _release_ui_lock(), _restore_pending(), _scalar_values(), SessionRunnable (+3 more)
+Nodes (10): _copy_object(), _copy_pending(), _ModalSessionTask, _release_ui_lock(), _restore_pending(), _scalar_values(), SessionRunnable, SessionTaskSignals (+2 more)
 
 ### Community 145 - "Annotation"
 Cohesion: 0.05
@@ -707,7 +714,7 @@ Nodes (36): Agent Tooling and Quality Contract, Alembic Desktop Migrations, Fat 
 
 ### Community 146 - "Project"
 Cohesion: 0.03
-Nodes (43): Base, _DbBusy, pop_ui_db_busy(), push_ui_db_busy(), _RuntimeState, run_migrations_offline(), upgrade(), upgrade() (+35 more)
+Nodes (34): Base, _DbBusy, pop_ui_db_busy(), push_ui_db_busy(), _RuntimeState, thread_runtime_session(), run_migrations_offline(), upgrade() (+26 more)
 
 ### Community 147 - "71b9d6456d8b_add_sqlite_performance_indexes.py"
 Cohesion: 0.27
@@ -717,25 +724,21 @@ Nodes (6): _create_index_if_missing(), downgrade(), _drop_index_if_exists(), _in
 Cohesion: 0.09
 Nodes (11): ensure_runtime_help_assets(), HelpPaths, resolve_help_paths(), _sha256(), _sync_file(), _bundle_dir(), test_ensure_runtime_help_assets_copies_qch_and_qhc(), test_ensure_runtime_help_assets_raises_when_bundled_artifacts_missing() (+3 more)
 
-### Community 151 - "AnnotationLookupsMixin"
-Cohesion: 0.04
-Nodes (12): CaseFilterDialog, NumberFilterDialog, PartOfSpeechFilterDialog, SentenceFilterDialog, CaseHighlighterCommand, HighlighterCommandBase, NoneHighlighterCommand, NumberHighlighterCommand (+4 more)
-
 ### Community 152 - "TestFullTranslationWindow"
-Cohesion: 0.09
-Nodes (3): FullProjectNotesArea, TestFullTranslationWindow, missing_binary()
+Cohesion: 0.05
+Nodes (3): FullProjectNotesArea, _stub_async_pdf_export(), TestFullTranslationWindow
 
 ### Community 154 - "create_engine_with_path"
 Cohesion: 0.05
-Nodes (25): Task 1: 1.0.0 baseline fixture and schema-drift test (D7), Task 2: Single `alembic_version` reader (D10), create_engine_with_path(), read_alembic_revision(), run_pragma_optimize(), build_baseline_db(), build_create_all_db(), schema_snapshot() (+17 more)
+Nodes (23): Task 1: 1.0.0 baseline fixture and schema-drift test (D7), create_engine_with_path(), build_baseline_db(), build_create_all_db(), schema_snapshot(), _alembic_config(), _fetch_indexes(), TestMigrationUpgradeIndexes (+15 more)
 
 ### Community 157 - "MockMainWindow"
-Cohesion: 0.09
-Nodes (10): Task 5: Add `command_manager` to every remaining bare `SentenceCard(...)` test call site, db_session(), disable_autosave_by_default(), isolate_qsettings(), mock_main_window(), mock_migration_services(), MockMainWindow, project_and_sentence() (+2 more)
+Cohesion: 0.12
+Nodes (7): disable_autosave_by_default(), isolate_qsettings(), mock_main_window(), mock_migration_services(), project_and_sentence(), qapp(), sample_sentence()
 
 ### Community 161 - "MainWindow"
-Cohesion: 0.05
-Nodes (5): Task 3: Wire the store into `MainWindow`, MainWindow, TestMainWindowOptimizeHooks, TestWindowStatePersistence, window()
+Cohesion: 0.04
+Nodes (5): Task 7: Undo returns to that sentence, MainWindow, on_key_pressed(), _scroll_when_laid_out(), TestMainWindowOptimizeHooks
 
 ### Community 162 - "Annotation Modal"
 Cohesion: 0.22
@@ -744,6 +747,10 @@ Nodes (8): Annotation Modal, POS Keyboard Shortcuts, Idiom Annotation Unit, Last
 ### Community 163 - "Ænglisc Toolkit"
 Cohesion: 0.29
 Nodes (5): J/K Sentence Navigation, Ænglisc Toolkit, Autosave, SQLite WAL Database Locking, Troubleshooting
+
+### Community 166 - "NewProjectDialog"
+Cohesion: 0.05
+Nodes (3): TextInputMixin, NewProjectDialog, TestNewProjectDialog
 
 ### Community 170 - "Scheduled Project Database Backup"
 Cohesion: 0.29
@@ -759,7 +766,15 @@ Nodes (23): alembic_version, annotation_presets, annotations, chapters, idioms, 
 
 ### Community 173 - ".get"
 Cohesion: 0.05
-Nodes (11): Global Constraints, work(), run_session_task(), test_run_session_task_keeps_unsaved_edits(), work(), test_run_session_task_reraises(), test_run_session_task_uses_another_session(), work() (+3 more)
+Nodes (9): test_run_session_task_keeps_unsaved_edits(), work(), test_run_session_task_reraises(), test_run_session_task_uses_another_session(), work(), main_window(), main_window(), main_window() (+1 more)
+
+### Community 175 - "shortcuts.py"
+Cohesion: 0.21
+Nodes (3): AnnotationModalShortcuts, GlobalShortcuts, ShortcutsMixin
+
+### Community 176 - "_OkCommand"
+Cohesion: 0.18
+Nodes (7): _edit_menu(), _OkCommand, test_actions_follow_the_new_stack_after_reset(), test_edit_menu_roles_and_standard_keys(), test_find_focuses_search_input(), test_undo_action_shows_plain_command_name(), test_undo_and_redo_go_through_app_context()
 
 ### Community 179 - "Elderly Scholar (Tolkien-like)"
 Cohesion: 0.48
@@ -785,6 +800,10 @@ Nodes (7): Circular Dark Brown Frame, Circular Library Reading Logo, Elderly Tol
 Cohesion: 0.57
 Nodes (6): Aenglisc Toolkit circular logo, Circular badge crop on black, Green goblin-like reader, Library bookshelves, Elderly Tolkien-like scholar, Shared open book
 
+### Community 186 - "fixture"
+Cohesion: 0.17
+Nodes (3): annotate_pos(), card(), token_ids()
+
 ### Community 187 - "JSON Project Export"
 Cohesion: 0.29
 Nodes (6): Backup Database and Metadata Files, Scheduled Background Backup, JSON Project Export, JSON Project Import, Export Migration Version Compatibility, Backup Preference Settings
@@ -793,13 +812,17 @@ Nodes (6): Backup Database and Metadata Files, Scheduled Background Backup, JSON
 Cohesion: 0.33
 Nodes (4): Aenglisc Toolkit, Local SQLite Project Storage, 500ms Autosave, SQLite WAL Database Lock
 
-### Community 193 - "import_export_schema.py"
-Cohesion: 0.10
-Nodes (8): ChapterJson, NoteJson, ParagraphJson, ParagraphRefJson, ProjectExportPayload, ProjectJson, RememberedAnnotationJson, SectionJson
+### Community 191 - "Annotation"
+Cohesion: 0.02
+Nodes (23): Annotation, _apply_message(), _count_line(), _skipped_line(), TokenTableColumn, from_utc_iso(), get_resource_path(), normalize_old_english() (+15 more)
+
+### Community 192 - "_FocusPair"
+Cohesion: 0.20
+Nodes (3): _FocusPair, rig(), test_real_tab_into_view_gives_current_without_selection()
 
 ### Community 194 - "json"
-Cohesion: 0.25
-Nodes (11): _legacy_verbose_export_size(), _importer(), _migration(), _repairers(), _revision(), test_json_tables_equal_the_frozen_migration_tables(), test_malformed_values_section_raises_and_is_not_swallowed(), test_old_export_label_values_import_as_codes() (+3 more)
+Cohesion: 0.14
+Nodes (12): PosCodeRepair, _importer(), _migration(), _repairers(), _revision(), test_from_mapping_rejects_malformed_specs(), test_json_tables_equal_the_frozen_migration_tables(), test_malformed_values_section_raises_and_is_not_swallowed() (+4 more)
 
 ### Community 196 - "_sqlite_pragma_settings"
 Cohesion: 0.29
@@ -810,8 +833,8 @@ Cohesion: 0.22
 Nodes (8): Chapter Heading, Deleting and Moving, Headings, Import, Section Heading, Subsection Heading, The Toolbar Name, Where Each Heading Goes
 
 ### Community 199 - "build_macos_helpbook.py"
-Cohesion: 0.16
-Nodes (7): _build_help_index(), _copy_html_pages(), main(), parse_args(), _prepare_output_directory(), _validate_source_html(), _write_helpbook_info_plist()
+Cohesion: 0.13
+Nodes (8): _build_help_index(), copy_html_pages(), _macos_keybindings_html(), main(), parse_args(), _prepare_output_directory(), _validate_source_html(), _write_helpbook_info_plist()
 
 ### Community 201 - "Circular App Icon"
 Cohesion: 0.67
@@ -837,10 +860,6 @@ Nodes (6): 32x32 Circular App Icon, Circular Frame, Folklore Companionship, Gree
 Cohesion: 0.73
 Nodes (6): Circular App Logo Illustration, Green Goblin-like Creature, Library Bookshelves, Open Hardcover Book, Elderly Scholar in Glasses and Suit, Shared Reading Scene
 
-### Community 207 - "_hit"
-Cohesion: 0.09
-Nodes (8): _hit(), test_clear_chapter_heading_also_clears_section_heading(), test_clear_chapter_heading_undo_restores_both_roles(), test_clear_section_heading_restores_section_n(), test_edit_oe_leaves_titles_of_a_plain_sentence(), test_set_heading_copies_oe_and_clears_auto(), test_set_heading_undo_restores_role_and_title(), TestDeleteRecheck
-
 ### Community 208 - "Sentence Word-Range Notes"
 Cohesion: 0.33
 Nodes (5): Annotation Metadata Fields, Root and Surface Form Normalization, Sentence Word-Range Notes, OE Search Normalization, Search Scope Modes
@@ -858,36 +877,36 @@ Cohesion: 0.33
 Nodes (6): Annotation Metadata Fields, Root and Surface Form Normalization, Annotation Confidence, Annotation TODO Markers, OE Search Normalization, Search Modes
 
 ### Community 212 - "test_translation_undo_keys.py"
-Cohesion: 0.35
-Nodes (7): _no_reload(), _press(), test_apply_translation_does_not_push(), test_undo_key_elsewhere_runs_application_undo(), test_undo_key_in_oe_edit_mode_is_character_undo(), test_undo_key_in_translation_editor_is_application_undo(), _type()
+Cohesion: 0.21
+Nodes (9): _no_reload(), _press(), test_apply_translation_does_not_push(), test_filter_only_on_modern_english_editor(), test_needs_full_reload_by_field(), test_undo_key_elsewhere_runs_application_undo(), test_undo_key_in_oe_edit_mode_is_character_undo(), test_undo_key_in_translation_editor_is_application_undo() (+1 more)
+
+### Community 213 - "TestProject"
+Cohesion: 0.06
+Nodes (3): Project, command_setup(), TestProject
 
 ### Community 215 - "test_import_side_effects.py"
-Cohesion: 0.12
-Nodes (10): Task 2: Make `import oeapp.db` free of side effects, get_engine(), _oeapp_modules(), _run(), test_default_engine_is_created_on_first_use(), test_engine_creation_failure_is_not_chained_to_the_unbound_error(), test_import_creates_nothing_under_the_data_path(), test_importing_every_oeapp_module_creates_nothing() (+2 more)
+Cohesion: 0.09
+Nodes (11): Task 2: Make `import oeapp.db` free of side effects, _DefaultEngineSession, get_engine(), _oeapp_modules(), _run(), test_default_engine_is_created_on_first_use(), test_engine_creation_failure_is_not_chained_to_the_unbound_error(), test_import_creates_nothing_under_the_data_path() (+3 more)
 
 ### Community 216 - "FullTranslationWindow"
-Cohesion: 0.05
-Nodes (4): FullTranslationWindow, HorizontalSeparatorWidget, _range_format(), TestHeadingRendering
-
-### Community 217 - "SettingsDialog"
-Cohesion: 0.07
-Nodes (3): SettingsDialog, TestSettingsDialog, TestSettingsDialogThemeSwitching
+Cohesion: 0.04
+Nodes (6): FullTranslationWindow, FullTranslationSidebar, HorizontalSeparatorWidget, full_window(), _range_format(), TestHeadingRendering
 
 ### Community 219 - "AppendTextDialog"
-Cohesion: 0.12
-Nodes (4): AppendTextDialog, OkCommand, test_append_clears_history(), TestAppendTextDialog
+Cohesion: 0.11
+Nodes (5): AppendTextDialog, work(), OkCommand, test_append_clears_history(), TestAppendTextDialog
 
 ### Community 220 - "_check_function_doc"
 Cohesion: 0.26
 Nodes (5): _check_function_doc(), _function_has_args(), _function_has_keyword_args(), _function_uses_return_or_yield(), _iter_init_instance_attrs()
 
-### Community 221 - "test_wyrdcraeft_ingest.py"
-Cohesion: 0.20
-Nodes (4): _canonical_mixed(), test_ingest_mixed_creates_poem_chapter_and_prose_auto_titles(), test_ingest_official_chapter_title_becomes_heading_sentence(), test_ingest_pure_verse_chunks_sections_by_20_stanzas()
+### Community 221 - "Task 5: Log viewer on a proxy (model, proxy, dialog, export), one commit"
+Cohesion: 0.33
+Nodes (3): Task 5: Log viewer on a proxy (model, proxy, dialog, export), one commit, test_add_logs_appends_without_reset(), test_add_logs_trims_oldest_rows_and_emits_remove()
 
-### Community 223 - ".create"
-Cohesion: 0.05
-Nodes (6): _heading_project(), test_chapter_methods_cover_ordering_and_navigation(), _add_section(), main_window(), mock_services(), test_search_navigation_to_other_chapter_keeps_focus_choice()
+### Community 224 - "test_db.py"
+Cohesion: 0.07
+Nodes (8): Task 3: Split `get_project_db_path` into a pure path and a `mkdir` step, get_project_db_path(), resolve_project_db_path(), test_begin_session_keys_the_lock_by_the_resolved_db_path(), TestBase, TestGetProjectDbPath, TestResolveProjectDbPath, TestSessionLocal
 
 ### Community 225 - "Morphological Annotation"
 Cohesion: 0.50
@@ -898,8 +917,8 @@ Cohesion: 0.40
 Nodes (5): Last-Used POS Field Memory, Apply Remembered Annotations, Exact Surface-Text Matching, Project Scope Overrides Global, Reusable Token Annotation Template
 
 ### Community 227 - "test_log_viewer.py"
-Cohesion: 0.13
-Nodes (13): Task 5: Log viewer on a proxy (model, proxy, dialog, export), one commit, _dialog(), _export(), test_dialog_geometry_clamped_and_timestamp_column_fits(), test_export_selected_rows_non_contiguous_multi_column(), test_export_uses_rows_chosen_before_the_save_dialog_opens(), test_export_with_filter_writes_only_visible_rows_in_display_order(), test_live_update_keeps_selection() (+5 more)
+Cohesion: 0.12
+Nodes (12): _dialog(), _export(), test_dialog_geometry_clamped_and_timestamp_column_fits(), test_export_selected_rows_non_contiguous_multi_column(), test_export_uses_rows_chosen_before_the_save_dialog_opens(), test_export_with_filter_writes_only_visible_rows_in_display_order(), test_live_update_keeps_selection(), test_log_viewer_dialog_filtering() (+4 more)
 
 ### Community 231 - "Bespectacled Reader"
 Cohesion: 1.00
@@ -909,65 +928,65 @@ Nodes (4): Bespectacled Reader, Circular App Icon, Green Lurking Creature, Open 
 Cohesion: 0.50
 Nodes (4): PDF Export, LaTeX PDF Layout Pipeline, Full Translation Window, Side-by-Side Translation View
 
-### Community 254 - "test_remembered_annotations.py"
-Cohesion: 0.07
-Nodes (17): RememberedAnnotationService, _run_apply_dialog(), _sorted_tokens(), test_annotation_modal_remembered_mode_disables_sense_and_blanks_on_save(), test_apply_blocks_global_when_the_project_group_is_ambiguous(), test_apply_folds_eth_dots_and_hyphens(), test_apply_lets_a_clean_project_entry_hide_a_global_conflict(), test_apply_matches_partial_spelling_and_keeps_length_marks() (+9 more)
+### Community 255 - "many_sentence_project"
+Cohesion: 0.25
+Nodes (3): many_sentence_project(), show_spy(), window()
 
 ### Community 256 - "migrate_legacy_data_path"
-Cohesion: 0.18
-Nodes (4): get_log_dir(), get_app_data_path(), migrate_legacy_data_path(), TestAppDataPath
+Cohesion: 0.12
+Nodes (7): Global Constraints, QLockFile Single-Instance Guard Implementation Plan, Review Focus, Task 7: Help, Task 8: Final verification and ADR status, migrate_legacy_data_path(), TestAppDataPath
 
 ### Community 259 - "test_application_startup.py"
 Cohesion: 0.08
-Nodes (9): start_holder(), holders(), _Logger, _real_migration(), session(), lock_path_for(), test_refused_launch_changes_nothing(), test_refused_launch_in_a_child_process_leaves_the_data_dir_untouched() (+1 more)
+Nodes (10): start_holder(), holders(), _Logger, _real_migration(), session(), lock_path_for(), test_refused_launch_changes_nothing(), test_refused_launch_in_a_child_process_leaves_the_data_dir_untouched() (+2 more)
 
-### Community 261 - "begin_session"
+### Community 261 - "get_logger"
+Cohesion: 0.08
+Nodes (8): touch_project_on_change(), configure_logging(), get_log_dir(), get_log_file_path(), get_logger(), temp_log_dir(), test_log_rotation(), test_logging_configuration()
+
+### Community 263 - "PosFieldCatalog"
+Cohesion: 0.04
+Nodes (32): File Structure, Global Constraints, POS Field Catalog (F2) Implementation Plan, Self-Review, Task 1: The catalog module and its parity tests, Task 3: Preset dialog builds from the catalog; presets store codes, Task 7: Docs, help, ADR status and final verification, PresetPartOfSpeechFieldsBase (+24 more)
+
+### Community 265 - "read_alembic_revision"
+Cohesion: 0.14
+Nodes (6): Task 2: Single `alembic_version` reader (D10), Task 5: The injected engine is authoritative, with foreign keys OFF (D8), read_alembic_revision(), run_migrations_online(), _run_with_connection(), TestReadAlembicRevision
+
+### Community 267 - ".import_project_json"
+Cohesion: 0.10
+Nodes (3): Review Focus, Task 6: Import remaps label-form values from older exports, _import_fixture_project()
+
+### Community 268 - ".load_project"
 Cohesion: 0.07
-Nodes (20): Global Constraints, QLockFile Single-Instance Guard Implementation Plan, Review Focus, Task 3: Split `get_project_db_path` into a pure path and a `mkdir` step, Task 6: Take the lock at startup, before anything touches the data directory, Task 7: Help, Task 8: Final verification and ADR status, resolve_project_db_path() (+12 more)
+Nodes (3): _actions(), TestAnnotationPropagationActions, TestMainWindowInitialization
 
-### Community 263 - "annotation_modal.py"
-Cohesion: 0.03
-Nodes (27): Task 3: Preset dialog builds from the catalog; presets store codes, AdjectiveFields, AdverbFields, ArticleFields, ConjunctionFields, InterjectionFields, NoneFields, NounFields (+19 more)
+### Community 275 - "AutosaveService"
+Cohesion: 0.06
+Nodes (5): AutosaveService, test_autosave_can_be_enabled_per_test(), test_autosave_disabled_by_default(), TestAutosaveService, test_autosave_waits_while_a_database_task_is_busy()
 
-### Community 264 - "TranslationUndoFilter"
-Cohesion: 0.31
-Nodes (3): TranslationUndoFilter, test_filter_claims_undo_and_redo_shortcut_override(), test_filter_only_on_modern_english_editor()
-
-### Community 267 - "File Structure"
-Cohesion: 0.12
-Nodes (6): File Structure, Task 1: The catalog module and its parity tests, Task 6: Import remaps label-form values from older exports, Task 7: Docs, help, ADR status and final verification, PosCodeRepair, test_from_mapping_rejects_malformed_specs()
-
-### Community 283 - "test_undo_command.py"
-Cohesion: 0.11
-Nodes (7): _edit(), FailCommand, LogCommand, test_failed_execute_is_not_kept(), test_stack_owns_the_command_after_the_name_is_dropped(), test_successful_push_returns_true_and_is_on_stack(), test_undo_text_has_no_database_id()
+### Community 283 - "LogCommand"
+Cohesion: 0.22
+Nodes (3): LogCommand, test_stack_owns_the_command_after_the_name_is_dropped(), test_successful_push_returns_true_and_is_on_stack()
 
 ### Community 284 - "ReadingTextExporter"
-Cohesion: 0.05
-Nodes (20): File map, Project Export Reading-Text Implementation Plan, Spec coverage (self-review), Task 1: `ReadingTextExporter` (strings only), Task 3: Export submenu, enablement, save-then-write, Task 4: Help copy for the three Project Export items, File map, Heading Sentences Implementation Plan (+12 more)
+Cohesion: 0.06
+Nodes (16): Global Constraints, Project Export Reading-Text Implementation Plan, Spec coverage (self-review), File map, Heading Sentences Implementation Plan, Review Focus, Task 5: Full Translation rendering, Task 6: PDF page break and styles (+8 more)
 
 ### Community 285 - "File Structure"
 Cohesion: 0.29
 Nodes (6): File Structure, Review Focus, Runtime Session Freeze Implementation Plan, Task 1: Count the six call names, Task 3: Allowlist the oeapp tree, Task 4: Point ADR 0011 at the test
 
-### Community 291 - ".get_by_token"
-Cohesion: 0.08
-Nodes (5): Out, Task 4: Controller and card, Task 5: Modal routing tests, token link, ADR, commit, test_idiom_modal_navigation(), test_idiom_selection_ui()
+### Community 292 - "Global Constraints"
+Cohesion: 0.50
+Nodes (3): Global Constraints, Project List Follow-ups Implementation Plan, Task 9: macOS help book, help wording
 
 ### Community 293 - "_build"
-Cohesion: 0.16
-Nodes (6): Task 2: Slot rules and title writes, allowed_role(), heading_is_legal(), is_opening_section(), _build(), TestSlotRules
+Cohesion: 0.04
+Nodes (27): Task 2: Slot rules and title writes, Task 4: Refuse illegal moves and recheck after delete, _section_heading_below(), AddSentenceCommand, _clear_illegal_headings(), _revert_heading(), allowed_role(), apply_generated_title() (+19 more)
 
 ### Community 298 - "TestSidebarRendersFromCatalog"
-Cohesion: 0.36
+Cohesion: 0.31
 Nodes (3): _label_texts(), _render(), TestSidebarRendersFromCatalog
-
-### Community 302 - "AddSentenceCommand"
-Cohesion: 0.14
-Nodes (4): Task 4: Refuse illegal moves and recheck after delete, AddSentenceCommand, test_add_sentence_after_first_sentence_succeeds(), test_add_sentence_before_first_sentence_succeeds()
-
-### Community 307 - "_apply_message"
-Cohesion: 0.33
-Nodes (3): _apply_message(), _count_line(), _skipped_line()
 
 ## Ambiguous Edges - Review These
 - `Keyboard Shortcuts` → `Editor Versus Project Undo Model`  [AMBIGUOUS]
@@ -983,22 +1002,22 @@ Nodes (3): _apply_message(), _count_line(), _skipped_line()
 
 ## Knowledge Gaps
 - **78 isolated node(s):** `aenglisc_toolkit`, `Preterite-Present Requires Infinitive Shortcut`, `LaTeX PDF Layout Pipeline`, `Side-by-Side Full Translation View`, `Automatic Note Renumbering` (+73 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3823 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **204 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3867 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **199 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `get_runtime_session()` connect `get_runtime_session` to `test_remembered_annotations_dialog.py`, `SplitSectionCommand`, `SplitParagraphCommand`, `begin_session`, `.find_sentence_card`, `annotation_modal.py`, `Annotation`, `DeleteProjectDialog`, `TestSentence`, `test_typed_run.py`, `.load_project`, `ProjectExporter`, `RememberedAnnotation`, `start_session_task`, `Section`, `Project`, `AnnotationPreset`, `test_project_list_panel.py`, `ReadingTextExporter`, `MockMainWindow`, `SearchController`, `.get_by_token`, `OldEnglishTextEdit`, `AnnotationPresetManagementDialog`, `CommandLocators`, `AnnotationPosFormManager`, `_actions`, `.update_from_sentence`, `.get`, `AddSentenceCommand`, `.get_by_idiom`, `create_test_project`, `.exists`, `ProjectListPanel`, `ProjectImporter`, `Task 6: Typed Run`, `BackupService`, `Setup`, `UndoPresenter`, `test_remembered_annotations_dialog.py`, `ProjectUI`, `AnnotateTokenCommand`, `TestSentenceCard`, `.get`, `.create_from_sentence`, `test_open_project_dialog.py`, `test_translation_undo_keys.py`, `TestProject`, `test_import_side_effects.py`, `EditProjectDialog`, `AnnotationPropagationService`, `Sentence`, `92ac9a3a52db_add_sentence_heading_role.py`, `Annotation`, `.create`, `pathlib`, `MainMenu`, `Review Focus`, `TestAnnotationEmptinessPredicates`, `test_undo_navigation.py`, `DOCXExporter`, `FullTranslationPDFExporter`, `EditSentenceCommand`, `.show_help`, `SentenceCardController`, `test_remembered_annotations.py`, `push_command`, `Token`, `MainWindowActions`?**
-  _High betweenness centrality (0.110) - this node is a cross-community bridge._
-- **Are the 10 inferred relationships involving `get_runtime_session()` (e.g. with `Global Constraints` and `Out`) actually correct?**
-  _`get_runtime_session()` has 10 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `get_runtime_session()` connect `get_runtime_session` to `migrate_legacy_data_path`, `test_remembered_annotations_dialog.py`, `TokenOccurrenceMixin`, `AnnotationModal`, `Annotation`, `test_delete_project_dialog.py`, `.save`, `TestSentence`, `test_typed_run.py`, `.load_project`, `ProjectExporter`, `RememberedAnnotation`, `start_session_task`, `Sentence`, `Project`, `AnnotationPreset`, `test_project_list_panel.py`, `TestFullTranslationPDFExporter`, `TestFullTranslationWindow`, `annotation_modal.py`, `ReadingTextExporter`, `MockMainWindow`, `SearchController`, `._get_session`, `ProjectUI`, `_build`, `NewProjectDialog`, `test_headings.py`, `._show_section`, `.update_from_sentence`, `_actions`, `.from_annotation`, `TokenTableModel`, `.get`, `.exists`, `ProjectListPanel`, `get_runtime_session`, `ProjectImporter`, `BackupService`, `Setup`, `UndoPresenter`, `Annotation`, `test_remembered_annotations_dialog.py`, `.load_section`, `AnnotateTokenCommand`, `.get`, `test_open_project_dialog.py`, `test_translation_undo_keys.py`, `TestProject`, `test_import_side_effects.py`, `EditProjectDialog`, `FullTranslationWindow`, `AnnotationPropagationService`, `DeleteSentenceCommand`, `AppendTextDialog`, `set_runtime_session`, `TestAnnotation`, `MainMenu`, `migration.py`, `TestAnnotationEmptinessPredicates`, `test_undo_navigation.py`, `TestOldEnglishTextEdit`, `TestDOCXExporter`, `FullTranslationPDFExporter`, `search_project`, `.show_help`, `SentenceCardController`, `.render_readonly_text`, `push_command`, `typing`, `MainWindowActions`?**
+  _High betweenness centrality (0.108) - this node is a cross-community bridge._
+- **Are the 11 inferred relationships involving `get_runtime_session()` (e.g. with `Global Constraints` and `Out`) actually correct?**
+  _`get_runtime_session()` has 11 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `aenglisc_toolkit`, `Preterite-Present Requires Infinitive Shortcut`, `LaTeX PDF Layout Pipeline` to the rest of the system?**
   _78 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `._map_canonical_to_project` be split into smaller, more focused modules?**
-  _Cohesion score 0.13333333333333333 - nodes in this community are weakly interconnected._
-- **Why does `Sentence` connect `Sentence` to `.reference_label`, `SplitParagraphCommand`, `TestSentence`, `Section`, `Project`, `TestFullTranslationPDFExporter`, `TestFullTranslationWindow`, `ReadingTextExporter`, `SentenceCard`, `_build`, `OldEnglishTextEdit`, `CommandLocators`, `headings_illegal_after`, `AddSentenceCommand`, `WyrdcraeftIngestService`, `get_runtime_session`, `ProjectImporter`, `UndoPresenter`, `OldEnglishTextSelector`, `ProjectUI`, `AnnotateTokenCommand`, `.__init__`, `_hit`, `TestRefusedMoves`, `.create_from_sentence`, `TestProject`, `AnnotationPropagationService`, `test_wyrdcraeft_ingest.py`, `Annotation`, `.create`, `test_undo_navigation.py`, `DOCXExporter`, `FullTranslationPDFExporter`, `EditSentenceCommand`, `SentenceCardController`, `push_command`, `Token`, `promote_official_chapter_title`?**
-  _High betweenness centrality (0.066) - this node is a cross-community bridge._
+- **Should `WyrdcraeftIngestService` be split into smaller, more focused modules?**
+  _Cohesion score 0.06561085972850679 - nodes in this community are weakly interconnected._
+- **Why does `create_test_project()` connect `TestSentence` to `TokenOccurrenceMixin`, `AnnotationJson`, `Annotation`, `TestNotesPanel`, `test_delete_project_dialog.py`, `.save`, `.load_project`, `TestPDFHeadingPageBreak`, `ProjectExporter`, `RememberedAnnotation`, `Sentence`, `.test_flash_added_applies_and_restores_background`, `Project`, `TestFullTranslationPDFExporter`, `test_project_list_panel.py`, `DOCXExporter`, `TestBackupService`, `SentenceCard`, `._run_hierarchy_action`, `TestDOCXHeadingExport`, `.from_annotation`, `_build`, `_actions`, `.update_from_sentence`, `TestSidebarRendersFromCatalog`, `TokenTable`, `.get`, `ProjectTableModel`, `TokenTableModel`, `TestTokenSelectionRobustness`, `.exists`, `get_runtime_session`, `get_runtime_session`, `Glossary`, `TokenDetailsSidebar`, `fixture`, `.test_sentence_card_emits_token_selected_signal`, `TestSingleInstanceHighlighter`, `Annotation`, `.test_sentence_card_has_color_maps`, `AnnotateTokenCommand`, `.get`, `ImportProjectDialog`, `TestPartOfSpeechFieldsBase`, `sentence_card`, `test_open_project_dialog.py`, `EditProjectDialog`, `AppendTextDialog`, `DeleteSentenceCommand`, `TestAnnotation`, `.test_line_initial_token_can_be_remembered_from_context_menu`, `MainMenu`, `NotesPanel`, `TestAnnotationEmptinessPredicates`, `TestOldEnglishTextEdit`, `TestDOCXExporter`, `FullTranslationPDFExporter`, `._highlight_oe_search`, `._export_titled_project`, `typing`?**
+  _High betweenness centrality (0.084) - this node is a cross-community bridge._
 
 ### Low-confidence Hints
 _AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._
