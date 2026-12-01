@@ -25,12 +25,14 @@ Matching is partial (substring), so a query like `cyn` can match `cyning`.
 
 ## Navigating Matches
 
-- Press **Enter** (or **Ctrl+G**) to focus the first result.
+- Typing a query shows the first match: the app loads its chapter or section if needed and scrolls it into view. Your cursor stays in the search box, so you can keep typing.
+- Press **Enter** to focus the current match.
+- Press **Ctrl+G** (**Command+G** on macOS) to focus the first match.
 - Press **N** for next match.
 - Press **Shift+N** for previous match.
 - The counter shows your current position as `current / total`.
 
-When a match is in another chapter or section, the app loads that location and moves focus to the matched context:
+When you press Enter, Ctrl+G, N or Shift+N and the match is in another chapter or section, the app loads that location and moves focus to the matched context (typing alone only shows the match):
 
 - OE token/root match: focuses the matched token
 - ModE match: focuses the sentence's ModE textbox
@@ -43,7 +45,9 @@ You can exit search mode by:
 - Clicking **Clear**
 - Pressing **Esc** while search is active
 
-After exit, focus returns to the Modern English textbox of the sentence you were in when search began.
+After **Clear** or **Esc**, focus returns to the Modern English textbox of the sentence you were in when search began.
+
+If you instead delete all the text in the search box, the view returns to where the search began, but your cursor stays in the search box.
 
 ## Related Topics
 

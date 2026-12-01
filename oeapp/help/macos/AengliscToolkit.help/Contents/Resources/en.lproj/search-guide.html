@@ -67,12 +67,14 @@
 <p>Matching is partial (substring), so a query like <code>cyn</code> can match <code>cyning</code>.</p>
 <h2>Navigating Matches</h2>
 <ul>
-<li>Press <strong>Enter</strong> (or <strong>Ctrl+G</strong>) to focus the first result.</li>
+<li>Typing a query shows the first match: the app loads its chapter or section if needed and scrolls it into view. Your cursor stays in the search box, so you can keep typing.</li>
+<li>Press <strong>Enter</strong> to focus the current match.</li>
+<li>Press <strong>Ctrl+G</strong> (<strong>Command+G</strong> on macOS) to focus the first match.</li>
 <li>Press <strong>N</strong> for next match.</li>
 <li>Press <strong>Shift+N</strong> for previous match.</li>
 <li>The counter shows your current position as <code>current / total</code>.</li>
 </ul>
-<p>When a match is in another chapter or section, the app loads that location and moves focus to the matched context:</p>
+<p>When you press Enter, Ctrl+G, N or Shift+N and the match is in another chapter or section, the app loads that location and moves focus to the matched context (typing alone only shows the match):</p>
 <ul>
 <li>OE token/root match: focuses the matched token</li>
 <li>ModE match: focuses the sentence's ModE textbox</li>
@@ -84,7 +86,8 @@
 <li>Clicking <strong>Clear</strong></li>
 <li>Pressing <strong>Esc</strong> while search is active</li>
 </ul>
-<p>After exit, focus returns to the Modern English textbox of the sentence you were in when search began.</p>
+<p>After <strong>Clear</strong> or <strong>Esc</strong>, focus returns to the Modern English textbox of the sentence you were in when search began.</p>
+<p>If you instead delete all the text in the search box, the view returns to where the search began, but your cursor stays in the search box.</p>
 <h2>Related Topics</h2>
 <ul>
 <li><a href="start-here.html">Start Here</a></li>

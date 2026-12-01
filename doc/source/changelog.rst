@@ -25,6 +25,10 @@ Breaking changes
 Enhancements
 ^^^^^^^^^^^^
 
+- Typing in the search box now scrolls the first match into view and shows
+  its chapter or section, without moving your cursor out of the search box.
+  **Enter** focuses the current match, and emptying the box returns you to
+  where the search began (ADR 0022).
 - The main window now remembers its size, position, and the details dock, and
   reopens the way you left it (ADR 0017).
 - The token details sidebar is now a dock. Hide it from **View > Word
