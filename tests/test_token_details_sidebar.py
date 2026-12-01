@@ -1,8 +1,6 @@
 """Unit tests for TokenDetailsSidebar."""
 
 import pytest
-from PySide6.QtWidgets import QApplication, QLabel, QVBoxLayout, QWidget
-
 from oeapp.models.annotation import Annotation
 from oeapp.ui.token_details_sidebar import (
     NounRenderer,
@@ -10,6 +8,8 @@ from oeapp.ui.token_details_sidebar import (
     TokenDetailsSidebar,
     VerbRenderer,
 )
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QVBoxLayout, QWidget
+
 from tests.conftest import create_test_project, create_test_sentence
 
 
@@ -58,7 +58,9 @@ class TestTokenDetailsSidebar:
 
     def test_token_details_sidebar_updates_token(self, db_session, qapp):
         """Test TokenDetailsSidebar updates when token changes."""
-        project = create_test_project(db_session, name="Test", text="Se cyning. Þæt scip.")
+        project = create_test_project(
+            db_session, name="Test", text="Se cyning. Þæt scip."
+        )
         db_session.refresh(project)
 
         sentences = list(project.sentences)
@@ -81,7 +83,9 @@ class TestTokenDetailsSidebar:
         assert sidebar._current_token == token2
         assert sidebar._current_sentence == sentence2
 
-    def test_token_details_sidebar_handles_token_with_annotation(self, db_session, qapp):
+    def test_token_details_sidebar_handles_token_with_annotation(
+        self, db_session, qapp
+    ):
         """Test TokenDetailsSidebar handles token with annotation."""
         project = create_test_project(db_session, name="Test", text="Se cyning")
 
@@ -93,6 +97,7 @@ class TestTokenDetailsSidebar:
             annotation = token.annotation
         else:
             from oeapp.models.annotation import Annotation
+
             annotation = Annotation(token_id=token.id)
             annotation.save(commit=False)
 
@@ -106,7 +111,9 @@ class TestTokenDetailsSidebar:
         assert sidebar._current_token == token
         assert sidebar._current_token.annotation is not None
 
-    def test_token_details_sidebar_handles_token_without_annotation(self, db_session, qapp):
+    def test_token_details_sidebar_handles_token_without_annotation(
+        self, db_session, qapp
+    ):
         """Test TokenDetailsSidebar handles token without annotation."""
         project = create_test_project(db_session, name="Test", text="Se cyning")
 
@@ -127,8 +134,8 @@ class TestTokenDetailsSidebar:
 
     def test_modern_english_meaning_formatting(self, db_session, qapp):
         """Test definition and sense fields render as separate styled labels."""
-        from PySide6.QtWidgets import QLabel
         from oeapp.models.annotation import Annotation
+        from PySide6.QtWidgets import QLabel
 
         project = create_test_project(db_session, name="Test", text="Se")
 
@@ -172,7 +179,10 @@ class TestTokenDetailsSidebar:
                     if value_label.text() == "the king; a ruler of a people":
                         definition_value_found = True
                         assert value_label.wordWrap() is True
-                        assert "background-color: palette(base)" in value_label.styleSheet()
+                        assert (
+                            "background-color: palette(base)"
+                            in value_label.styleSheet()
+                        )
             if label.text() == "Sense in this instance:":
                 sense_label_found = True
                 if i + 1 < len(labels):
@@ -180,17 +190,20 @@ class TestTokenDetailsSidebar:
                     if value_label.text() == "ruler in this line":
                         sense_value_found = True
                         assert value_label.wordWrap() is True
-                        assert "background-color: palette(base)" in value_label.styleSheet()
+                        assert (
+                            "background-color: palette(base)"
+                            in value_label.styleSheet()
+                        )
 
         assert definition_label_found is True
         assert definition_value_found is True
         assert sense_label_found is True
         assert sense_value_found is True
 
-
     def test_verb_direct_object_case_rendering(self, db_session, qapp):
         """Test that Verb Direct Object Case renders correctly."""
         from oeapp.models.annotation import Annotation
+
         project = create_test_project(db_session, name="Test", text="ricsode")
         sentence = project.sentences[0]
         token = sentence.tokens[0]
@@ -212,6 +225,7 @@ class TestTokenDetailsSidebar:
 
         # Find the "Direct Object Case" label and its value
         labels = []
+
         def collect_labels(layout):
             for i in range(layout.count()):
                 item = layout.itemAt(i)
@@ -226,7 +240,7 @@ class TestTokenDetailsSidebar:
         for i, label in enumerate(labels):
             if label.text() == "Direct Object Case: ":
                 found = True
-                assert labels[i+1].text() == "Accusative (a)"
+                assert labels[i + 1].text() == "Accusative (a)"
 
         assert found is True
 
@@ -243,7 +257,7 @@ class TestTokenDetailsSidebar:
         for i, label in enumerate(labels):
             if label.text() == "Direct Object Case: ":
                 found = True
-                assert labels[i+1].text() == "Dative (d)"
+                assert labels[i + 1].text() == "Dative (d)"
 
         assert found is True
 
@@ -266,7 +280,7 @@ class TestTokenDetailsSidebar:
         for i, label in enumerate(labels):
             if label.text() == "Direct Object Case: ":
                 found = True
-                assert labels[i+1].text() == "?"
+                assert labels[i + 1].text() == "?"
 
         assert found is True
 
@@ -313,6 +327,7 @@ class TestTokenDetailsSidebar:
         assert values_by_label["Requires Infinitive: "] == "Yes"
         assert values_by_label["Impersonal: "] == "Yes"
         assert values_by_label["Transitivity: "] == "Intransitive"
+
     """Test cases for the lifecycle of TokenDetailsSidebar."""
 
     @pytest.fixture
@@ -342,7 +357,9 @@ class TestTokenDetailsSidebar:
         new_windows = current_windows - initial_windows
         # Filter for visible windows
         visible_new_windows = [w for w in new_windows if w.isVisible()]
-        assert not visible_new_windows, f"Expected no new visible windows, found {visible_new_windows}"
+        assert not visible_new_windows, (
+            f"Expected no new visible windows, found {visible_new_windows}"
+        )
 
         # Render second token - this calls clear_sidebar()
         sidebar.render_token(token[2], token[2].sentence)
@@ -353,7 +370,9 @@ class TestTokenDetailsSidebar:
         visible_new_windows = [w for w in new_windows if w.isVisible()]
 
         # If the bug exists, clear_layout's setParent(None) might make them visible windows
-        assert not visible_new_windows, f"Expected no new visible windows after update, found {visible_new_windows}"
+        assert not visible_new_windows, (
+            f"Expected no new visible windows after update, found {visible_new_windows}"
+        )
 
 
 def _label_texts(layout) -> list[str]:
@@ -405,3 +424,31 @@ class TestSidebarRendersFromCatalog:
         texts = _render(VerbRenderer, annotation)
         assert texts[texts.index("Requires Infinitive: ") + 1] == "Yes"
         assert texts[texts.index("Impersonal: ") + 1] == "No"
+
+
+class TestSidebarMinimumWidth:
+    """Narrowing the sidebar must never hide the Bosworth-Toller button."""
+
+    LONG_ROOT = "gewrixlian" * 2 + "wrixli"  # 26 chars, far beyond any real root
+
+    def _dict_button_inside_viewport(self, sidebar) -> bool:
+        button = sidebar.content_widget.findChildren(QPushButton)[0]
+        viewport = sidebar.content_widget.parentWidget()
+        right_edge = button.mapTo(viewport, button.rect().topRight()).x()
+        return button.isVisible() and 0 <= right_edge < viewport.width()
+
+    def test_dictionary_button_visible_at_minimum_width(self, db_session, qapp):
+        project = create_test_project(db_session, name="T", text="Se cyning")
+        sentence = project.sentences[0]
+        token = sentence.tokens[1]
+        token.annotation.pos = "N"
+        token.annotation.root = self.LONG_ROOT
+        db_session.commit()
+
+        sidebar = TokenDetailsSidebar(parent=None)
+        sidebar.render_token(token, sentence)
+        sidebar.resize(sidebar.minimumWidth(), 600)
+        sidebar.show()
+        qapp.processEvents()
+
+        assert self._dict_button_inside_viewport(sidebar)

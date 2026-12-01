@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any, Final, cast
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont, QPalette
 from PySide6.QtWidgets import (
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLayout,
@@ -46,7 +47,7 @@ class FieldRenderer(AnnotationLookupsMixin):
         label: str,
         value: Any,
         parent_layout: QVBoxLayout | QHBoxLayout,
-        spacing: int = 25,
+        spacing: int = 10,
     ) -> None:
         """
         Format a field label based on whether value is set.
@@ -286,6 +287,8 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
     )
     #: Token font.
     TOKEN_FONT: Final[QFont] = QFont("Anvers", 18, QFont.Weight.Bold)
+    #: Narrowest width, in pixels, that keeps every field and button visible.
+    MIN_WIDTH: Final[int] = 260
 
     def __init__(self, parent: QWidget | None = None) -> None:
         """
@@ -296,6 +299,7 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
 
         """
         super().__init__(parent)
+        self.setMinimumWidth(self.MIN_WIDTH)
         #: Current token.
         self._current_token: Token | None = None
         #: Current idiom.
@@ -374,10 +378,12 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
 
     def rule(self) -> None:
         """Display a horizontal rule."""
-        separator = QLabel("─" * 24, self.content_widget)
-        separator.setStyleSheet(
-            "color: palette(border); font-family: Helvetica; font-weight: normal;"
-        )
+        # A QFrame line stretches to any width; a run of "─" characters
+        # would pin the sidebar's minimum width.
+        separator = QFrame(self.content_widget)
+        separator.setFrameShape(QFrame.Shape.HLine)
+        separator.setFrameShadow(QFrame.Shadow.Plain)
+        separator.setStyleSheet("color: palette(border);")
         self.content_layout.addWidget(separator)
         self.content_layout.addSpacing(10)
 
@@ -456,6 +462,8 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
             root_layout.setContentsMargins(0, 0, 0, 0)
             value_widget = QLabel(str(root_value), self.content_widget)
             value_widget.setStyleSheet(self.field_renderer.SET_VALUE_STYLE)
+            # Wrap so a long root shrinks instead of pushing the button out.
+            value_widget.setWordWrap(True)
             root_layout.addWidget(value_widget)
             dict_button = QPushButton(self.content_widget)
             icon_color = (

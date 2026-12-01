@@ -819,7 +819,6 @@ class MainWindow(QMainWindow):
         """
         sidebar = TokenDetailsSidebar()
         sidebar.setObjectName("sidebar")
-        sidebar.setMinimumWidth(200)
         sidebar.setStyleSheet(self.SIDEBAR_STYLE)
         # No visible title: the sidebar already says "Word details" in its
         # body. The View menu entry and screen readers keep the name.
