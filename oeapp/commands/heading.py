@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from oeapp.models.headings import (
     HeadingRole,
+    RefusalMixin,
     allowed_role,
     apply_generated_title,
     apply_heading_title,
@@ -114,7 +115,7 @@ def _section_heading_below(sentence: Sentence) -> Sentence | None:
 
 
 @dataclass
-class SetHeadingCommand(SessionMixin, Command):
+class SetHeadingCommand(RefusalMixin, SessionMixin, Command):
     """
     Mark a sentence as the heading its slot allows.
 
@@ -166,7 +167,7 @@ class SetHeadingCommand(SessionMixin, Command):
         if sentence is None:
             return False
         role = allowed_role(sentence)
-        if role is None:
+        if self.refuse_unless(role is not None) or role is None:
             return False
         self.previous_role = sentence.heading_role
         self.previous_titles = _snapshot_titles(sentence)

@@ -12,7 +12,7 @@ Before the message appears, the app rebuilds the project view from what is saved
 
 - If you were editing Old English text, edit mode is closed and the card shows the saved text.
 - If you were typing a translation, the card shows the saved translation.
-- After a failed Undo or Redo, nothing on screen changed; your work is as it was before you pressed Undo or Redo.
+- After a failed Undo or Redo, your work is as it was before you pressed Undo or Redo, and the screen shows exactly that.
 - If the message came from a window that is still open (a note, the project details, or remembered annotations), your text is still in that window. Nothing was changed, and you can try again or cancel.
 
 Please try the change again. If it keeps happening, close the project and open it again.

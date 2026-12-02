@@ -461,7 +461,7 @@ def test_failed_delete_shows_the_shared_message_and_keeps_the_dialog_open(
     db_session, build, mock_main_window, monkeypatch
 ) -> None:
     """A failed delete reports through the failure reporter (ADR 0023 D9)."""
-    from oeapp.ui.change_failure import dialog_not_saved_text  # noqa: PLC0415
+    from oeapp.ui.change_failure import PROJECT_NOT_DELETED_TEXT  # noqa: PLC0415
 
     _make(db_session, ["Secret Name", "Beta"])
     dialog = build()
@@ -486,7 +486,7 @@ def test_failed_delete_shows_the_shared_message_and_keeps_the_dialog_open(
     failure_boxes = shown[1:]  # the first box is the delete confirmation
     assert len(failure_boxes) == 1
     text = failure_boxes[0].text()
-    assert text.startswith(dialog_not_saved_text("project deletion"))
+    assert text.startswith(PROJECT_NOT_DELETED_TEXT)
     for box in failure_boxes:
         for shown_text in (box.text(), box.informativeText(), box.detailedText()):
             assert "Secret Name" not in shown_text

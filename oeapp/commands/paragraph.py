@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 
+from oeapp.models.headings import RefusalMixin
 from oeapp.models.mixins import SessionMixin
 from oeapp.models.paragraph import Paragraph
 from oeapp.models.sentence import Sentence
@@ -10,7 +11,7 @@ from .abstract import Command
 
 
 @dataclass
-class SplitParagraphCommand(SessionMixin, Command):
+class SplitParagraphCommand(RefusalMixin, SessionMixin, Command):
     """Command for splitting a paragraph at a specific sentence."""
 
     #: The sentence ID that will start the new paragraph.
@@ -67,8 +68,10 @@ class SplitParagraphCommand(SessionMixin, Command):
                 split_index = i
                 break
 
-        if split_index <= 0:
-            # Not found or already at start
+        if split_index < 0:
+            return False
+        if self.refuse_unless(split_index > 0):
+            # Already the first sentence: nothing to split off
             return False
 
         # Sentences to move
@@ -151,7 +154,7 @@ class SplitParagraphCommand(SessionMixin, Command):
 
 
 @dataclass
-class MergeParagraphCommand(SessionMixin, Command):
+class MergeParagraphCommand(RefusalMixin, SessionMixin, Command):
     """Command for merging a paragraph with the previous one."""
 
     #: The sentence ID that is currently the start of a paragraph.
@@ -190,7 +193,9 @@ class MergeParagraphCommand(SessionMixin, Command):
             return False
 
         current_paragraph = Paragraph.get(sentence.paragraph_id, session=session)
-        if not current_paragraph or current_paragraph.order == 1:
+        if not current_paragraph:
+            return False
+        if self.refuse_unless(current_paragraph.order != 1):
             # Cannot merge first paragraph of section
             return False
 

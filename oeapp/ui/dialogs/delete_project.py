@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 
 from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
-from oeapp.ui.change_failure import dialog_not_saved_text
+from oeapp.ui.change_failure import PROJECT_NOT_DELETED_TEXT
 from oeapp.ui.screen_fit import ScreenFit
 from oeapp.utils import get_logo_pixmap
 
@@ -188,7 +188,7 @@ class DeleteProjectDialog:
             self.app_context.failure_reporter.report(
                 error=exc,
                 action="Delete project",
-                text=dialog_not_saved_text("project deletion"),
+                text=PROJECT_NOT_DELETED_TEXT,
                 reload=False,
             )
             return

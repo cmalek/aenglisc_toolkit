@@ -112,6 +112,7 @@ class EditProjectDialog:
 
         - Check if the title is empty
         - Check if the title already exists
+        - Commit any other pending edits, so they are safe whatever happens next
         - Update the project with the new title, source, translator, and notes
         - Set the window title to the new project name
         - Show a success message
@@ -134,11 +135,14 @@ class EditProjectDialog:
             self.app_context.show_error(f'Project with title "{title}" already exists.')
             return
 
-        self.project.name = title
-        self.project.source = source
-        self.project.translator = translator
-        self.project.notes = notes
         try:
+            # Commit other pending edits first, so a failure below rolls back
+            # only these details and cannot discard unrelated work.
+            session.commit()
+            self.project.name = title
+            self.project.source = source
+            self.project.translator = translator
+            self.project.notes = notes
             self.project.save()
             session.commit()
         except Exception as exc:  # noqa: BLE001

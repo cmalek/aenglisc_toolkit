@@ -25,6 +25,7 @@ from sqlalchemy.exc import IntegrityError
 from oeapp.models.annotation_preset import AnnotationPreset
 from oeapp.models.mixins import SessionMixin
 from oeapp.services.annotation_preset_service import AnnotationPresetService
+from oeapp.ui.change_failure import dialog_not_saved_text
 from oeapp.ui.dialogs.pos_form_system import CLEAR_SENTINEL, PresetPosFormManager
 from oeapp.ui.mixins import AnnotationLookupsMixin
 from oeapp.utils import get_logo_pixmap
@@ -503,10 +504,41 @@ class AnnotationPresetManagementDialog(AnnotationLookupsMixin, SessionMixin, QDi
             msg_box.setIconPixmap(logo_pixmap)
         reply = msg_box.exec()
 
-        if reply == QMessageBox.StandardButton.Yes:
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        try:
             self.preset_service.delete_preset(preset_id)
-            self._load_presets_for_pos(pos)
-            self._clear_form()
+        except Exception as exc:  # noqa: BLE001
+            self._report_failure(exc, "Delete annotation preset")
+            return
+        self._load_presets_for_pos(pos)
+        self._clear_form()
+
+    def _report_failure(self, error: Exception, action: str) -> None:
+        """
+        Tell the user a preset change was not saved.
+
+        Args:
+            error: The exception the service raised.
+            action: What the user was doing, for the report.
+
+        Side Effects:
+            Shows the change-failure message; without an app context
+            (a dialog opened outside the main window) re-raises ``error``.
+
+        Raises:
+            Exception: ``error`` itself, when there is no app context.
+
+        """
+        app_context = getattr(self.parent(), "app_context", None)
+        if app_context is None:
+            raise error
+        app_context.failure_reporter.report(
+            error=error,
+            action=action,
+            text=dialog_not_saved_text("preset change"),
+            reload=False,
+        )
 
     def _on_preset_selected(self) -> None:
         """

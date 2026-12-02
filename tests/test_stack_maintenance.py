@@ -448,3 +448,34 @@ def test_merge_and_undo_carry_a_ranged_note_and_an_idiom(setup):
     assert _surfaces(note.start_token, note.end_token) == ("Hē", "gōd")
     assert _surfaces(idiom.start_token_id, idiom.end_token_id) == ("wæs", "gōd")
     assert Sentence.get(setup.sentence_id, session=session).text_oe == "Se cyning cōm."
+
+
+def test_merge_redo_after_undo_keeps_a_ranged_note_and_an_idiom(setup):
+    session = get_runtime_session()
+    first = token_named(setup.next_sentence_id, "Hē")
+    middle = token_named(setup.next_sentence_id, "wæs")
+    last = token_named(setup.next_sentence_id, "gōd")
+    note = Note.create(
+        setup.next_sentence_id, first.id, last.id, "ranged", session=session
+    )
+    idiom = Idiom.create(setup.next_sentence_id, middle.id, last.id, session=session)
+    note_id, idiom_id = note.id, idiom.id
+    session.commit()  # setup: models flush, the test commits
+
+    assert push_command(setup.undo_stack, merge_sentences(
+        setup.sentence_id, setup.next_sentence_id
+    )) is True
+    assert undo_step(setup.undo_stack) is True
+    assert redo_step(setup.undo_stack) is True
+    session.expire_all()
+
+    assert Sentence.get(setup.next_sentence_id, session=session) is None
+    merged_ids = {t.id for t in Token.list(setup.sentence_id, session=session)}
+    note = Note.get(note_id, session=session)
+    idiom = Idiom.get(idiom_id, session=session)
+    assert note.sentence_id == setup.sentence_id
+    assert idiom.sentence_id == setup.sentence_id
+    assert {note.start_token, note.end_token} <= merged_ids
+    assert {idiom.start_token_id, idiom.end_token_id} <= merged_ids
+    assert _surfaces(note.start_token, note.end_token) == ("Hē", "gōd")
+    assert _surfaces(idiom.start_token_id, idiom.end_token_id) == ("wæs", "gōd")

@@ -56,7 +56,11 @@ from oeapp.services.backup import LAST_APP_VERSION_KEY
 from oeapp.services.logs import get_logger
 from oeapp.services.remembered_annotation_service import RememberedAnnotationService
 from oeapp.state import AppContext
-from oeapp.ui.change_failure import SAVE_FAILED_TEXT, confirm_quit_with_unsaved
+from oeapp.ui.change_failure import (
+    SAVE_FAILED_TEXT,
+    confirm_quit_with_unsaved,
+    dialog_not_saved_text,
+)
 from oeapp.ui.dialogs import (
     BackupsViewDialog,
     DeleteProjectDialog,
@@ -195,6 +199,8 @@ class MainWindow(QMainWindow):
     MAIN_WINDOW_GEOMETRY: Final[tuple[int, int, int, int]] = (100, 100, 1600, 800)
     #: Sidebar Width
     SIDEBAR_WIDTH: Final[int] = 350
+    #: Milliseconds before retrying an autosave failure report while a dialog is open.
+    AUTOSAVE_FAILURE_RETRY_MS: Final[int] = 500
     #: Status bar hint shown once when details render into a hidden dock
     HIDDEN_HINT: Final[str] = (
         "Word details are hidden. Show them with View > Word Details."
@@ -1047,10 +1053,19 @@ class MainWindow(QMainWindow):
 
         Side Effects:
             Rolls back the runtime session, reloads the project and shows the
-            warning, then clears the autosave service's failed state.
+            warning, then clears the autosave service's failed state. While a
+            modal dialog is open it waits and tries again.
 
         """
         if self._closing:
+            return
+        if QApplication.activeModalWidget() is not None:
+            # A dialog is open: reloading now would rebuild the cards behind it
+            # and roll back what it is editing. The failed state stays set, so
+            # nothing is lost by waiting until the dialog closes.
+            QTimer.singleShot(
+                self.AUTOSAVE_FAILURE_RETRY_MS, lambda: self._on_autosave_failed(error)
+            )
             return
         get_runtime_session().rollback()
         self.app_context.failure_reporter.report(
@@ -1608,6 +1623,14 @@ class MainWindowActions:
                 f"{scope_text} conflict, so nothing was saved:\n{exc}\n\n"
                 "Delete one of them before remembering this spelling again.",
                 title="Ambiguous Remembered Annotation",
+            )
+            return
+        except Exception as exc:  # noqa: BLE001
+            self.app_context.failure_reporter.report(
+                error=exc,
+                action="Remember token annotation",
+                text=dialog_not_saved_text("remembered annotation"),
+                reload=False,
             )
             return
         scope_text = "globally" if project_id is None else "for project"

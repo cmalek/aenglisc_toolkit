@@ -33,6 +33,11 @@ CHANGE_NOT_SAVED_TEXT: Final[str] = (
     "Show Details so you can copy it. Please try again. If it keeps happening, "
     "close the project and open it again."
 )
+#: Warning for a project deletion that failed; the project is still listed.
+PROJECT_NOT_DELETED_TEXT: Final[str] = (
+    "The project could not be deleted. It is still listed in this window; "
+    "nothing was changed."
+)
 #: Warning for a failed autosave.
 SAVE_FAILED_TEXT: Final[str] = (
     "Your changes could not be saved. What you see now is exactly what is "

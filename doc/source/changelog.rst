@@ -68,6 +68,8 @@ Fixes
 - A change that cannot be saved now tells you, shows your saved work, and
   lets you copy an error report for a bug report.
 - The window now asks before closing when your work could not be saved.
+- Merging two sentences no longer loses a note or idiom that covers several
+  words, and undoing the merge puts those notes and idioms back.
 
 Changed
 ^^^^^^^

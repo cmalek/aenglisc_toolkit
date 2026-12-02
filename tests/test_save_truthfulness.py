@@ -16,6 +16,7 @@ from oeapp.ui import main_window as main_window_module
 from oeapp.ui.change_failure import SAVE_FAILED_TEXT, confirm_quit_with_unsaved
 from oeapp.ui.dialogs.restore import RestoreDialog
 from oeapp.ui.main_window import MainWindow
+from PySide6.QtWidgets import QApplication
 from PySide6.QtCore import QCoreApplication, QElapsedTimer
 from PySide6.QtWidgets import QMessageBox
 from sqlalchemy import event, select
@@ -150,6 +151,36 @@ def test_failed_autosave_rolls_back_reports_and_reloads(main_window, reloads, bo
     )
     assert main_window.app_context.push_command(later) is True
     assert get_runtime_session().get(Note, later.note_id) is not None
+
+
+@pytest.mark.enable_autosave
+def test_autosave_failure_waits_while_a_dialog_is_open(
+    main_window, reloads, boxes, monkeypatch
+):
+    """No reload or rollback happens behind an open modal; it runs once closed."""
+    monkeypatch.setattr(main_window, "AUTOSAVE_FAILURE_RETRY_MS", 1)
+    modal = [object()]
+    monkeypatch.setattr(
+        QApplication, "activeModalWidget", staticmethod(lambda: modal[0])
+    )
+    _break_the_next_save(main_window)
+
+    _run_autosave(main_window)
+    timer = QElapsedTimer()
+    timer.start()
+    while timer.elapsed() < 50:
+        QCoreApplication.processEvents()
+    assert reloads == []
+    assert boxes == []
+    assert main_window.autosave_service.has_unsaved is True
+
+    modal[0] = None
+    timer.restart()
+    while not boxes and timer.elapsed() < 2000:
+        QCoreApplication.processEvents()
+    assert len(reloads) == 1
+    assert len(boxes) == 1
+    assert main_window.autosave_service.has_unsaved is False
 
 
 def test_cancel_clears_the_failed_state(qapp):
