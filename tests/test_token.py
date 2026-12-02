@@ -416,6 +416,21 @@ class TestTokenize:
         assert Token.tokenize(text) == expected
 
     @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            pytest.param('."', [], id="quote-only"),
+            pytest.param("x,ge-myndig", ["x", "ge-myndig"], id="comma-before"),
+            pytest.param(".ge-myndig", [".", "ge-myndig"], id="period-before"),
+            pytest.param('"ge-myndig', ["ge-myndig"], id="quote-before"),
+            pytest.param('."ge-myndig', ["ge-myndig"], id="quote-combo-before"),
+            pytest.param('ge-myndig."', ["ge-myndig"], id="period-quote-after"),
+        ],
+    )
+    def test_tokenize_punctuation_around_hyphenated_words(self, text, expected):
+        """Punctuation attached to a hyphenated word is dropped or kept apart."""
+        assert Token.tokenize(text) == expected
+
+    @pytest.mark.parametrize(
         "text",
         [
             pytest.param("word - word", id="single_spaces"),
