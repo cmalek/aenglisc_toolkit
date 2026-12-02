@@ -338,6 +338,7 @@ class MockMainWindow(QWidget):
         self.append_text = MagicMock()
         self.backup_now = MagicMock()
         self.restore_backup = MagicMock()
+        self.discard_unsaved_work = MagicMock()
         self.view_backups = MagicMock()
         self.show_settings = MagicMock()
         self.show_help = MagicMock()

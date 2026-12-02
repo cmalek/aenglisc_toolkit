@@ -121,6 +121,7 @@ class TestRestoreRefusalAndExit:
         dialog = _dialog(mock_main_window, tmp_path / "b.db")
         calls = MagicMock()
         mock_main_window.close = calls.close
+        mock_main_window.discard_unsaved_work = calls.discard
         with (
             patch("oeapp.ui.dialogs.restore.BackupService") as service_cls,
             patch("oeapp.ui.dialogs.restore.MigrationService"),
@@ -136,7 +137,7 @@ class TestRestoreRefusalAndExit:
             dialog.restore_backup()
 
         names = [c[0] for c in calls.mock_calls]
-        assert names.index("close") < names.index("quit")
+        assert names.index("discard") < names.index("close") < names.index("quit")
 
     def test_failed_restore_shows_error_and_does_not_quit(self, mock_main_window, qapp, tmp_path):
         dialog = _dialog(mock_main_window, tmp_path / "b.db")

@@ -184,8 +184,11 @@ class RestoreDialog:
             title="Restore Complete",
         )
         self.dialog.accept()
-        # close() runs MainWindow.closeEvent, which stops the backup timer and
-        # autosave (cancel only, no write) so nothing touches the restored file.
+        # The file on disk is now the backup. Drop the pending autosave and
+        # every in-memory change first, so close() finds nothing unsaved: it
+        # neither saves stale state into the restored file nor asks about
+        # quitting. closeEvent then stops the backup timer and autosave.
+        self.main_window.discard_unsaved_work()
         self.main_window.close()
         QApplication.quit()
 

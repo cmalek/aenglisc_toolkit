@@ -408,9 +408,10 @@ ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
         "RememberedAnnotationsDialog._selected_entry": {"get_runtime_session": 1},
     },
     "oeapp/ui/main_window.py": {
+        "MainWindow._ask_after_failed_save": {"get_runtime_session": 1},
         "MainWindow._has_unsaved_work": {"get_runtime_session": 1},
         "MainWindow._on_autosave_failed": {"get_runtime_session": 1},
-        "MainWindow._save_before_close": {"get_runtime_session": 1},
+        "MainWindow.discard_unsaved_work": {"get_runtime_session": 1},
         "MainWindow._show_startup_dialog": {
             "app_context.session": 1,
             "get_runtime_session": 1,

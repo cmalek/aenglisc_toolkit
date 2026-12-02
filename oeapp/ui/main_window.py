@@ -878,9 +878,11 @@ class MainWindow(QMainWindow):
             self._close_after_background_task(event)
             return
         if self.autosave_service is not None and self._has_unsaved_work():
+            # Ignore first, so nothing that raises below can close the window.
+            event.ignore()
             if not self._save_before_close():
-                event.ignore()
                 return
+            event.accept()
         self._closing = True
         self._tear_down_for_close()
         super().closeEvent(event)
@@ -934,7 +936,8 @@ class MainWindow(QMainWindow):
         Side Effects:
             Commits through the autosave service. On failure rolls back the
             runtime session and asks; on "Keep Working" reloads the project
-            from the database.
+            from the database. ``_closing`` is reset unless the window closes,
+            even when a step raises.
 
         Returns:
             ``True`` if the window should close.
@@ -943,15 +946,67 @@ class MainWindow(QMainWindow):
         service = self.autosave_service
         assert service is not None  # noqa: S101
         self._closing = True
-        if service.save_now():
-            return True
+        close = False
+        try:
+            close = service.save_now() or self._ask_after_failed_save()
+        finally:
+            if not close:
+                self._closing = False
+        if not close:
+            self._show_saved_state(service)
+        return close
+
+    def _ask_after_failed_save(self) -> bool:
+        """
+        Roll back the failed close-time save and ask whether to quit anyway.
+
+        Side Effects:
+            Rolls back the runtime session and shows the quit question.
+
+        Returns:
+            ``True`` if the user chose to quit without saving.
+
+        """
         get_runtime_session().rollback()
-        if confirm_quit_with_unsaved(self):
-            return True
-        self._closing = False
-        self.reload_project()
-        service.acknowledge_failure()
-        return False
+        return confirm_quit_with_unsaved(self)
+
+    def _show_saved_state(self, service: AutosaveService) -> None:
+        """
+        Rebuild the screen from the database after the user kept working.
+
+        A failing rebuild is logged; the window stays open regardless.
+
+        Args:
+            service: The autosave service whose failed state to clear.
+
+        Side Effects:
+            Reloads the project and clears the service's failed state.
+
+        """
+        try:
+            self.reload_project()
+        except Exception:  # noqa: BLE001
+            get_logger(__name__).exception("close.reload_failed")
+        finally:
+            service.acknowledge_failure()
+
+    def discard_unsaved_work(self) -> None:
+        """
+        Drop unsaved work so the next close neither saves nor asks.
+
+        Used after a restore has overwritten the database file: nothing held
+        in memory may be written into the restored copy.
+
+        Side Effects:
+            Cancels the autosave service, rolls back the runtime session and
+            removes every object from it.
+
+        """
+        if self.autosave_service is not None:
+            self.autosave_service.cancel()
+        session = get_runtime_session()
+        session.rollback()
+        session.expunge_all()
 
     def _tear_down_for_close(self) -> None:
         """
