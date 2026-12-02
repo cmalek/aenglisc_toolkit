@@ -31,6 +31,7 @@ def full_window(qapp, db_session, mock_main_window):
     project = Project.create(
         name="Test Project", text="First sentence. Second sentence.", session=session
     )
+    get_runtime_session().commit()  # setup: models flush, the test commits
     window = FullTranslationWindow(project, mock_main_window)
     return window
 
@@ -137,6 +138,7 @@ class TestFullTranslationWindow:
             note_text_md="Note 3",
         )
         n3.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         db_session.refresh(s1)
         db_session.refresh(s2)
@@ -167,6 +169,7 @@ class TestFullTranslationWindow:
             note_text_md="Test Note",
         )
         note.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
         db_session.refresh(s1)
 
         # Re-initialize to pick up the note
@@ -228,6 +231,7 @@ class TestFullTranslationWindow:
             sentence_id=s1.id, start_token=t1.id, end_token=t1.id, note_text_md="FindMe"
         )
         note.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
         db_session.refresh(s1)
 
         full_window._collect_project_notes()
@@ -257,6 +261,7 @@ class TestFullTranslationWindow:
             note_text_md="Test Note",
         )
         note.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
         db_session.refresh(s1)
 
         full_window._collect_project_notes()
@@ -295,6 +300,7 @@ class TestFullTranslationWindow:
             note_text_md="Test Note",
         )
         note.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
         db_session.refresh(s1)
 
         full_window._collect_project_notes()
@@ -328,6 +334,7 @@ class TestFullTranslationWindow:
         project = Project.create(
             name="No Note Project", text="Sentence one.", session=session
         )
+        get_runtime_session().commit()  # setup: models flush, the test commits
         window = FullTranslationWindow(project, mock_main_window)
 
         assert len(window.project_notes) == 0
@@ -352,6 +359,7 @@ class TestFullTranslationWindow:
             notes="These are some project notes that should be long enough to wrap and be limited in width.",
             session=session,
         )
+        get_runtime_session().commit()  # setup: models flush, the test commits
         window = FullTranslationWindow(project, mock_main_window)
 
         assert hasattr(window, "source_banner")
@@ -372,6 +380,7 @@ class TestFullTranslationWindow:
             notes="Only notes here.",
             session=session,
         )
+        get_runtime_session().commit()  # setup: models flush, the test commits
         window = FullTranslationWindow(project, mock_main_window)
 
         assert not hasattr(window, "source_banner")
@@ -394,6 +403,7 @@ class TestFullTranslationWindow:
             notes="Line one.\nLine two.",
             session=session,
         )
+        get_runtime_session().commit()  # setup: models flush, the test commits
         window = FullTranslationWindow(project, mock_main_window)
         window._show_project_notes()
 

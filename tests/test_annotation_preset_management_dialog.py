@@ -106,6 +106,7 @@ class TestAnnotationPresetManagementDialog:
         # Create test presets
         AnnotationPreset.create(name="Preset 1", pos="N", session=session)
         AnnotationPreset.create(name="Preset 2", pos="N", session=session)
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         dialog = AnnotationPresetManagementDialog()
         dialog._load_presets_for_pos("N")
@@ -150,6 +151,7 @@ class TestAnnotationPresetManagementDialog:
 
         # Create existing preset
         AnnotationPreset.create(name="Existing", pos="N", session=session)
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         dialog = AnnotationPresetManagementDialog(save_mode=True, initial_pos="N")
         dialog.name_edit.setText("Existing")  # Duplicate name

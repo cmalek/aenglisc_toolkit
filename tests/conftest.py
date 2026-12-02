@@ -582,50 +582,31 @@ UOW_GUARDED_MODULES: Final[frozenset[str]] = frozenset(
         "test_translation_undo_keys",
         "test_typed_run",
         "test_autosave",
+        "test_unknown_revision_dialog",
+        "test_project_list_panel",
+        "test_open_project_dialog",
+        "test_idioms",
+        "test_full_translation_window",
+        "test_export_reading_text",
+        "test_export_pdf",
+        "test_export_docx",
+        "test_annotation_propagation",
+        "test_remembered_annotations",
+        "test_annotation_preset_service",
+        "test_annotation_apply_service",
+        "test_headings",
+        "test_notes_panel",
+        "test_sentence_card_hierarchy",
+        "test_annotation_preset_management_dialog",
+        "test_annotation_modal",
     }
 )
 
 #: Modules that use commands/services/dialogs but flush by design, with reasons.
 UOW_EXEMPT_REASONS: Final[dict[str, str]] = {
-    "test_annotation_apply_service": (
-        "fixture helper annotates through model saves; tests assert plan/apply logic, no boundary under test"
-    ),
-    "test_annotation_modal": (
-        "builds annotations with direct model saves; the modal's own commit is not what these tests assert"
-    ),
-    "test_annotation_preset_management_dialog": (
-        "creates presets with direct model calls as fixtures"
-    ),
-    "test_annotation_preset_service": (
-        "creates presets with direct model calls as fixtures; service methods under test do not write"
-    ),
-    "test_annotation_propagation": (
-        "setup saves annotations via models; tests exercise read-only planning"
-    ),
     "test_command_unit_of_work": (
         "deliberately breaks commit/rollback to test the wrapper's failure handling"
     ),
-    "test_export_docx": (
-        "setup saves notes/annotations via models; exporters only read"
-    ),
-    "test_export_pdf": (
-        "setup saves notes/annotations via models; exporters only read"
-    ),
-    "test_export_reading_text": ("setup saves via models; the exporter only reads"),
-    "test_full_translation_window": (
-        "setup saves notes via models; the window only reads"
-    ),
-    "test_headings": (
-        "setup flushes headings through model calls to test model behaviour"
-    ),
-    "test_idioms": ("setup flushes idioms through model calls to test model behaviour"),
-    "test_notes_panel": ("setup saves notes via models as fixtures"),
-    "test_open_project_dialog": (
-        "setup creates projects via models; dialog only reads"
-    ),
-    "test_project_list_panel": ("setup creates projects via models; panel only reads"),
-    "test_remembered_annotations": ("model-level tests flush by design"),
-    "test_sentence_card_hierarchy": ("setup flushes hierarchy via models"),
 }
 
 #: Names of the exempt modules.

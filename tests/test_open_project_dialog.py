@@ -39,6 +39,7 @@ def _make(db_session: Any, names: list[str]) -> dict[str, int]:
         project.updated_at = _at(3, 28 - offset)
         project.created_at = _at(1, 1 + offset)
         project.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
         ids[name] = project.id
     return ids
 
@@ -214,6 +215,7 @@ def test_missing_project_warns(db_session, build, window) -> None:
     project = Project.get(ids["Alpha"], session=db_session)
     assert project is not None
     project.delete()
+    get_runtime_session().commit()  # setup: models flush, the test commits
 
     dialog.open_project()
 

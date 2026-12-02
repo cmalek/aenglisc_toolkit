@@ -211,6 +211,7 @@ class TestReadingTextExporter:
     def test_write_utf8_forces_txt(self, db_session, tmp_path) -> None:
         session = get_runtime_session()
         project = Project.create(name="Write", text="A.", session=session)
+        get_runtime_session().commit()  # setup: models flush, the test commits
         path = tmp_path / "out"
         exporter = ReadingTextExporter()
         exporter.write_utf8(path, exporter.render_old_english(project))

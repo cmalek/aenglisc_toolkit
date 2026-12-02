@@ -1,3 +1,4 @@
+from oeapp.db import get_runtime_session
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QPushButton, QMenu
@@ -40,6 +41,7 @@ def hierarchy_project(db_session):
     s3 = Sentence(project_id=project.id, paragraph_id=p1.id, display_order=3, text_oe="Sentence 3")
     db_session.add_all([s1, s2, s3])
     db_session.flush()
+    get_runtime_session().commit()  # setup: models flush, the test commits
     return project, s1, s2, s3
 
 def test_sentence_card_dropdown_middle_of_paragraph(qtbot, db_session, hierarchy_project, mock_main_window):

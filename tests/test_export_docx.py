@@ -132,6 +132,7 @@ class TestDOCXExporter:
         sentence = project.sentences[0]
         sentence.text_modern = "The king"
         sentence.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         exporter = DOCXExporter()
         output_path = tmp_path / "test.docx"
@@ -255,6 +256,7 @@ class TestDOCXExporter:
         annotation.pos = "R"
         annotation.pronoun_type = "d"
         annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         exporter = DOCXExporter()
         output_path = tmp_path / "test.docx"
@@ -295,6 +297,7 @@ class TestDOCXExporter:
         annotation.gender = "m"
         annotation.case = "n"
         annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         exporter = DOCXExporter()
         output_path = tmp_path / "test.docx"
@@ -331,6 +334,7 @@ class TestDOCXExporter:
             note_text_md="This is a test note",
         )
         note.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         exporter = DOCXExporter()
         output_path = tmp_path / "test.docx"
@@ -367,6 +371,7 @@ class TestDOCXExporter:
         )
         note2.save()
         note1.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         exporter = DOCXExporter()
         output_path = tmp_path / "test.docx"
@@ -584,6 +589,7 @@ class TestDOCXExporter:
             note_text_md="Manual note text",
         )
         note.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         exporter = DOCXExporter()
         output_path = tmp_path / "manual_footnote_test.docx"

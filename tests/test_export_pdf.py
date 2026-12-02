@@ -121,6 +121,7 @@ class TestFullTranslationPDFExporter:
             note_text_md="A note here.",
         )
         note.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         exporter = FullTranslationPDFExporter()
         latex = exporter._build_document_tex(project)
@@ -179,6 +180,7 @@ class TestFullTranslationPDFExporter:
         verb.annotation.verb_class = "s3"
         verb.annotation.modern_english_meaning = "sing"
         verb.annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         exporter = FullTranslationPDFExporter()
         entries = Glossary().entries(project)
@@ -204,6 +206,7 @@ class TestFullTranslationPDFExporter:
         token.annotation.verb_requires_infinitive = True
         token.annotation.modern_english_meaning = "may"
         token.annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         exporter = FullTranslationPDFExporter()
         latex = exporter._build_document_tex(project)
@@ -283,6 +286,7 @@ class TestFullTranslationPDFExporter:
         token_pro_2.annotation.case = "a"
         token_pro_2.annotation.modern_english_meaning = "him"
         token_pro_2.annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         exporter = FullTranslationPDFExporter()
         entries = Glossary().entries(project)
@@ -330,6 +334,7 @@ class TestFullTranslationPDFExporter:
         token_without_sense.annotation.number = "s"
         token_without_sense.annotation.modern_english_meaning = "king"
         token_without_sense.annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         exporter = FullTranslationPDFExporter()
         latex = exporter._build_document_tex(project)
@@ -351,6 +356,7 @@ class TestFullTranslationPDFExporter:
         token.annotation.conjunction_type = "c"
         token.annotation.modern_english_meaning = "and, also"
         token.annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         exporter = FullTranslationPDFExporter()
         latex = exporter._build_document_tex(project)
@@ -385,6 +391,7 @@ class TestFullTranslationPDFExporter:
         first.text_modern = "First modern."
         second.text_modern = "Second modern."
         first.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
         second.save()
 
         exporter = FullTranslationPDFExporter()
@@ -415,6 +422,7 @@ class TestFullTranslationPDFExporter:
         second.text_modern = "Second modern."
         first.text_modern = "First modern."
         first.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
         second.save()
 
         exporter = FullTranslationPDFExporter()
@@ -568,6 +576,7 @@ class TestFullTranslationPDFExporter:
         second.annotation.prep_case = "a"
         second.annotation.modern_english_meaning = "into"
         second.annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         exporter = FullTranslationPDFExporter()
         entries = Glossary().entries(project)
@@ -605,6 +614,7 @@ class TestFullTranslationPDFExporter:
         second.annotation.number = "s"
         second.annotation.modern_english_meaning = "heathen"
         second.annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         exporter = FullTranslationPDFExporter()
         entries = Glossary().entries(project)
@@ -636,6 +646,7 @@ class TestFullTranslationPDFExporter:
         second.annotation.prep_case = "d"
         second.annotation.modern_english_meaning = "in"
         second.annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         exporter = FullTranslationPDFExporter()
         latex = exporter._build_document_tex(project)
@@ -672,6 +683,7 @@ class TestFullTranslationPDFExporter:
         token.annotation.declension = "w"
         token.annotation.modern_english_meaning = "king"
         token.annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         exporter = FullTranslationPDFExporter()
         latex = exporter._build_document_tex(project)
@@ -698,6 +710,7 @@ class TestFullTranslationPDFExporter:
         token.annotation.number = "s"
         token.annotation.modern_english_meaning = "king"
         token.annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         exporter = FullTranslationPDFExporter()
         latex = exporter._build_document_tex(project)
@@ -749,6 +762,7 @@ class TestFullTranslationPDFExporter:
         adv_token.annotation.adverb_degree = "p"
         adv_token.annotation.modern_english_meaning = "swiftly"
         adv_token.annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         exporter = FullTranslationPDFExporter()
         latex = exporter._build_document_tex(project)
@@ -973,6 +987,7 @@ class TestPDFHeadingPageBreak:
             end_token=token.id,
             note_text_md="A heading note.",
         ).save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
         db_session.refresh(heading)
 
         latex = FullTranslationPDFExporter()._render_two_columns(project)

@@ -17,6 +17,7 @@ class TestAnnotationPresetService:
         AnnotationPreset.create(name="Noun 1", pos="N", session=session)
         AnnotationPreset.create(name="Noun 2", pos="N", session=session)
         AnnotationPreset.create(name="Verb 1", pos="V", session=session)
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         service = AnnotationPresetService()
         nouns = service.get_presets_for_pos("N")
@@ -107,6 +108,7 @@ class TestAnnotationPresetService:
             declension="s",
         )
         preset.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         annotation = Annotation(token_id=1, gender="f", case="a")
         service = AnnotationPresetService()
@@ -129,6 +131,7 @@ class TestAnnotationPresetService:
             case="n",
         )
         preset.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         annotation = Annotation(token_id=1, gender="f", number="p", case="a")
         service = AnnotationPresetService()

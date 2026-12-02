@@ -1,5 +1,6 @@
 """Unit tests for NotesPanel."""
 
+from oeapp.db import get_runtime_session
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog
@@ -64,6 +65,7 @@ class TestNotesPanel:
         )
         note1.save()
         note2.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         card = SentenceCard(
             sentence=sentence,
@@ -108,6 +110,7 @@ class TestNotesPanel:
             note_text_md="Test note"
         )
         note.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         card = SentenceCard(
             sentence=sentence,
@@ -152,6 +155,7 @@ class TestNotesPanel:
             note_text_md="Test note"
         )
         note.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         card = SentenceCard(
             sentence=sentence,
@@ -194,6 +198,7 @@ class TestNotesPanel:
             note_text_md="Note for sentence 1"
         )
         note.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         card = SentenceCard(
             sentence=sentence1,

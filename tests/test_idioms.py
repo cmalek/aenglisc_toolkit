@@ -157,6 +157,7 @@ def test_idiom_to_json_from_json(db_session, sentence):
 
     token_map = {token.order_index: token for token in sentence.tokens}
     restored = Idiom.from_json(sentence.id, idiom_data, token_map, session=session)
+    get_runtime_session().commit()  # setup: models flush, the test commits
     db_session.refresh(restored)
     assert restored.start_token.order_index == 0
     assert restored.end_token.order_index == 2

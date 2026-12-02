@@ -49,6 +49,7 @@ def test_remembered_annotation_sanitizes_copied_fields(db_session):
     remembered = RememberedAnnotation.upsert_from_token_annotation(
         token, project_id=None, session=session
     )
+    get_runtime_session().commit()  # setup: models flush, the test commits
 
     assert remembered.token_text == "ġiefu"
     assert remembered.project_id is None
@@ -176,6 +177,7 @@ def test_apply_remembered_annotations_reports_noop_states(
         RememberedAnnotation.upsert_from_token_annotation(
             token, project_id=None, session=session
         )
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
     plan = service.plan_apply(project.id)
 
@@ -339,6 +341,7 @@ def test_apply_matches_partial_spelling_and_keeps_length_marks(db_session):
     RememberedAnnotation.upsert_from_token_annotation(
         good, project_id=None, session=session
     )
+    get_runtime_session().commit()  # setup: models flush, the test commits
 
     plan = RememberedAnnotationService().plan_apply(project.id)
 
@@ -377,6 +380,7 @@ def test_apply_folds_eth_dots_and_hyphens(db_session):
     RememberedAnnotation.upsert_from_token_annotation(
         hyphenated, project_id=None, session=session
     )
+    get_runtime_session().commit()  # setup: models flush, the test commits
 
     plan = RememberedAnnotationService().plan_apply(project.id)
 
@@ -402,6 +406,7 @@ def test_apply_reports_ambiguous_partial_spellings(db_session):
         modern_english_meaning="the",
         verb_transitivity="transitive",
     ).save()
+    get_runtime_session().commit()  # setup: models flush, the test commits
 
     plan = RememberedAnnotationService().plan_apply(project.id)
 
@@ -435,6 +440,7 @@ def test_remember_keeps_saved_spelling_when_partial_match_exists(db_session):
     remembered = RememberedAnnotation.upsert_from_token_annotation(
         lower, project_id=None, session=session
     )
+    get_runtime_session().commit()  # setup: models flush, the test commits
 
     assert remembered.token_text == "Hē"
     assert remembered.modern_english_meaning == "he himself"
@@ -458,6 +464,7 @@ def test_remember_refuses_when_partial_spelling_is_ambiguous(db_session):
     RememberedAnnotation(
         token_text="þæt", project_id=None, verb_transitivity="transitive"
     ).save()
+    get_runtime_session().commit()  # setup: models flush, the test commits
 
     with pytest.raises(AmbiguousRememberedSpellingError, match="ðæt / þæt"):
         RememberedAnnotation.upsert_from_token_annotation(
@@ -488,6 +495,7 @@ def test_editor_can_correct_one_row_of_an_ambiguous_pair(db_session):
     payload = row.annotation_payload()
     payload["modern_english_meaning"] = "that one"
     saved = RememberedAnnotation.upsert_fields("ðæt", None, payload, session=session)
+    get_runtime_session().commit()  # setup: models flush, the test commits
 
     assert saved.token_text == "ðæt"
     assert saved.modern_english_meaning == "that one"
@@ -527,6 +535,7 @@ def test_apply_lets_a_clean_project_entry_hide_a_global_conflict(db_session):
         modern_english_meaning="project he",
         verb_transitivity="transitive",
     ).save()
+    get_runtime_session().commit()  # setup: models flush, the test commits
 
     plan = RememberedAnnotationService().plan_apply(project.id)
 
@@ -560,6 +569,7 @@ def test_apply_blocks_global_when_the_project_group_is_ambiguous(db_session):
         modern_english_meaning="project b",
         verb_transitivity="transitive",
     ).save()
+    get_runtime_session().commit()  # setup: models flush, the test commits
 
     plan = RememberedAnnotationService().plan_apply(project.id)
 
@@ -665,6 +675,7 @@ def test_apply_remembered_annotations_opens_ambiguous_dialog(db_session, qtbot):
         modern_english_meaning="the",
         verb_transitivity="transitive",
     ).save()
+    get_runtime_session().commit()  # setup: models flush, the test commits
     expected = (
         "0 tokens updated.\n"
         "\n"

@@ -20,6 +20,7 @@ def _existing_token_annotation(db_session, pos: str):
         annotation = Annotation(token_id=token.id)
     annotation.pos = pos
     annotation.save()
+    get_runtime_session().commit()  # setup: models flush, the test commits
     db_session.refresh(token)
     return sentence, token
 

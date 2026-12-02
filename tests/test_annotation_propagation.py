@@ -64,6 +64,7 @@ class TestAnnotationPropagationService:
         source_annotation.sense = "specific article in first sentence"
         source_annotation.root = "se"
         source_annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         plan = AnnotationPropagationService().plan_surface_propagation(
             project.id, source_token
@@ -99,6 +100,7 @@ class TestAnnotationPropagationService:
         blocked_annotation.pos = "D"
         blocked_annotation.modern_english_meaning = "that"
         blocked_annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         plan = AnnotationPropagationService().plan_surface_propagation(
             project.id, source_token
@@ -142,6 +144,7 @@ class TestAnnotationPropagationService:
         target_annotation.modern_english_meaning = "ruler"
         target_annotation.sense = "dative use"
         target_annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         plan = AnnotationPropagationService().plan_meaning_propagation(
             project.id, source_token
@@ -169,6 +172,7 @@ class TestAnnotationPropagationService:
         capital.annotation.root = "Gōd"
         capital.annotation.modern_english_meaning = "goods"
         capital.annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         plan = AnnotationPropagationService().plan_meaning_propagation(
             project.id, source
@@ -188,6 +192,7 @@ class TestAnnotationPropagationService:
         source_annotation.root = "cyning"
         source_annotation.modern_english_meaning = "king"
         source_annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         plan = AnnotationPropagationService().plan_meaning_propagation(
             project.id, source_token
@@ -272,6 +277,7 @@ class TestAnnotationPropagationActions:
         source_annotation.root = "cyning"
         source_annotation.modern_english_meaning = "king"
         source_annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         mock_main_window.app_context.current_project_id = project.id
 
@@ -297,6 +303,7 @@ class TestAnnotationPropagationMenu:
         token.annotation.root = "se"
         token.annotation.modern_english_meaning = "the"
         token.annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         mock_main_window.app_context.current_project_id = project.id
         card = SentenceCard(
@@ -359,6 +366,7 @@ class TestAnnotationPropagationMenu:
         token = project.sentences[0].tokens[0]
         token.annotation.pos = "D"
         token.annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         mock_main_window.app_context.current_project_id = project.id
         card = SentenceCard(
@@ -429,6 +437,7 @@ class TestAnnotationPropagationMenu:
                 token.annotation.root = "word"
                 token.annotation.modern_english_meaning = "word"
                 token.annotation.save()
+                get_runtime_session().commit()  # setup: models flush, the test commits
 
         mock_main_window.app_context.current_project_id = project.id
 

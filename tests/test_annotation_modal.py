@@ -1,5 +1,6 @@
 """Unit tests for AnnotationModal and related POS field classes."""
 
+from oeapp.db import get_runtime_session
 import weakref
 from unittest.mock import MagicMock
 
@@ -88,6 +89,7 @@ class TestPartOfSpeechFieldsBase:
         fields_base.build()
         preset = AnnotationPreset(name="Test", pos="N", gender="m", number=CLEAR_SENTINEL)
         preset.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
         fields_base.load_from_preset(preset)
         assert fields_base.fields["gender"].currentIndex() == 1 # m
         assert fields_base.fields["number"].currentIndex() == 0 # CLEAR_SENTINEL sets to 0
@@ -248,6 +250,7 @@ class TestPartOfSpeechFormManager:
         manager.select("N")
         preset = AnnotationPreset(name="Test", pos="N", gender="m")
         preset.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
         manager.load_from_preset(preset)
         assert manager.current.fields["gender"].currentIndex() == 1
 
@@ -423,6 +426,7 @@ class TestAnnotationModal:
         annotation.pos = "N"
         annotation.gender = "m"
         annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         modal = AnnotationModal(token=token, annotation=annotation)
         qtbot.addWidget(modal)
@@ -457,6 +461,7 @@ class TestAnnotationModal:
             qtbot.mouseClick(modal.apply_button, Qt.LeftButton)
 
         modal.annotation.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
         db_session.expire_all()
         ann = db_session.get(Annotation, token.id)
         assert ann.pos == "N"
@@ -529,6 +534,7 @@ class TestAnnotationModal:
         ann.root = "test root"
         ann.pos = "N" # POS must be set for load() to proceed past the first check
         ann.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         modal = AnnotationModal(token=token, annotation=ann)
         qtbot.addWidget(modal)
@@ -664,6 +670,7 @@ class TestAnnotationModal:
         own.pos = "N"
         own.gender = "m"
         own.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         modal = AnnotationModal(token=token, annotation=own)
         qtbot.addWidget(modal)
@@ -683,6 +690,7 @@ class TestAnnotationModal:
         assert own is not None
         own.pos = "N"
         own.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
 
         other = Annotation(pos="V", modern_english_meaning="DIVERGENT")
         modal = AnnotationModal(token=token, annotation=other)

@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from oeapp.db import get_runtime_session
+
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
@@ -53,6 +55,7 @@ def _make(
         project.updated_at = updated_at
         project.created_at = created_at
         project.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
         ids[name] = project.id
     return ids
 
@@ -354,6 +357,7 @@ def test_empty_states(db_session, show) -> None:
     assert panel.empty_label.isHidden() is True
 
     project.delete()
+    get_runtime_session().commit()  # setup: models flush, the test commits
     panel.reload()
     assert panel.visible_count() == 0
     assert panel.empty_label.text() == EMPTY_TEXT

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from oeapp.db import get_runtime_session
+
 import pytest
 from oeapp.commands import (
     AddSentenceCommand,
@@ -48,6 +50,7 @@ def test_sentence_json_round_trips_heading_role(db_session) -> None:
     sentence = create_test_sentence(db_session, text="Beowulf")
     sentence.heading_role = "chapter"
     sentence.save()
+    get_runtime_session().commit()  # setup: models flush, the test commits
     assert sentence.to_json()["heading_role"] == "chapter"
 
 
@@ -66,6 +69,7 @@ def test_old_sentence_json_without_heading_role_imports(db_session) -> None:
     project_id = sentence.project_id
     sentence.delete()
     imported = Sentence.from_json(project_id, payload, lookup, session=db_session)
+    get_runtime_session().commit()  # setup: models flush, the test commits
     assert imported.heading_role is None
 
 
@@ -108,6 +112,7 @@ def _build(session, layout, chapter_number=1, project=None):
         paragraph = Paragraph(section_id=section.id, order=1)
         session.add(paragraph)
         session.flush()
+        get_runtime_session().commit()  # setup: models flush, the test commits
         sentences = []
         for is_verse in flags:
             order += 1
@@ -122,6 +127,7 @@ def _build(session, layout, chapter_number=1, project=None):
             session.add(sentence)
             sentences.append(sentence)
         session.flush()
+        get_runtime_session().commit()  # setup: models flush, the test commits
         result.append(sentences)
     session.refresh(chapter)
     return chapter, result
