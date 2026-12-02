@@ -278,9 +278,7 @@ def test_a_raising_execute_is_not_left_on_the_undo_stack(qapp, db_session):
 def test_failed_change_shows_one_box_after_the_reload(main_window, boxes, reloads):
     events, _calls = reloads
     sentence_id = main_window.sentence_cards[1].sentence.id
-    command = ScriptedCommand(
-        _raise(RuntimeError("boom")), sentence_ids=[sentence_id]
-    )
+    command = ScriptedCommand(_raise(RuntimeError("boom")), sentence_ids=[sentence_id])
 
     assert main_window.app_context.push_command(command) is False
 
@@ -303,9 +301,7 @@ def test_refusal_shows_no_generic_box_and_no_reload(main_window, boxes, reloads)
 
 
 def test_failure_with_no_exception_says_so(main_window, boxes):
-    report = _clipboard_report(
-        main_window, boxes, ScriptedCommand(lambda: False)
-    )
+    report = _clipboard_report(main_window, boxes, ScriptedCommand(lambda: False))
 
     assert "No exception: the command reported failure." in report
 
@@ -593,9 +589,7 @@ def test_card_push_without_a_main_window_falls_back_to_the_plain_push(
     card = SentenceCard(sentence, undo_stack=stack, main_window=mock_main_window)
     card.main_window = None
     command = ScriptedCommand(lambda: True)
-    with patch(
-        "oeapp.ui.sentence_card.push_command", return_value=False
-    ) as plain_push:
+    with patch("oeapp.ui.sentence_card.push_command", return_value=False) as plain_push:
         assert card.push(command) is False
 
     plain_push.assert_called_once_with(stack, command)

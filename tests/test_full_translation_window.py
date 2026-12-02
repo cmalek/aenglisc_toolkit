@@ -606,23 +606,15 @@ def _heading_project(session, roles, *, second_chapter_at=None):
     """
     project = Project(name="Heading Layout")
     project.save()
-    chapter = Chapter.create(
-        project_id=project.id, number=1, session=session
-    )
-    section = Section.create(
-        chapter_id=chapter.id, number=1, session=session
-    )
+    chapter = Chapter.create(project_id=project.id, number=1, session=session)
+    section = Section.create(chapter_id=chapter.id, number=1, session=session)
     paragraph = Paragraph(section_id=section.id, order=1)
     session.add(paragraph)
     session.flush()
     for index, role in enumerate(roles):
         if index == second_chapter_at:
-            chapter = Chapter.create(
-                project_id=project.id, number=2, session=session
-            )
-            section = Section.create(
-                chapter_id=chapter.id, number=1, session=session
-            )
+            chapter = Chapter.create(project_id=project.id, number=2, session=session)
+            section = Section.create(chapter_id=chapter.id, number=1, session=session)
             paragraph = Paragraph(section_id=section.id, order=1)
             session.add(paragraph)
             session.flush()
