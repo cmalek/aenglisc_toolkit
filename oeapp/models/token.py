@@ -105,7 +105,7 @@ class Token(SaveDeleteMixin, Base):
         cls,
         sentence_id: int,
         token_data: dict,
-        commit: bool = True,
+        commit: bool = False,
         *,
         session: Session,
     ) -> "Token":
@@ -210,7 +210,7 @@ class Token(SaveDeleteMixin, Base):
         cls,
         sentence_id: int,
         sentence_text: str,
-        commit: bool = True,
+        commit: bool = False,
         *,
         session: Session,
     ) -> builtins.list["Token"]:
@@ -253,15 +253,15 @@ class Token(SaveDeleteMixin, Base):
         session.flush()
         if commit:
             session.commit()
-            if len(tokens) > 0:
-                logger.info(
-                    "token.create_from_sentence.success",
-                    project_id=tokens[0].sentence.project_id,
-                    project_name=tokens[0].sentence.project.name,
-                    sentence_id=sentence_id,
-                    sentence_number=tokens[0].sentence.display_order,
-                    text=sentence_text,
-                )
+        if len(tokens) > 0:
+            logger.info(
+                "token.create_from_sentence.success",
+                project_id=tokens[0].sentence.project_id,
+                project_name=tokens[0].sentence.project.name,
+                sentence_id=sentence_id,
+                sentence_number=tokens[0].sentence.display_order,
+                text=sentence_text,
+            )
         return tokens
 
     @classmethod
@@ -337,9 +337,10 @@ class Token(SaveDeleteMixin, Base):
             session=session,
         )
 
-        session.commit()
+        session.flush()
         sentence = cast("Sentence", Sentence.get(sentence_id, session=session))
-        if len(cls.list(sentence_id, session=session)) > 0:
+        token_count = len(cls.list(sentence_id, session=session))
+        if token_count > 0:
             logger.info(
                 "token.update_from_sentence.success",
                 project_id=sentence.project_id,
@@ -347,7 +348,7 @@ class Token(SaveDeleteMixin, Base):
                 sentence_id=sentence_id,
                 sentence_number=sentence.display_order,
                 text_oe=sentence.text_oe,
-                token_count=len(sentence.tokens),
+                token_count=token_count,
             )
         return messages
 

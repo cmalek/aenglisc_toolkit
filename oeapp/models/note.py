@@ -117,7 +117,7 @@ class Note(SaveDeleteMixin, Base):
         end_token_id: int | None = None,
         note_text_md: str = "",
         note_type: str = "token",
-        commit: bool = True,
+        commit: bool = False,
         *,
         session: Session,
     ) -> "Note":
@@ -147,6 +147,7 @@ class Note(SaveDeleteMixin, Base):
             note_type=note_type,
         )
         session.add(note)
+        session.flush()
         if commit:
             session.commit()
         return note
@@ -189,7 +190,7 @@ class Note(SaveDeleteMixin, Base):
         sentence_id: int,
         note_data: dict,
         token_map: dict[int, Token],
-        commit: bool = True,
+        commit: bool = False,
     ) -> "Note":
         """
         Create a note from JSON import data.
@@ -260,7 +261,7 @@ class Note(SaveDeleteMixin, Base):
         note.save(commit=commit)
         return note
 
-    def save(self, commit: bool = True) -> None:
+    def save(self, commit: bool = False) -> None:
         """
         Save the note.
 
@@ -287,7 +288,7 @@ class Note(SaveDeleteMixin, Base):
             md_text=self.note_text_md,
         )
 
-    def delete(self, commit: bool = True) -> None:
+    def delete(self, commit: bool = False) -> None:
         """
         Delete the note.
 

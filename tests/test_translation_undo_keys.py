@@ -35,6 +35,7 @@ def main_window(qapp, db_session, mock_services):
     project = Project.create(
         text="Se cyning", name=f"Undo Keys {id(db_session)}", session=session
     )
+    session.commit()
     window = MainWindow(app_context=AppContext(session=db_session))
     window.app_context.current_project_id = project.id
     window.load_project(project)

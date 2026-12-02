@@ -436,8 +436,8 @@ def _shift_from(first: Sentence, *, session: Session) -> None:
         session: The session to write through
 
     Side Effects:
-        Renumbers sentences with ``Sentence.renumber_sentences``, which commits
-        the session's current transaction.
+        Renumbers sentences with ``Sentence.renumber_sentences``, which
+        flushes the session. Does not commit.
 
     """
     from oeapp.models.sentence import Sentence  # noqa: PLC0415
@@ -467,8 +467,8 @@ def _title_sentence_for(
         session: The session to read and write through
 
     Side Effects:
-        May shift display orders and add a sentence. Does not commit, except
-        that ``Sentence.renumber_sentences`` commits when it shifts.
+        May shift display orders and add a sentence, and flushes the
+        session. Does not commit.
 
     Returns:
         The opening section's first sentence when its ``text_oe`` equals the
@@ -517,8 +517,8 @@ def promote_official_chapter_title(chapter: Chapter, *, session: Session) -> Non
     Side Effects:
         May add a sentence and renumber later project sentences. Sets
         ``heading_role`` on the heading sentence and rewrites the chapter's
-        title with ``title_auto`` false. Does not commit, except that
-        ``Sentence.renumber_sentences`` commits when it shifts display orders.
+        title with ``title_auto`` false. Flushes the session. Does not
+        commit.
 
     """
     session.flush()

@@ -33,7 +33,6 @@ class AnnotationPresetService:
         name: str,
         pos: str,
         field_values: dict,
-        commit: bool = True,
     ) -> AnnotationPreset:
         """
         Create preset with field values dict.
@@ -43,8 +42,8 @@ class AnnotationPresetService:
             pos: Part of speech (N, V, A, R, D)
             field_values: Dictionary of field values
 
-        Keyword Args:
-            commit: Whether to commit the changes
+        Side Effects:
+            Commits the session (this is the unit-of-work boundary).
 
         Returns:
             Created AnnotationPreset entity
@@ -56,10 +55,9 @@ class AnnotationPresetService:
         """
         session = get_runtime_session()
         preset = AnnotationPreset.create(
-            name, cast("PresetPos", pos), commit=commit, **field_values, session=session
+            name, cast("PresetPos", pos), **field_values, session=session
         )
-        if commit:
-            session.commit()
+        session.commit()
         return preset
 
     @staticmethod
@@ -67,7 +65,6 @@ class AnnotationPresetService:
         preset_id: int,
         name: str,
         field_values: dict,
-        commit: bool = True,
     ) -> AnnotationPreset | None:
         """
         Update preset.
@@ -77,8 +74,8 @@ class AnnotationPresetService:
             name: New preset name
             field_values: Dictionary of field values to update
 
-        Keyword Args:
-            commit: Whether to commit the changes
+        Side Effects:
+            Commits the session (this is the unit-of-work boundary).
 
         Returns:
             Updated AnnotationPreset entity or None if not found
@@ -89,11 +86,8 @@ class AnnotationPresetService:
         """
         session = get_runtime_session()
         update_data = {"name": name.strip() if name else None, **field_values}
-        preset = AnnotationPreset.update(
-            preset_id, commit=commit, **update_data, session=session
-        )
-        if commit:
-            session.commit()
+        preset = AnnotationPreset.update(preset_id, **update_data, session=session)
+        session.commit()
         return preset
 
     @staticmethod

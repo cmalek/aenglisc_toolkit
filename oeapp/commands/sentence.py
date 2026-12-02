@@ -255,7 +255,11 @@ class MergeSentenceCommand(RefusalMixin, SessionMixin, Command):
         next_project_id = next_sentence.project_id
 
         # Delete next sentence FIRST to avoid unique constraint violation
-        # when updating display_order of subsequent sentences
+        # when updating display_order of subsequent sentences. Its children
+        # now belong to the current sentence, so reload its collections or the
+        # delete cascades to them.
+        # was an expiry side effect of commit; ADR 0023 D3
+        session.expire(next_sentence, ["tokens", "notes", "idioms"])
         next_sentence.delete(commit=False)
         self._close_gap(next_project_id, next_display_order, session)
 
@@ -849,6 +853,8 @@ class DeleteSentenceCommand(SessionMixin, Command):
 
         # Delete sentence (cascade will delete tokens and notes)
         sentence.delete()
+        # was an expiry side effect of commit; ADR 0023 D3
+        session.expire_all()
         self._close_gap(project_id, deleted_display_order, session)
         Sentence.recalculate_project_structure(project_id, session=session)
         self._recheck_section(section, session)

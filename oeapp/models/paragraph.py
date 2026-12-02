@@ -52,7 +52,7 @@ class Paragraph(SaveDeleteMixin, Base):
         section_id: int,
         order: int,
         sentences: list[Sentence] | None = None,
-        commit: bool = True,
+        commit: bool = False,
         *,
         session: Session,
     ) -> Paragraph:
@@ -76,6 +76,7 @@ class Paragraph(SaveDeleteMixin, Base):
         if sentences:
             paragraph.sentences = sentences
         session.add(paragraph)
+        session.flush()
         if commit:
             session.commit()
         return paragraph
@@ -219,7 +220,7 @@ class Paragraph(SaveDeleteMixin, Base):
         cls,
         section_id: int,
         paragraph_data: dict,
-        commit: bool = True,
+        commit: bool = False,
         *,
         session: Session,
     ) -> Paragraph:

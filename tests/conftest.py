@@ -423,6 +423,9 @@ def create_test_project(
         session.add(paragraph)
         session.flush()
 
+    # Models flush and never commit (ADR 0023); the helper commits so the rows
+    # survive a rollback and are visible to a second session.
+    session.commit()
     return project
 
 
@@ -483,13 +486,16 @@ def create_test_sentence(
         else:
             paragraph_id = project.chapters[0].sections[0].paragraphs[0].id
 
-    return Sentence.create(
+    sentence = Sentence.create(
         project_id=project_id,
         display_order=display_order,
         text_oe=text,
         paragraph_id=paragraph_id,
         session=session,
     )
+    # Models flush and never commit (ADR 0023); see create_test_project.
+    session.commit()
+    return sentence
 
 
 def create_test_token(

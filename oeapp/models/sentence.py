@@ -265,7 +265,7 @@ class Sentence(SaveDeleteMixin, Base):
         paragraph_id: int | None = None,
         verse_line_start: int | None = None,
         verse_line_end: int | None = None,
-        commit: bool = True,
+        commit: bool = False,
         *,
         session: Session,
     ) -> Sentence:
@@ -338,14 +338,14 @@ class Sentence(SaveDeleteMixin, Base):
 
         if commit:
             session.commit()
-            logger.info(
-                "sentence.created",
-                project_id=sentence.project_id,
-                project_name=sentence.project.name,
-                sentence_id=sentence.id,
-                display_order=sentence.display_order,
-                text_oe=text_oe,
-            )
+        logger.info(
+            "sentence.created",
+            project_id=sentence.project_id,
+            project_name=sentence.project.name,
+            sentence_id=sentence.id,
+            display_order=sentence.display_order,
+            text_oe=text_oe,
+        )
         return sentence
 
     @classmethod
@@ -440,7 +440,6 @@ class Sentence(SaveDeleteMixin, Base):
             sentence.display_order = new_order
             changes.append((sentence.id, old_order, new_order))
             session.add(sentence)
-        session.commit()
         session.flush()
 
         return changes
@@ -486,7 +485,6 @@ class Sentence(SaveDeleteMixin, Base):
             if sentence:
                 sentence.display_order = old_order
                 session.add(sentence)
-        session.commit()
         session.flush()
 
     @classmethod
@@ -516,7 +514,6 @@ class Sentence(SaveDeleteMixin, Base):
                     paragraph.order = i
                     session.add(paragraph)
 
-        session.commit()
         session.flush()
 
     def to_json(self) -> dict:
@@ -582,7 +579,7 @@ class Sentence(SaveDeleteMixin, Base):
         project_id: int,
         sentence_data: dict,
         paragraph_lookup: dict[tuple[int, int, int], int],
-        commit: bool = True,
+        commit: bool = False,
         *,
         session: Session,
     ) -> Sentence:
@@ -675,7 +672,7 @@ class Sentence(SaveDeleteMixin, Base):
         )
         return sentence
 
-    def update(self, text_oe: str, commit: bool = True) -> builtins.list[str]:
+    def update(self, text_oe: str, commit: bool = False) -> builtins.list[str]:
         """
         Update the sentence.
 
@@ -699,7 +696,7 @@ class Sentence(SaveDeleteMixin, Base):
         messages = Token.update_from_sentence(text_oe, self.id, session=session)
         if commit:
             session.commit()
-        # Refresh to get updated tokens
+        # Refresh to get updated tokens (ADR 0023 D3 keeps this refresh)
         session.refresh(self)
         logger.info(
             "sentence.update",
@@ -712,7 +709,7 @@ class Sentence(SaveDeleteMixin, Base):
         )
         return messages
 
-    def save(self, commit: bool = True) -> None:
+    def save(self, commit: bool = False) -> None:
         """
         Save the sentence.
 
@@ -736,7 +733,7 @@ class Sentence(SaveDeleteMixin, Base):
             text_modern=self.text_modern,
         )
 
-    def delete(self, commit: bool = True) -> None:
+    def delete(self, commit: bool = False) -> None:
         """
         Delete the sentence.
 

@@ -130,7 +130,7 @@ class AnnotationPreset(SaveDeleteMixin, Base):
         cls,
         name: str,
         pos: "PresetPos",
-        commit: bool = True,
+        commit: bool = False,
         *,
         session: Session,
         **kwargs,
@@ -172,12 +172,12 @@ class AnnotationPreset(SaveDeleteMixin, Base):
         session.flush()
         if commit:
             session.commit()
-            logger.info(
-                "annotation_preset.create.success",
-                preset_id=preset.id,
-                name=name,
-                pos=pos,
-            )
+        logger.info(
+            "annotation_preset.create.success",
+            preset_id=preset.id,
+            name=name,
+            pos=pos,
+        )
         return preset
 
     @classmethod
@@ -222,7 +222,7 @@ class AnnotationPreset(SaveDeleteMixin, Base):
     def update(
         cls,
         preset_id: int,
-        commit: bool = True,
+        commit: bool = False,
         *,
         session: Session,
         **kwargs,
@@ -261,12 +261,12 @@ class AnnotationPreset(SaveDeleteMixin, Base):
         session.flush()
         if commit:
             session.commit()
-            logger.info(
-                "annotation_preset.update.success",
-                preset_id=preset_id,
-                name=preset.name,
-                pos=preset.pos,
-            )
+        logger.info(
+            "annotation_preset.update.success",
+            preset_id=preset_id,
+            name=preset.name,
+            pos=preset.pos,
+        )
         return preset
 
     def to_json(self) -> dict:
@@ -305,7 +305,7 @@ class AnnotationPreset(SaveDeleteMixin, Base):
 
     @classmethod
     def from_json(
-        cls, preset_data: dict, commit: bool = True, *, session: Session
+        cls, preset_data: dict, commit: bool = False, *, session: Session
     ) -> "AnnotationPreset":
         """
         Create preset from JSON import data.

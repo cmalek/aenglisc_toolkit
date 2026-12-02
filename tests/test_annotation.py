@@ -7,6 +7,7 @@ from oeapp.db import get_runtime_session
 from oeapp.models.annotation import Annotation
 from oeapp.models.idiom import Idiom
 from oeapp.models.token import Token
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
@@ -788,8 +789,8 @@ class TestAnnotationFromAnnotation:
 
         assert annotation.root_normalized == "scipþream"
 
-    def test_from_annotation_commit_false(self, db_session):
-        """Test commit=False does not save to DB."""
+    def test_from_annotation_commit_false(self, db_session, fresh_session):
+        """commit=False flushes the row but leaves it uncommitted."""
         session = get_runtime_session()
         project = create_test_project(db_session)
         sentence = create_test_sentence(db_session, project.id, "Se cyning")
@@ -799,18 +800,25 @@ class TestAnnotationFromAnnotation:
         ann = Annotation.get_by_token(token.id, session=session)
         if ann:
             ann.delete()
+        session.commit()
 
         source = Annotation(token_id=token.id, pos="N")
         target = Annotation(token_id=token.id)
 
         target.from_annotation(source, commit=False)
 
-        # Check that it's not in DB
-        # Note: Annotation.get_by_token uses a new select, so it should be None
-        assert Annotation.get_by_token(token.id, session=session) is None
+        # Flushed: visible to this session
+        flushed = Annotation.get_by_token(token.id, session=session)
+        assert flushed is not None
+        assert flushed.pos == "N"
+        # Not committed: invisible to a second connection
+        stored = fresh_session.scalar(
+            select(Annotation).where(Annotation.token_id == token.id)
+        )
+        assert stored is None
 
-    def test_from_annotation_commit_true(self, db_session):
-        """Test commit=True saves to DB."""
+    def test_from_annotation_flushed_then_committed(self, db_session, fresh_session):
+        """from_annotation flushes; the caller's commit makes it durable."""
         session = get_runtime_session()
         project = create_test_project(db_session)
         sentence = create_test_sentence(db_session, project.id, "Se cyning")
@@ -824,10 +832,13 @@ class TestAnnotationFromAnnotation:
         source = Annotation(token_id=token.id, pos="N")
         target = Annotation(token_id=token.id)
 
-        target.from_annotation(source, commit=True)
+        target.from_annotation(source)
+        session.commit()
 
-        # Check that it's in DB
-        retrieved = Annotation.get_by_token(token.id, session=session)
+        # Check that it's in DB, from a second connection
+        retrieved = fresh_session.scalar(
+            select(Annotation).where(Annotation.token_id == token.id)
+        )
         assert retrieved is not None
         assert retrieved.pos == "N"
 

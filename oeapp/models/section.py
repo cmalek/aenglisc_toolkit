@@ -77,7 +77,7 @@ class Section(SaveDeleteMixin, Base):
         title: str | None = None,
         title_auto: bool = False,
         paragraphs: list[Paragraph] | None = None,
-        commit: bool = True,
+        commit: bool = False,
         *,
         session: Session,
     ) -> Section:
@@ -286,7 +286,7 @@ class Section(SaveDeleteMixin, Base):
         cls,
         chapter_id: int,
         section_data: dict,
-        commit: bool = True,
+        commit: bool = False,
         *,
         session: Session,
     ) -> Section:

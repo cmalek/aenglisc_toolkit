@@ -55,6 +55,7 @@ def main_window(qapp, db_session, mock_services):
     _add_section(project, chapter_one, 2, "Hē wæs gōd.")
     chapter_two = Chapter.create(project_id=project.id, number=2, session=session)
     _add_section(project, chapter_two, 1, "Þā fōr hē.")
+    session.commit()
     db_session.refresh(project)
     window = MainWindow(app_context=AppContext(session=db_session))
     window.app_context.current_project_id = project.id

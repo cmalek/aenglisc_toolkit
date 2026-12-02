@@ -95,7 +95,7 @@ class Idiom(SaveDeleteMixin, Base):
         sentence_id: int,
         start_token_id: int,
         end_token_id: int,
-        commit: bool = True,
+        commit: bool = False,
         *,
         session: Session,
     ) -> "Idiom":
@@ -121,12 +121,13 @@ class Idiom(SaveDeleteMixin, Base):
             end_token_id=end_token_id,
         )
         session.add(idiom)
+        session.flush()
         if commit:
             session.commit()
         session.refresh(idiom)
         return idiom
 
-    def save(self, commit: bool = True) -> None:
+    def save(self, commit: bool = False) -> None:
         """
         Save the idiom.
 
@@ -153,7 +154,7 @@ class Idiom(SaveDeleteMixin, Base):
             ),
         )
 
-    def delete(self, commit: bool = True) -> None:
+    def delete(self, commit: bool = False) -> None:
         """
         Delete the idiom.
 
@@ -166,17 +167,16 @@ class Idiom(SaveDeleteMixin, Base):
 
         logger = get_logger(self.__class__.__name__)
         super().delete(commit=commit)
-        if commit:
-            logger.info(
-                "idiom.deleted",
-                idiom_id=self.id,
-                project_id=self.sentence.project_id,
-                sentence_id=self.sentence_id,
-                text=self.sentence.get_token_surfaces(
-                    self.start_token.id,
-                    self.end_token.id,
-                ),
-            )
+        logger.info(
+            "idiom.deleted",
+            idiom_id=self.id,
+            project_id=self.sentence.project_id,
+            sentence_id=self.sentence_id,
+            text=self.sentence.get_token_surfaces(
+                self.start_token.id,
+                self.end_token.id,
+            ),
+        )
 
     def to_json(self) -> dict:
         """
@@ -202,7 +202,7 @@ class Idiom(SaveDeleteMixin, Base):
         sentence_id: int,
         idiom_data: dict,
         token_map: dict[int, "Token"],
-        commit: bool = True,
+        commit: bool = False,
         *,
         session: Session,
     ) -> "Idiom":

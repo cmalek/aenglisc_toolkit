@@ -76,7 +76,7 @@ class Chapter(SaveDeleteMixin, Base):
         title: str | None = None,
         title_auto: bool = False,
         sections: list[Section] | None = None,
-        commit: bool = True,
+        commit: bool = False,
         *,
         session: Session,
     ) -> Chapter:
@@ -253,7 +253,7 @@ class Chapter(SaveDeleteMixin, Base):
         cls,
         project_id: int,
         chapter_data: dict,
-        commit: bool = True,
+        commit: bool = False,
         *,
         session: Session,
     ) -> Chapter:

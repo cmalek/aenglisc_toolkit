@@ -147,7 +147,7 @@ class Project(SaveDeleteMixin, Base):
         source: str | None = None,
         translator: str | None = None,
         notes: str | None = None,
-        commit: bool = True,
+        commit: bool = False,
         *,
         session: Session,
     ) -> "Project":
@@ -221,14 +221,14 @@ class Project(SaveDeleteMixin, Base):
 
         if commit:
             session.commit()
-            logger.info(
-                "project.created",
-                project_id=project.id,
-                name=name,
-                source=source,
-                translator=translator,
-                notes=notes,
-            )
+        logger.info(
+            "project.created",
+            project_id=project.id,
+            name=name,
+            source=source,
+            translator=translator,
+            notes=notes,
+        )
 
         return project
 
@@ -333,7 +333,7 @@ class Project(SaveDeleteMixin, Base):
                 session=session,
             )
 
-        session.commit()
+        session.flush()
         logger.info(
             "project.append_oe_text",
             project_id=self.id,
@@ -396,7 +396,7 @@ class Project(SaveDeleteMixin, Base):
         cls,
         project_data: dict,
         resolved_name: str,
-        commit: bool = True,
+        commit: bool = False,
     ) -> "Project":
         """
         Create a project from JSON import data.
@@ -440,7 +440,7 @@ class Project(SaveDeleteMixin, Base):
         )
         return project
 
-    def save(self, commit: bool = True) -> None:
+    def save(self, commit: bool = False) -> None:
         """
         Save the project.
 
@@ -454,15 +454,14 @@ class Project(SaveDeleteMixin, Base):
         logger = get_logger(self.__class__.__name__)
 
         super().save(commit=commit)
-        if commit:
-            logger.info(
-                "project.saved",
-                project_id=self.id,
-                project_name=self.name,
-                sentences_count=len(self.sentences),
-            )
+        logger.info(
+            "project.saved",
+            project_id=self.id,
+            project_name=self.name,
+            sentences_count=len(self.sentences),
+        )
 
-    def delete(self, commit: bool = True) -> None:
+    def delete(self, commit: bool = False) -> None:
         """
         Delete the project.
 
@@ -475,12 +474,11 @@ class Project(SaveDeleteMixin, Base):
 
         logger = get_logger(self.__class__.__name__)
         super().delete(commit=commit)
-        if commit:
-            logger.info(
-                "project.deleted",
-                project_id=self.id,
-                project_name=self.name,
-            )
+        logger.info(
+            "project.deleted",
+            project_id=self.id,
+            project_name=self.name,
+        )
 
     @classmethod
     def split_sentences(  # noqa: PLR0912, PLR0915
