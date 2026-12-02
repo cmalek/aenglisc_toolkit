@@ -733,3 +733,52 @@ class TestSplitParagraphCommand:
             print(f"DEBUG: all sentences in project: {[s.id for s in all_s]}")
         assert s2_after_undo is not None, f"Sentence {s2_id} not found after undo"
         assert s2_after_undo.paragraph_id == original_p_id
+
+
+class TestApplyCommandFailure:
+    """A failing batch apply is atomic and leaves the user's pending edits."""
+
+    def test_a_failing_apply_leaves_no_rows_changed_and_keeps_pending_edits(
+        self, command_setup, db_session, fresh_session, monkeypatch
+    ):
+        """The unit of work rolls back to its savepoint, not the whole session."""
+        from oeapp.commands import ApplyRememberedAnnotationsCommand
+        from oeapp.models.project import Project
+        from sqlalchemy import select
+
+        sentence_id = command_setup["sentence_id"]
+        token_ids = [t.id for t in Token.list(sentence_id, session=db_session)]
+        assert len(token_ids) >= 2
+        db_session.commit()
+
+        def _pos(token_id):
+            row = fresh_session.scalar(
+                select(Annotation.pos).where(Annotation.token_id == token_id)
+            )
+            fresh_session.rollback()
+            return row
+
+        before = _pos(token_ids[0])
+        db_session.add(Project(name="pending"))
+
+        real = Annotation.from_json
+        calls = []
+
+        def _flaky(token_id, ann_data, *args, **kwargs):
+            calls.append(token_id)
+            if len(calls) == 2:
+                msg = "boom"
+                raise ValueError(msg)
+            return real(token_id, ann_data, *args, **kwargs)
+
+        monkeypatch.setattr(Annotation, "from_json", _flaky)
+        command = ApplyRememberedAnnotationsCommand(
+            token_ids=token_ids[:2],
+            after={tid: {"pos": "N"} for tid in token_ids[:2]},
+        )
+
+        assert command.execute() is False
+
+        assert _pos(token_ids[0]) == before
+        pending = fresh_session.scalar(select(Project).where(Project.name == "pending"))
+        assert pending is not None

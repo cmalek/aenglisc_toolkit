@@ -96,7 +96,6 @@ class SplitParagraphCommand(SessionMixin, Command):
         for s in sentences_to_move:
             s.paragraph_id = new_paragraph.id
 
-        session.commit()
         return True
 
     def undo(self) -> bool:
@@ -138,7 +137,6 @@ class SplitParagraphCommand(SessionMixin, Command):
             p.order -= 1
             p.save(commit=False)
 
-        session.commit()
         return True
 
     def menu_text(self) -> str:
@@ -238,7 +236,6 @@ class MergeParagraphCommand(SessionMixin, Command):
             p.order -= 1
             p.save(commit=False)
 
-        session.commit()
         return True
 
     def undo(self) -> bool:
@@ -286,7 +283,6 @@ class MergeParagraphCommand(SessionMixin, Command):
                 s.paragraph_id = new_p.id
                 s.save(commit=False)
 
-        session.commit()
         return True
 
     def menu_text(self) -> str:

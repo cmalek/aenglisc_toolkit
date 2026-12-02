@@ -94,10 +94,9 @@ class SplitSectionCommand(RefusalMixin, SessionMixin, Command):
             p.order = i
             p.save(commit=False)
 
-        session.commit()
+        session.flush()
         session.expire_all()
         title_moves.apply(session)
-        session.commit()
         return True
 
     def _create_following_section(self, original: Section, session: Session) -> Section:
@@ -170,7 +169,7 @@ class SplitSectionCommand(RefusalMixin, SessionMixin, Command):
             p.order = last_order + i
             p.save(commit=False)
 
-        session.commit()
+        session.flush()
         session.refresh(new_section, attribute_names=["paragraphs"])
 
         chapter_id = new_section.chapter_id
@@ -188,7 +187,7 @@ class SplitSectionCommand(RefusalMixin, SessionMixin, Command):
         new_section.delete(commit=False)
         if self.original_title is not None:
             original_section.title, original_section.title_auto = self.original_title
-        session.commit()
+        session.flush()
         session.expire_all()
         return True
 
@@ -286,10 +285,9 @@ class MergeSectionCommand(RefusalMixin, SessionMixin, Command):
 
         self._close_number_gap(chapter_id, self.original_number, session)
 
-        session.commit()
+        session.flush()
         session.expire_all()
         title_moves.apply(session)
-        session.commit()
         return True
 
     @staticmethod
@@ -399,7 +397,7 @@ class MergeSectionCommand(RefusalMixin, SessionMixin, Command):
             new_s.title, new_s.title_auto = self.removed_title
         if self.target_title is not None:
             target_section.title, target_section.title_auto = self.target_title
-        session.commit()
+        session.flush()
         session.expire_all()
         return True
 
@@ -488,7 +486,7 @@ class SplitChapterCommand(RefusalMixin, SessionMixin, Command):
             s.number = i
             s.save(commit=False)
 
-        session.commit()
+        session.flush()
         session.expire_all()
         return True
 
@@ -575,7 +573,7 @@ class SplitChapterCommand(RefusalMixin, SessionMixin, Command):
 
         # Delete the new chapter
         new_chapter.delete(commit=False)
-        session.commit()
+        session.flush()
         session.expire_all()
         return True
 
@@ -668,7 +666,7 @@ class MergeChapterCommand(RefusalMixin, SessionMixin, Command):
             c.number -= 1
             c.save(commit=False)
 
-        session.commit()
+        session.flush()
         session.expire_all()
         return True
 
@@ -749,7 +747,7 @@ class MergeChapterCommand(RefusalMixin, SessionMixin, Command):
             s.number = i
             s.save(commit=False)
 
-        session.commit()
+        session.flush()
         session.expire_all()
         return True
 

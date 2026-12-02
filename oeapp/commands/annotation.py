@@ -260,7 +260,6 @@ class AnnotateTokenCommand(SessionMixin, Command):
                 idiom = Idiom.get(self.idiom_id, session=session)
                 if idiom is not None:
                     session.delete(idiom)
-                    session.commit()
             return True
 
         annotation = self.annotation
@@ -297,21 +296,18 @@ class ApplyRememberedAnnotationsCommand(SessionMixin, TokenBatchLocators):
         """
         Apply the remembered annotation payloads to all target tokens.
 
-        If there was an error applying the annotations, rollback the transaction
-        and return False.
+        If there was an error applying the annotations, return False; the
+        unit of work rolls the command's changes back.
 
         Returns:
             True if the annotations were applied wihtout errors, False otherwise
 
         """
-        session = self._get_session()
         self.record_sentences()
         try:
             for token_id in self.token_ids:
                 Annotation.from_json(token_id, self.after[token_id], commit=False)
-            session.commit()
         except Exception:  # noqa: BLE001
-            session.rollback()
             return False
         return True
 
@@ -319,20 +315,17 @@ class ApplyRememberedAnnotationsCommand(SessionMixin, TokenBatchLocators):
         """
         Restore the pre-apply annotation payloads for all target tokens.
 
-        If there was an error restoring the annotations, rollback the transaction
-        and return False.
+        If there was an error restoring the annotations, return False; the
+        unit of work rolls the command's changes back.
 
         Returns:
             True if the annotations were restored without errors, False otherwise
 
         """
-        session = self._get_session()
         try:
             for token_id in self.token_ids:
                 Annotation.from_json(token_id, self.before[token_id], commit=False)
-            session.commit()
         except Exception:  # noqa: BLE001
-            session.rollback()
             return False
         return True
 
@@ -368,14 +361,11 @@ class ApplyAnnotationPropagationCommand(SessionMixin, TokenBatchLocators):
             ``True`` when batch apply succeeds, else ``False``.
 
         """
-        session = self._get_session()
         self.record_sentences()
         try:
             for token_id in self.token_ids:
                 Annotation.from_json(token_id, self.after[token_id], commit=False)
-            session.commit()
         except Exception:  # noqa: BLE001
-            session.rollback()
             return False
         return True
 
@@ -387,13 +377,10 @@ class ApplyAnnotationPropagationCommand(SessionMixin, TokenBatchLocators):
             ``True`` when batch undo succeeds, else ``False``.
 
         """
-        session = self._get_session()
         try:
             for token_id in self.token_ids:
                 Annotation.from_json(token_id, self.before[token_id], commit=False)
-            session.commit()
         except Exception:  # noqa: BLE001
-            session.rollback()
             return False
         return True
 

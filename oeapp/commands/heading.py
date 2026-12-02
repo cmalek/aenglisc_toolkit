@@ -154,7 +154,7 @@ class SetHeadingCommand(SessionMixin, Command):
 
         Side Effects:
             Sets ``heading_role`` and, for a ``chapter`` or ``section``
-            heading, the division's title. Commits.
+            heading, the division's title.
 
         Returns:
             ``True`` on success, ``False`` when the sentence is missing or its
@@ -172,7 +172,6 @@ class SetHeadingCommand(SessionMixin, Command):
         self.previous_titles = _snapshot_titles(sentence)
         sentence.heading_role = role.value
         apply_heading_title(sentence)
-        session.commit()
         return True
 
     def undo(self) -> bool:
@@ -180,7 +179,7 @@ class SetHeadingCommand(SessionMixin, Command):
         Restore the previous role and titles.
 
         Side Effects:
-            Sets ``heading_role``, titles, and ``title_auto``. Commits.
+            Sets ``heading_role``, titles, and ``title_auto``.
 
         Returns:
             ``True`` on success, ``False`` when the sentence is missing
@@ -192,7 +191,6 @@ class SetHeadingCommand(SessionMixin, Command):
             return False
         sentence.heading_role = self.previous_role
         _restore_titles(sentence, self.previous_titles)
-        session.commit()
         return True
 
     def locators(self) -> CommandLocators:
@@ -260,7 +258,7 @@ class ClearHeadingCommand(SessionMixin, Command):
         Side Effects:
             Sets ``heading_role`` to ``None``, rewrites the chapter and
             section titles to their generated names, and sets
-            :attr:`cleared_section_heading_id`. Commits.
+            :attr:`cleared_section_heading_id`.
 
         Returns:
             ``True`` on success, ``False`` when the sentence is missing or has
@@ -287,7 +285,6 @@ class ClearHeadingCommand(SessionMixin, Command):
             self.cleared_section_number = below.paragraph.section.number
             _clear_role(below)
         _clear_role(sentence)
-        session.commit()
         return True
 
     def undo(self) -> bool:
@@ -295,7 +292,7 @@ class ClearHeadingCommand(SessionMixin, Command):
         Restore both roles and the previous titles.
 
         Side Effects:
-            Sets ``heading_role``, titles, and ``title_auto``. Commits.
+            Sets ``heading_role``, titles, and ``title_auto``.
 
         Returns:
             ``True`` on success, ``False`` when the sentence is missing
@@ -311,7 +308,6 @@ class ClearHeadingCommand(SessionMixin, Command):
             if below is not None:
                 below.heading_role = HeadingRole.SECTION.value
         _restore_titles(sentence, self.previous_titles)
-        session.commit()
         return True
 
     def locators(self) -> CommandLocators:

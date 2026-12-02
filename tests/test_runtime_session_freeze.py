@@ -245,10 +245,6 @@ ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
         "AnnotateTokenCommand.annotation": {"get_runtime_session": 1},
         "AnnotateTokenCommand.execute": {"_get_session": 1},
         "AnnotateTokenCommand.undo": {"_get_session": 1},
-        "ApplyAnnotationPropagationCommand.execute": {"_get_session": 1},
-        "ApplyAnnotationPropagationCommand.undo": {"_get_session": 1},
-        "ApplyRememberedAnnotationsCommand.execute": {"_get_session": 1},
-        "ApplyRememberedAnnotationsCommand.undo": {"_get_session": 1},
         "TokenBatchLocators.record_sentences": {"get_runtime_session": 1},
     },
     "oeapp/commands/hierarchy.py": {

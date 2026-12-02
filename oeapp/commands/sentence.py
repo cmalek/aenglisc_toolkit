@@ -151,7 +151,7 @@ class EditSentenceCommand(SessionMixin, Command):
 
         Side Effects:
             For a ``chapter`` or ``section`` heading, sets the chapter or
-            section title and commits.
+            section title.
 
         """
         if sentence.heading_role not in (HeadingRole.CHAPTER, HeadingRole.SECTION):
@@ -263,7 +263,7 @@ class MergeSentenceCommand(RefusalMixin, SessionMixin, Command):
         next_sentence.delete(commit=False)
         self._close_gap(next_project_id, next_display_order, session)
 
-        session.commit()
+        session.flush()
         self.last_adjustment = StackAdjustment(
             obsolete_sentence_ids={self.next_sentence_id},
             token_sentence=self._moved_tokens(current_sentence.id),
@@ -501,7 +501,7 @@ class MergeSentenceCommand(RefusalMixin, SessionMixin, Command):
                 idiom.sentence_id = next_sentence.id
                 idiom.save()
 
-        session.commit()
+        session.flush()
         self.next_sentence_id = next_sentence.id
         surviving = _token_ids(current_sentence.id) | _token_ids(next_sentence.id)
         self.last_adjustment = StackAdjustment(
@@ -831,7 +831,7 @@ class DeleteSentenceCommand(SessionMixin, Command):
 
         Side Effects:
             Deletes the sentence, renumbers later sentences, and may rewrite
-            titles and clear heading roles in the sentence's section. Commits.
+            titles and clear heading roles in the sentence's section.
 
         Returns:
             True if successful, False otherwise
@@ -894,14 +894,13 @@ class DeleteSentenceCommand(SessionMixin, Command):
 
         Side Effects:
             Sets :attr:`cleared_headings`, reverts generated titles, clears
-            roles, and commits.
+            roles.
 
         """
         if section is None:
             return
         session.expire_all()
         self.cleared_headings = _clear_illegal_headings(section)
-        session.commit()
 
     def _close_gap(self, project_id: int, deleted_order: int, session: Session) -> None:
         """
@@ -1201,7 +1200,7 @@ class DeleteSentenceCommand(SessionMixin, Command):
 
         Side Effects:
             Sets chapter and section titles and ``heading_role`` on the
-            cleared sentences. Commits.
+            cleared sentences.
 
         """
         _restore_titles(restored, self.previous_titles)
@@ -1209,7 +1208,6 @@ class DeleteSentenceCommand(SessionMixin, Command):
             cleared = Sentence.get(sentence_id, session=session)
             if cleared is not None:
                 cleared.heading_role = role
-        session.commit()
 
     def locators(self) -> CommandLocators:
         """
