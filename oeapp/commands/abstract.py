@@ -1,7 +1,117 @@
 """Command pattern for undo/redo functionality."""
 
+import functools
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+from oeapp.models.mixins import SessionMixin
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session, SessionTransaction
+
+#: ``Session.info`` key holding how many wrapped command steps are running.
+_DEPTH_KEY = "command_unit_of_work_depth"
+
+
+def _unit_of_work(method: Callable[..., bool]) -> Callable[..., bool]:
+    """
+    Wrap a command's ``execute`` or ``undo`` so it runs as one unit of work.
+
+    The outermost wrapped call opens a savepoint, keeps the method's writes
+    only when it returns a truthy result, and then commits the session. A
+    wrapped call made while another is running joins the outer unit of work.
+
+    Args:
+        method: The ``execute`` or ``undo`` function to wrap.
+
+    Returns:
+        The wrapping function, with ``__wrapped__`` set to ``method``.
+
+    """
+
+    @functools.wraps(method)
+    def wrapper(self: "Command", *args: Any, **kwargs: Any) -> bool:
+        if not isinstance(self, SessionMixin):
+            return method(self, *args, **kwargs)
+        session = self._get_session()
+        depth = session.info.get(_DEPTH_KEY, 0)
+        try:
+            session.info[_DEPTH_KEY] = depth + 1
+            if depth > 0:
+                return method(self, *args, **kwargs)
+            savepoint = session.begin_nested()
+            try:
+                ok = method(self, *args, **kwargs)
+            except BaseException:
+                _abandon_unit_of_work(session, savepoint)
+                raise
+            _finish_unit_of_work(session, savepoint, ok=ok)
+            return ok
+        finally:
+            session.info[_DEPTH_KEY] = depth
+
+    return wrapper
+
+
+def _abandon_unit_of_work(session: "Session", savepoint: "SessionTransaction") -> None:
+    """
+    Discard a failed command's writes and commit the edits made before it.
+
+    A failure of the final commit is not raised, so the caller can re-raise
+    the command's own exception.
+
+    Args:
+        session: The session the command ran on.
+        savepoint: The savepoint opened for the command.
+
+    Side Effects:
+        Rolls back ``savepoint`` when it is still the open nested
+        transaction, then commits the session, or rolls it back if the
+        commit fails.
+
+    """
+    if session.get_nested_transaction() is savepoint:
+        savepoint.rollback()
+    try:
+        session.commit()
+    except Exception:  # noqa: BLE001
+        session.rollback()
+
+
+def _finish_unit_of_work(
+    session: "Session", savepoint: "SessionTransaction", *, ok: bool
+) -> None:
+    """
+    Keep or discard a finished command's writes, then commit the session.
+
+    Args:
+        session: The session the command ran on.
+        savepoint: The savepoint opened for the command.
+
+    Keyword Args:
+        ok: The command's result; a falsy result discards its writes.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The final commit failed; the session
+            has been rolled back.
+
+    Side Effects:
+        Commits or rolls back ``savepoint`` when it is still the open nested
+        transaction, then commits the session.
+
+    """
+    if session.get_nested_transaction() is savepoint:
+        if ok:
+            savepoint.commit()
+        else:
+            savepoint.rollback()
+    try:
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
 
 
 @dataclass
@@ -81,6 +191,24 @@ class Command(ABC):
     #: Adjustment recorded by the most recent ``execute`` or ``undo``; ``None``
     #: until one is recorded.
     _last_adjustment: StackAdjustment | None = None
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """
+        Run each subclass's own ``execute`` and ``undo`` as a unit of work.
+
+        Keyword Args:
+            kwargs: Passed on to the parent ``__init_subclass__``.
+
+        Side Effects:
+            Replaces ``execute`` and ``undo`` defined on ``cls`` itself with
+            wrappers from :func:`_unit_of_work`.
+
+        """
+        super().__init_subclass__(**kwargs)
+        for name in ("execute", "undo"):
+            method = cls.__dict__.get(name)
+            if method is not None:
+                setattr(cls, name, _unit_of_work(method))
 
     @abstractmethod
     def execute(self) -> bool:

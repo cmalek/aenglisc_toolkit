@@ -237,6 +237,9 @@ def outer(session=get_runtime_session()):
 
 
 ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
+    "oeapp/commands/abstract.py": {
+        "_unit_of_work.wrapper": {"_get_session": 1},
+    },
     "oeapp/commands/annotation.py": {
         "AnnotateTokenCommand._target_sentence_id": {"get_runtime_session": 1},
         "AnnotateTokenCommand.annotation": {"get_runtime_session": 1},
