@@ -93,9 +93,7 @@ class AnnotationPresetService:
         session = get_runtime_session()
         update_data = {"name": name.strip() if name else None, **field_values}
         try:
-            preset = AnnotationPreset.update(
-                preset_id, **update_data, session=session
-            )
+            preset = AnnotationPreset.update(preset_id, **update_data, session=session)
             session.commit()
         except Exception:
             session.rollback()
