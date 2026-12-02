@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ import pytest
 from oeapp.services.pdf_engine import (
     PDFEngineError,
     TectonicEnginePaths,
+    _normalize_platform,
     compile_latex_with_tectonic,
     resolve_tectonic_engine_paths,
 )
@@ -127,3 +129,110 @@ def test_compile_timeout_is_a_pdf_engine_error(monkeypatch, tmp_path):
         compile_latex_with_tectonic(tex_path, tmp_path, timeout=0.01)
 
     assert seen["timeout"] == 0.01
+
+
+_BINARY_ENV = "AENGLISC_TOOLKIT_TECTONIC_BINARY"
+_BUNDLE_ENV = "AENGLISC_TOOLKIT_TECTONIC_BUNDLE"
+
+
+@pytest.fixture
+def clean_engine_env(monkeypatch):
+    """Clear the Tectonic override variables so resolution is deterministic."""
+    monkeypatch.delenv(_BINARY_ENV, raising=False)
+    monkeypatch.delenv(_BUNDLE_ENV, raising=False)
+
+
+def _bundled_binary(tmp_path: Path) -> Path:
+    """Create the bundled binary path that ``_normalize_platform()`` selects."""
+    platform_name, arch = _normalize_platform()
+    name = "tectonic.exe" if platform_name == "windows" else "tectonic"
+    binary = tmp_path / "binaries" / platform_name / arch / name
+    binary.parent.mkdir(parents=True)
+    binary.write_text("binary", encoding="utf-8")
+    return binary
+
+
+@pytest.mark.usefixtures("clean_engine_env")
+def test_unsupported_platform_raises(monkeypatch):
+    """An unknown operating system is reported by name."""
+    monkeypatch.setattr("oeapp.services.pdf_engine.platform.system", lambda: "Plan9")
+
+    with pytest.raises(PDFEngineError) as excinfo:
+        resolve_tectonic_engine_paths()
+
+    assert type(excinfo.value) is PDFEngineError
+    assert "Unsupported platform: plan9" in str(excinfo.value)
+
+
+@pytest.mark.usefixtures("clean_engine_env")
+def test_unsupported_architecture_raises(monkeypatch):
+    """A known OS with an unknown CPU architecture is reported by name."""
+    monkeypatch.setattr("oeapp.services.pdf_engine.platform.system", lambda: "Darwin")
+    monkeypatch.setattr("oeapp.services.pdf_engine.platform.machine", lambda: "mips")
+
+    with pytest.raises(PDFEngineError) as excinfo:
+        resolve_tectonic_engine_paths()
+
+    assert type(excinfo.value) is PDFEngineError
+    assert "Unsupported architecture: mips" in str(excinfo.value)
+
+
+@pytest.mark.usefixtures("clean_engine_env")
+def test_resolve_rejects_missing_env_binary(monkeypatch, tmp_path):
+    """An env binary override pointing nowhere is rejected."""
+    missing = tmp_path / "nope"
+    monkeypatch.setenv(_BINARY_ENV, str(missing))
+
+    with pytest.raises(PDFEngineError) as excinfo:
+        resolve_tectonic_engine_paths()
+
+    assert type(excinfo.value) is PDFEngineError
+    assert f"{_BINARY_ENV} not found: {missing}" in str(excinfo.value)
+
+
+@pytest.mark.usefixtures("clean_engine_env")
+def test_resolve_rejects_missing_env_bundle(monkeypatch, tmp_path):
+    """An env bundle override pointing nowhere is rejected."""
+    binary = tmp_path / "tectonic"
+    binary.write_text("binary", encoding="utf-8")
+    missing = tmp_path / "no-bundle"
+    monkeypatch.setenv(_BINARY_ENV, str(binary))
+    monkeypatch.setenv(_BUNDLE_ENV, str(missing))
+
+    with pytest.raises(PDFEngineError) as excinfo:
+        resolve_tectonic_engine_paths()
+
+    assert type(excinfo.value) is PDFEngineError
+    assert f"{_BUNDLE_ENV} not found: {missing}" in str(excinfo.value)
+
+
+@pytest.mark.usefixtures("clean_engine_env")
+def test_missing_bundled_binary_without_path_fallback_raises(monkeypatch, tmp_path):
+    """No bundled binary and no PATH tectonic means resolution fails."""
+    monkeypatch.setattr(
+        "oeapp.services.pdf_engine.get_resource_path", lambda _: tmp_path
+    )
+    monkeypatch.setattr("oeapp.services.pdf_engine.shutil.which", lambda _: None)
+
+    with pytest.raises(PDFEngineError) as excinfo:
+        resolve_tectonic_engine_paths()
+
+    assert type(excinfo.value) is PDFEngineError
+    assert "Bundled Tectonic binary is missing" in str(excinfo.value)
+
+
+@pytest.mark.usefixtures("clean_engine_env")
+def test_frozen_app_rejects_an_invalid_bundle(monkeypatch, tmp_path):
+    """A frozen app refuses a bundle directory lacking SHA256SUM."""
+    _bundled_binary(tmp_path)
+    (tmp_path / "bundle" / "default").mkdir(parents=True)
+    monkeypatch.setattr(
+        "oeapp.services.pdf_engine.get_resource_path", lambda _: tmp_path
+    )
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+
+    with pytest.raises(PDFEngineError) as excinfo:
+        resolve_tectonic_engine_paths()
+
+    assert type(excinfo.value) is PDFEngineError
+    assert "Bundled Tectonic bundle is invalid: missing SHA256SUM" in str(excinfo.value)
