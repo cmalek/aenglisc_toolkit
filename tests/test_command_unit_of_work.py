@@ -133,6 +133,73 @@ def test_caught_failed_flush_returning_false(db_session, fresh_session):
     assert _names(fresh_session) == ["dup", "pending"]
 
 
+def _add_after(session: Session) -> bool:
+    _flush_project(session, "after")
+    return True
+
+
+def test_unflushed_duplicate_fails_when_the_savepoint_commits(
+    db_session, fresh_session
+):
+    db_session.add(Project(name="dup"))
+    db_session.commit()
+    db_session.add(Project(name="pending"))
+
+    def body(session: Session) -> bool:
+        session.add(Project(name="dup"))
+        return True
+
+    with pytest.raises(IntegrityError):
+        _Flusher(body).execute()
+
+    assert_unit_of_work_closed(db_session)
+    assert not db_session.in_transaction()
+    assert _names(fresh_session) == ["dup", "pending"]
+
+    assert _Flusher(_add_after).execute() is True
+    fresh_session.rollback()
+    assert _names(fresh_session) == ["after", "dup", "pending"]
+
+
+def test_failed_flush_when_opening_the_savepoint_leaves_a_usable_session(
+    db_session, fresh_session
+):
+    db_session.add(Project(name="dup"))
+    db_session.commit()
+    # begin_nested() flushes this pending duplicate and fails. The session is
+    # rolled back, so the caller's pending edit is necessarily lost.
+    db_session.add(Project(name="dup"))
+
+    with pytest.raises(IntegrityError):
+        _Flusher(_never).execute()
+
+    assert_unit_of_work_closed(db_session)
+    assert not db_session.in_transaction()
+    assert db_session.info["command_unit_of_work_depth"] == 0
+
+    assert _Flusher(_add_after).execute() is True
+    assert _names(fresh_session) == ["after", "dup"]
+
+
+def test_secondary_failure_does_not_mask_the_original_exception(
+    db_session, monkeypatch
+):
+    def body(session: Session) -> bool:
+        _flush_project(session, "fragment")
+        msg = "boom"
+        raise RuntimeError(msg)
+
+    def broken(*_args, **_kwargs):
+        msg = "secondary"
+        raise OSError(msg)
+
+    monkeypatch.setattr(db_session, "commit", broken)
+    monkeypatch.setattr(db_session, "rollback", broken)
+
+    with pytest.raises(RuntimeError, match="boom"):
+        _Flusher(body).execute()
+
+
 def test_body_that_commits_itself(db_session, fresh_session):
     def body(session: Session) -> bool:
         session.add(Project(name="self"))

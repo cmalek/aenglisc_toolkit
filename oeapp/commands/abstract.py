@@ -1,6 +1,7 @@
 """Command pattern for undo/redo functionality."""
 
 import functools
+import logging
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -13,6 +14,9 @@ if TYPE_CHECKING:
 
 #: ``Session.info`` key holding how many wrapped command steps are running.
 _DEPTH_KEY = "command_unit_of_work_depth"
+
+#: Logger for unit-of-work failures that cannot be raised.
+_LOGGER = logging.getLogger(__name__)
 
 
 def _unit_of_work(method: Callable[..., bool]) -> Callable[..., bool]:
@@ -41,13 +45,14 @@ def _unit_of_work(method: Callable[..., bool]) -> Callable[..., bool]:
             session.info[_DEPTH_KEY] = depth + 1
             if depth > 0:
                 return method(self, *args, **kwargs)
-            savepoint = session.begin_nested()
+            savepoint = _open_savepoint(session)
             try:
                 ok = method(self, *args, **kwargs)
+                _resolve_savepoint(session, savepoint, ok=ok)
             except BaseException:
                 _abandon_unit_of_work(session, savepoint)
                 raise
-            _finish_unit_of_work(session, savepoint, ok=ok)
+            _commit_unit_of_work(session)
             return ok
         finally:
             session.info[_DEPTH_KEY] = depth
@@ -55,36 +60,36 @@ def _unit_of_work(method: Callable[..., bool]) -> Callable[..., bool]:
     return wrapper
 
 
-def _abandon_unit_of_work(session: "Session", savepoint: "SessionTransaction") -> None:
+def _open_savepoint(session: "Session") -> "SessionTransaction":
     """
-    Discard a failed command's writes and commit the edits made before it.
+    Open the savepoint a command's writes go into.
 
-    A failure of the final commit is not raised, so the caller can re-raise
-    the command's own exception.
+    ``begin_nested()`` flushes pending edits first. When that flush fails,
+    the session is rolled back so it stays usable; the pending edits are
+    lost.
 
     Args:
-        session: The session the command ran on.
-        savepoint: The savepoint opened for the command.
+        session: The session the command runs on.
 
-    Side Effects:
-        Rolls back ``savepoint`` when it is still the open nested
-        transaction, then commits the session, or rolls it back if the
-        commit fails.
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: Flushing the pending edits failed.
+
+    Returns:
+        The new savepoint.
 
     """
-    if session.get_nested_transaction() is savepoint:
-        savepoint.rollback()
     try:
-        session.commit()
-    except Exception:  # noqa: BLE001
-        session.rollback()
+        return session.begin_nested()
+    except BaseException:
+        _roll_back_quietly(session)
+        raise
 
 
-def _finish_unit_of_work(
+def _resolve_savepoint(
     session: "Session", savepoint: "SessionTransaction", *, ok: bool
 ) -> None:
     """
-    Keep or discard a finished command's writes, then commit the session.
+    Keep or discard a finished command's writes.
 
     Args:
         session: The session the command ran on.
@@ -94,12 +99,13 @@ def _finish_unit_of_work(
         ok: The command's result; a falsy result discards its writes.
 
     Raises:
-        sqlalchemy.exc.SQLAlchemyError: The final commit failed; the session
-            has been rolled back.
+        sqlalchemy.exc.SQLAlchemyError: Committing the savepoint flushed
+            unflushed writes and that flush failed.
 
     Side Effects:
         Commits or rolls back ``savepoint`` when it is still the open nested
-        transaction, then commits the session.
+        transaction. A command that committed or rolled back the session
+        itself has already closed it.
 
     """
     if session.get_nested_transaction() is savepoint:
@@ -107,11 +113,71 @@ def _finish_unit_of_work(
             savepoint.commit()
         else:
             savepoint.rollback()
+
+
+def _abandon_unit_of_work(session: "Session", savepoint: "SessionTransaction") -> None:
+    """
+    Discard a failed command's writes and commit the edits made before it.
+
+    Nothing is raised, so the caller re-raises the command's own exception.
+    A secondary failure is logged and the session is rolled back.
+
+    Args:
+        session: The session the command ran on.
+        savepoint: The savepoint opened for the command.
+
+    Side Effects:
+        Rolls back ``savepoint`` when it is still the open nested
+        transaction, then commits the session, or rolls the session back if
+        either step fails.
+
+    """
+    try:
+        if session.get_nested_transaction() is savepoint:
+            savepoint.rollback()
+        session.commit()
+    except Exception:
+        _LOGGER.exception("Could not close a failed command's unit of work")
+        _roll_back_quietly(session)
+
+
+def _commit_unit_of_work(session: "Session") -> None:
+    """
+    Commit the session after a command's savepoint is resolved.
+
+    Args:
+        session: The session the command ran on.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The commit failed; the session has
+            been rolled back.
+
+    Side Effects:
+        Commits the session, or rolls it back if the commit fails.
+
+    """
     try:
         session.commit()
     except Exception:
-        session.rollback()
+        _roll_back_quietly(session)
         raise
+
+
+def _roll_back_quietly(session: "Session") -> None:
+    """
+    Roll the session back without letting a failure mask the caller's error.
+
+    Args:
+        session: The session to roll back.
+
+    Side Effects:
+        Rolls back the session; a failure is logged, not raised.
+
+    """
+    try:
+        session.rollback()
+    except Exception:
+        _LOGGER.exception("Could not roll back the session")
 
 
 @dataclass
