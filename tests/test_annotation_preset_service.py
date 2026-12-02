@@ -143,3 +143,64 @@ class TestAnnotationPresetService:
         # Should set None for "Clear" fields (this is handled in the UI, not the service)
         # The service still only sets non-None values to preserve backward compatibility
         # The UI layer (_on_preset_apply) handles None values by setting combos to index 0
+
+
+class TestFailedPresetSaveRollsBack:
+    """
+    A failed preset save rolls the session back (ADR 0023 D9 step 1).
+
+    What is and is not preserved after the rollback: work committed before
+    the failing call survives, and the session accepts the next change. An
+    edit made before the call but not yet committed is NOT preserved: the
+    failed flush included it, and the rollback discards it with the bad row.
+    """
+
+    def test_duplicate_create_leaves_the_session_usable(self, db_session):
+        """A duplicate name raises, then the next save commits normally."""
+        session = get_runtime_session()
+        service = AnnotationPresetService()
+        kept = service.create_preset("Duplicate", "N", {"gender": "m"})
+        kept_id = kept.id
+        kept.gender = "f"  # pending edit, not committed before the failure
+
+        with pytest.raises(IntegrityError):
+            service.create_preset("Duplicate", "N", {})
+
+        # The session is usable: an unrelated save commits without
+        # PendingRollbackError.
+        other = service.create_preset("Other", "V", {})
+        assert other.id is not None
+        session.expire_all()
+        preserved = AnnotationPreset.get(kept_id, session=session)
+        assert preserved is not None
+        assert preserved.gender == "m"  # the pending edit was rolled back
+
+    def test_duplicate_update_leaves_the_session_usable(self, db_session):
+        """A rename onto an existing name raises, then the session works."""
+        service = AnnotationPresetService()
+        service.create_preset("Existing", "N", {})
+        second = service.create_preset("To Update", "N", {})
+
+        with pytest.raises(IntegrityError):
+            service.update_preset(second.id, "Existing", {})
+
+        assert service.create_preset("Fresh", "N", {}).id is not None
+
+    def test_failed_delete_leaves_the_session_usable(self, db_session, monkeypatch):
+        """A delete whose flush fails rolls back and keeps the preset."""
+        session = get_runtime_session()
+        service = AnnotationPresetService()
+        preset = service.create_preset("Keep Me", "N", {})
+        preset_id = preset.id
+
+        def failing_delete(self):
+            session.add(AnnotationPreset(name=None, pos="N"))
+            session.flush()
+
+        monkeypatch.setattr(AnnotationPreset, "delete", failing_delete)
+        with pytest.raises(IntegrityError):
+            service.delete_preset(preset_id)
+        monkeypatch.undo()
+
+        assert service.create_preset("After", "N", {}).id is not None
+        assert AnnotationPreset.get(preset_id, session=session) is not None

@@ -247,7 +247,9 @@ class MergeSentenceCommand(RefusalMixin, SessionMixin, Command):
         token_ids_before = _token_ids(current_sentence.id) | _token_ids(
             next_sentence.id
         )
-        self._move_children(current_sentence, next_sentence, next_tokens, next_notes)
+        self._move_children(
+            current_sentence, next_sentence, next_tokens, next_notes, session=session
+        )
         self._merge_texts(current_sentence, next_sentence)
 
         # Store next sentence's display_order before deletion
@@ -337,6 +339,8 @@ class MergeSentenceCommand(RefusalMixin, SessionMixin, Command):
         following: Sentence,
         tokens: list[Token],
         notes: list[Note],
+        *,
+        session: Session,
     ) -> None:
         """
         Move the next sentence's tokens, notes, and idioms to the current one.
@@ -350,9 +354,12 @@ class MergeSentenceCommand(RefusalMixin, SessionMixin, Command):
             tokens: The next sentence's tokens.
             notes: The next sentence's notes.
 
+        Keyword Args:
+            session: The command's session.
+
         Side Effects:
             Sets ``sentence_id`` (and, for tokens, ``order_index``) on each
-            child. Does not commit.
+            child and expires ``current.tokens``. Does not commit.
 
         """
         current_token_count = len(current.tokens)
@@ -360,6 +367,10 @@ class MergeSentenceCommand(RefusalMixin, SessionMixin, Command):
             token.sentence_id = current.id
             token.order_index = current_token_count + idx
             token.save()
+        # ``current.tokens`` was loaded before the move, so it lacks the
+        # moved tokens; reload it, or the note and idiom saves below fail to
+        # find their start and end tokens in the merged sentence.
+        session.expire(current, ["tokens"])
         for note in notes:
             note.sentence_id = current.id
             note.save()
@@ -479,27 +490,27 @@ class MergeSentenceCommand(RefusalMixin, SessionMixin, Command):
                 token.order_index = token_data["order_index"]
                 token.save()
 
-        # Now restore current sentence texts and update (re-tokenize)
-        # This will only affect tokens that belong to current sentence
-        current_sentence.text_oe = self.before_text_oe
-        current_sentence.text_modern = self.before_text_modern
-        current_sentence.update(self.before_text_oe)
-        current_sentence.save()
-
-        # Restore notes to next sentence
+        # Restore notes and idioms to the next sentence BEFORE re-tokenizing
+        # the current one: re-tokenizing deletes any note or idiom still on
+        # the current sentence whose tokens have left it.
         for note_data in self.next_sentence_notes:
             note = Note.get(note_data["id"], session=session)
             if note:
                 note.sentence_id = next_sentence.id  # Use the new sentence ID
                 note.save()
 
-        # Restore idioms to next sentence
-
         for idiom_data in self.next_sentence_idioms:
             idiom = Idiom.get(idiom_data["id"], session=session)
             if idiom:
                 idiom.sentence_id = next_sentence.id
                 idiom.save()
+
+        # Now restore current sentence texts and update (re-tokenize)
+        # This will only affect tokens that belong to current sentence
+        current_sentence.text_oe = self.before_text_oe
+        current_sentence.text_modern = self.before_text_modern
+        current_sentence.update(self.before_text_oe)
+        current_sentence.save()
 
         session.flush()
         self.next_sentence_id = next_sentence.id

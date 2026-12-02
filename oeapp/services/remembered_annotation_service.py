@@ -41,15 +41,22 @@ class RememberedAnnotationService:
             token: Token.
             project_id: Project id.
 
+        Side Effects:
+            Commits the session; on failure, rolls it back so it stays usable.
+
         Returns:
             The computed value.
 
         """
         session = get_runtime_session()
-        entry = RememberedAnnotation.upsert_from_token_annotation(
-            token, project_id, session=session
-        )
-        session.commit()
+        try:
+            entry = RememberedAnnotation.upsert_from_token_annotation(
+                token, project_id, session=session
+            )
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
         return entry
 
     def save_entry(
@@ -66,18 +73,25 @@ class RememberedAnnotationService:
             project_id: Project id.
             field_data: Field data.
 
+        Side Effects:
+            Commits the session; on failure, rolls it back so it stays usable.
+
         Returns:
             The computed value.
 
         """
         session = get_runtime_session()
-        entry = RememberedAnnotation.upsert_fields(
-            token_text=token_text,
-            project_id=project_id,
-            field_data=field_data,
-            session=session,
-        )
-        session.commit()
+        try:
+            entry = RememberedAnnotation.upsert_fields(
+                token_text=token_text,
+                project_id=project_id,
+                field_data=field_data,
+                session=session,
+            )
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
         return entry
 
     def plan_apply(self, project_id: int) -> RememberedAnnotationApplyPlan:

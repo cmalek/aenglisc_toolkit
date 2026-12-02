@@ -455,3 +455,42 @@ def test_minimum_size_is_bounded_by_screen(db_session, build) -> None:
         dialog = build()
     assert dialog.dialog.minimumWidth() == 600
     assert dialog.dialog.minimumHeight() == 480
+
+
+def test_failed_delete_shows_the_shared_message_and_keeps_the_dialog_open(
+    db_session, build, mock_main_window, monkeypatch
+) -> None:
+    """A failed delete reports through the failure reporter (ADR 0023 D9)."""
+    from oeapp.ui.change_failure import dialog_not_saved_text  # noqa: PLC0415
+
+    _make(db_session, ["Secret Name", "Beta"])
+    dialog = build()
+    _select(dialog, "Secret Name")
+    session = get_runtime_session()
+    leak = "DELETE FROM projects WHERE name = 'Secret Name'"
+
+    def failing_commit() -> None:
+        raise RuntimeError(leak)
+
+    shown: list[QMessageBox] = []
+
+    def fake_exec(box: QMessageBox) -> int:
+        shown.append(box)
+        return QMessageBox.StandardButton.Yes  # confirm, then dismiss
+
+    monkeypatch.setattr(session, "commit", failing_commit)
+    monkeypatch.setattr(QMessageBox, "exec", fake_exec)
+    dialog._delete_project()
+    monkeypatch.undo()
+
+    failure_boxes = shown[1:]  # the first box is the delete confirmation
+    assert len(failure_boxes) == 1
+    text = failure_boxes[0].text()
+    assert text.startswith(dialog_not_saved_text("project deletion"))
+    for box in failure_boxes:
+        for shown_text in (box.text(), box.informativeText(), box.detailedText()):
+            assert "Secret Name" not in shown_text
+            assert "DELETE FROM" not in shown_text
+    mock_main_window.messages.show_error.assert_not_called()
+    assert dialog.dialog.result() != QDialog.DialogCode.Accepted
+    assert _remaining(db_session) == {"Secret Name", "Beta"}

@@ -689,3 +689,49 @@ def test_apply_remembered_annotations_opens_ambiguous_dialog(db_session, qtbot):
     assert captured["text"] == expected
     assert captured["labels"] == expected
     window.refresh_project.assert_not_called()
+
+
+def _failing_upsert(*_args, **kwargs):
+    """Flush a row that breaks a NOT NULL constraint, like a real failure."""
+    session = kwargs["session"]
+    session.add(RememberedAnnotation(token_text=None, project_id=None))
+    session.flush()
+
+
+@pytest.mark.parametrize("method", ["remember", "save_entry"])
+def test_failed_remember_rolls_back_and_leaves_the_session_usable(
+    db_session, monkeypatch, method
+):
+    """
+    A failed remembered-annotation save rolls back (ADR 0023 D9 step 1).
+
+    Work committed before the call survives and the next save commits. An
+    edit made before the call but not committed is NOT preserved: the failed
+    flush included it and the rollback discards it.
+    """
+    from sqlalchemy.exc import IntegrityError  # noqa: PLC0415
+
+    session = get_runtime_session()
+    project = create_test_project(db_session, name="Remember Fail", text="ġiefu")
+    project_id = project.id
+    token = _sorted_tokens(project.sentences[0])[0]
+    service = RememberedAnnotationService()
+    project.notes = "pending, never committed"
+
+    monkeypatch.setattr(
+        RememberedAnnotation, "upsert_from_token_annotation", _failing_upsert
+    )
+    monkeypatch.setattr(RememberedAnnotation, "upsert_fields", _failing_upsert)
+    with pytest.raises(IntegrityError):
+        if method == "remember":
+            service.remember_token_annotation(token, None)
+        else:
+            service.save_entry("ġiefu", None, {"pos": "N"})
+    monkeypatch.undo()
+
+    entry = service.save_entry("ġiefu", None, {"pos": "N"})
+    assert entry.id is not None
+    session.expire_all()
+    reloaded = session.get(type(project), project_id)
+    assert reloaded is not None
+    assert reloaded.notes != "pending, never committed"

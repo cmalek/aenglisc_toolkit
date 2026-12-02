@@ -43,7 +43,8 @@ class AnnotationPresetService:
             field_values: Dictionary of field values
 
         Side Effects:
-            Commits the session (this is the unit-of-work boundary).
+            Commits the session (this is the unit-of-work boundary); on
+            failure, rolls the session back so it stays usable.
 
         Returns:
             Created AnnotationPreset entity
@@ -54,10 +55,14 @@ class AnnotationPresetService:
 
         """
         session = get_runtime_session()
-        preset = AnnotationPreset.create(
-            name, cast("PresetPos", pos), **field_values, session=session
-        )
-        session.commit()
+        try:
+            preset = AnnotationPreset.create(
+                name, cast("PresetPos", pos), **field_values, session=session
+            )
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
         return preset
 
     @staticmethod
@@ -75,7 +80,8 @@ class AnnotationPresetService:
             field_values: Dictionary of field values to update
 
         Side Effects:
-            Commits the session (this is the unit-of-work boundary).
+            Commits the session (this is the unit-of-work boundary); on
+            failure, rolls the session back so it stays usable.
 
         Returns:
             Updated AnnotationPreset entity or None if not found
@@ -86,8 +92,14 @@ class AnnotationPresetService:
         """
         session = get_runtime_session()
         update_data = {"name": name.strip() if name else None, **field_values}
-        preset = AnnotationPreset.update(preset_id, **update_data, session=session)
-        session.commit()
+        try:
+            preset = AnnotationPreset.update(
+                preset_id, **update_data, session=session
+            )
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
         return preset
 
     @staticmethod
@@ -98,17 +110,25 @@ class AnnotationPresetService:
         Args:
             preset_id: Preset ID
 
+        Side Effects:
+            Commits the session (this is the unit-of-work boundary); on
+            failure, rolls the session back so it stays usable.
+
         Returns:
             True if preset was deleted, False if not found
 
         """
         session = get_runtime_session()
         preset = AnnotationPreset.get(preset_id, session=session)
-        if preset:
+        if preset is None:
+            return False
+        try:
             preset.delete()
             session.commit()
-            return True
-        return False
+        except Exception:
+            session.rollback()
+            raise
+        return True
 
     @staticmethod
     def apply_preset_to_annotation(  # noqa: PLR0912

@@ -19,6 +19,7 @@ from oeapp.commands.stack_maintenance import maintain_stack
 from oeapp.commands.undo_command import UndoCommand, redo_step, undo_step
 from oeapp.db import get_runtime_session
 from oeapp.models.annotation import Annotation
+from oeapp.models.idiom import Idiom
 from oeapp.models.note import Note
 from oeapp.models.project import Project
 from oeapp.models.sentence import Sentence
@@ -395,3 +396,55 @@ def test_a_dropped_obsolete_entry_is_not_reported_as_undone(setup):
     assert undo_step(stack) is False
     assert stack.count() == 1
     assert stack.canUndo() is True
+
+
+# --- merge: ranged notes and idioms on the second sentence -------------------
+
+
+def _surfaces(start_id: int, end_id: int) -> tuple[str, str]:
+    session = get_runtime_session()
+    start = Token.get(start_id, session=session)
+    end = Token.get(end_id, session=session)
+    assert start is not None
+    assert end is not None
+    return start.surface, end.surface
+
+
+def test_merge_and_undo_carry_a_ranged_note_and_an_idiom(setup):
+    session = get_runtime_session()
+    first = token_named(setup.next_sentence_id, "Hē")
+    middle = token_named(setup.next_sentence_id, "wæs")
+    last = token_named(setup.next_sentence_id, "gōd")
+    note = Note.create(
+        setup.next_sentence_id, first.id, last.id, "ranged", session=session
+    )
+    idiom = Idiom.create(setup.next_sentence_id, middle.id, last.id, session=session)
+    note_id, idiom_id = note.id, idiom.id
+    session.commit()  # setup: models flush, the test commits
+
+    merge = merge_sentences(setup.sentence_id, setup.next_sentence_id)
+    ok = push_command(setup.undo_stack, merge)
+    assert ok is True, repr(getattr(merge, "last_error", None))
+
+    assert Sentence.get(setup.next_sentence_id, session=session) is None
+    merged_ids = {t.id for t in Token.list(setup.sentence_id, session=session)}
+    note = Note.get(note_id, session=session)
+    idiom = Idiom.get(idiom_id, session=session)
+    assert note.sentence_id == setup.sentence_id
+    assert idiom.sentence_id == setup.sentence_id
+    assert {note.start_token, note.end_token} <= merged_ids
+    assert {idiom.start_token_id, idiom.end_token_id} <= merged_ids
+    assert _surfaces(note.start_token, note.end_token) == ("Hē", "gōd")
+    assert _surfaces(idiom.start_token_id, idiom.end_token_id) == ("wæs", "gōd")
+
+    assert undo_step(setup.undo_stack) is True
+    session.expire_all()
+    restored = Sentence.list(setup.project_id, session=session)
+    assert len(restored) == 2  # noqa: PLR2004
+    note = Note.get(note_id, session=session)
+    idiom = Idiom.get(idiom_id, session=session)
+    assert note.sentence_id == restored[1].id
+    assert idiom.sentence_id == restored[1].id
+    assert _surfaces(note.start_token, note.end_token) == ("Hē", "gōd")
+    assert _surfaces(idiom.start_token_id, idiom.end_token_id) == ("wæs", "gōd")
+    assert Sentence.get(setup.sentence_id, session=session).text_oe == "Se cyning cōm."
