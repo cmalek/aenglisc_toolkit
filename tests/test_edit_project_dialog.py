@@ -5,6 +5,7 @@ from oeapp.ui.dialogs.edit_project import EditProjectDialog
 from oeapp.models.project import Project
 from tests.conftest import create_test_project
 
+
 class TestEditProjectDialog:
     """Test cases for EditProjectDialog."""
 
@@ -35,14 +36,16 @@ class TestEditProjectDialog:
         assert dialog.translator_edit.text() == ""
         assert dialog.notes_edit.toPlainText() == ""
 
-    def test_edit_project_dialog_saves_changes(self, db_session, mock_main_window, qapp, qtbot):
+    def test_edit_project_dialog_saves_changes(
+        self, db_session, mock_main_window, qapp, qtbot
+    ):
         """Test EditProjectDialog saves changes correctly."""
         project = create_test_project(
             db_session,
             name="Original Title",
             source="Original Source",
             translator="Original Translator",
-            notes="Original Notes"
+            notes="Original Notes",
         )
         dialog = EditProjectDialog(mock_main_window, project)
         dialog.build()
@@ -64,7 +67,9 @@ class TestEditProjectDialog:
         assert project.translator == "Updated Translator"
         assert project.notes == "Updated Notes"
 
-    def test_edit_project_dialog_prevents_empty_title(self, db_session, mock_main_window, qapp, qtbot):
+    def test_edit_project_dialog_prevents_empty_title(
+        self, db_session, mock_main_window, qapp, qtbot
+    ):
         """Test EditProjectDialog prevents saving an empty title."""
         project = create_test_project(db_session, name="Valid Title")
         dialog = EditProjectDialog(mock_main_window, project)
@@ -78,7 +83,9 @@ class TestEditProjectDialog:
         db_session.refresh(project)
         assert project.name == "Valid Title"
 
-    def test_edit_project_dialog_prevents_duplicate_title(self, db_session, mock_main_window, qapp, qtbot):
+    def test_edit_project_dialog_prevents_duplicate_title(
+        self, db_session, mock_main_window, qapp, qtbot
+    ):
         """Test EditProjectDialog prevents saving a duplicate title."""
         create_test_project(db_session, name="Existing Project")
         project = create_test_project(db_session, name="New Project")
@@ -92,7 +99,6 @@ class TestEditProjectDialog:
 
         db_session.refresh(project)
         assert project.name == "New Project"
-
 
 
 def test_failed_save_keeps_other_pending_edits(

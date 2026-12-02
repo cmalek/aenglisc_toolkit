@@ -564,6 +564,7 @@ def mock_migration_services():
 UOW_GUARDED_MODULES: Final[frozenset[str]] = frozenset(
     {
         "test_commands",
+        "test_refusals",
         "test_hierarchy_commands",
         "test_paragraph_commands",
         "test_sentence_commands",

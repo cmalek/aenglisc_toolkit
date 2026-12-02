@@ -462,9 +462,12 @@ def test_merge_redo_after_undo_keeps_a_ranged_note_and_an_idiom(setup):
     note_id, idiom_id = note.id, idiom.id
     session.commit()  # setup: models flush, the test commits
 
-    assert push_command(setup.undo_stack, merge_sentences(
-        setup.sentence_id, setup.next_sentence_id
-    )) is True
+    assert (
+        push_command(
+            setup.undo_stack, merge_sentences(setup.sentence_id, setup.next_sentence_id)
+        )
+        is True
+    )
     assert undo_step(setup.undo_stack) is True
     assert redo_step(setup.undo_stack) is True
     session.expire_all()
