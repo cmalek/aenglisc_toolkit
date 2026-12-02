@@ -17,6 +17,17 @@ Before the message appears, the app rebuilds the project view from what is saved
 
 Please try the change again. If it keeps happening, close the project and open it again.
 
+## If Saving Fails
+
+The app saves your work as you go. If a save fails, you see **Change not saved** with the words "Your changes could not be saved." The screen is rebuilt from what is saved, so changes made since the last good save are no longer shown. Please make them again.
+
+When you close the window, the app saves any work that is not saved yet. If that save fails, it asks before closing: "Your changes could not be saved. If you quit now they will be lost."
+
+- **Keep Working** (the default) keeps the window open and shows what is saved, so you can make the changes again.
+- **Quit Without Saving** closes the window. The changes that could not be saved are lost.
+
+If the app is still finishing a background task, such as a backup or an export, the window waits and closes by itself when the task is done.
+
 ## Where Your Typed Text Is
 
 If you typed text for the change that was not saved, click **Show Details** in the message. The text is there so you can copy it and type or paste it in again.

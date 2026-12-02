@@ -156,6 +156,20 @@ def disable_autosave_by_default(request, monkeypatch):
     monkeypatch.setattr(AutosaveService, "trigger", _disabled_trigger)
 
 
+@pytest.fixture(autouse=True)
+def never_block_on_the_quit_prompt(monkeypatch):
+    """
+    Answer the close-time "changes could not be saved" prompt with Quit.
+
+    A window closed at teardown whose save fails must not block the suite on a
+    real modal box. Quit is the pre-ADR 0023 D10 behaviour; tests of the
+    prompt itself patch it again.
+    """
+    monkeypatch.setattr(
+        "oeapp.ui.main_window.confirm_quit_with_unsaved", lambda _parent: True
+    )
+
+
 @pytest.fixture
 def db_session():
     """Create a temporary database and session for testing."""
@@ -600,6 +614,7 @@ UOW_GUARDED_MODULES: Final[frozenset[str]] = frozenset(
         "test_annotation_preset_management_dialog",
         "test_annotation_modal",
         "test_change_failure",
+        "test_save_truthfulness",
     }
 )
 

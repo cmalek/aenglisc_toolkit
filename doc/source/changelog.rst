@@ -65,6 +65,9 @@ Fixes
   Deleting Projects section.
 - A split, merge or delete that fails part-way no longer leaves partial
   changes behind.
+- A change that cannot be saved now tells you, shows your saved work, and
+  lets you copy an error report for a bug report.
+- The window now asks before closing when your work could not be saved.
 
 Changed
 ^^^^^^^

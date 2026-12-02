@@ -653,8 +653,9 @@ class ProjectUI:
             self.show_warning("No project open")
             return
         if self.autosave_service:
-            self.autosave_service.save_now()
-            self.show_message("Project saved")
+            # A failure is reported through the autosave service's signal.
+            if self.autosave_service.save_now():
+                self.show_message("Project saved")
         else:
             self.show_information("Project saved (autosave enabled)", title="Info")
 

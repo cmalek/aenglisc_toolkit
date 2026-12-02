@@ -4,8 +4,8 @@ import time
 from unittest.mock import MagicMock
 
 import pytest
-
 from oeapp.services.autosave import AutosaveService
+from structlog.testing import capture_logs
 
 pytestmark = pytest.mark.enable_autosave
 
@@ -189,3 +189,55 @@ class TestAutosaveService:
         qapp.processEvents()
 
         assert service._pending is False
+
+    def test_save_now_failure_logs_and_emits_failed(self, qapp, capsys):
+        """A failed save_now logs the exception, emits failed and prints nothing."""
+        error = RuntimeError("disk full")
+        service = AutosaveService(MagicMock(side_effect=error))
+        failures: list[object] = []
+        service.failed.connect(failures.append)
+
+        with capture_logs() as logs:
+            assert service.save_now() is False
+
+        assert failures == [error]
+        assert service.has_unsaved is True
+        assert service.last_error is error
+        assert [entry["event"] for entry in logs] == ["autosave.failed"]
+        assert logs[0]["log_level"] == "error"
+        assert capsys.readouterr().out == ""
+
+    def test_timer_save_failure_logs_and_emits_failed(self, qapp, capsys):
+        """A failed debounced save logs, emits failed and prints nothing."""
+        error = RuntimeError("disk full")
+        service = AutosaveService(MagicMock(side_effect=error), debounce_ms=10)
+        failures: list[object] = []
+        service.failed.connect(failures.append)
+
+        with capture_logs() as logs:
+            service.trigger()
+            time.sleep(0.05)
+            qapp.processEvents()
+
+        assert failures == [error]
+        assert service._pending is False
+        assert service.has_unsaved is True
+        assert "autosave.failed" in [entry["event"] for entry in logs]
+        assert capsys.readouterr().out == ""
+
+    def test_acknowledge_failure_clears_the_failed_state(self):
+        """acknowledge_failure() leaves nothing unsaved."""
+        service = AutosaveService(MagicMock(side_effect=RuntimeError("x")))
+        service.save_now()
+
+        service.acknowledge_failure()
+
+        assert service.has_unsaved is False
+        assert service.last_error is None
+
+    def test_successful_save_now_returns_true(self):
+        """save_now() reports success."""
+        service = AutosaveService(MagicMock())
+
+        assert service.save_now() is True
+        assert service.has_unsaved is False

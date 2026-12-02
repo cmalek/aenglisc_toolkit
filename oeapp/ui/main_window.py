@@ -27,7 +27,13 @@ from PySide6.QtWidgets import (
 )
 
 from oeapp.commands import AnnotateTokenCommand
-from oeapp.db import get_runtime_session, run_pragma_optimize, ui_db_busy
+from oeapp.db import (
+    drop_ui_db_idle,
+    get_runtime_session,
+    on_ui_db_idle,
+    run_pragma_optimize,
+    ui_db_busy,
+)
 from oeapp.exc import BackupFailed, MigrationFailed, UnknownDatabaseRevision
 from oeapp.help.help_engine import HelpEngineError
 from oeapp.models.annotation_json import AnnotationJson
@@ -50,6 +56,7 @@ from oeapp.services.backup import LAST_APP_VERSION_KEY
 from oeapp.services.logs import get_logger
 from oeapp.services.remembered_annotation_service import RememberedAnnotationService
 from oeapp.state import AppContext
+from oeapp.ui.change_failure import SAVE_FAILED_TEXT, confirm_quit_with_unsaved
 from oeapp.ui.dialogs import (
     BackupsViewDialog,
     DeleteProjectDialog,
@@ -194,6 +201,10 @@ class MainWindow(QMainWindow):
     )
     #: Sidebar Style
     SIDEBAR_STYLE: Final[str] = "#sidebar { background-color: palette(base); }"
+    #: Status bar text while a close waits for a background database task.
+    CLOSE_WAITING_TEXT: Final[str] = (
+        "Finishing a background task. The window will close when it is done."
+    )
 
     def __init__(self, app_context: AppContext | None = None) -> None:
         """
@@ -231,10 +242,17 @@ class MainWindow(QMainWindow):
         self.action_service = MainWindowActions(
             self, self.app_context, self.backup_service
         )
+        #: Whether the window is saving or tearing down to close; a failed
+        #: save then asks about quitting instead of showing the warning.
+        self._closing = False
+        #: One-shot idle callback that closes the window after a background
+        #: task, while a close is deferred.
+        self._close_when_idle: Callable[[], None] | None = None
         #: Autosave service
         self.autosave_service: AutosaveService | None = AutosaveService(
             self.action_service.autosave
         )
+        self.autosave_service.failed.connect(self._on_autosave_failed)
 
         #: Count of sentence cards in edit mode
         self._edit_mode_count = 0
@@ -846,13 +864,109 @@ class MainWindow(QMainWindow):
         """
         Handle window close event.
 
+        Keeps the window layout first. While a background database task runs
+        the close waits for it. Unsaved work is saved; if that fails the user
+        chooses between keeping working and quitting (ADR 0023 D10).
+
         Args:
             event: Event.
 
         """
         # Save first: nothing below may stop the layout from being kept.
         self.window_state.save()
+        if ui_db_busy():
+            self._close_after_background_task(event)
+            return
+        if self.autosave_service is not None and self._has_unsaved_work():
+            if not self._save_before_close():
+                event.ignore()
+                return
+        self._closing = True
+        self._tear_down_for_close()
+        super().closeEvent(event)
+
+    def _has_unsaved_work(self) -> bool:
+        """
+        Report whether closing now would lose work.
+
+        Returns:
+            ``True`` for a pending or failed autosave, or for new, changed or
+            deleted objects on the runtime session.
+
+        """
+        if self.autosave_service is not None and self.autosave_service.has_unsaved:
+            return True
+        session = get_runtime_session()
+        return bool(session.new or session.dirty or session.deleted)
+
+    def _close_after_background_task(self, event) -> None:
+        """
+        Ignore this close and close again once the background task is done.
+
+        A second close while waiting registers nothing new.
+
+        Args:
+            event: The close event to ignore.
+
+        Side Effects:
+            Shows a status message and registers a one-shot idle callback.
+
+        """
+        event.ignore()
+        self.messages.show_message(self.CLOSE_WAITING_TEXT, duration=0)
+        if self._close_when_idle is not None:
+            return
+
+        def close_when_idle() -> None:
+            drop_ui_db_idle(close_when_idle)
+            self._close_when_idle = None
+            with suppress(RuntimeError):
+                # The window may already be deleted.
+                self.close()
+
+        self._close_when_idle = close_when_idle
+        on_ui_db_idle(close_when_idle)
+
+    def _save_before_close(self) -> bool:
+        """
+        Save unsaved work before closing; ask the user if that fails.
+
+        Side Effects:
+            Commits through the autosave service. On failure rolls back the
+            runtime session and asks; on "Keep Working" reloads the project
+            from the database.
+
+        Returns:
+            ``True`` if the window should close.
+
+        """
+        service = self.autosave_service
+        assert service is not None  # noqa: S101
+        self._closing = True
+        if service.save_now():
+            return True
+        get_runtime_session().rollback()
+        if confirm_quit_with_unsaved(self):
+            return True
+        self._closing = False
+        self.reload_project()
+        service.acknowledge_failure()
+        return False
+
+    def _tear_down_for_close(self) -> None:
+        """
+        Stop the window's timers and services once it has decided to close.
+
+        Side Effects:
+            Cancels the search reveal, stops the backup timer, drops the
+            autosave service and any deferred-close callback, and runs a
+            best-effort ``PRAGMA optimize``.
+
+        """
         self.search_controller.cancel_reveal()
+        if self._close_when_idle is not None:
+            drop_ui_db_idle(self._close_when_idle)
+            self._close_when_idle = None
         # Stop backup timer
         if self.backup_timer:
             self.backup_timer.stop()
@@ -865,7 +979,32 @@ class MainWindow(QMainWindow):
         # Keep this non-blocking on shutdown.
         with suppress(Exception):
             run_pragma_optimize()
-        super().closeEvent(event)
+
+    @Slot(object)
+    def _on_autosave_failed(self, error: object) -> None:
+        """
+        Report a failed autosave and show what is saved (ADR 0023 D10).
+
+        A failure while closing is handled by :meth:`closeEvent` instead.
+
+        Args:
+            error: The exception the save raised.
+
+        Side Effects:
+            Rolls back the runtime session, reloads the project and shows the
+            warning, then clears the autosave service's failed state.
+
+        """
+        if self._closing:
+            return
+        get_runtime_session().rollback()
+        self.app_context.failure_reporter.report(
+            error=error if isinstance(error, BaseException) else None,
+            action="Saving the project",
+            text=SAVE_FAILED_TEXT,
+        )
+        if self.autosave_service is not None:
+            self.autosave_service.acknowledge_failure()
 
     def reload_main_window(self) -> None:
         """
@@ -1521,10 +1660,10 @@ class MainWindowActions:
         session.commit()
         try:
             self._refresh_reading_export_enablement_for_current_project()
-            self.messages.show_message("Saved")
         except RuntimeError:
             # Main window can already be deleted when late timer callbacks run.
             return
+        self.messages.show_message("Saved")
 
     def import_project_json(self) -> None:
         """

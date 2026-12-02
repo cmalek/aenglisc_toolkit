@@ -55,6 +55,16 @@ REPORT_NOTE: Final[str] = (
 COPY_BUTTON_TEXT: Final[str] = "Copy Error Report"
 #: Label of the copy button once the report is on the clipboard.
 COPIED_TEXT: Final[str] = "Copied"
+#: Title of the question shown when the close-time save fails.
+QUIT_UNSAVED_TITLE: Final[str] = "Changes not saved"
+#: Question shown when the close-time save fails (ADR 0023 D10).
+QUIT_UNSAVED_TEXT: Final[str] = (
+    "Your changes could not be saved. If you quit now they will be lost."
+)
+#: Default button: stay in the app with the saved state reloaded.
+KEEP_WORKING_TEXT: Final[str] = "Keep Working"
+#: Button that closes the window and loses the unsaved changes.
+QUIT_WITHOUT_SAVING_TEXT: Final[str] = "Quit Without Saving"
 
 
 def dialog_not_saved_text(what: str) -> str:
@@ -72,6 +82,37 @@ def dialog_not_saved_text(what: str) -> str:
         f"Your {what} could not be saved. It is still in this window; "
         "nothing was changed."
     )
+
+
+def confirm_quit_with_unsaved(parent: QWidget) -> bool:
+    """
+    Ask whether to quit after the close-time save failed.
+
+    Args:
+        parent: The window being closed.
+
+    Side Effects:
+        Runs a modal question; "Keep Working" is the default and the
+        Escape choice.
+
+    Returns:
+        ``True`` if the user chose to quit without saving.
+
+    """
+    box = QMessageBox(parent)
+    box.setIcon(QMessageBox.Icon.Warning)
+    box.setWindowTitle(QUIT_UNSAVED_TITLE)
+    box.setText(QUIT_UNSAVED_TEXT)
+    keep = box.addButton(KEEP_WORKING_TEXT, QMessageBox.ButtonRole.RejectRole)
+    quit_button = box.addButton(
+        QUIT_WITHOUT_SAVING_TEXT, QMessageBox.ButtonRole.DestructiveRole
+    )
+    box.setDefaultButton(keep)
+    box.setEscapeButton(keep)
+    box.exec()
+    chosen = box.clickedButton()
+    box.deleteLater()
+    return chosen is quit_button
 
 
 class ChangeFailureReporter:
