@@ -1,6 +1,10 @@
 """Unit tests for Token.update_from_sentence and related methods."""
 
+from types import SimpleNamespace
+
 from oeapp.db import get_runtime_session
+from oeapp.models.idiom import Idiom
+from oeapp.models.note import Note
 from oeapp.models.token import Token
 from sqlalchemy import select
 
@@ -910,3 +914,102 @@ class TestReplaceWindowReuse:
         assert ids[162] not in {t.id for t in tokens}
         assert tokens[161].id == ids[160]
         assert tokens[161].annotation.modern_english_meaning == "m_x"
+
+
+class TestNoteAndIdiomBoundaries:
+    """
+    Notes and idioms whose boundary tokens cannot be resolved.
+
+    The replacement-boundary helper is a pure function of its inputs, so it is
+    tested with plain stand-in objects.
+    """
+
+    def test_note_without_boundary_tokens_is_deleted(self, db_session):
+        """
+        A sentence note (NULL token FKs) is deleted by a retokenize.
+
+        This pins current behaviour, which is a defect: sentence-level notes
+        are lost on every ``update_from_sentence``, even with unchanged text.
+        """
+        session = get_runtime_session()
+        project = create_test_project(db_session)
+        sentence = create_test_sentence(db_session, project.id, "Se cyning")
+        note = Note.create(
+            sentence.id,
+            note_text_md="whole sentence",
+            note_type="sentence",
+            session=session,
+        )
+        note_id = note.id
+        token_ids = [t.id for t in Token.list(sentence.id, session=session)]
+
+        Token.update_from_sentence("Se cyning", sentence.id, session=session)
+
+        assert session.scalar(select(Note).where(Note.id == note_id)) is None
+        assert [t.id for t in Token.list(sentence.id, session=session)] == token_ids
+
+    def test_replacement_boundary_is_the_nearest_surviving_token(self):
+        """Each old boundary maps to the new token closest to its old position."""
+        old_tokens = [
+            SimpleNamespace(id=1, order_index=0),
+            SimpleNamespace(id=2, order_index=3),
+            SimpleNamespace(id=3, order_index=7),
+        ]
+        note = SimpleNamespace(start_token=2, end_token=3)
+        unsaved = SimpleNamespace(id=None)
+        near_start = SimpleNamespace(id=10)
+        middle = SimpleNamespace(id=11)
+        near_end = SimpleNamespace(id=12)
+        new_token_positions = {
+            0: SimpleNamespace(id=13),
+            2: near_start,
+            3: unsaved,
+            5: middle,
+            8: near_end,
+        }
+
+        result = Token._find_replacement_tokens_for_note(
+            note, old_tokens, new_token_positions
+        )
+
+        assert result[0] is near_start
+        assert result[1] is near_end
+
+    def test_replacement_boundary_is_none_when_an_old_token_is_missing(self):
+        """An end token absent from the old tokens yields ``(None, None)``."""
+        old_tokens = [SimpleNamespace(id=1, order_index=0)]
+        note = SimpleNamespace(start_token=1, end_token=99)
+        new_token_positions = {0: SimpleNamespace(id=1)}
+
+        result = Token._find_replacement_tokens_for_note(
+            note, old_tokens, new_token_positions
+        )
+
+        assert result == (None, None)
+
+    def test_idiom_with_unknown_boundary_tokens_is_deleted_with_one_message(
+        self, db_session
+    ):
+        """An idiom whose start token has no original order is deleted."""
+        session = get_runtime_session()
+        project = create_test_project(db_session)
+        sentence = create_test_sentence(db_session, project.id, "Se cyning wæs")
+        tokens = Token.list(sentence.id, session=session)
+        idiom = Idiom.create(sentence.id, tokens[0].id, tokens[1].id, session=session)
+        idiom_id = idiom.id
+        original_orders = {t.id: t.order_index for t in tokens[1:]}
+
+        messages = Token._update_idioms_for_token_changes(
+            sentence.id,
+            tokens,
+            {t.id for t in tokens},
+            original_orders,
+            session=session,
+        )
+        session.flush()
+
+        assert messages == [
+            "Idiom annotation deleted because its boundary tokens were lost."
+        ]
+        assert len(messages) == 1
+        assert session.scalar(select(Idiom).where(Idiom.id == idiom_id)) is None
