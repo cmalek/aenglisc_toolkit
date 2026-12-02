@@ -46,9 +46,11 @@ class RememberedAnnotationService:
 
         """
         session = get_runtime_session()
-        return RememberedAnnotation.upsert_from_token_annotation(
+        entry = RememberedAnnotation.upsert_from_token_annotation(
             token, project_id, session=session
         )
+        session.commit()
+        return entry
 
     def save_entry(
         self,
@@ -69,12 +71,14 @@ class RememberedAnnotationService:
 
         """
         session = get_runtime_session()
-        return RememberedAnnotation.upsert_fields(
+        entry = RememberedAnnotation.upsert_fields(
             token_text=token_text,
             project_id=project_id,
             field_data=field_data,
             session=session,
         )
+        session.commit()
+        return entry
 
     def plan_apply(self, project_id: int) -> RememberedAnnotationApplyPlan:
         """

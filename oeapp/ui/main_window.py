@@ -1508,6 +1508,7 @@ class MainWindowActions:
             return
 
         project.save()
+        session.commit()
         try:
             self._refresh_reading_export_enablement_for_current_project()
             self.messages.show_message("Saved")

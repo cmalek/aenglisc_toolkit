@@ -188,7 +188,7 @@ class NoteDialog(QDialog):
 
         return " ".join(tokens_in_range)
 
-    def _on_save_clicked(self) -> None:  # noqa: PLR0912
+    def _on_save_clicked(self) -> None:  # noqa: PLR0912, PLR0915
         """Handle Save button click."""
         note_text = self.note_text_edit.toPlainText().strip()
 
@@ -244,6 +244,7 @@ class NoteDialog(QDialog):
                         self.end_token_id if self.end_token_id is not None else None
                     )
                     self.note.save()
+                    session.commit()
                     self.note_saved.emit(self.note.id)
                     self.accept()
                     return
@@ -281,6 +282,7 @@ class NoteDialog(QDialog):
                         note_type="span",
                     )
                     note.save()
+                    session.commit()
                     session.refresh(note)
                     if note.id:
                         self.note_saved.emit(note.id)
@@ -296,6 +298,10 @@ class NoteDialog(QDialog):
         if not self.note or not self.note.id:
             return
 
+        session: Session | None = self.session
+        if session is None and self.app_context is not None:
+            session = self.app_context.session
+        assert session is not None, "Session is required for note editing"  # noqa: S101
         try:
             note_id = self.note.id
 
@@ -309,13 +315,11 @@ class NoteDialog(QDialog):
             else:
                 # Direct deletion without an undo stack
                 self.note.delete()
+                session.commit()
                 # Emit signal with note_id for cleanup (even though deleted)
                 self.note_saved.emit(note_id)
                 self.accept()
                 return
         except Exception:
-            if self.session is not None:
-                self.session.rollback()
-            elif self.app_context is not None:
-                self.app_context.session.rollback()
+            session.rollback()
             raise

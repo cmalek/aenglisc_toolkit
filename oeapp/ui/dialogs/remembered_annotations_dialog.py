@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from sqlalchemy.orm import object_session
 
 from oeapp.db import get_runtime_session
 from oeapp.models import RememberedAnnotation
@@ -310,5 +311,8 @@ class RememberedAnnotationsDialog(QDialog):
         )
         if confirmed != QMessageBox.StandardButton.Yes:
             return
+        session = object_session(entry)
+        assert session is not None  # noqa: S101
         entry.delete()
+        session.commit()
         self._reload_entries()

@@ -139,6 +139,7 @@ class EditProjectDialog:
         self.project.notes = notes
         try:
             self.project.save()
+            session.commit()
         except sqlalchemy.exc.SQLAlchemyError as e:
             self.app_context.show_error(f"Failed to update project: {e!s}")
         else:

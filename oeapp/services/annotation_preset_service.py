@@ -55,9 +55,12 @@ class AnnotationPresetService:
 
         """
         session = get_runtime_session()
-        return AnnotationPreset.create(
+        preset = AnnotationPreset.create(
             name, cast("PresetPos", pos), commit=commit, **field_values, session=session
         )
+        if commit:
+            session.commit()
+        return preset
 
     @staticmethod
     def update_preset(
@@ -86,9 +89,12 @@ class AnnotationPresetService:
         """
         session = get_runtime_session()
         update_data = {"name": name.strip() if name else None, **field_values}
-        return AnnotationPreset.update(
+        preset = AnnotationPreset.update(
             preset_id, commit=commit, **update_data, session=session
         )
+        if commit:
+            session.commit()
+        return preset
 
     @staticmethod
     def delete_preset(preset_id: int) -> bool:
@@ -106,6 +112,7 @@ class AnnotationPresetService:
         preset = AnnotationPreset.get(preset_id, session=session)
         if preset:
             preset.delete()
+            session.commit()
             return True
         return False
 
