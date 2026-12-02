@@ -248,7 +248,6 @@ class Idiom(SaveDeleteMixin, Base):
                 idiom_id=idiom.id,
             )
 
-        else:
-            session.flush()
+        session.flush()
 
         return idiom
