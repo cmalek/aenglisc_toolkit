@@ -102,6 +102,9 @@ where = ["."]
 [tool.setuptools.package-data]
 "oeapp.help" = ["assets/*", "topics/*.md"]
 
+[tool.coverage.run]
+omit = ["oeapp/types.py"]
+
 [tool.coverage.report]
 show_missing = false
 skip_covered = true
