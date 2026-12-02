@@ -787,3 +787,126 @@ class TestAnnotationFollowsTokenIdentity:
         # The remaining "ond" should still be "AND_2"
         remaining_ond = next(t for t in new_tokens_after_delete if t.surface == "ond")
         assert remaining_ond.annotation.modern_english_meaning == "AND_2"
+
+
+def _long_words() -> list[str]:
+    """
+    Build a 250-word sentence where ``x`` recurs every 40 words.
+
+    ``difflib`` autojunk treats ``x`` as popular in a 200+ item list, so an
+    edit around index 160 produces a ``replace`` opcode instead of ``equal``.
+
+    Returns:
+        The word list; ``x`` sits at indices 0, 40, ..., 240.
+
+    """
+    return ["x" if i % 40 == 0 else f"w{i}" for i in range(250)]
+
+
+def _long_sentence(words: list[str]) -> str:
+    """
+    Join *words* into sentence text.
+
+    Args:
+        words: Words of the sentence.
+
+    Returns:
+        The words separated by single spaces.
+
+    """
+    return " ".join(words)
+
+
+class TestReplaceWindowReuse:
+    """
+    Equal-length ``replace`` windows reuse tokens by exact surface or similarity.
+
+    The old window at 160-162 is ``[x, w161, w162]``; every test moves ``x``
+    one slot right (new 161), so it is an exact-surface anchor, and new slot
+    160 becomes ``zzzz``.
+    """
+
+    def _annotated_sentence(self, db_session):
+        """
+        Create the long sentence and annotate the tokens at 160-162.
+
+        Args:
+            db_session: Test database session.
+
+        Returns:
+            ``(sentence_id, {index: token_id})`` for indices 160-162.
+
+        """
+        session = get_runtime_session()
+        project = create_test_project(db_session)
+        sentence = create_test_sentence(
+            db_session, project.id, _long_sentence(_long_words())
+        )
+        tokens = Token.list(sentence.id, session=session)
+        assert len(tokens) == 250
+        ids = {}
+        for idx in (160, 161, 162):
+            token = tokens[idx]
+            token.annotation.modern_english_meaning = f"m_{token.surface}"
+            token.annotation.save()
+            ids[idx] = token.id
+        assert tokens[160].surface == "x"
+        return sentence.id, ids
+
+    def _update(self, sentence_id, new_162):
+        """
+        Apply the window edit ``[x, w161, w162] -> [zzzz, x, new_162]``.
+
+        Args:
+            sentence_id: Sentence to update.
+            new_162: New surface at index 162.
+
+        Returns:
+            Tokens of the sentence after the update, in order.
+
+        """
+        session = get_runtime_session()
+        words = _long_words()
+        words[160:163] = ["zzzz", "x", new_162]
+        Token.update_from_sentence(_long_sentence(words), sentence_id, session=session)
+        tokens = Token.list(sentence_id, session=session)
+        assert [t.surface for t in tokens] == words
+        assert [t.order_index for t in tokens] == list(range(250))
+        return tokens
+
+    def test_exact_surface_in_a_replace_window_keeps_its_annotation_after_a_shift(
+        self, db_session
+    ):
+        """The shifted ``x`` keeps its token and annotation; ``zzzz`` is new."""
+        sentence_id, ids = self._annotated_sentence(db_session)
+        tokens = self._update(sentence_id, "w162")
+
+        assert tokens[161].id == ids[160]
+        assert tokens[161].annotation.modern_english_meaning == "m_x"
+        assert tokens[160].id not in ids.values()
+        assert not tokens[160].annotation.modern_english_meaning
+        # w161 was replaced positionally by nothing similar: its token is gone.
+        assert ids[161] not in {t.id for t in tokens}
+
+    def test_similar_surface_in_a_replace_window_reuses_the_token(self, db_session):
+        """``w162`` -> ``w162a`` (ratio 0.89 >= 0.75) keeps the same token."""
+        sentence_id, ids = self._annotated_sentence(db_session)
+        tokens = self._update(sentence_id, "w162a")
+
+        assert tokens[162].id == ids[162]
+        assert tokens[162].annotation.modern_english_meaning == "m_w162"
+        assert tokens[161].id == ids[160]
+        assert tokens[161].annotation.modern_english_meaning == "m_x"
+
+    def test_dissimilar_surface_in_a_replace_window_creates_a_new_token(
+        self, db_session
+    ):
+        """``w162`` -> ``qqqq`` (ratio < 0.75) gets a new, unannotated token."""
+        sentence_id, ids = self._annotated_sentence(db_session)
+        tokens = self._update(sentence_id, "qqqq")
+
+        assert tokens[162].id not in ids.values()
+        assert not tokens[162].annotation.modern_english_meaning
+        assert ids[162] not in {t.id for t in tokens}
+        assert tokens[161].id == ids[160]
+        assert tokens[161].annotation.modern_english_meaning == "m_x"
