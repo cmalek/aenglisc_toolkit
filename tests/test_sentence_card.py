@@ -39,6 +39,9 @@ class _InPlaceModal:
         self.annotation = annotation
         self.annotation_applied = _Signal()
 
+    def summary_text(self) -> str:
+        return "POS: Noun"
+
     def exec(self) -> int:
         self.annotation.pos = "N"
         self.annotation_applied.emit(self.annotation)
@@ -682,9 +685,7 @@ class TestSentenceCard:
         card.annotation_applied.connect(emitted.append)
         before = card.oe_text_edit.annotations.get(token.id)
 
-        with patch(
-            "oeapp.ui.sentence_card_controller.push_command", return_value=False
-        ):
+        with patch.object(card, "push", return_value=False):
             card.controller.apply_annotation(
                 AnnotationApplyService().begin(None),
                 Annotation(token_id=token.id, pos="N"),

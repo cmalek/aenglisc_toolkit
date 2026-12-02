@@ -388,7 +388,7 @@ class TestMainWindowActions:
             main_window.app_context.copied_annotation.modern_english_meaning == "king"
         )
 
-    @patch("oeapp.ui.main_window.push_command", return_value=True)
+    @patch("oeapp.state.push_command", return_value=True)
     @patch("oeapp.ui.main_window.AnnotateTokenCommand")
     def test_paste_annotation_state(self, mock_command, mock_push, main_window):
         """Test that paste_annotation uses copied app-context state."""

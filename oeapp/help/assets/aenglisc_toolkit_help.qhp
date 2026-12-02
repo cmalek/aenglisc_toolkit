@@ -23,6 +23,7 @@
     <section title="Export Formatting" ref="export-formatting.html" />
     <section title="Project Export/Import" ref="project-export-import.html" />
     <section title="Automatic Backups" ref="automatic-backups.html" />
+    <section title="When a Change Is Not Saved" ref="when-a-change-is-not-saved.html" />
     <section title="Morphological Reference" ref="morphological-reference.html" />
     <section title="Troubleshooting" ref="troubleshooting.html" />
           </section>
@@ -43,6 +44,7 @@
 <keyword name="Export Formatting" id="export-formatting" ref="export-formatting.html" />
 <keyword name="Project Export/Import" id="project-export-import" ref="project-export-import.html" />
 <keyword name="Automatic Backups" id="automatic-backups" ref="automatic-backups.html" />
+<keyword name="When a Change Is Not Saved" id="when-a-change-is-not-saved" ref="when-a-change-is-not-saved.html" />
 <keyword name="Morphological Reference" id="morphological-reference" ref="morphological-reference.html" />
 <keyword name="Troubleshooting" id="troubleshooting" ref="troubleshooting.html" />
         </keywords>
@@ -62,6 +64,7 @@
 <file>export-formatting.html</file>
 <file>project-export-import.html</file>
 <file>automatic-backups.html</file>
+<file>when-a-change-is-not-saved.html</file>
 <file>morphological-reference.html</file>
 <file>troubleshooting.html</file>
         </files>

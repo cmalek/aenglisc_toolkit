@@ -349,6 +349,9 @@ ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
             "get_runtime_session": 1
         }
     },
+    "oeapp/services/failure_report.py": {
+        "FailureReportBuilder._schema_revision": {"app_context.session": 1}
+    },
     "oeapp/services/import_export.py": {
         "ProjectExporter.__init__": {"_get_session": 1},
         "ProjectImporter.__init__": {"_get_session": 1},

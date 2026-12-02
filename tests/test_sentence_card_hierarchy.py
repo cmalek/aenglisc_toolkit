@@ -11,11 +11,15 @@ from oeapp.ui.sentence_card import SentenceCard
 from PySide6.QtGui import QUndoStack
 from oeapp.ui.sentence_card_controller import HierarchyPosition
 from unittest.mock import MagicMock
+from oeapp.state import AppContext
 
 @pytest.fixture
-def mock_main_window():
+def mock_main_window(db_session):
     mock = MagicMock()
     mock.messages = MagicMock()
+    # A real context so pushes run; failures are recorded, not shown.
+    mock.app_context = AppContext(session=db_session)
+    mock.app_context.failure_reporter = MagicMock()
     return mock
 
 @pytest.fixture

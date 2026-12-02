@@ -21,6 +21,7 @@ from oeapp.commands import (
     push_command,
 )
 from oeapp.models.note import Note
+from oeapp.ui.change_failure import dialog_not_saved_text
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -188,6 +189,36 @@ class NoteDialog(QDialog):
 
         return " ".join(tokens_in_range)
 
+    def _push(
+        self, command: AddNoteCommand | UpdateNoteCommand | DeleteNoteCommand
+    ) -> bool:
+        """
+        Run a note command on the undo stack, keeping this dialog open on failure.
+
+        Args:
+            command: The note command to run.
+
+        Side Effects:
+            Runs ``command``. Without an app context it is a plain push.
+            Otherwise a failure is reported with
+            :func:`~oeapp.ui.change_failure.dialog_not_saved_text` and does not
+            reload the project, so the note text stays in this dialog.
+
+        Returns:
+            ``True`` if ``command`` succeeded.
+
+        """
+        assert self.undo_stack is not None  # noqa: S101
+        if self.app_context is None:
+            return push_command(self.undo_stack, command)
+        return self.app_context.push_command(
+            command,
+            stack=self.undo_stack,
+            sentence_id=self.sentence.id,
+            text=dialog_not_saved_text("note"),
+            reload=False,
+        )
+
     def _on_save_clicked(self) -> None:  # noqa: PLR0912, PLR0915
         """Handle Save button click."""
         note_text = self.note_text_edit.toPlainText().strip()
@@ -229,7 +260,7 @@ class NoteDialog(QDialog):
                         after_start_token=after_start,
                         after_end_token=after_end,
                     )
-                    if push_command(self.undo_stack, command):
+                    if self._push(command):
                         self.note_saved.emit(self.note.id)
                         self.accept()
                         return
@@ -260,7 +291,7 @@ class NoteDialog(QDialog):
                         end_token_id=self.end_token_id,
                         note_text=note_text,
                     )
-                    if push_command(self.undo_stack, command):
+                    if self._push(command):
                         if command.note_id:
                             self.note_saved.emit(command.note_id)
                         self.accept()
@@ -307,7 +338,7 @@ class NoteDialog(QDialog):
 
             if self.undo_stack is not None:
                 command = DeleteNoteCommand(note_id=note_id)
-                if push_command(self.undo_stack, command):
+                if self._push(command):
                     # Emit signal with note_id for cleanup (even though deleted)
                     self.note_saved.emit(note_id)
                     self.accept()

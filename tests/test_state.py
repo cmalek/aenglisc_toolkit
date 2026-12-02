@@ -6,8 +6,10 @@ from oeapp.commands import Command, push_command
 from oeapp.db import clear_runtime_session, set_runtime_session
 from oeapp.models import AnnotationJson
 from oeapp.state import AppContext
+from oeapp.ui.change_failure import REDO_NOT_DONE_TEXT, UNDO_NOT_DONE_TEXT
 from PySide6.QtCore import QSettings
 from PySide6.QtGui import QUndoStack
+from PySide6.QtWidgets import QMessageBox
 from sqlalchemy.orm import Session
 
 
@@ -79,7 +81,20 @@ def window_context(db_session):
     return context, mock_window
 
 
-def test_failed_undo_keeps_command_undoable(window_context):
+@pytest.fixture
+def boxes(monkeypatch):
+    """Record the text of each message box instead of showing it."""
+    texts: list[str] = []
+
+    def fake_exec(box):
+        texts.append(box.text())
+        return 0
+
+    monkeypatch.setattr(QMessageBox, "exec", fake_exec)
+    return texts
+
+
+def test_failed_undo_keeps_command_undoable(window_context, boxes):
     context, mock_window = window_context
     command = FlakyCommand([True], undo_ok=False)
     push_command(context.undo_stack, command)
@@ -91,14 +106,13 @@ def test_failed_undo_keeps_command_undoable(window_context):
     assert context.undo_stack.canUndo() is True
     assert command.execute_calls == 1
     assert command.undo_calls == 1
-    mock_window.messages.show_message.assert_called_with(
-        "Undo failed", duration=2000
-    )
+    assert len(boxes) == 1
+    assert boxes[0].startswith(UNDO_NOT_DONE_TEXT)
     mock_window.refresh_project.assert_not_called()
     mock_window.reload_project.assert_not_called()
 
 
-def test_failed_redo_drops_command(window_context):
+def test_failed_redo_drops_command(window_context, boxes):
     context, mock_window = window_context
     command = FlakyCommand([True, False])
     push_command(context.undo_stack, command)
@@ -111,9 +125,8 @@ def test_failed_redo_drops_command(window_context):
     assert context.undo_stack.count() == 0
     assert context.undo_stack.canUndo() is False
     assert context.undo_stack.canRedo() is False
-    mock_window.messages.show_message.assert_called_with(
-        "Redo failed", duration=2000
-    )
+    assert len(boxes) == 1
+    assert boxes[0].startswith(REDO_NOT_DONE_TEXT)
     mock_window.refresh_project.assert_not_called()
     mock_window.reload_project.assert_not_called()
 

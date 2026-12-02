@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import partial
 from typing import TYPE_CHECKING, Literal
 
 from PySide6.QtWidgets import QMessageBox
@@ -16,7 +15,6 @@ from oeapp.commands import (
     MergeSentenceCommand,
     SetHeadingCommand,
     UndoCommand,
-    push_command,
 )
 from oeapp.commands.hierarchy import (
     MergeChapterCommand,
@@ -127,7 +125,8 @@ class SentenceCardController:
 
         Side Effects:
             Sets :attr:`last_move_refused`. Shows the refused-move warning when
-            the command refused.
+            the command refused; any other failure is reported by
+            :meth:`SentenceCard.push`.
 
         Returns:
             True if the command executed successfully, else False.
@@ -135,7 +134,7 @@ class SentenceCardController:
         """
         card = self.card
         self.last_move_refused = False
-        executed = push_command(card.undo_stack, command)
+        executed = card.push(command)
         if not executed and isinstance(command, RefusalMixin) and command.refused:
             self.last_move_refused = True
             QMessageBox.warning(card, "Heading in the way", REFUSED_MOVE_TEXT)
@@ -172,7 +171,7 @@ class SentenceCardController:
                 before=old_text,
                 after=new_text,
             )
-            if push_command(card.undo_stack, command):
+            if card.push(command):
                 card.sentence.text_oe = new_text
                 if hasattr(command, "messages") and command.messages:
                     for msg in command.messages:
@@ -232,7 +231,7 @@ class SentenceCardController:
             before=old_text,
             after=new_text,
         )
-        if not push_command(stack, command):
+        if not card.push(command):
             return
         card.sentence.text_modern = new_text
         if typed_run is not None and not continuing:
@@ -276,12 +275,8 @@ class SentenceCardController:
         if self._push_guarded(command):
             if card.sentence.id:
                 card.sentence_merged.emit(card.sentence.id)
-        elif not self.take_move_refusal():
-            QMessageBox.warning(
-                card,
-                "Merge Failed",
-                "Failed to merge sentences. Please try again.",
-            )
+        else:
+            self.take_move_refusal()
 
     def _confirm_merge(self, next_sentence: Sentence) -> bool:
         """
@@ -348,12 +343,8 @@ class SentenceCardController:
         if self._push_guarded(command):
             if command.new_sentence_id:
                 card.sentence_added.emit(command.new_sentence_id)
-        elif not self.take_move_refusal():
-            QMessageBox.warning(
-                card,
-                "Add Sentence Failed",
-                "Failed to add sentence. Please try again.",
-            )
+        else:
+            self.take_move_refusal()
 
     def on_delete_clicked(self) -> None:
         """
@@ -389,16 +380,10 @@ class SentenceCardController:
             sentence_id=card.sentence.id,
         )
 
-        if push_command(card.undo_stack, command):
+        if card.push(command):
             self._show_cleared_headings(command)
             if card.sentence.id:
                 card.sentence_deleted.emit(card.sentence.id)
-        else:
-            QMessageBox.warning(
-                card,
-                "Delete Failed",
-                "Failed to delete sentence. Please try again.",
-            )
 
     def _show_cleared_headings(self, command: DeleteSentenceCommand) -> None:
         """
@@ -478,10 +463,7 @@ class SentenceCardController:
         card = self.card
         if not card.sentence.id:
             return False
-        return push_command(
-            card.undo_stack,
-            SplitParagraphCommand(sentence_id=card.sentence.id),
-        )
+        return card.push(SplitParagraphCommand(sentence_id=card.sentence.id))
 
     def on_merge_paragraph_clicked(self) -> bool:
         """
@@ -494,10 +476,7 @@ class SentenceCardController:
         card = self.card
         if not card.sentence.id:
             return False
-        return push_command(
-            card.undo_stack,
-            MergeParagraphCommand(sentence_id=card.sentence.id),
-        )
+        return card.push(MergeParagraphCommand(sentence_id=card.sentence.id))
 
     def on_set_heading_clicked(self, role: str) -> bool:
         """
@@ -513,10 +492,7 @@ class SentenceCardController:
         card = self.card
         if not card.sentence.id:
             return False
-        return push_command(
-            card.undo_stack,
-            SetHeadingCommand(sentence_id=card.sentence.id, role=role),
-        )
+        return card.push(SetHeadingCommand(sentence_id=card.sentence.id, role=role))
 
     def on_clear_heading_clicked(self) -> bool:
         """
@@ -535,7 +511,7 @@ class SentenceCardController:
         if not card.sentence.id:
             return False
         command = ClearHeadingCommand(sentence_id=card.sentence.id)
-        executed = push_command(card.undo_stack, command)
+        executed = card.push(command)
         if executed:
             self.last_clear_heading = command
         return executed
@@ -635,13 +611,23 @@ class SentenceCardController:
 
         self.open_token_modal(token)
 
-    def apply_annotation(self, edit: AnnotationEdit, annotation: Annotation) -> None:
+    def apply_annotation(
+        self,
+        edit: AnnotationEdit,
+        annotation: Annotation,
+        *,
+        detail: str | None = None,
+    ) -> None:
         """
         Save one annotation modal result and paint it on the card.
 
         Args:
             edit: Edit started before the modal opened.
             annotation: Annotation the modal emitted.
+
+        Keyword Args:
+            detail: The modal's annotation summary, shown under Show Details
+                if saving fails.
 
         Side Effects:
             Pushes one undo command. On success, records a created idiom's
@@ -650,10 +636,30 @@ class SentenceCardController:
         """
         card = self.card
         command = self.annotation_apply.command_for(edit, annotation, card.sentence.id)
-        if not push_command(card.undo_stack, command):
+        if not card.push(command, detail=detail):
             return
         self.annotation_apply.finish(annotation, command)
         card.show_applied_annotation(annotation)
+
+    def _run_modal(self, modal: AnnotationModal, edit: AnnotationEdit) -> None:
+        """
+        Run an annotation modal and save what it applies.
+
+        Args:
+            modal: The modal to run.
+            edit: Edit started before the modal opened.
+
+        Side Effects:
+            Runs ``modal``; each applied annotation is saved through
+            :meth:`apply_annotation` with the modal's summary as the detail.
+
+        """
+        modal.annotation_applied.connect(
+            lambda annotation: self.apply_annotation(
+                edit, annotation, detail=modal.summary_text()
+            )
+        )
+        modal.exec()
 
     def open_idiom_modal(self, idiom: Idiom) -> None:
         """
@@ -675,8 +681,7 @@ class SentenceCardController:
             parent=card,
             main_window=card.main_window,
         )
-        modal.annotation_applied.connect(partial(self.apply_annotation, edit))
-        modal.exec()
+        self._run_modal(modal, edit)
 
     def open_new_idiom_modal(self, start_order: int, end_order: int) -> None:
         """
@@ -710,8 +715,7 @@ class SentenceCardController:
             parent=card,
             main_window=card.main_window,
         )
-        modal.annotation_applied.connect(partial(self.apply_annotation, edit))
-        modal.exec()
+        self._run_modal(modal, edit)
 
     def open_token_modal(self, token: Token) -> None:
         """
@@ -734,5 +738,4 @@ class SentenceCardController:
             parent=card,
             main_window=card.main_window,
         )
-        modal.annotation_applied.connect(partial(self.apply_annotation, edit))
-        modal.exec()
+        self._run_modal(modal, edit)

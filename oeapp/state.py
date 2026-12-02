@@ -8,12 +8,20 @@ from typing import TYPE_CHECKING, Final, cast
 from PySide6.QtCore import QObject, QSettings, Signal
 from PySide6.QtGui import QUndoStack
 
-from oeapp.commands import redo_step, undo_step
+from oeapp.commands import Command, push_command, redo_step, undo_step
 from oeapp.db import clear_runtime_session, get_runtime_session, set_runtime_session
+from oeapp.models.headings import RefusalMixin
+from oeapp.ui.change_failure import (
+    CHANGE_NOT_SAVED_TEXT,
+    REDO_NOT_DONE_TEXT,
+    UNDO_NOT_DONE_TEXT,
+    ChangeFailureReporter,
+)
 from oeapp.ui.typed_run import TypedRun
 from oeapp.ui.undo_presenter import UndoPresenter
 
 if TYPE_CHECKING:
+    from PySide6.QtGui import QUndoCommand
     from sqlalchemy.orm import Session
 
     from oeapp.models import AnnotationJson
@@ -83,6 +91,8 @@ class AppContext(QObject):
         self.undo_stack: QUndoStack = self._new_undo_stack()
         #: Open run of Modern English typing that merges into one undo step.
         self.typed_run: TypedRun = TypedRun()
+        #: Reports failed changes: rebuilds the screen and warns the user.
+        self.failure_reporter: ChangeFailureReporter = ChangeFailureReporter(self)
 
     def _new_undo_stack(self) -> QUndoStack:
         """
@@ -365,8 +375,8 @@ class AppContext(QObject):
             Ends :attr:`typed_run`, then has :class:`UndoPresenter` undo the
             top of :attr:`undo_stack` and show the result, first loading the
             changed sentence's section for a translation edit. When the
-            command's ``undo`` fails, puts the stack index back and shows
-            "Undo failed" without refreshing.
+            command's ``undo`` fails, puts the stack index back and reports
+            the failure without refreshing.
 
         """
         main_window = cast("MainWindow | None", self.main_window)
@@ -385,14 +395,17 @@ class AppContext(QObject):
             Moves the stack index back with :func:`undo_step`, which also lets
             the other stack entries follow what the undo restored, and shows
             "Undone". When the command's ``undo`` fails, the index is put back
-            and "Undo failed" is shown.
+            and the failure is reported with :data:`UNDO_NOT_DONE_TEXT`.
 
         Returns:
             ``True`` when the undo succeeded.
 
         """
+        entry = self.undo_stack.command(self.undo_stack.index() - 1)
+        dropped = entry is not None and entry.isObsolete()
         if not undo_step(self.undo_stack):
-            self.show_message("Undo failed")
+            if not dropped:
+                self._report_step_failure(entry, UNDO_NOT_DONE_TEXT)
             return False
         self.show_message("Undone")
         return True
@@ -405,7 +418,7 @@ class AppContext(QObject):
             Ends :attr:`typed_run`, then has :class:`UndoPresenter` redo the
             next command on :attr:`undo_stack` and show the result, the same
             way :meth:`undo` does. When ``execute`` fails, the stack drops the
-            command and "Redo failed" is shown without refreshing.
+            command and the failure is reported.
 
         """
         main_window = cast("MainWindow | None", self.main_window)
@@ -424,17 +437,89 @@ class AppContext(QObject):
             Moves the stack index forward with :func:`redo_step`, which also
             lets the other stack entries follow what the redo removed or
             moved, and shows "Redone". When ``execute`` fails, the stack drops
-            the command and "Redo failed" is shown.
+            the command and the failure is reported with
+            :data:`REDO_NOT_DONE_TEXT`.
 
         Returns:
             ``True`` when the redo succeeded.
 
         """
+        entry = self.undo_stack.command(self.undo_stack.index())
+        dropped = entry is not None and entry.isObsolete()
+        command = getattr(entry, "command", None)
         if not redo_step(self.undo_stack):
-            self.show_message("Redo failed")
+            if not dropped:
+                self._report_step_failure(command, REDO_NOT_DONE_TEXT)
             return False
         self.show_message("Redone")
         return True
+
+    def _report_step_failure(
+        self, entry: QUndoCommand | Command | None, text: str
+    ) -> None:
+        """
+        Report a failed Undo or Redo.
+
+        Args:
+            entry: The stack entry, or its wrapped command, that failed.
+            text: :data:`UNDO_NOT_DONE_TEXT` or :data:`REDO_NOT_DONE_TEXT`.
+
+        Side Effects:
+            Shows the warning. Reloads the project only when the command
+            needs a full reload.
+
+        """
+        command = entry if isinstance(entry, Command) else None
+        if command is None:
+            inner = getattr(entry, "command", None)
+            command = inner if isinstance(inner, Command) else None
+        reload = command.needs_full_reload if command is not None else False
+        self.failure_reporter.report(command, text=text, reload=reload)
+
+    def push_command(  # noqa: PLR0913
+        self,
+        command: Command,
+        stack: QUndoStack | None = None,
+        *,
+        sentence_id: int | None = None,
+        detail: str | None = None,
+        text: str = CHANGE_NOT_SAVED_TEXT,
+        reload: bool = True,
+    ) -> bool:
+        """
+        Run ``command`` on the undo stack and report it if it fails.
+
+        A refusal (``RefusalMixin.refused``) is not reported here; the caller
+        shows its own specific message.
+
+        Args:
+            command: The command to run and record.
+            stack: The stack to push onto; defaults to :attr:`undo_stack`.
+
+        Keyword Args:
+            sentence_id: Where to reopen the view after a failure.
+            detail: Text the user typed, for the warning's details.
+            text: The warning's main text.
+            reload: Whether a failure rebuilds the project view.
+
+        Side Effects:
+            Runs ``command``; on a failure that is not a refusal, reports it
+            through :attr:`failure_reporter`.
+
+        Returns:
+            ``True`` if ``command`` succeeded.
+
+        """
+        ok = push_command(self.undo_stack if stack is None else stack, command)
+        if not ok and not (isinstance(command, RefusalMixin) and command.refused):
+            self.failure_reporter.report(
+                command,
+                detail=detail,
+                text=text,
+                reload=reload,
+                sentence_id=sentence_id,
+            )
+        return ok
 
 
 #: Default settings storage organization.

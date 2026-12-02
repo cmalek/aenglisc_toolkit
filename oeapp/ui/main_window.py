@@ -26,10 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from oeapp.commands import (
-    AnnotateTokenCommand,
-    push_command,
-)
+from oeapp.commands import AnnotateTokenCommand
 from oeapp.db import get_runtime_session, run_pragma_optimize, ui_db_busy
 from oeapp.exc import BackupFailed, MigrationFailed, UnknownDatabaseRevision
 from oeapp.help.help_engine import HelpEngineError
@@ -1324,6 +1321,18 @@ class MainWindowActions:
             return None
         return project_ui.get_selected_sentence_card()
 
+    def _selected_sentence_id(self) -> int | None:
+        """
+        Get the id of the selected card's sentence, where a menu action reopens.
+
+        Returns:
+            The selected card's sentence id, or ``None`` when no card is
+            selected.
+
+        """
+        card = self._selected_sentence_card()
+        return card.sentence.id if card is not None else None
+
     def paste_annotation(self) -> bool:
         """
         Paste the copied annotation onto the currently selected token.
@@ -1369,7 +1378,7 @@ class MainWindowActions:
             after=copied_annotation.model_dump(exclude={"created_at", "updated_at"}),
         )
 
-        if push_command(self.undo_stack, command):
+        if self.app_context.push_command(command, sentence_id=card.sentence.id):
             # Refresh the token from database to update relationships
             self.app_context.session.refresh(token)
 
@@ -1380,8 +1389,6 @@ class MainWindowActions:
             self.main_window.token_details_sidebar.render_token(token, card.sentence)
 
             self.messages.show_message("Annotation pasted")
-        else:
-            self.messages.show_message("Paste failed")
 
         return True
 
@@ -1423,8 +1430,9 @@ class MainWindowActions:
             return
 
         plan = RememberedAnnotationService().plan_apply(project_id)
-        if plan.applied_count and not push_command(self.undo_stack, plan.command):
-            self.messages.show_error("Failed to apply remembered annotations")
+        if plan.applied_count and not self.app_context.push_command(
+            plan.command, sentence_id=self._selected_sentence_id()
+        ):
             return
         if plan.applied_count:
             self.main_window.refresh_project()
@@ -1448,8 +1456,9 @@ class MainWindowActions:
         plan = AnnotationPropagationService().plan_surface_propagation(
             project_id, token
         )
-        if plan.updated_count > 0 and not push_command(self.undo_stack, plan.command):
-            self.messages.show_error("Failed to propagate annotation")
+        if plan.updated_count > 0 and not self.app_context.push_command(
+            plan.command, sentence_id=self._selected_sentence_id()
+        ):
             return
         if plan.updated_count > 0:
             self.main_window.refresh_project()
@@ -1471,8 +1480,9 @@ class MainWindowActions:
         plan = AnnotationPropagationService().plan_meaning_propagation(
             project_id, token
         )
-        if plan.updated_count > 0 and not push_command(self.undo_stack, plan.command):
-            self.messages.show_error("Failed to propagate meaning")
+        if plan.updated_count > 0 and not self.app_context.push_command(
+            plan.command, sentence_id=self._selected_sentence_id()
+        ):
             return
         if plan.updated_count > 0:
             self.main_window.refresh_project()

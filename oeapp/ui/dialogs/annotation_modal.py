@@ -610,6 +610,27 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         parts = ", ".join(summary_parts)
         self.status_label.setText(f"POS: {parts}")
 
+    def summary_text(self) -> str:
+        """
+        Summarize what the user entered, for the warning if saving fails.
+
+        Returns:
+            The status line (part of speech, gender, number) and each filled
+            text field, one per line.
+
+        """
+        self._update_status_label()
+        lines = [self.status_label.text()]
+        for label, edit in (
+            ("Definition of root word", self.modern_english_edit),
+            ("Meaning/Sense in this instance", self.sense_edit),
+            ("Root", self.root_edit),
+        ):
+            value = edit.text().strip()
+            if value:
+                lines.append(f"{label}: {value}")
+        return "\n".join(lines)
+
     # -------------------------------------------------------------------------
     # Annotation related methods
     # -------------------------------------------------------------------------

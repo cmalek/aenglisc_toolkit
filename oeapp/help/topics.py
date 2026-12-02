@@ -49,6 +49,11 @@ HELP_TOPICS: Final[tuple[HelpTopic, ...]] = (
     ),
     HelpTopic("Automatic Backups", "automatic-backups.md", "automatic-backups.html"),
     HelpTopic(
+        "When a Change Is Not Saved",
+        "when-a-change-is-not-saved.md",
+        "when-a-change-is-not-saved.html",
+    ),
+    HelpTopic(
         "Morphological Reference",
         "morphological-reference.md",
         "morphological-reference.html",

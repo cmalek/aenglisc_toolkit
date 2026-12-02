@@ -27,6 +27,7 @@ from oeapp.models.qt.remembered_annotation_table_model import (
 )
 from oeapp.models.remembered_annotation import AmbiguousRememberedSpellingError
 from oeapp.services.remembered_annotation_service import RememberedAnnotationService
+from oeapp.ui.change_failure import dialog_not_saved_text
 from oeapp.ui.dialogs.annotation_modal import AnnotationModal
 from oeapp.ui.screen_fit import ScreenFit
 from oeapp.utils import normalize_old_english
@@ -300,7 +301,18 @@ class RememberedAnnotationsDialog(QDialog):
             self._reload_entries()
 
     def _delete_selected(self) -> None:
-        """Delete the currently selected remembered annotation with confirmation."""
+        """
+        Delete the currently selected remembered annotation with confirmation.
+
+        Side Effects:
+            Deletes and commits the entry. If that fails, rolls the session
+            back and reports it without reloading; the entry stays listed.
+
+        Raises:
+            Exception: The delete failed and there is no main window to report
+                it through.
+
+        """
         entry = self._selected_entry()
         if entry is None:
             return
@@ -313,6 +325,19 @@ class RememberedAnnotationsDialog(QDialog):
             return
         session = object_session(entry)
         assert session is not None  # noqa: S101
-        entry.delete()
-        session.commit()
+        try:
+            entry.delete()
+            session.commit()
+        except Exception as exc:
+            session.rollback()
+            app_context = getattr(self.parent(), "app_context", None)
+            if app_context is None:
+                raise
+            app_context.failure_reporter.report(
+                error=exc,
+                action="Delete remembered annotation",
+                text=dialog_not_saved_text("remembered annotation"),
+                reload=False,
+            )
+            return
         self._reload_entries()

@@ -1,0 +1,83 @@
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>When a Change Is Not Saved</title>
+          <style>
+            body {
+              margin: 0 auto;
+              max-width: 960px;
+              padding: 1.2rem 1.4rem 2.2rem;
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+              line-height: 1.6;
+            }
+            h1 {
+              border-bottom: 1px solid;
+              padding-bottom: 0.3rem;
+            }
+            table {
+              border-collapse: collapse;
+              width: 100%;
+              margin: 1rem 0;
+            }
+            th, td {
+              border: 1px solid;
+              padding-top: 8px;
+              padding-right: 8px;
+              padding-bottom: 8px;
+              padding-left: 8px;
+              text-align: left;
+              vertical-align: top;
+            }
+            th {
+              font-weight: 600;
+            }
+            code {
+              border-radius: 4px;
+              padding: 0.1rem 0.3rem;
+            }
+            pre {
+              border-radius: 6px;
+              overflow-x: auto;
+              padding: 0.75rem;
+            }
+          </style>
+        </head>
+        <body>
+          <h1>When a Change Is Not Saved</h1>
+<h2>What the Message Means</h2>
+<p>Now and then a change cannot be saved: an edit, an annotation, a note, a structure change such as merging two sentences, or an Undo or Redo. When that happens you see a <strong>Change not saved</strong> message.</p>
+<p>The change was not made. Nothing from it was kept, and the rest of your work is unchanged.</p>
+<h2>The Screen Shows Your Saved Work</h2>
+<p>Before the message appears, the app rebuilds the project view from what is saved. What you see behind the message is exactly what is saved, so you can trust it.</p>
+<ul>
+<li>If you were editing Old English text, edit mode is closed and the card shows the saved text.</li>
+<li>If you were typing a translation, the card shows the saved translation.</li>
+<li>After a failed Undo or Redo, nothing on screen changed; your work is as it was before you pressed Undo or Redo.</li>
+<li>If the message came from a window that is still open (a note, the project details, or remembered annotations), your text is still in that window. Nothing was changed, and you can try again or cancel.</li>
+</ul>
+<p>Please try the change again. If it keeps happening, close the project and open it again.</p>
+<h2>Where Your Typed Text Is</h2>
+<p>If you typed text for the change that was not saved, click <strong>Show Details</strong> in the message. The text is there so you can copy it and type or paste it in again.</p>
+<p>The text under Show Details is your own project text. Do not paste it into a bug report or a GitHub issue.</p>
+<h2>Copy Error Report</h2>
+<p>The <strong>Copy Error Report</strong> button puts a short report on the clipboard, ready to paste into a GitHub issue. The message stays open, and the button changes to <strong>Copied</strong>.</p>
+<p>The report holds:</p>
+<ul>
+<li>the <strong>Error ID</strong> (eight letters and digits), also shown in the message, and the time</li>
+<li>the app version, the database version, and the versions of your operating system and the libraries the app uses</li>
+<li>what you were doing, for example "Add note"</li>
+<li>id numbers of the open project, chapter and section, and of the rows the change touched</li>
+<li>the last few actions you took, by name</li>
+<li>the kind of error and where in the app's code it happened, with your home folder shown as <code>~</code></li>
+<li>the name of the log file and the Error ID to search for in it</li>
+</ul>
+<p>The report is designed to leave out your project name, your Old English and Modern English text, your notes and annotations, and the text under Show Details. Please read it before you post it, and remove anything you do not want to share.</p>
+<h2>Sending the Log</h2>
+<p>If the maintainer asks for more detail, open <strong>Window → View Logs</strong>. The log shows the same Error ID next to the full error.</p>
+<p>The log is not filtered like the report. It can contain project names and sentence text. Send it only if you are happy to share that.</p>
+<h2>Restoring a Backup</h2>
+<p><strong>Tools → Restore...</strong> puts back an older copy of the whole database from a backup. It is not the fix for one change that was not saved: it replaces all of your current work with the older copy, so everything you did since that backup is lost. Use it only when your project as a whole is damaged. See <a href="automatic-backups.html">Automatic Backups</a> for more.</p>
+        </body>
+        </html>

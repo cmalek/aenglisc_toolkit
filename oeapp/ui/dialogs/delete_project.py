@@ -183,6 +183,7 @@ class DeleteProjectDialog:
             project.delete()
             session.commit()
         except Exception as e:  # noqa: BLE001
+            session.rollback()
             self.app_context.show_error(
                 f"Failed to delete project:\n{e!s}", title="Delete Error"
             )

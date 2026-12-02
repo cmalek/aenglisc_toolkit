@@ -257,6 +257,9 @@ class Command(ABC):
     #: Adjustment recorded by the most recent ``execute`` or ``undo``; ``None``
     #: until one is recorded.
     _last_adjustment: StackAdjustment | None = None
+    #: Exception raised by the last failed ``execute`` or ``undo`` on the undo
+    #: stack; ``None`` when it returned ``False`` or once the failure is reported.
+    last_error: BaseException | None = None
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """

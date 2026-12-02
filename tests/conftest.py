@@ -599,6 +599,7 @@ UOW_GUARDED_MODULES: Final[frozenset[str]] = frozenset(
         "test_sentence_card_hierarchy",
         "test_annotation_preset_management_dialog",
         "test_annotation_modal",
+        "test_change_failure",
     }
 )
 

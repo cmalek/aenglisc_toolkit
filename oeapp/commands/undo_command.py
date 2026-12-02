@@ -13,8 +13,10 @@ class UndoCommand(QUndoCommand):
     """
     A ``QUndoCommand`` that delegates to a :class:`Command`.
 
-    ``redo`` runs ``Command.execute`` and ``undo`` runs ``Command.undo``. When
-    ``execute`` fails the command marks itself obsolete so the stack drops it.
+    ``redo`` runs ``Command.execute`` and ``undo`` runs ``Command.undo``. A
+    step that raises is a failed step: the exception is kept on
+    ``Command.last_error`` for the caller to report. When ``execute`` fails
+    the command marks itself obsolete so the stack drops it.
     When ``undo`` fails the next ``redo`` is skipped, so the caller can step the
     stack index back without running ``execute`` again.
 
@@ -62,14 +64,19 @@ class UndoCommand(QUndoCommand):
         Execute the wrapped command.
 
         Side Effects:
-            Marks this command obsolete when ``execute`` returns ``False``.
-            Does nothing when the previous ``undo`` failed.
+            Marks this command obsolete when ``execute`` returns ``False`` or
+            raises; a raised exception is stored on ``command.last_error``,
+            not re-raised. Does nothing when the previous ``undo`` failed.
 
         """
         if self._skip_next_redo:
             self._skip_next_redo = False
             return
-        ok = self.command.execute()
+        try:
+            ok = self.command.execute()
+        except Exception as exc:  # noqa: BLE001
+            self.command.last_error = exc
+            ok = False
         self._outcome["ok"] = ok
         if not ok:
             self.setObsolete(True)
@@ -80,10 +87,15 @@ class UndoCommand(QUndoCommand):
 
         Side Effects:
             Stores the result under ``"undo_ok"`` and, on failure, arms a skip of
-            the next ``redo``.
+            the next ``redo``. A raised exception counts as a failure and is
+            stored on ``command.last_error``, not re-raised.
 
         """
-        ok = self.command.undo()
+        try:
+            ok = self.command.undo()
+        except Exception as exc:  # noqa: BLE001
+            self.command.last_error = exc
+            ok = False
         self._outcome["undo_ok"] = ok
         self._skip_next_redo = not ok
 

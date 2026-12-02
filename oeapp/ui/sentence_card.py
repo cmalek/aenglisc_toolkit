@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from oeapp.commands import push_command
 from oeapp.mixins import TokenOccurrenceMixin
 from oeapp.models import Annotation
 from oeapp.models.headings import HeadingRole, allowed_role
@@ -42,6 +43,7 @@ from oeapp.ui.translation_undo_filter import TranslationUndoFilter
 from oeapp.ui.typed_run import TypedRun
 
 if TYPE_CHECKING:
+    from oeapp.commands.abstract import Command
     from oeapp.models.token import Token
     from oeapp.ui.main_window import MainWindow
 
@@ -155,6 +157,33 @@ class SentenceCard(AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget):
         if self.main_window is None:
             return None
         return self.main_window.app_context.typed_run
+
+    def push(self, command: "Command", *, detail: str | None = None) -> bool:
+        """
+        Run a command on this card's undo stack, reporting a failure.
+
+        Args:
+            command: The command to run and record.
+
+        Keyword Args:
+            detail: Text the user typed, for the warning's details.
+
+        Side Effects:
+            Runs ``command``. With a main window, a failure that is not a
+            refusal is reported and the view reopens at this sentence.
+
+        Returns:
+            ``True`` if ``command`` succeeded.
+
+        """
+        if self.main_window is None:
+            return push_command(self.undo_stack, command)
+        return self.main_window.app_context.push_command(
+            command,
+            stack=self.undo_stack,
+            sentence_id=self.sentence.id,
+            detail=detail,
+        )
 
     def end_typed_run(self) -> None:
         """
@@ -1057,8 +1086,9 @@ class SentenceCard(AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget):
             executed: Whether the controller reported successful execution.
 
         Side Effects:
-            Shows a failure warning unless the controller already showed the
-            refused-move warning.
+            On success, updates the card and emits :attr:`structure_changed`.
+            A failure was already reported by :meth:`push`; a refusal already
+            showed the refused-move warning.
 
         """
         if executed:
@@ -1066,12 +1096,8 @@ class SentenceCard(AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget):
             self.sentence_number_label.setText(self._line_reference_text())
             if self.sentence.id:
                 self.structure_changed.emit(self.sentence.id)
-        elif not self.controller.take_move_refusal():
-            QMessageBox.warning(
-                self,
-                "Action Failed",
-                "Failed to perform hierarchy action. Please try again.",
-            )
+        else:
+            self.controller.take_move_refusal()
 
     # ========================================================================
     # Event handlers

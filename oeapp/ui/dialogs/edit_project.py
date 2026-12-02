@@ -1,6 +1,5 @@
 from typing import TYPE_CHECKING, Final
 
-import sqlalchemy
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -12,6 +11,7 @@ from PySide6.QtWidgets import (
 
 from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
+from oeapp.ui.change_failure import dialog_not_saved_text
 
 if TYPE_CHECKING:
     from oeapp.ui.main_window import MainWindow
@@ -115,7 +115,8 @@ class EditProjectDialog:
         - Update the project with the new title, source, translator, and notes
         - Set the window title to the new project name
         - Show a success message
-        - Catch any exceptions and show an error message
+        - If saving fails, roll the session back and report it; the dialog
+          stays open with the user's text
 
         """
         session = get_runtime_session()
@@ -140,8 +141,14 @@ class EditProjectDialog:
         try:
             self.project.save()
             session.commit()
-        except sqlalchemy.exc.SQLAlchemyError as e:
-            self.app_context.show_error(f"Failed to update project: {e!s}")
+        except Exception as exc:  # noqa: BLE001
+            session.rollback()
+            self.app_context.failure_reporter.report(
+                error=exc,
+                action="Edit project",
+                text=dialog_not_saved_text("project details"),
+                reload=False,
+            )
         else:
             self.main_window.setWindowTitle(f"Ænglisc Toolkit - {self.project.name}")
             self.app_context.show_message("Project updated")
