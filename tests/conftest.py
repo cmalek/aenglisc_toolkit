@@ -75,6 +75,7 @@ from oeapp.models.token import Token
 from oeapp.services.migration import MigrationService
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
+from tests.support.unit_of_work import track_unit_of_work
 
 
 @pytest.fixture(scope="session")
@@ -164,6 +165,7 @@ def db_session():
     session = SessionFactory()
     set_runtime_session(session)
     session.info["db_path"] = db_path
+    track_unit_of_work(session)
 
     yield session
 
@@ -186,6 +188,16 @@ def db_session():
     engine.dispose()
     os.unlink(temp_db.name)
     clear_runtime_session(close=False)
+
+
+@pytest.fixture
+def fresh_session(db_session):
+    """Yield a Session on its own connection to the same file database."""
+    engine = create_engine_with_path(db_session.info["db_path"])
+    session = sessionmaker(autocommit=False, autoflush=False, bind=engine)()
+    yield session
+    session.close()
+    engine.dispose()
 
 
 @pytest.fixture
