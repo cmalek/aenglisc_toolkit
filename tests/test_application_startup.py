@@ -238,6 +238,7 @@ def test_create_application_builds_the_app_and_schedules_the_startup_dialog(
         timeout=60,
     )
     assert result.returncode == 0, result.stderr
+    assert result.stdout.strip(), f"boot printed nothing; stderr: {result.stderr}"
     report = json.loads(result.stdout.strip().splitlines()[-1])
     assert report["app_name"] == NAME
     assert report["version_set"] is True

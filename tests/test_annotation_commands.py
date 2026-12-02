@@ -21,6 +21,14 @@ def _pos(session, token_id):
     return row
 
 
+def _live_pos(session, token_id):
+    """Read pos without rolling back, so uncommitted partial writes stay visible."""
+    session.expire_all()
+    return session.scalar(
+        select(Annotation.pos).where(Annotation.token_id == token_id)
+    )
+
+
 def _two_tokens(command_setup, db_session):
     token_ids = [
         t.id for t in Token.list(command_setup["sentence_id"], session=db_session)
@@ -44,7 +52,7 @@ def test_batch_execute_returns_false_when_apply_fails(
     )
 
     assert command.execute() is False
-    assert (_pos(fresh_session, first), _pos(fresh_session, second)) == original
+    assert (_live_pos(db_session, first), _live_pos(db_session, second)) == original
 
     complete = command_cls(
         token_ids=[first, second],
@@ -74,3 +82,7 @@ def test_batch_undo_returns_false_when_restore_fails(
     )
 
     assert command.undo() is False
+    assert (
+        _live_pos(db_session, first),
+        _live_pos(db_session, second),
+    ) == applied_state

@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from structlog.testing import capture_logs
 from sqlalchemy.exc import SQLAlchemyError
 
 from oeapp.db import get_project_db_path
@@ -585,10 +586,15 @@ class TestBackupService:
 
         monkeypatch.setattr(Path, "unlink", failing_unlink)
 
-        second = backup_service.create_backup()
+        with capture_logs() as logs:
+            second = backup_service.create_backup()
 
         assert second.exists()
         assert first.exists()
+        assert any(
+            e["event"] == "backup.cleanup.failed" and e["log_level"] == "warning"
+            for e in logs
+        )
 
     def test_unreadable_metadata_sidecar_is_ignored(self, backup_service, temp_backup_dir):
         backup_file = temp_backup_dir / "test_2024-01-01_12-00-00.db"
