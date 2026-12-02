@@ -6,13 +6,14 @@ from datetime import UTC, datetime
 from unittest.mock import patch
 
 import pytest
-from PySide6.QtCore import QSettings
-
 from oeapp import __version__
 from oeapp.db import create_engine_with_path
 from oeapp.exc import BackupFailed, MigrationFailed
 from oeapp.services.backup import LAST_APP_VERSION_KEY, BackupService
 from oeapp.services.migration import MigrationResult, MigrationService
+from PySide6.QtCore import QSettings
+from structlog.testing import capture_logs
+
 from tests.test_migration_backup_restore import InMemoryMigrationMetadataService
 
 #: A real, older revision from the chain.
@@ -145,6 +146,24 @@ class TestMigrate:
         assert result.migration_version == head
         assert flow.db_migration_version() == head
 
+    def test_a_failing_old_backup_cleanup_does_not_fail_the_migration(self, flow):
+        head = flow.code_migration_version()
+        with (
+            patch.object(
+                flow.backup_service, "cleanup_old_backups", side_effect=OSError("busy")
+            ),
+            patch.object(flow, "apply_migrations", side_effect=_succeeding_apply(flow)),
+            capture_logs() as logs,
+        ):
+            result = flow.migrate()
+
+        assert result.migration_version == head
+        assert flow.db_migration_version() == head
+        failures = [r for r in logs if r["event"] == "migration.cleanup.failed"]
+        assert len(failures) == 1
+        assert failures[0]["log_level"] == "error"
+        assert failures[0]["exc_info"] is True
+
     def test_a_failed_pre_migration_backup_stops_before_upgrading(self, flow):
         with (
             patch.object(
@@ -215,7 +234,9 @@ class TestMigrate:
         assert result.migration_version == service.code_migration_version()
         engine.dispose()
 
-    def test_empty_alembic_version_table_is_a_protected_pending_migration(self, tmp_path):
+    def test_empty_alembic_version_table_is_a_protected_pending_migration(
+        self, tmp_path
+    ):
         QSettings().clear()
         db_path = tmp_path / "half.db"
         engine = create_engine_with_path(db_path)
@@ -256,7 +277,9 @@ class TestMigrate:
         )
 
         with (
-            patch.object(service, "apply_migrations", side_effect=_failing_apply(service)),
+            patch.object(
+                service, "apply_migrations", side_effect=_failing_apply(service)
+            ),
             pytest.raises(MigrationFailed),
         ):
             service.migrate()
@@ -427,3 +450,26 @@ class TestHonestRestoreFlag:
             flow.migrate()
 
         assert failure.value.restored is True
+
+
+class _BrokenConnection:
+    """Connection whose pragma statement fails; no transaction is open."""
+
+    def in_transaction(self) -> bool:
+        return False
+
+    def exec_driver_sql(self, statement: str) -> None:
+        raise OSError("connection lost")
+
+
+def test_failure_restoring_foreign_keys_is_logged_not_raised(flow):
+    with capture_logs() as logs:
+        result = flow._restore_foreign_keys(_BrokenConnection())
+
+    assert result is None
+    failures = [
+        r for r in logs if r["event"] == "migration.foreign_keys.restore_failed"
+    ]
+    assert len(failures) == 1
+    assert failures[0]["log_level"] == "error"
+    assert failures[0]["exc_info"] is True

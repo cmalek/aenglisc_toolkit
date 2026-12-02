@@ -8,9 +8,10 @@ import sqlalchemy as sa
 from alembic import op
 from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
-
 from oeapp.db import create_engine_with_path, read_alembic_revision
-from oeapp.services.migration import MigrationService
+from oeapp.exc import MigrationCreationFailed
+from oeapp.services.migration import MigrationMetadataService, MigrationService
+
 from tests.migration_baseline import SEED_COUNTS, build_baseline_db
 
 
@@ -128,3 +129,36 @@ def test_batch_recreation_does_not_cascade_delete_children(tmp_path):
         assert connection.execute("select count(*) from child").fetchone()[0] == 3
     finally:
         connection.close()
+
+
+def test_unreadable_versions_file_reads_as_none(tmp_path):
+    broken = tmp_path / "migration_versions.json"
+    broken.write_text("{not json", encoding="utf-8")
+    service = MigrationMetadataService()
+    service.MIGRATION_VERSIONS_PATH = broken  # type: ignore[misc]
+
+    assert service.versions is None
+
+
+def test_create_raises_when_alembic_returns_no_revision(tmp_path):
+    service = _service(create_engine_with_path(tmp_path / "live.db"))
+
+    with (
+        patch("oeapp.services.migration.command.revision", return_value=None),
+        pytest.raises(MigrationCreationFailed) as failure,
+    ):
+        service.create("add_things")
+
+    assert type(failure.value) is MigrationCreationFailed
+    service.migration_metadata_service.update.assert_not_called()
+
+
+def test_extract_revision_id_raises_when_absent(tmp_path):
+    script = tmp_path / "no_revision.py"
+    script.write_text("down_revision = None\n", encoding="utf-8")
+    service = _service(create_engine_with_path(tmp_path / "live.db"))
+
+    with pytest.raises(KeyError) as failure:
+        service.extract_revision_id(script)
+
+    assert type(failure.value) is KeyError
