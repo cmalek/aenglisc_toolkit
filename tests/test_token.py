@@ -349,30 +349,79 @@ class TestToken:
 class TestTokenize:
     """Test cases for Token.tokenize() static method."""
 
-    def test_tokenize_simple_sentence(self):
-        """Test tokenizing a simple sentence."""
-        result = Token.tokenize("Se cyning")
-        assert result == ["Se", "cyning"]
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            pytest.param("Se cyning", ["Se", "cyning"], id="simple_sentence"),
+            pytest.param(
+                "Se cyning wæs.",
+                ["Se", "cyning", "wæs"],
+                id="trailing_punctuation_filtered",
+            ),
+            pytest.param("", [], id="empty_string"),
+            pytest.param("   ", [], id="whitespace_only"),
+            pytest.param("þā ðæt", ["þā", "ðæt"], id="old_english_characters"),
+            pytest.param("Se    cyning", ["Se", "cyning"], id="multiple_spaces"),
+            pytest.param(
+                "Se cyning.", ["Se", "cyning"], id="punctuation_attached_to_word"
+            ),
+            pytest.param(
+                "Hwæt! Se cyning wæs gōd.",
+                ["Hwæt", "!", "Se", "cyning", "wæs", "gōd"],
+                id="mid_sentence_punctuation_kept",
+            ),
+            pytest.param(
+                'Þā cwæð hē: "Hwæt sceal iċ singan?" ',
+                ["Þā", "cwæð", "hē", "Hwæt", "sceal", "iċ", "singan"],
+                id="quotes_stripped",
+            ),
+            pytest.param("ġe-wāt", ["ġe-wāt"], id="hyphenated_ge_wat"),
+            pytest.param("be-bode", ["be-bode"], id="hyphenated_be_bode"),
+            pytest.param("be-ġȳman", ["be-ġȳman"], id="hyphenated_be_gyman"),
+            pytest.param(
+                "ġe-wāt,", ["ġe-wāt"], id="hyphenated_word_with_trailing_comma"
+            ),
+            pytest.param(
+                "ġe-wāt be-bode",
+                ["ġe-wāt", "be-bode"],
+                id="multiple_hyphenated_words",
+            ),
+            pytest.param(
+                "Se cyning wæs", ["Se", "cyning", "wæs"], id="no_hyphenated_words"
+            ),
+            pytest.param(
+                "ġe-wāt cyning", ["ġe-wāt", "cyning"], id="hyphenated_word_at_start"
+            ),
+            pytest.param(
+                "Se cyning ġe-wāt",
+                ["Se", "cyning", "ġe-wāt"],
+                id="hyphenated_word_at_end",
+            ),
+            pytest.param("ġe–wāt", ["ġe–wāt"], id="en_dash"),
+            pytest.param("ġe—wāt", ["ġe—wāt"], id="em_dash"),
+            pytest.param(
+                "Se ġe-wāt cyning",
+                ["Se", "ġe-wāt", "cyning"],
+                id="hyphenated_word_in_middle",
+            ),
+            pytest.param(
+                "ġe-wāt, be-bode.",
+                ["ġe-wāt", "be-bode"],
+                id="multiple_hyphenated_words_with_punctuation",
+            ),
+        ],
+    )
+    def test_tokenize_cases(self, text, expected):
+        """Token.tokenize splits Old English text into word tokens."""
+        assert Token.tokenize(text) == expected
 
-    def test_tokenize_empty_string(self):
-        """Test tokenizing an empty string."""
-        result = Token.tokenize("")
-        assert result == []
-
-    def test_tokenize_whitespace_only(self):
-        """Test tokenizing whitespace-only string."""
-        result = Token.tokenize("   ")
-        assert result == []
-
-    def test_tokenize_old_english_characters(self):
-        """Test tokenizing Old English characters."""
-        result = Token.tokenize("þā ðæt")
-        assert result == ["þā", "ðæt"]
-
-    def test_tokenize_with_punctuation(self):
-        """Test tokenizing with punctuation."""
-        result = Token.tokenize("Se cyning wæs.")
-        # Trailing punctuation is filtered out
-        assert "Se" in result
-        assert "cyning" in result
-        assert "wæs" in result
+    @pytest.mark.parametrize(
+        "text",
+        [
+            pytest.param("word - word", id="single_spaces"),
+            pytest.param("word  -  word", id="multiple_spaces"),
+        ],
+    )
+    def test_tokenize_standalone_hyphen_is_dropped(self, text):
+        """A hyphen surrounded by spaces is not part of any token."""
+        assert Token.tokenize(text) == ["word", "word"]
