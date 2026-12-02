@@ -1,4 +1,13 @@
-"""Shared pytest fixtures and test helpers for Ænglisc Toolkit tests."""
+"""
+Shared pytest fixtures and test helpers for Ænglisc Toolkit tests.
+
+Test ownership (adr_0024 D2): a test lives in ``test_<module>.py`` for the
+module whose behaviour its assertions pin; split large owners into
+``test_<module>_<family>.py``; mirror the source hierarchy (cohort). No
+``*_bug``/``*_repro*``/``*_robustness`` files. Behaviour/seam suites are
+allowed if they restate no owner's assertions. The rule governs new tests and
+touched files. D3: tests differing only in literals are parametrized.
+"""
 
 import os
 import sys
