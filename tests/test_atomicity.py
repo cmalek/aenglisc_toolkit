@@ -87,6 +87,7 @@ def test_save_returns_column_typed_values(db_session):
     annotation.save()
 
     assert annotation.verb_person == "3"
+    db_session.commit()
 
 
 def test_sentence_update_leaves_tokens_fresh(db_session):
@@ -102,3 +103,4 @@ def test_sentence_update_leaves_tokens_fresh(db_session):
     sentence.update("a b c")
 
     assert len(sentence.tokens) == 3
+    db_session.commit()

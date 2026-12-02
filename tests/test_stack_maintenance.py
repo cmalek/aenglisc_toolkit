@@ -47,6 +47,7 @@ def setup(db_session) -> Setup:
     )
     sentences = Sentence.list(project.id, session=session)
     assert len(sentences) == 2  # noqa: PLR2004
+    session.commit()  # models flush; the fixture closes its own unit of work
     return Setup(project.id, sentences[0].id, sentences[1].id, QUndoStack())
 
 

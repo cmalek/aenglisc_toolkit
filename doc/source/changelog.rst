@@ -63,6 +63,8 @@ Fixes
   example Command+S, Command+E, Command+C and Command+V) instead of Ctrl, keeps
   doing so when it is rebuilt, and its search finds the new Opening and
   Deleting Projects section.
+- A split, merge or delete that fails part-way no longer leaves partial
+  changes behind.
 
 Changed
 ^^^^^^^

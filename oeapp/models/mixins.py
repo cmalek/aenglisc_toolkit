@@ -26,11 +26,10 @@ class SaveDeleteMixin(SessionMixin):
 
     def save(self) -> None:
         """
-        Add the model to the session and flush it.
+        Add the model to the session and flush it. The caller commits.
 
-        The instance is expired after the flush, so its next read loads
-        column values and collections from the database (ADR 0023 D3).
-        The caller that owns the unit of work commits.
+        Adds and flushes. The instance is expired after the flush, so its
+        columns reload on next access (ADR 0023 D3).
 
         Side Effects:
             Flushes the session and expires this instance.
@@ -43,9 +42,9 @@ class SaveDeleteMixin(SessionMixin):
 
     def delete(self) -> None:
         """
-        Delete the model from the session and flush.
+        Delete the model from the session and flush. The caller commits.
 
-        The caller that owns the unit of work commits.
+        Deletes the model and flushes (ADR 0023 D2).
 
         Side Effects:
             Flushes the deletion.

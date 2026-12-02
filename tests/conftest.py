@@ -10,6 +10,7 @@ if "QT_QPA_PLATFORM" not in os.environ:
 
 import tempfile
 from pathlib import Path
+from typing import Final
 from unittest.mock import MagicMock
 
 # Set a temporary database path for tests before any other imports
@@ -75,7 +76,10 @@ from oeapp.models.token import Token
 from oeapp.services.migration import MigrationService
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
-from tests.support.unit_of_work import track_unit_of_work
+from tests.support.unit_of_work import (
+    assert_unit_of_work_closed,
+    track_unit_of_work,
+)
 
 
 @pytest.fixture(scope="session")
@@ -539,3 +543,111 @@ def mock_migration_services():
     )
 
     return migration_service, mock_metadata
+
+
+#: Test modules whose tests must leave no flushed-but-uncommitted work.
+UOW_GUARDED_MODULES: Final[frozenset[str]] = frozenset(
+    {
+        "test_commands",
+        "test_hierarchy_commands",
+        "test_paragraph_commands",
+        "test_sentence_commands",
+        "test_stack_maintenance",
+        "test_undo_command",
+        "test_wyrdcraeft_ingest",
+        "test_import_export",
+        "test_service_boundaries",
+        "test_atomicity",
+        "test_edit_project_dialog",
+        "test_delete_project_dialog",
+        "test_note_dialog",
+        "test_remembered_annotations_dialog",
+        "test_annotation_integration",
+        "test_append_text_dialog",
+        "test_backup",
+        "test_backups_view_dialog",
+        "test_edit_menu",
+        "test_highlight_layers",
+        "test_highlighting",
+        "test_import_project_dialog",
+        "test_main_window",
+        "test_migration_failure_dialog",
+        "test_new_project_dialog",
+        "test_remembered_annotation_table_model",
+        "test_restore_dialog",
+        "test_sentence_card",
+        "test_session_task",
+        "test_settings_dialog",
+        "test_state",
+        "test_translation_undo_keys",
+        "test_typed_run",
+        "test_autosave",
+    }
+)
+
+#: Modules that use commands/services/dialogs but flush by design, with reasons.
+UOW_EXEMPT_REASONS: Final[dict[str, str]] = {
+    "test_annotation_apply_service": (
+        "fixture helper annotates through model saves; tests assert plan/apply logic, no boundary under test"
+    ),
+    "test_annotation_modal": (
+        "builds annotations with direct model saves; the modal's own commit is not what these tests assert"
+    ),
+    "test_annotation_preset_management_dialog": (
+        "creates presets with direct model calls as fixtures"
+    ),
+    "test_annotation_preset_service": (
+        "creates presets with direct model calls as fixtures; service methods under test do not write"
+    ),
+    "test_annotation_propagation": (
+        "setup saves annotations via models; tests exercise read-only planning"
+    ),
+    "test_command_unit_of_work": (
+        "deliberately breaks commit/rollback to test the wrapper's failure handling"
+    ),
+    "test_export_docx": (
+        "setup saves notes/annotations via models; exporters only read"
+    ),
+    "test_export_pdf": (
+        "setup saves notes/annotations via models; exporters only read"
+    ),
+    "test_export_reading_text": ("setup saves via models; the exporter only reads"),
+    "test_full_translation_window": (
+        "setup saves notes via models; the window only reads"
+    ),
+    "test_headings": (
+        "setup flushes headings through model calls to test model behaviour"
+    ),
+    "test_idioms": ("setup flushes idioms through model calls to test model behaviour"),
+    "test_notes_panel": ("setup saves notes via models as fixtures"),
+    "test_open_project_dialog": (
+        "setup creates projects via models; dialog only reads"
+    ),
+    "test_project_list_panel": ("setup creates projects via models; panel only reads"),
+    "test_remembered_annotations": ("model-level tests flush by design"),
+    "test_sentence_card_hierarchy": ("setup flushes hierarchy via models"),
+}
+
+#: Names of the exempt modules.
+UOW_EXEMPT_MODULES: Final[frozenset[str]] = frozenset(UOW_EXEMPT_REASONS)
+
+
+@pytest.fixture(autouse=True)
+def _assert_unit_of_work_closed_at_teardown(request):
+    """Fail a guarded module's test that leaves flushed work uncommitted."""
+    module = request.module.__name__.rsplit(".", 1)[-1]
+    if module not in UOW_GUARDED_MODULES or "db_session" not in request.fixturenames:
+        yield
+        return
+    # Request db_session here so it is torn down after this fixture.
+    session = request.getfixturevalue("db_session")
+    yield
+    try:
+        assert_unit_of_work_closed(session)
+    except AssertionError as exc:
+        msg = (
+            f"{module}::{request.node.name} left flushed changes uncommitted "
+            "(ADR 0023 D6): add a boundary commit in production code or "
+            "commit in the test's setup helper"
+        )
+        raise AssertionError(msg) from exc

@@ -42,6 +42,7 @@ def _make(db_session: Any, names: list[str]) -> dict[str, int]:
         project.created_at = _at(1, 1 + offset)
         project.save()
         ids[name] = project.id
+    db_session.commit()
     return ids
 
 

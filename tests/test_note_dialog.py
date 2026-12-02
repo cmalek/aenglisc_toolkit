@@ -45,6 +45,7 @@ class TestNoteDialog:
             note_text_md="Existing note text"
         )
         note.save()
+        db_session.commit()
 
         dialog = NoteDialog(
             sentence=sentence,

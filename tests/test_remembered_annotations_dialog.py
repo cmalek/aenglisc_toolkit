@@ -101,6 +101,7 @@ def test_empty_states(qtbot, db_session) -> None:
     dialog.filter_edit.setText("god")
     dialog.table.setCurrentIndex(dialog.proxy.index(0, 0))
     entry.delete()
+    db_session.commit()
     dialog._reload_entries()
     assert dialog.empty_label.text() == NO_ENTRIES
     assert dialog.empty_label.isVisible()
