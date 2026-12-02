@@ -306,7 +306,7 @@ class ApplyRememberedAnnotationsCommand(SessionMixin, TokenBatchLocators):
         self.record_sentences()
         try:
             for token_id in self.token_ids:
-                Annotation.from_json(token_id, self.after[token_id], commit=False)
+                Annotation.from_json(token_id, self.after[token_id])
         except Exception:  # noqa: BLE001
             return False
         return True
@@ -324,7 +324,7 @@ class ApplyRememberedAnnotationsCommand(SessionMixin, TokenBatchLocators):
         """
         try:
             for token_id in self.token_ids:
-                Annotation.from_json(token_id, self.before[token_id], commit=False)
+                Annotation.from_json(token_id, self.before[token_id])
         except Exception:  # noqa: BLE001
             return False
         return True
@@ -364,7 +364,7 @@ class ApplyAnnotationPropagationCommand(SessionMixin, TokenBatchLocators):
         self.record_sentences()
         try:
             for token_id in self.token_ids:
-                Annotation.from_json(token_id, self.after[token_id], commit=False)
+                Annotation.from_json(token_id, self.after[token_id])
         except Exception:  # noqa: BLE001
             return False
         return True
@@ -379,7 +379,7 @@ class ApplyAnnotationPropagationCommand(SessionMixin, TokenBatchLocators):
         """
         try:
             for token_id in self.token_ids:
-                Annotation.from_json(token_id, self.before[token_id], commit=False)
+                Annotation.from_json(token_id, self.before[token_id])
         except Exception:  # noqa: BLE001
             return False
         return True

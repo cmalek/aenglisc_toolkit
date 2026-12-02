@@ -577,7 +577,6 @@ class TestProjectImporter:
             number=1,
             title="Auto Prose Header ....",
             title_auto=True,
-            commit=False,
             session=session,
         )
         section = Section.create(
@@ -585,7 +584,6 @@ class TestProjectImporter:
             number=1,
             title="Lines 1-5",
             title_auto=True,
-            commit=False,
             session=session,
         )
         paragraph = Paragraph(section_id=section.id, order=1)
@@ -598,7 +596,6 @@ class TestProjectImporter:
             paragraph_id=paragraph.id,
             verse_line_start=1,
             verse_line_end=5,
-            commit=False,
             session=session,
         )
         db_session.commit()

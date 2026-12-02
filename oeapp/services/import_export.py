@@ -516,7 +516,7 @@ class ProjectImporter(SessionMixin):
 
         """
         resolved_name, was_renamed = self._resolve_project_name(project_data["name"])
-        project = Project.from_json(project_data, resolved_name, commit=False)
+        project = Project.from_json(project_data, resolved_name)
         return project, was_renamed
 
     def _create_hierarchy(self, project_id: int, project_data: dict[str, Any]) -> None:
@@ -529,9 +529,7 @@ class ProjectImporter(SessionMixin):
 
         """
         for chapter_data in project_data.get("chapters", []):
-            Chapter.from_json(
-                project_id, chapter_data, commit=False, session=self.session
-            )
+            Chapter.from_json(project_id, chapter_data, session=self.session)
 
     def _create_remembered_annotations(
         self, project_id: int, project_data: dict[str, Any]
@@ -545,7 +543,7 @@ class ProjectImporter(SessionMixin):
 
         """
         for remembered_data in project_data.get("remembered_annotations", []):
-            RememberedAnnotation.from_json(project_id, remembered_data, commit=False)
+            RememberedAnnotation.from_json(project_id, remembered_data)
 
     @staticmethod
     def _paragraph_lookup_key(
@@ -616,7 +614,6 @@ class ProjectImporter(SessionMixin):
             project_id,
             sentence_data,
             paragraph_lookup=paragraph_lookup,
-            commit=False,
             session=self.session,
         )
 

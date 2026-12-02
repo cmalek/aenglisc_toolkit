@@ -680,9 +680,9 @@ class TestSplitParagraphCommand:
             display_order=sentence.display_order + 1,
             text_oe="Second sentence.",
             paragraph_id=sentence.paragraph_id,
-            commit=True,
             session=session,
         )
+        session.commit()
         s2_id = s2.id
 
         original_p_id = sentence.paragraph_id
@@ -704,9 +704,9 @@ class TestSplitParagraphCommand:
             display_order=sentence.display_order + 1,
             text_oe="Second sentence.",
             paragraph_id=sentence.paragraph_id,
-            commit=True,
             session=session,
         )
+        session.commit()
         s2_id = s2.id
         original_p_id = sentence.paragraph_id
 

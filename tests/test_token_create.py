@@ -147,7 +147,7 @@ class TestCreateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         tokens = Token.create_from_sentence(sentence_id, "Se cyning", session=session)
@@ -170,7 +170,7 @@ class TestCreateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         tokens = Token.create_from_sentence(sentence_id, "Se cyning.", session=session)
@@ -188,7 +188,7 @@ class TestCreateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         tokens = Token.create_from_sentence(sentence_id, "", session=session)
@@ -203,7 +203,7 @@ class TestCreateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         tokens = Token.create_from_sentence(sentence_id, "cyning", session=session)
@@ -220,7 +220,7 @@ class TestCreateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         tokens = Token.create_from_sentence(
@@ -241,7 +241,7 @@ class TestCreateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         tokens = Token.create_from_sentence(
@@ -260,7 +260,7 @@ class TestCreateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         tokens = Token.create_from_sentence(sentence_id, "Se cyning", session=session)
@@ -285,7 +285,7 @@ class TestCreateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         # Create new tokens
@@ -305,7 +305,7 @@ class TestCreateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         tokens = Token.create_from_sentence(
@@ -326,7 +326,7 @@ class TestCreateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         tokens = Token.create_from_sentence(sentence_id, "þā ðæt", session=session)
@@ -343,7 +343,7 @@ class TestCreateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         tokens = Token.create_from_sentence(
@@ -394,7 +394,7 @@ class TestCreateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         tokens = Token.create_from_sentence(
@@ -413,7 +413,7 @@ class TestCreateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         tokens = Token.create_from_sentence(
@@ -440,7 +440,7 @@ class TestCreateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         tokens = Token.create_from_sentence(sentence_id, "Se cyning", session=session)
@@ -456,7 +456,7 @@ class TestCreateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         tokens = Token.create_from_sentence(
@@ -477,7 +477,7 @@ class TestCreateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         tokens = Token.create_from_sentence(
@@ -495,7 +495,7 @@ class TestCreateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         tokens = Token.create_from_sentence(sentence_id, "Se cyning", session=session)

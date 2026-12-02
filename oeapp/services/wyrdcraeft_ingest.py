@@ -309,7 +309,6 @@ class WyrdcraeftIngestService(SessionMixin):
                     number=chapter_number,
                     title=self._chapter_title_for_verse(run),
                     title_auto=not run.title_official,
-                    commit=False,
                     session=self.session,
                 )
                 display_order = self._create_verse_hierarchy(
@@ -325,7 +324,6 @@ class WyrdcraeftIngestService(SessionMixin):
                     number=chapter_number,
                     title=chapter_title,
                     title_auto=title_auto,
-                    commit=False,
                     session=self.session,
                 )
                 display_order = self._create_prose_hierarchy(
@@ -591,7 +589,6 @@ class WyrdcraeftIngestService(SessionMixin):
             number=1,
             title=None,
             title_auto=False,
-            commit=False,
             session=self.session,
         )
         display_order = display_order_start
@@ -610,7 +607,6 @@ class WyrdcraeftIngestService(SessionMixin):
                     paragraph_id=paragraph.id,
                     verse_line_start=None,
                     verse_line_end=None,
-                    commit=False,
                     session=self.session,
                 )
                 display_order += 1
@@ -659,7 +655,6 @@ class WyrdcraeftIngestService(SessionMixin):
                 number=section_number,
                 title=section_title,
                 title_auto=True,
-                commit=False,
                 session=self.session,
             )
             section_number += 1
@@ -676,7 +671,6 @@ class WyrdcraeftIngestService(SessionMixin):
                     paragraph_id=paragraph.id,
                     verse_line_start=stanza.line_start,
                     verse_line_end=stanza.line_end,
-                    commit=False,
                     session=self.session,
                 )
                 display_order += 1

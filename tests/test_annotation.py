@@ -379,7 +379,7 @@ class TestAnnotation:
         assert annotation.updated_at == expected_dt
 
     def test_from_json_commit_false(self, db_session):
-        """Test from_json() with commit=False."""
+        """Test from_json() flushes without committing."""
         session = get_runtime_session()
         project = create_test_project(db_session)
         sentence = create_test_sentence(db_session, project.id, "Se cyning")
@@ -392,9 +392,9 @@ class TestAnnotation:
         db_session.commit()  # Ensure it's committed as deleted
 
         ann_data = {"pos": "N"}
-        # from_json calls annotation.save(commit=commit)
-        # SaveDeleteMixin.save(commit=False) calls session.add() and session.flush()
-        annotation = Annotation.from_json(token.id, ann_data, commit=False)
+        # from_json calls annotation.save()
+        # SaveDeleteMixin.save() calls session.add() and session.flush()
+        annotation = Annotation.from_json(token.id, ann_data)
 
         assert annotation.pos == "N"
         assert annotation in db_session
@@ -743,7 +743,7 @@ class TestAnnotationFromAnnotation:
         )
         target = Annotation(token_id=token.id)
 
-        target.from_annotation(source, commit=False)
+        target.from_annotation(source)
 
         assert target.pos == "N"
         assert target.gender == "m"
@@ -790,7 +790,7 @@ class TestAnnotationFromAnnotation:
         assert annotation.root_normalized == "scipþream"
 
     def test_from_annotation_commit_false(self, db_session, fresh_session):
-        """commit=False flushes the row but leaves it uncommitted."""
+        """from_annotation flushes the row but leaves it uncommitted."""
         session = get_runtime_session()
         project = create_test_project(db_session)
         sentence = create_test_sentence(db_session, project.id, "Se cyning")
@@ -805,7 +805,7 @@ class TestAnnotationFromAnnotation:
         source = Annotation(token_id=token.id, pos="N")
         target = Annotation(token_id=token.id)
 
-        target.from_annotation(source, commit=False)
+        target.from_annotation(source)
 
         # Flushed: visible to this session
         flushed = Annotation.get_by_token(token.id, session=session)

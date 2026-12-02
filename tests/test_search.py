@@ -53,7 +53,6 @@ def search_project(db_session, window):
         paragraph_id=paragraph1.id,
         display_order=1,
         text_oe="Se cyning rad.",
-        commit=False,
         session=session,
     )
     s1.text_modern = "The king rode."
@@ -63,7 +62,6 @@ def search_project(db_session, window):
         paragraph_id=paragraph1.id,
         display_order=2,
         text_oe="Þæt scip seglode.",
-        commit=False,
         session=session,
     )
     s2.text_modern = "The ship sailed."
@@ -73,7 +71,6 @@ def search_project(db_session, window):
         paragraph_id=paragraph2.id,
         display_order=3,
         text_oe="Se helm wearð.",
-        commit=False,
         session=session,
     )
     s3.text_modern = "Helm showed the way."
@@ -92,14 +89,12 @@ def search_project(db_session, window):
         sentence_id=s2.id,
         note_text_md="Ship note with cynn references",
         note_type="sentence",
-        commit=False,
         session=session,
     )
     Note.create(
         sentence_id=s3.id,
         note_text_md="Navigator note: helm marker",
         note_type="sentence",
-        commit=False,
         session=session,
     )
 
@@ -134,7 +129,6 @@ def many_sentence_project(db_session, window):
         paragraph_id=paragraphs[0].id,
         display_order=1,
         text_oe="Se cyning rad.",
-        commit=False,
         session=session,
     )
     first.text_modern = "The king rode."
@@ -144,7 +138,6 @@ def many_sentence_project(db_session, window):
             paragraph_id=paragraphs[1].id,
             display_order=2 + i,
             text_oe=f"Se hund {i} rad.",
-            commit=False,
             session=session,
         )
         sentence.text_modern = "Needle row" if i == 39 else f"Row {i}"
@@ -153,7 +146,6 @@ def many_sentence_project(db_session, window):
         paragraph_id=paragraphs[2].id,
         display_order=42,
         text_oe="Se helm wearð.",
-        commit=False,
         session=session,
     )
     other.text_modern = "Other"
@@ -507,7 +499,6 @@ def two_long_sections_project(db_session, window):
                 paragraph_id=paragraph.id,
                 display_order=order,
                 text_oe=f"Se hund {sec_index}{i} rad.",
-                commit=False,
                 session=session,
             )
             is_needle = sec_index == 1 and i == 20

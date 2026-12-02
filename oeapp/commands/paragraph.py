@@ -79,7 +79,7 @@ class SplitParagraphCommand(SessionMixin, Command):
         new_paragraph = Paragraph(
             section_id=section_id, order=original_paragraph.order + 1
         )
-        new_paragraph.save(commit=False)
+        new_paragraph.save()
         self.new_paragraph_id = new_paragraph.id
 
         # Shift subsequent paragraphs in the same section
@@ -120,14 +120,14 @@ class SplitParagraphCommand(SessionMixin, Command):
             s = Sentence.get(s_id, session=session)
             if s:
                 s.paragraph_id = self.original_paragraph_id
-                s.save(commit=False)
+                s.save()
 
         # The last save did a flush, so we can now delete the paragraph
         section_id = new_paragraph.section_id
         order_to_remove = new_paragraph.order
 
         # Delete the new paragraph
-        new_paragraph.delete(commit=False)
+        new_paragraph.delete()
 
         # Shift subsequent paragraphs back
         subsequent_paragraphs = Paragraph.get_paragraphs_after(
@@ -135,7 +135,7 @@ class SplitParagraphCommand(SessionMixin, Command):
         )
         for p in subsequent_paragraphs:
             p.order -= 1
-            p.save(commit=False)
+            p.save()
 
         return True
 
@@ -220,13 +220,13 @@ class MergeParagraphCommand(SessionMixin, Command):
         self.moved_sentence_ids = [s.id for s in sentences_to_move]
         for s in sentences_to_move:
             s.paragraph_id = prev_paragraph.id
-            s.save(commit=False)
+            s.save()
 
         session.flush()
         session.refresh(current_paragraph, attribute_names=["sentences"])
 
         # Delete current paragraph
-        current_paragraph.delete(commit=False)
+        current_paragraph.delete()
 
         # Shift subsequent paragraphs back
         subsequent_paragraphs = Paragraph.get_paragraphs_after(
@@ -234,7 +234,7 @@ class MergeParagraphCommand(SessionMixin, Command):
         )
         for p in subsequent_paragraphs:
             p.order -= 1
-            p.save(commit=False)
+            p.save()
 
         return True
 
@@ -266,7 +266,7 @@ class MergeParagraphCommand(SessionMixin, Command):
         )
         for p in subsequent_paragraphs:
             p.order += 1
-            p.save(commit=False)
+            p.save()
 
         # Re-create the removed paragraph
         new_p = Paragraph(
@@ -274,14 +274,14 @@ class MergeParagraphCommand(SessionMixin, Command):
             section_id=section_id,
             order=self.original_order,
         )
-        new_p.save(commit=False)
+        new_p.save()
 
         # Move sentences back
         for s_id in self.moved_sentence_ids:
             s = Sentence.get(s_id, session=session)
             if s:
                 s.paragraph_id = new_p.id
-                s.save(commit=False)
+                s.save()
 
         return True
 

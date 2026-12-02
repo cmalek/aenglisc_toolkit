@@ -76,7 +76,6 @@ class Chapter(SaveDeleteMixin, Base):
         title: str | None = None,
         title_auto: bool = False,
         sections: list[Section] | None = None,
-        commit: bool = False,
         *,
         session: Session,
     ) -> Chapter:
@@ -92,7 +91,6 @@ class Chapter(SaveDeleteMixin, Base):
         Keyword Args:
             session: Runtime SQLAlchemy session.
             sections: The sections to add to the chapter
-            commit: Whether to commit the changes to the database
 
         Returns:
             The new :class:`~oeapp.models.chapter.Chapter` object
@@ -107,10 +105,7 @@ class Chapter(SaveDeleteMixin, Base):
         if sections:
             chapter.sections = sections
         session.add(chapter)
-        if commit:
-            session.commit()
-        else:
-            session.flush()
+        session.flush()
         session.refresh(chapter)
         return chapter
 
@@ -253,7 +248,6 @@ class Chapter(SaveDeleteMixin, Base):
         cls,
         project_id: int,
         chapter_data: dict,
-        commit: bool = False,
         *,
         session: Session,
     ) -> Chapter:
@@ -266,7 +260,6 @@ class Chapter(SaveDeleteMixin, Base):
 
         Keyword Args:
             session: Runtime SQLAlchemy session.
-            commit: Whether to commit changes
 
         Returns:
             Created chapter
@@ -285,9 +278,6 @@ class Chapter(SaveDeleteMixin, Base):
         session.flush()
 
         for section_data in chapter_data.get("sections", []):
-            Section.from_json(chapter.id, section_data, commit=False, session=session)
-
-        if commit:
-            session.commit()
+            Section.from_json(chapter.id, section_data, session=session)
 
         return chapter

@@ -506,7 +506,6 @@ class TestFullTranslationWindow:
             number=1,
             title="Official Chapter",
             title_auto=False,
-            commit=False,
             session=session,
         )
         section1 = Section.create(
@@ -514,7 +513,6 @@ class TestFullTranslationWindow:
             number=1,
             title="Official Section",
             title_auto=False,
-            commit=False,
             session=session,
         )
         p1 = Paragraph(section_id=section1.id, order=1)
@@ -528,7 +526,6 @@ class TestFullTranslationWindow:
             paragraph_id=p1.id,
             verse_line_start=1,
             verse_line_end=5,
-            commit=False,
             session=session,
         )
         Sentence.create(
@@ -538,7 +535,6 @@ class TestFullTranslationWindow:
             paragraph_id=p2.id,
             verse_line_start=6,
             verse_line_end=10,
-            commit=False,
             session=session,
         )
 
@@ -547,7 +543,6 @@ class TestFullTranslationWindow:
             number=2,
             title="Auto Chapter ....",
             title_auto=True,
-            commit=False,
             session=session,
         )
         section2 = Section.create(
@@ -555,7 +550,6 @@ class TestFullTranslationWindow:
             number=1,
             title="Lines 11-15",
             title_auto=True,
-            commit=False,
             session=session,
         )
         p3 = Paragraph(section_id=section2.id, order=1)
@@ -566,7 +560,6 @@ class TestFullTranslationWindow:
             display_order=3,
             text_oe="prose sentence",
             paragraph_id=p3.id,
-            commit=False,
             session=session,
         )
         db_session.commit()
@@ -604,10 +597,10 @@ def _heading_project(session, roles, *, second_chapter_at=None):
     project = Project(name="Heading Layout")
     project.save()
     chapter = Chapter.create(
-        project_id=project.id, number=1, commit=False, session=session
+        project_id=project.id, number=1, session=session
     )
     section = Section.create(
-        chapter_id=chapter.id, number=1, commit=False, session=session
+        chapter_id=chapter.id, number=1, session=session
     )
     paragraph = Paragraph(section_id=section.id, order=1)
     session.add(paragraph)
@@ -615,10 +608,10 @@ def _heading_project(session, roles, *, second_chapter_at=None):
     for index, role in enumerate(roles):
         if index == second_chapter_at:
             chapter = Chapter.create(
-                project_id=project.id, number=2, commit=False, session=session
+                project_id=project.id, number=2, session=session
             )
             section = Section.create(
-                chapter_id=chapter.id, number=1, commit=False, session=session
+                chapter_id=chapter.id, number=1, session=session
             )
             paragraph = Paragraph(section_id=section.id, order=1)
             session.add(paragraph)
@@ -628,7 +621,6 @@ def _heading_project(session, roles, *, second_chapter_at=None):
             display_order=index + 1,
             text_oe=f"Word{index}" if role is None else f"Head{index}",
             paragraph_id=paragraph.id,
-            commit=False,
             session=session,
         )
         sentence.heading_role = role

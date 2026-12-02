@@ -95,7 +95,6 @@ class Idiom(SaveDeleteMixin, Base):
         sentence_id: int,
         start_token_id: int,
         end_token_id: int,
-        commit: bool = False,
         *,
         session: Session,
     ) -> "Idiom":
@@ -106,7 +105,6 @@ class Idiom(SaveDeleteMixin, Base):
             sentence_id: Sentence ID
             start_token_id: Start token ID
             end_token_id: End token ID
-            commit: Whether to commit the changes to the database
 
         Keyword Args:
             session: Runtime SQLAlchemy session.
@@ -122,17 +120,12 @@ class Idiom(SaveDeleteMixin, Base):
         )
         session.add(idiom)
         session.flush()
-        if commit:
-            session.commit()
         session.refresh(idiom)
         return idiom
 
-    def save(self, commit: bool = False) -> None:
+    def save(self) -> None:
         """
         Save the idiom.
-
-        Args:
-            commit: Commit.
 
         """
         # Import here to avoid circular import
@@ -140,7 +133,7 @@ class Idiom(SaveDeleteMixin, Base):
 
         logger = get_logger(self.__class__.__name__)
 
-        super().save(commit=commit)
+        super().save()
         logger.info(
             "idiom.saved",
             project_id=self.sentence.project_id,
@@ -154,19 +147,16 @@ class Idiom(SaveDeleteMixin, Base):
             ),
         )
 
-    def delete(self, commit: bool = False) -> None:
+    def delete(self) -> None:
         """
         Delete the idiom.
-
-        Args:
-            commit: Commit.
 
         """
         # Import here to avoid circular import
         from oeapp.services.logs import get_logger  # noqa: PLC0415
 
         logger = get_logger(self.__class__.__name__)
-        super().delete(commit=commit)
+        super().delete()
         logger.info(
             "idiom.deleted",
             idiom_id=self.id,
@@ -202,7 +192,6 @@ class Idiom(SaveDeleteMixin, Base):
         sentence_id: int,
         idiom_data: dict,
         token_map: dict[int, "Token"],
-        commit: bool = False,
         *,
         session: Session,
     ) -> "Idiom":
@@ -216,7 +205,6 @@ class Idiom(SaveDeleteMixin, Base):
 
         Keyword Args:
             session: Runtime SQLAlchemy session.
-            commit: Whether to commit the changes
 
         Returns:
             Created idiom
@@ -258,11 +246,8 @@ class Idiom(SaveDeleteMixin, Base):
                 None,
                 idiom_data["annotation"],
                 idiom_id=idiom.id,
-                commit=False,
             )
 
-        if commit:
-            session.commit()
         else:
             session.flush()
 

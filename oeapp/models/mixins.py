@@ -24,7 +24,7 @@ class SessionMixin:
 class SaveDeleteMixin(SessionMixin):
     """Mixin for models that need to save and delete."""
 
-    def save(self, commit: bool = False) -> None:
+    def save(self) -> None:
         """
         Add the model to the session and flush it.
 
@@ -33,31 +33,22 @@ class SaveDeleteMixin(SessionMixin):
         The caller that owns the unit of work commits.
 
         Side Effects:
-            Flushes the session and expires this instance; commits only when
-            ``commit`` is true.
-
-        Keyword Args:
-            commit: Also commit the session after the flush.
+            Flushes the session and expires this instance.
 
         """
         session = self._get_session()
         session.add(self)
         session.flush()
         session.expire(self)
-        if commit:
-            session.commit()
 
-    def delete(self, commit: bool = False) -> None:
+    def delete(self) -> None:
         """
         Delete the model from the session and flush.
 
         The caller that owns the unit of work commits.
 
         Side Effects:
-            Flushes the deletion; commits only when ``commit`` is true.
-
-        Keyword Args:
-            commit: Also commit the session after the flush.
+            Flushes the deletion.
 
         Raises:
             DoesNotExist: If model does not exist
@@ -66,5 +57,3 @@ class SaveDeleteMixin(SessionMixin):
         session = self._get_session()
         session.delete(self)
         session.flush()
-        if commit:
-            session.commit()

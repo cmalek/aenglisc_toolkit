@@ -69,7 +69,7 @@ class TestProject:
         """Test first() returns first project."""
         session = get_runtime_session()
         project1 = Project(name="First Project")
-        project1.save(commit=False)
+        project1.save()
         project2 = Project(name="Second Project")
         project2.save()
 
@@ -87,7 +87,7 @@ class TestProject:
         """Test list() returns all projects."""
         session = get_runtime_session()
         project1 = Project(name="Project 1")
-        project1.save(commit=False)
+        project1.save()
         project2 = Project(name="Project 2")
         project2.save()
 

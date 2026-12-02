@@ -394,7 +394,6 @@ def _insert_title_sentence(
         display_order=display_order,
         text_oe=cast("str", chapter.title),
         paragraph_id=paragraph.id,
-        commit=False,
         session=session,
     )
     session.expire(paragraph, ["sentences"])

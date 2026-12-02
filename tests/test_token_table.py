@@ -147,7 +147,7 @@ class TestTokenTable:
             annotation = token.annotation
         else:
             annotation = Annotation(token_id=token.id)
-            annotation.save(commit=False)
+            annotation.save()
 
         annotation.pos = "R"
         annotation.save()

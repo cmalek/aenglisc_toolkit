@@ -126,7 +126,7 @@ class TestHyphenatedWordMigration:
 
         # Create tokens as if they were split (old behavior)
         token1 = Token(sentence_id=sentence.id, order_index=0, surface="ġe")
-        token1.save(commit=False)
+        token1.save()
         token2 = Token(sentence_id=sentence.id, order_index=1, surface="wāt")
         token2.save()
 
@@ -175,7 +175,7 @@ class TestHyphenatedWordMigration:
             token = Token(
                 sentence_id=sentence.id, order_index=order_index, surface=surface
             )
-            token.save(commit=False)
+            token.save()
         db_session.commit()
 
         # Run migration
@@ -247,10 +247,10 @@ class TestHyphenatedWordMigration:
 
         # Create tokens with annotation on main word
         token1 = Token(sentence_id=sentence.id, order_index=0, surface="ġe")
-        token1.save(commit=False)
+        token1.save()
 
         token2 = Token(sentence_id=sentence.id, order_index=1, surface="wāt")
-        token2.save(commit=False)
+        token2.save()
 
         # Add annotation to main word token
         annotation = Annotation(token_id=token2.id, pos="V")
@@ -297,10 +297,10 @@ class TestHyphenatedWordMigration:
 
         # Create tokens with annotation on prefix
         token1 = Token(sentence_id=sentence.id, order_index=0, surface="ġe")
-        token1.save(commit=False)
+        token1.save()
 
         token2 = Token(sentence_id=sentence.id, order_index=1, surface="wāt")
-        token2.save(commit=False)
+        token2.save()
 
         # Add annotation to prefix token (should be discarded)
         annotation = Annotation(
@@ -354,7 +354,7 @@ class TestHyphenatedWordMigration:
             token = Token(
                 sentence_id=sentence.id, order_index=order_index, surface=surface
             )
-            token.save(commit=False)
+            token.save()
         db_session.commit()
 
         # Run migration
@@ -402,7 +402,7 @@ class TestHyphenatedWordMigration:
             token = Token(
                 sentence_id=sentence.id, order_index=order_index, surface=surface
             )
-            token.save(commit=False)
+            token.save()
         db_session.commit()
 
         # Run migration
@@ -449,7 +449,7 @@ class TestHyphenatedWordMigration:
             token = Token(
                 sentence_id=sentence.id, order_index=order_index, surface=surface
             )
-            token.save(commit=False)
+            token.save()
         db_session.commit()
 
         _run_migration(db_session)
@@ -494,7 +494,7 @@ class TestHyphenatedWordMigration:
             token = Token(
                 sentence_id=sentence.id, order_index=order_index, surface=surface
             )
-            token.save(commit=False)
+            token.save()
         db_session.commit()
 
         _run_migration(db_session)
@@ -540,7 +540,7 @@ class TestHyphenatedWordMigration:
             token = Token(
                 sentence_id=sentence.id, order_index=order_index, surface=surface
             )
-            token.save(commit=False)
+            token.save()
         db_session.commit()
 
         _run_migration(db_session)
@@ -584,7 +584,7 @@ class TestHyphenatedWordMigration:
             token = Token(
                 sentence_id=sentence.id, order_index=order_index, surface=surface
             )
-            token.save(commit=False)
+            token.save()
         db_session.commit()
 
         _run_migration(db_session)

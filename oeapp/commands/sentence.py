@@ -260,7 +260,7 @@ class MergeSentenceCommand(RefusalMixin, SessionMixin, Command):
         # delete cascades to them.
         # was an expiry side effect of commit; ADR 0023 D3
         session.expire(next_sentence, ["tokens", "notes", "idioms"])
-        next_sentence.delete(commit=False)
+        next_sentence.delete()
         self._close_gap(next_project_id, next_display_order, session)
 
         session.flush()
@@ -359,13 +359,13 @@ class MergeSentenceCommand(RefusalMixin, SessionMixin, Command):
         for idx, token in enumerate(tokens):
             token.sentence_id = current.id
             token.order_index = current_token_count + idx
-            token.save(commit=False)
+            token.save()
         for note in notes:
             note.sentence_id = current.id
-            note.save(commit=False)
+            note.save()
         for idiom in following.idioms:
             idiom.sentence_id = current.id
-            idiom.save(commit=False)
+            idiom.save()
 
     @staticmethod
     def _merge_texts(current: Sentence, following: Sentence) -> None:
@@ -388,7 +388,7 @@ class MergeSentenceCommand(RefusalMixin, SessionMixin, Command):
         # This re-tokenizes and matches the existing tokens.
         current.update(merged_text_oe)
         current.text_modern = merged_text_modern
-        current.save(commit=False)
+        current.save()
 
     def _close_gap(self, project_id: int, deleted_order: int, session: Session) -> None:
         """
@@ -412,7 +412,7 @@ class MergeSentenceCommand(RefusalMixin, SessionMixin, Command):
             self.display_order_changes.append(
                 (sentence.id, old_order, sentence.display_order)
             )
-            sentence.save(commit=False)
+            sentence.save()
 
     @staticmethod
     def _keeps_headings_legal(current: Sentence, following: Sentence) -> bool:
@@ -468,7 +468,7 @@ class MergeSentenceCommand(RefusalMixin, SessionMixin, Command):
             text_oe=self.next_sentence_data["text_oe"],
             text_modern=self.next_sentence_data["text_modern"],
         )
-        next_sentence.save(commit=False)
+        next_sentence.save()
 
         # Restore tokens to next sentence with original order_index
         # CRITICAL: Do this BEFORE updating current sentence text
@@ -477,14 +477,14 @@ class MergeSentenceCommand(RefusalMixin, SessionMixin, Command):
             if token:
                 token.sentence_id = next_sentence.id  # Use the new sentence ID
                 token.order_index = token_data["order_index"]
-                token.save(commit=False)
+                token.save()
 
         # Now restore current sentence texts and update (re-tokenize)
         # This will only affect tokens that belong to current sentence
         current_sentence.text_oe = self.before_text_oe
         current_sentence.text_modern = self.before_text_modern
         current_sentence.update(self.before_text_oe)
-        current_sentence.save(commit=False)
+        current_sentence.save()
 
         # Restore notes to next sentence
         for note_data in self.next_sentence_notes:

@@ -117,7 +117,6 @@ class Note(SaveDeleteMixin, Base):
         end_token_id: int | None = None,
         note_text_md: str = "",
         note_type: str = "token",
-        commit: bool = False,
         *,
         session: Session,
     ) -> "Note":
@@ -130,7 +129,6 @@ class Note(SaveDeleteMixin, Base):
             end_token_id: End token ID
             note_text_md: Note text in Markdown format
             note_type: Note type
-            commit: Whether to commit the changes to the database
 
         Keyword Args:
             session: Runtime SQLAlchemy session.
@@ -148,8 +146,6 @@ class Note(SaveDeleteMixin, Base):
         )
         session.add(note)
         session.flush()
-        if commit:
-            session.commit()
         return note
 
     def to_json(self) -> dict:
@@ -190,7 +186,6 @@ class Note(SaveDeleteMixin, Base):
         sentence_id: int,
         note_data: dict,
         token_map: dict[int, Token],
-        commit: bool = False,
     ) -> "Note":
         """
         Create a note from JSON import data.
@@ -199,9 +194,6 @@ class Note(SaveDeleteMixin, Base):
             sentence_id: Sentence ID to attach note to
             note_data: Note data dictionary from JSON
             token_map: Map of order_index to Token entities
-
-        Keyword Args:
-            commit: Whether to commit the changes
 
         Returns:
             Created Note entity
@@ -258,15 +250,12 @@ class Note(SaveDeleteMixin, Base):
                 ),
                 md_text=note.note_text_md,
             )
-        note.save(commit=commit)
+        note.save()
         return note
 
-    def save(self, commit: bool = False) -> None:
+    def save(self) -> None:
         """
         Save the note.
-
-        Args:
-            commit: Commit.
 
         """
         # Import here to avoid circular import
@@ -274,7 +263,7 @@ class Note(SaveDeleteMixin, Base):
 
         logger = get_logger(self.__class__.__name__)
 
-        super().save(commit=commit)
+        super().save()
         logger.info(
             "note.saved",
             project_id=self.sentence.project_id,
@@ -288,19 +277,16 @@ class Note(SaveDeleteMixin, Base):
             md_text=self.note_text_md,
         )
 
-    def delete(self, commit: bool = False) -> None:
+    def delete(self) -> None:
         """
         Delete the note.
-
-        Args:
-            commit: Commit.
 
         """
         # Import here to avoid circular import
         from oeapp.services.logs import get_logger  # noqa: PLC0415
 
         logger = get_logger(self.__class__.__name__)
-        super().delete(commit=commit)
+        super().delete()
         logger.info(
             "note.deleted",
             project_id=self.sentence.project_id,

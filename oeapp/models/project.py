@@ -147,7 +147,6 @@ class Project(SaveDeleteMixin, Base):
         source: str | None = None,
         translator: str | None = None,
         notes: str | None = None,
-        commit: bool = False,
         *,
         session: Session,
     ) -> "Project":
@@ -163,7 +162,6 @@ class Project(SaveDeleteMixin, Base):
             source: Bibliographic source
             translator: Translator name
             notes: Project notes
-            commit: Whether to commit the changes
 
         Returns:
             The new :class:`~oeapp.models.project.Project` object
@@ -215,12 +213,9 @@ class Project(SaveDeleteMixin, Base):
                 display_order=order,
                 text_oe=sentence_text,
                 paragraph_id=current_paragraph_id,
-                commit=False,
                 session=session,
             )
 
-        if commit:
-            session.commit()
         logger.info(
             "project.created",
             project_id=project.id,
@@ -396,7 +391,6 @@ class Project(SaveDeleteMixin, Base):
         cls,
         project_data: dict,
         resolved_name: str,
-        commit: bool = False,
     ) -> "Project":
         """
         Create a project from JSON import data.
@@ -405,9 +399,6 @@ class Project(SaveDeleteMixin, Base):
             session: SQLAlchemy session
             project_data: Project data dictionary from JSON
             resolved_name: Resolved project name (after collision handling)
-
-        Keyword Args:
-            commit: Whether to commit the changes
 
         Returns:
             Created Project entity
@@ -430,7 +421,7 @@ class Project(SaveDeleteMixin, Base):
         updated_at = from_utc_iso(project_data.get("updated_at"))
         if updated_at:
             project.updated_at = updated_at
-        project.save(commit=commit)
+        project.save()
         logger.info(
             "project.from_json",
             name=project.name,
@@ -440,12 +431,9 @@ class Project(SaveDeleteMixin, Base):
         )
         return project
 
-    def save(self, commit: bool = False) -> None:
+    def save(self) -> None:
         """
         Save the project.
-
-        Args:
-            commit: Commit.
 
         """
         # Import here to avoid circular import
@@ -453,7 +441,7 @@ class Project(SaveDeleteMixin, Base):
 
         logger = get_logger(self.__class__.__name__)
 
-        super().save(commit=commit)
+        super().save()
         logger.info(
             "project.saved",
             project_id=self.id,
@@ -461,19 +449,16 @@ class Project(SaveDeleteMixin, Base):
             sentences_count=len(self.sentences),
         )
 
-    def delete(self, commit: bool = False) -> None:
+    def delete(self) -> None:
         """
         Delete the project.
-
-        Args:
-            commit: Commit.
 
         """
         # Import here to avoid circular import
         from oeapp.services.logs import get_logger  # noqa: PLC0415
 
         logger = get_logger(self.__class__.__name__)
-        super().delete(commit=commit)
+        super().delete()
         logger.info(
             "project.deleted",
             project_id=self.id,

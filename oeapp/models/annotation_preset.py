@@ -130,7 +130,6 @@ class AnnotationPreset(SaveDeleteMixin, Base):
         cls,
         name: str,
         pos: "PresetPos",
-        commit: bool = False,
         *,
         session: Session,
         **kwargs,
@@ -144,7 +143,6 @@ class AnnotationPreset(SaveDeleteMixin, Base):
 
         Keyword Args:
             session: Runtime SQLAlchemy session.
-            commit: Whether to commit the changes
             **kwargs: Field values for the preset
 
         Returns:
@@ -170,8 +168,6 @@ class AnnotationPreset(SaveDeleteMixin, Base):
         preset = cls(name=name.strip(), pos=pos, **kwargs)
         session.add(preset)
         session.flush()
-        if commit:
-            session.commit()
         logger.info(
             "annotation_preset.create.success",
             preset_id=preset.id,
@@ -222,7 +218,6 @@ class AnnotationPreset(SaveDeleteMixin, Base):
     def update(
         cls,
         preset_id: int,
-        commit: bool = False,
         *,
         session: Session,
         **kwargs,
@@ -235,7 +230,6 @@ class AnnotationPreset(SaveDeleteMixin, Base):
 
         Keyword Args:
             session: Runtime SQLAlchemy session.
-            commit: Whether to commit the changes
             **kwargs: Field values to update
 
         Returns:
@@ -259,8 +253,6 @@ class AnnotationPreset(SaveDeleteMixin, Base):
 
         session.add(preset)
         session.flush()
-        if commit:
-            session.commit()
         logger.info(
             "annotation_preset.update.success",
             preset_id=preset_id,
@@ -304,9 +296,7 @@ class AnnotationPreset(SaveDeleteMixin, Base):
         }
 
     @classmethod
-    def from_json(
-        cls, preset_data: dict, commit: bool = False, *, session: Session
-    ) -> "AnnotationPreset":
+    def from_json(cls, preset_data: dict, *, session: Session) -> "AnnotationPreset":
         """
         Create preset from JSON import data.
 
@@ -315,7 +305,6 @@ class AnnotationPreset(SaveDeleteMixin, Base):
 
         Keyword Args:
             session: Runtime SQLAlchemy session.
-            commit: Whether to commit changes
 
         Returns:
             Created preset
@@ -346,6 +335,4 @@ class AnnotationPreset(SaveDeleteMixin, Base):
         )
         session.add(preset)
         session.flush()
-        if commit:
-            session.commit()
         return preset

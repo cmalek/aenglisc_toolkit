@@ -52,7 +52,6 @@ class Paragraph(SaveDeleteMixin, Base):
         section_id: int,
         order: int,
         sentences: list[Sentence] | None = None,
-        commit: bool = False,
         *,
         session: Session,
     ) -> Paragraph:
@@ -66,7 +65,6 @@ class Paragraph(SaveDeleteMixin, Base):
         Keyword Args:
             session: Runtime SQLAlchemy session.
             sentences: The sentences to add to the paragraph
-            commit: Whether to commit the changes to the database
 
         Returns:
             The new :class:`~oeapp.models.paragraph.Paragraph` object
@@ -77,8 +75,6 @@ class Paragraph(SaveDeleteMixin, Base):
             paragraph.sentences = sentences
         session.add(paragraph)
         session.flush()
-        if commit:
-            session.commit()
         return paragraph
 
     @classmethod
@@ -220,7 +216,6 @@ class Paragraph(SaveDeleteMixin, Base):
         cls,
         section_id: int,
         paragraph_data: dict,
-        commit: bool = False,
         *,
         session: Session,
     ) -> Paragraph:
@@ -233,7 +228,6 @@ class Paragraph(SaveDeleteMixin, Base):
 
         Keyword Args:
             session: Runtime SQLAlchemy session.
-            commit: Whether to commit changes
 
         Returns:
             Created paragraph
@@ -244,8 +238,5 @@ class Paragraph(SaveDeleteMixin, Base):
             order=paragraph_data["order"],
         )
         session.add(paragraph)
-        if commit:
-            session.commit()
-        else:
-            session.flush()
+        session.flush()
         return paragraph

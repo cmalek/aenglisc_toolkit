@@ -78,7 +78,7 @@ class TestToken:
         # Clear existing tokens
         existing = Token.list(sentence.id, session=session)
         for token in existing:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         tokens = Token.create_from_sentence(sentence.id, "Se cyning", session=session)
@@ -98,7 +98,7 @@ class TestToken:
         # Clear existing tokens
         existing = Token.list(sentence.id, session=session)
         for token in existing:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         tokens = Token.create_from_sentence(sentence.id, "Se cyning", session=session)

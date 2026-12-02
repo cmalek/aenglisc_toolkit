@@ -509,7 +509,7 @@ class RememberedAnnotation(AnnotationTextualMixin, SaveDeleteMixin, Base):
 
     @classmethod
     def from_json(
-        cls, project_id: int, remembered_data: dict[str, Any], commit: bool = False
+        cls, project_id: int, remembered_data: dict[str, Any]
     ) -> RememberedAnnotation:
         """
         Create or update a project-scoped remembered annotation from JSON.
@@ -517,7 +517,6 @@ class RememberedAnnotation(AnnotationTextualMixin, SaveDeleteMixin, Base):
         Args:
             project_id: Project id.
             remembered_data: Remembered data.
-            commit: Commit.
 
         Returns:
             The computed value.
@@ -534,7 +533,7 @@ class RememberedAnnotation(AnnotationTextualMixin, SaveDeleteMixin, Base):
         for key, value in cls._sanitize_annotation_data(remembered_data).items():
             setattr(remembered, key, value)
         remembered.token_text = remembered_data["token_text"]
-        remembered.save(commit=commit)
+        remembered.save()
         return remembered
 
     @classmethod

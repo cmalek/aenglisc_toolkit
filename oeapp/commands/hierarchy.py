@@ -92,7 +92,7 @@ class SplitSectionCommand(RefusalMixin, SessionMixin, Command):
         for i, p in enumerate(paragraphs_to_move, 1):
             p.section_id = new_section.id
             p.order = i
-            p.save(commit=False)
+            p.save()
 
         session.flush()
         session.expire_all()
@@ -118,7 +118,6 @@ class SplitSectionCommand(RefusalMixin, SessionMixin, Command):
         new_section = Section.create(
             chapter_id=original.chapter_id,
             number=original.number + 1,
-            commit=False,
             session=session,
         )
         self.new_section_id = new_section.id
@@ -130,7 +129,7 @@ class SplitSectionCommand(RefusalMixin, SessionMixin, Command):
         )
         for s in subsequent_sections:
             s.number += 1
-            s.save(commit=False)
+            s.save()
         return new_section
 
     def undo(self) -> bool:
@@ -167,7 +166,7 @@ class SplitSectionCommand(RefusalMixin, SessionMixin, Command):
         for i, p in enumerate(sorted(paragraphs_to_move, key=lambda x: x.order), 1):
             p.section_id = self.original_section_id
             p.order = last_order + i
-            p.save(commit=False)
+            p.save()
 
         session.flush()
         session.refresh(new_section, attribute_names=["paragraphs"])
@@ -181,10 +180,10 @@ class SplitSectionCommand(RefusalMixin, SessionMixin, Command):
         )
         for s in subsequent_sections:
             s.number -= 1
-            s.save(commit=False)
+            s.save()
 
         # Delete the new section
-        new_section.delete(commit=False)
+        new_section.delete()
         if self.original_title is not None:
             original_section.title, original_section.title_auto = self.original_title
         session.flush()
@@ -281,7 +280,7 @@ class MergeSectionCommand(RefusalMixin, SessionMixin, Command):
         self._move_paragraphs(current_section, prev_section, session)
 
         # Delete current section
-        current_section.delete(commit=False)
+        current_section.delete()
 
         self._close_number_gap(chapter_id, self.original_number, session)
 
@@ -311,7 +310,7 @@ class MergeSectionCommand(RefusalMixin, SessionMixin, Command):
         )
         for s in subsequent_sections:
             s.number -= 1
-            s.save(commit=False)
+            s.save()
 
     def _move_paragraphs(
         self, current: Section, previous: Section, session: Session
@@ -335,7 +334,7 @@ class MergeSectionCommand(RefusalMixin, SessionMixin, Command):
         for i, p in enumerate(sorted(paragraphs_to_move, key=lambda x: x.order), 1):
             p.section_id = previous.id
             p.order = last_order + i
-            p.save(commit=False)
+            p.save()
 
         session.flush()
         session.refresh(current, attribute_names=["paragraphs"])
@@ -368,13 +367,12 @@ class MergeSectionCommand(RefusalMixin, SessionMixin, Command):
         )
         for s in subsequent_sections:
             s.number += 1
-            s.save(commit=False)
+            s.save()
 
         # Re-create the removed section
         new_s = Section.create(
             chapter_id=chapter_id,
             number=self.original_number,
-            commit=False,
             session=session,
         )
 
@@ -391,7 +389,7 @@ class MergeSectionCommand(RefusalMixin, SessionMixin, Command):
         ):
             p.section_id = new_s.id
             p.order = i
-            p.save(commit=False)
+            p.save()
 
         if self.removed_title is not None:
             new_s.title, new_s.title_auto = self.removed_title
@@ -484,7 +482,7 @@ class SplitChapterCommand(RefusalMixin, SessionMixin, Command):
         for i, s in enumerate(sections_to_move, 1):
             s.chapter_id = new_chapter.id
             s.number = i
-            s.save(commit=False)
+            s.save()
 
         session.flush()
         session.expire_all()
@@ -509,7 +507,6 @@ class SplitChapterCommand(RefusalMixin, SessionMixin, Command):
         new_chapter = Chapter.create(
             project_id=original.project_id,
             number=original.number + 1,
-            commit=False,
             session=session,
         )
         self.new_chapter_id = new_chapter.id
@@ -521,7 +518,7 @@ class SplitChapterCommand(RefusalMixin, SessionMixin, Command):
         )
         for c in subsequent_chapters:
             c.number += 1
-            c.save(commit=False)
+            c.save()
         return new_chapter
 
     def undo(self) -> bool:
@@ -569,10 +566,10 @@ class SplitChapterCommand(RefusalMixin, SessionMixin, Command):
         )
         for c in subsequent_chapters:
             c.number -= 1
-            c.save(commit=False)
+            c.save()
 
         # Delete the new chapter
-        new_chapter.delete(commit=False)
+        new_chapter.delete()
         session.flush()
         session.expire_all()
         return True
@@ -656,7 +653,7 @@ class MergeChapterCommand(RefusalMixin, SessionMixin, Command):
         self._move_sections(current_chapter, prev_chapter, session)
 
         # Delete current chapter
-        current_chapter.delete(commit=False)
+        current_chapter.delete()
 
         # Shift subsequent chapters back
         subsequent_chapters = Chapter.get_chapters_after(
@@ -664,7 +661,7 @@ class MergeChapterCommand(RefusalMixin, SessionMixin, Command):
         )
         for c in subsequent_chapters:
             c.number -= 1
-            c.save(commit=False)
+            c.save()
 
         session.flush()
         session.expire_all()
@@ -692,7 +689,7 @@ class MergeChapterCommand(RefusalMixin, SessionMixin, Command):
         for i, s in enumerate(sorted(sections_to_move, key=lambda x: x.number), 1):
             s.chapter_id = previous.id
             s.number = last_number + i
-            s.save(commit=False)
+            s.save()
 
         session.flush()
         session.refresh(current, attribute_names=["sections"])
@@ -731,7 +728,6 @@ class MergeChapterCommand(RefusalMixin, SessionMixin, Command):
         new_c = Chapter.create(
             project_id=project_id,
             number=self.original_number,
-            commit=False,
             session=session,
         )
 
@@ -745,7 +741,7 @@ class MergeChapterCommand(RefusalMixin, SessionMixin, Command):
         ):
             s.chapter_id = new_c.id
             s.number = i
-            s.save(commit=False)
+            s.save()
 
         session.flush()
         session.expire_all()

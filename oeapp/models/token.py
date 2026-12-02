@@ -105,7 +105,6 @@ class Token(SaveDeleteMixin, Base):
         cls,
         sentence_id: int,
         token_data: dict,
-        commit: bool = False,
         *,
         session: Session,
     ) -> "Token":
@@ -118,7 +117,6 @@ class Token(SaveDeleteMixin, Base):
 
         Keyword Args:
             session: Runtime SQLAlchemy session.
-            commit: Whether to commit the changes
 
         Returns:
             Created Token entity
@@ -142,10 +140,7 @@ class Token(SaveDeleteMixin, Base):
 
         # Create annotation if it exists
         if "annotation" in token_data and isinstance(token_data["annotation"], dict):
-            Annotation.from_json(token.id, token_data["annotation"], commit=commit)
-
-        if commit:
-            session.commit()
+            Annotation.from_json(token.id, token_data["annotation"])
 
         return token
 
@@ -210,7 +205,6 @@ class Token(SaveDeleteMixin, Base):
         cls,
         sentence_id: int,
         sentence_text: str,
-        commit: bool = False,
         *,
         session: Session,
     ) -> builtins.list["Token"]:
@@ -223,7 +217,6 @@ class Token(SaveDeleteMixin, Base):
 
         Keyword Args:
             session: Runtime SQLAlchemy session.
-            commit: Whether to commit the changes to the database
 
         Returns:
             List of :class:`~oeapp.models.token.Token` objects
@@ -247,12 +240,10 @@ class Token(SaveDeleteMixin, Base):
 
             if not Annotation.exists(token_id=token.id, session=session):
                 annotation = Annotation(token_id=token.id)
-                annotation.save(commit=False)
+                annotation.save()
 
             tokens.append(token)
         session.flush()
-        if commit:
-            session.commit()
         if len(tokens) > 0:
             logger.info(
                 "token.create_from_sentence.success",

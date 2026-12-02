@@ -77,7 +77,6 @@ class Section(SaveDeleteMixin, Base):
         title: str | None = None,
         title_auto: bool = False,
         paragraphs: list[Paragraph] | None = None,
-        commit: bool = False,
         *,
         session: Session,
     ) -> Section:
@@ -93,7 +92,6 @@ class Section(SaveDeleteMixin, Base):
         Keyword Args:
             session: Runtime SQLAlchemy session.
             paragraphs: The paragraphs to add to the section
-            commit: Whether to commit the changes to the database
 
         Returns:
             The new :class:`~oeapp.models.section.Section` object
@@ -108,10 +106,7 @@ class Section(SaveDeleteMixin, Base):
         if paragraphs:
             section.paragraphs = paragraphs
         session.add(section)
-        if commit:
-            session.commit()
-        else:
-            session.flush()
+        session.flush()
         session.refresh(section)
         return section
 
@@ -286,7 +281,6 @@ class Section(SaveDeleteMixin, Base):
         cls,
         chapter_id: int,
         section_data: dict,
-        commit: bool = False,
         *,
         session: Session,
     ) -> Section:
@@ -299,7 +293,6 @@ class Section(SaveDeleteMixin, Base):
 
         Keyword Args:
             session: Runtime SQLAlchemy session.
-            commit: Whether to commit changes
 
         Returns:
             Created section
@@ -318,11 +311,6 @@ class Section(SaveDeleteMixin, Base):
         session.flush()
 
         for paragraph_data in section_data.get("paragraphs", []):
-            Paragraph.from_json(
-                section.id, paragraph_data, commit=False, session=session
-            )
-
-        if commit:
-            session.commit()
+            Paragraph.from_json(section.id, paragraph_data, session=session)
 
         return section

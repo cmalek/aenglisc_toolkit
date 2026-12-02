@@ -174,7 +174,6 @@ class TestDOCXExporter:
             number=1,
             title="Official Chapter",
             title_auto=False,
-            commit=False,
             session=session,
         )
         section1 = Section.create(
@@ -182,7 +181,6 @@ class TestDOCXExporter:
             number=1,
             title="Official Section",
             title_auto=False,
-            commit=False,
             session=session,
         )
         paragraph1 = Paragraph(section_id=section1.id, order=1)
@@ -195,7 +193,6 @@ class TestDOCXExporter:
             paragraph_id=paragraph1.id,
             verse_line_start=1,
             verse_line_end=5,
-            commit=False,
             session=session,
         )
         chapter2 = Chapter.create(
@@ -203,7 +200,6 @@ class TestDOCXExporter:
             number=2,
             title="Auto Chapter ....",
             title_auto=True,
-            commit=False,
             session=session,
         )
         section2 = Section.create(
@@ -211,7 +207,6 @@ class TestDOCXExporter:
             number=1,
             title="Lines 6-10",
             title_auto=True,
-            commit=False,
             session=session,
         )
         paragraph2 = Paragraph(section_id=section2.id, order=1)
@@ -222,7 +217,6 @@ class TestDOCXExporter:
             display_order=2,
             text_oe="prose",
             paragraph_id=paragraph2.id,
-            commit=False,
             session=session,
         )
         db_session.commit()
@@ -371,7 +365,7 @@ class TestDOCXExporter:
             end_token=tokens[0].id,
             note_text_md="Note on first token",
         )
-        note2.save(commit=False)
+        note2.save()
         note1.save()
 
         exporter = DOCXExporter()

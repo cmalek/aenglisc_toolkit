@@ -265,7 +265,6 @@ class Sentence(SaveDeleteMixin, Base):
         paragraph_id: int | None = None,
         verse_line_start: int | None = None,
         verse_line_end: int | None = None,
-        commit: bool = False,
         *,
         session: Session,
     ) -> Sentence:
@@ -286,7 +285,6 @@ class Sentence(SaveDeleteMixin, Base):
 
         Keyword Args:
             session: Runtime SQLAlchemy session.
-            commit: Whether to commit the changes to the database
 
         Returns:
             The new :class:`~oeapp.models.sentence.Sentence` object
@@ -328,7 +326,7 @@ class Sentence(SaveDeleteMixin, Base):
             verse_line_start=verse_line_start,
             verse_line_end=verse_line_end,
         )
-        sentence.save(commit=False)
+        sentence.save()
 
         # Create tokens from sentence text
         tokens = Token.create_from_sentence(
@@ -336,8 +334,6 @@ class Sentence(SaveDeleteMixin, Base):
         )
         sentence.tokens = tokens
 
-        if commit:
-            session.commit()
         logger.info(
             "sentence.created",
             project_id=sentence.project_id,
@@ -579,7 +575,6 @@ class Sentence(SaveDeleteMixin, Base):
         project_id: int,
         sentence_data: dict,
         paragraph_lookup: dict[tuple[int, int, int], int],
-        commit: bool = False,
         *,
         session: Session,
     ) -> Sentence:
@@ -593,7 +588,6 @@ class Sentence(SaveDeleteMixin, Base):
 
         Keyword Args:
             session: Runtime SQLAlchemy session.
-            commit: Whether to commit changes
 
         Returns:
             Created Sentence entity
@@ -637,29 +631,22 @@ class Sentence(SaveDeleteMixin, Base):
         if updated_at:
             sentence.updated_at = updated_at
 
-        sentence.save(commit=False)
+        sentence.save()
 
         # Create tokens and build token map
         token_map: dict[int, Token] = {}
         for token_data in sentence_data.get("tokens", []):
-            token = Token.from_json(
-                sentence.id, token_data, commit=False, session=session
-            )
+            token = Token.from_json(sentence.id, token_data, session=session)
             token_map[token.order_index] = token
 
         # Create notes
         for note_data in sentence_data.get("notes", []):
-            Note.from_json(sentence.id, note_data, token_map, commit=False)
+            Note.from_json(sentence.id, note_data, token_map)
 
         # Create idioms
         for idiom_data in sentence_data.get("idioms", []):
-            Idiom.from_json(
-                sentence.id, idiom_data, token_map, commit=False, session=session
-            )
-        if commit:
-            session.commit()
-        else:
-            session.flush()
+            Idiom.from_json(sentence.id, idiom_data, token_map, session=session)
+        session.flush()
 
         logger.info(
             "sentence.from_json",
@@ -672,15 +659,12 @@ class Sentence(SaveDeleteMixin, Base):
         )
         return sentence
 
-    def update(self, text_oe: str, commit: bool = False) -> builtins.list[str]:
+    def update(self, text_oe: str) -> builtins.list[str]:
         """
         Update the sentence.
 
         Args:
             text_oe: New Old English text
-
-        Keyword Args:
-            commit: Whether to commit the changes to the database
 
         Returns:
             List of messages about changes (e.g. deleted idioms)
@@ -694,8 +678,6 @@ class Sentence(SaveDeleteMixin, Base):
         session = self._get_session()
         self.text_oe = text_oe
         messages = Token.update_from_sentence(text_oe, self.id, session=session)
-        if commit:
-            session.commit()
         # Refresh to get updated tokens (ADR 0023 D3 keeps this refresh)
         session.refresh(self)
         logger.info(
@@ -709,12 +691,9 @@ class Sentence(SaveDeleteMixin, Base):
         )
         return messages
 
-    def save(self, commit: bool = False) -> None:
+    def save(self) -> None:
         """
         Save the sentence.
-
-        Args:
-            commit: Commit.
 
         """
         # Import here to avoid circular import
@@ -722,7 +701,7 @@ class Sentence(SaveDeleteMixin, Base):
 
         logger = get_logger(self.__class__.__name__)
 
-        super().save(commit=commit)
+        super().save()
         logger.info(
             "sentence.saved",
             project_id=self.project_id,
@@ -733,19 +712,16 @@ class Sentence(SaveDeleteMixin, Base):
             text_modern=self.text_modern,
         )
 
-    def delete(self, commit: bool = False) -> None:
+    def delete(self) -> None:
         """
         Delete the sentence.
-
-        Args:
-            commit: Commit.
 
         """
         # Import here to avoid circular import
         from oeapp.services.logs import get_logger  # noqa: PLC0415
 
         logger = get_logger(self.__class__.__name__)
-        super().delete(commit=commit)
+        super().delete()
         logger.info(
             "sentence.deleted",
             project_id=self.project_id,

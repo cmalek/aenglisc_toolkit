@@ -465,7 +465,6 @@ class Annotation(AnnotationTextualMixin, SaveDeleteMixin, Base):
         token_id: int | None,
         ann_data: dict,
         idiom_id: int | None = None,
-        commit: bool = False,
     ) -> "Annotation":
         """
         Create an annotation from JSON import data.
@@ -474,7 +473,6 @@ class Annotation(AnnotationTextualMixin, SaveDeleteMixin, Base):
             token_id: Token ID
             ann_data: Annotation data
             idiom_id: Idiom ID
-            commit: Whether to commit the annotation to the database
 
         Returns:
             Annotation
@@ -516,7 +514,7 @@ class Annotation(AnnotationTextualMixin, SaveDeleteMixin, Base):
         updated_at = from_utc_iso(ann_data.get("updated_at"))
         if updated_at:
             annotation.updated_at = updated_at
-        annotation.save(commit=commit)
+        annotation.save()
         _logger = logger.bind(
             annotation_id=annotation.id,
         )
@@ -548,14 +546,12 @@ class Annotation(AnnotationTextualMixin, SaveDeleteMixin, Base):
     def from_annotation(
         self,
         annotation: "Annotation",
-        commit: bool = False,
     ) -> "Annotation":
         """
         Update or create an annotation from an existing annotation.
 
         Args:
             annotation: Existing annotation
-            commit: Whether to commit the annotation to the database
 
         Returns:
             Annotation
@@ -607,7 +603,7 @@ class Annotation(AnnotationTextualMixin, SaveDeleteMixin, Base):
         self.sense = annotation.sense
         self.root = annotation.root
         self.root_normalized = annotation.root_normalized
-        self.save(commit=commit)
+        self.save()
         _logger = logger.bind(annotation_id=self.id)
         if self.token_id is not None:
             _logger.info(
@@ -634,12 +630,9 @@ class Annotation(AnnotationTextualMixin, SaveDeleteMixin, Base):
             )
         return self
 
-    def save(self, commit: bool = False) -> None:
+    def save(self) -> None:
         """
         Save the annotation.
-
-        Args:
-            commit: Commit.
 
         """
         # Import here to avoid circular import
@@ -647,7 +640,7 @@ class Annotation(AnnotationTextualMixin, SaveDeleteMixin, Base):
 
         logger = get_logger(self.__class__.__name__)
         self._apply_verb_defaults()
-        super().save(commit=commit)
+        super().save()
         _logger = logger.bind(annotation_id=self.id)
         if self.token_id is not None:
             _logger.info(
@@ -673,19 +666,16 @@ class Annotation(AnnotationTextualMixin, SaveDeleteMixin, Base):
                 ),
             )
 
-    def delete(self, commit: bool = False) -> None:
+    def delete(self) -> None:
         """
         Delete the annotation.
-
-        Args:
-            commit: Commit.
 
         """
         # Import here to avoid circular import
         from oeapp.services.logs import get_logger  # noqa: PLC0415
 
         logger = get_logger(self.__class__.__name__)
-        super().delete(commit=commit)
+        super().delete()
         _logger = logger.bind(annotation_id=self.id)
         if self.token_id is not None:
             _logger.info(

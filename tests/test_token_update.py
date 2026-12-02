@@ -16,12 +16,12 @@ class TestUpdateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         # Create tokens manually
         token1 = Token(sentence_id=sentence_id, order_index=0, surface="Se")
-        token1.save(commit=False)
+        token1.save()
         token2 = Token(sentence_id=sentence_id, order_index=1, surface="cyning")
         token2.save()
 
@@ -43,12 +43,12 @@ class TestUpdateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         # Create tokens manually
         token1 = Token(sentence_id=sentence_id, order_index=0, surface="Se")
-        token1.save(commit=False)
+        token1.save()
         token2 = Token(sentence_id=sentence_id, order_index=1, surface="cyning")
         token2.save()
 
@@ -72,14 +72,14 @@ class TestUpdateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         # Create tokens manually
         token1 = Token(sentence_id=sentence_id, order_index=0, surface="Se")
-        token1.save(commit=False)
+        token1.save()
         token2 = Token(sentence_id=sentence_id, order_index=1, surface="cyning")
-        token2.save(commit=False)
+        token2.save()
         token3 = Token(sentence_id=sentence_id, order_index=2, surface="wæs")
         token3.save()
 
@@ -102,12 +102,12 @@ class TestUpdateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         # Create tokens manually
         token1 = Token(sentence_id=sentence_id, order_index=0, surface="Se")
-        token1.save(commit=False)
+        token1.save()
         token2 = Token(sentence_id=sentence_id, order_index=1, surface="cyning")
         token2.save()
 
@@ -135,12 +135,12 @@ class TestUpdateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         # Create tokens manually
         token1 = Token(sentence_id=sentence_id, order_index=0, surface="Se")
-        token1.save(commit=False)
+        token1.save()
         token2 = Token(sentence_id=sentence_id, order_index=1, surface="cyning")
         token2.save()
         original_token_id = token1.id
@@ -165,7 +165,7 @@ class TestUpdateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         # Create tokens with duplicates manually
@@ -203,12 +203,12 @@ class TestUpdateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         # Create tokens manually
         token1 = Token(sentence_id=sentence_id, order_index=0, surface="Se")
-        token1.save(commit=False)
+        token1.save()
         token2 = Token(sentence_id=sentence_id, order_index=1, surface="cyning")
         token2.save()
         original_token_id = token1.id
@@ -248,12 +248,12 @@ class TestUpdateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         # Create tokens manually
         token1 = Token(sentence_id=sentence_id, order_index=0, surface="Se")
-        token1.save(commit=False)
+        token1.save()
         token2 = Token(sentence_id=sentence_id, order_index=1, surface="cyning")
         token2.save()
 
@@ -278,14 +278,14 @@ class TestUpdateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         # Create tokens manually
         token1 = Token(sentence_id=sentence_id, order_index=0, surface="Se")
-        token1.save(commit=False)
+        token1.save()
         token2 = Token(sentence_id=sentence_id, order_index=1, surface="cyning")
-        token2.save(commit=False)
+        token2.save()
         token3 = Token(sentence_id=sentence_id, order_index=2, surface="wæs")
         token3.save()
 
@@ -308,14 +308,14 @@ class TestUpdateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         # Create tokens manually
         token1 = Token(sentence_id=sentence_id, order_index=0, surface="Se")
-        token1.save(commit=False)
+        token1.save()
         token2 = Token(sentence_id=sentence_id, order_index=1, surface="cyning")
-        token2.save(commit=False)
+        token2.save()
         token3 = Token(sentence_id=sentence_id, order_index=2, surface="wæs")
         token3.save()
 
@@ -338,14 +338,14 @@ class TestUpdateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         # Create tokens manually
         token1 = Token(sentence_id=sentence_id, order_index=0, surface="Se")
-        token1.save(commit=False)
+        token1.save()
         token2 = Token(sentence_id=sentence_id, order_index=1, surface="cyning")
-        token2.save(commit=False)
+        token2.save()
         token3 = Token(sentence_id=sentence_id, order_index=2, surface="wæs")
         token3.save()
 
@@ -367,12 +367,12 @@ class TestUpdateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         # Create tokens manually
         token1 = Token(sentence_id=sentence_id, order_index=0, surface="Se")
-        token1.save(commit=False)
+        token1.save()
         token2 = Token(sentence_id=sentence_id, order_index=1, surface="cyning")
         token2.save()
 
@@ -393,12 +393,12 @@ class TestUpdateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         # Create tokens manually
         token1 = Token(sentence_id=sentence_id, order_index=0, surface="Se")
-        token1.save(commit=False)
+        token1.save()
         token2 = Token(sentence_id=sentence_id, order_index=1, surface="cyning")
         token2.save()
 
@@ -415,12 +415,12 @@ class TestUpdateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         # Create tokens manually
         token1 = Token(sentence_id=sentence_id, order_index=0, surface="Se")
-        token1.save(commit=False)
+        token1.save()
         token2 = Token(sentence_id=sentence_id, order_index=1, surface="cyning")
         token2.save()
 
@@ -441,12 +441,12 @@ class TestUpdateFromSentence:
         # Delete existing tokens from the fixture-created sentence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         # Create tokens manually
         token1 = Token(sentence_id=sentence_id, order_index=0, surface="Se")
-        token1.save(commit=False)
+        token1.save()
         token2 = Token(sentence_id=sentence_id, order_index=1, surface="cyning")
         token2.save()
 
@@ -482,22 +482,22 @@ class TestUpdateFromSentence:
         # Reset fixture tokens and create a controlled sequence
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         token0 = Token(sentence_id=sentence_id, order_index=0, surface="godcundre")
-        token0.save(commit=False)
+        token0.save()
         token1 = Token(sentence_id=sentence_id, order_index=1, surface="ġife")
-        token1.save(commit=False)
+        token1.save()
         token2 = Token(sentence_id=sentence_id, order_index=2, surface="ġemǣred")
         token2.save()
 
         from oeapp.models.annotation import Annotation
 
         ann0 = Annotation(token_id=token0.id, pos="A")
-        ann0.save(commit=False)
+        ann0.save()
         ann1 = Annotation(token_id=token1.id, pos="N")
-        ann1.save(commit=False)
+        ann1.save()
         ann2 = Annotation(token_id=token2.id, pos="V")
         ann2.save()
 
@@ -535,16 +535,16 @@ class TestUpdateFromSentence:
         # Reset fixture tokens and create controlled token sequence.
         existing_tokens = Token.list(sentence_id, session=session)
         for token in existing_tokens:
-            token.delete(commit=False)
+            token.delete()
         db_session.commit()
 
         token0 = Token(sentence_id=sentence_id, order_index=0, surface="god")
-        token0.save(commit=False)
+        token0.save()
         token1 = Token(sentence_id=sentence_id, order_index=1, surface="cundre")
         token1.save()
 
         ann0 = Annotation(token_id=token0.id, pos="A")
-        ann0.save(commit=False)
+        ann0.save()
         ann1 = Annotation(token_id=token1.id, pos="N")
         ann1.save()
         old_ann_ids = {ann0.id, ann1.id}

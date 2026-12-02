@@ -99,7 +99,7 @@ class TestTokenDetailsSidebar:
             from oeapp.models.annotation import Annotation
 
             annotation = Annotation(token_id=token.id)
-            annotation.save(commit=False)
+            annotation.save()
 
         annotation.pos = "R"
         annotation.pronoun_type = "d"
@@ -122,7 +122,7 @@ class TestTokenDetailsSidebar:
 
         # Remove annotation if it exists
         if token.annotation:
-            token.annotation.delete(commit=False)
+            token.annotation.delete()
             db_session.refresh(token)
 
         sidebar = TokenDetailsSidebar(parent=None)
@@ -147,7 +147,7 @@ class TestTokenDetailsSidebar:
             annotation = token.annotation
         else:
             annotation = Annotation(token_id=token.id)
-            annotation.save(commit=False)
+            annotation.save()
 
         annotation.pos = "N"  # Need POS for common fields to show
         annotation.modern_english_meaning = "the king; a ruler of a people"

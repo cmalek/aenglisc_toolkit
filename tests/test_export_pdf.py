@@ -439,7 +439,6 @@ class TestFullTranslationPDFExporter:
             number=1,
             title="Official Chapter",
             title_auto=False,
-            commit=False,
             session=session,
         )
         section = Section.create(
@@ -447,7 +446,6 @@ class TestFullTranslationPDFExporter:
             number=1,
             title="Official Section",
             title_auto=False,
-            commit=False,
             session=session,
         )
         p1 = Paragraph(section_id=section.id, order=1)
@@ -461,7 +459,6 @@ class TestFullTranslationPDFExporter:
             paragraph_id=p1.id,
             verse_line_start=1,
             verse_line_end=5,
-            commit=False,
             session=session,
         )
         Sentence.create(
@@ -471,7 +468,6 @@ class TestFullTranslationPDFExporter:
             paragraph_id=p2.id,
             verse_line_start=6,
             verse_line_end=10,
-            commit=False,
             session=session,
         )
         hidden_chapter = Chapter.create(
@@ -479,7 +475,6 @@ class TestFullTranslationPDFExporter:
             number=2,
             title="Auto Chapter ....",
             title_auto=True,
-            commit=False,
             session=session,
         )
         hidden_section = Section.create(
@@ -487,7 +482,6 @@ class TestFullTranslationPDFExporter:
             number=1,
             title="Lines 11-15",
             title_auto=True,
-            commit=False,
             session=session,
         )
         p3 = Paragraph(section_id=hidden_section.id, order=1)
@@ -498,7 +492,6 @@ class TestFullTranslationPDFExporter:
             display_order=3,
             text_oe="Prose.",
             paragraph_id=p3.id,
-            commit=False,
             session=session,
         )
         db_session.commit()
