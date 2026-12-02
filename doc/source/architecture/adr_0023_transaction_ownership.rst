@@ -9,7 +9,8 @@ ADR 0023: Commands and services own the transaction; models never commit
 :Revised: 2026-11-30 (after an independent adversarial review)
 :Accepted: 2026-12-01
 :Amended: 2026-12-01 (D4 failure path and savepoint handling; D6; D8; ruling 2;
-   D9 and D10 added, awaiting maintainer confirmation)
+   D9 and D10 added and confirmed by the maintainer 2026-12-02;
+   warning wording remains a draft)
 
 Context
 =======
@@ -333,7 +334,7 @@ describe a change that is later rolled back.
 D9 — A failed change is reported, and the screen is rebuilt from the database
 ------------------------------------------------------------------------------
 
-*Proposed. Awaiting maintainer confirmation.*
+*Accepted 2026-12-02 (maintainer confirmed as written; the warning wording stays a draft).*
 
 A change fails when a command returns ``False`` for a reason other than a
 refusal (``RefusalMixin.refused`` keeps its own specific message), when its body
@@ -451,7 +452,7 @@ that text; the help topic says so.
 D10 — Saving and quitting tell the truth
 ----------------------------------------
 
-*Proposed. Awaiting maintainer confirmation.*
+*Accepted 2026-12-02 (maintainer confirmed as written; the warning wording stays a draft).*
 
 - ``AutosaveService`` emits ``failed`` (carrying the exception) instead of
   calling ``print``, and ``save_now()`` returns whether it succeeded.
