@@ -69,5 +69,6 @@ The main window reopens at the size, position, and details panel position and si
 - [Export Formatting](export-formatting.html)
 - [Project Export/Import](project-export-import.html)
 - [Automatic Backups](automatic-backups.html)
+- [When a Change Is Not Saved](when-a-change-is-not-saved.html)
 - [Morphological Reference](morphological-reference.html)
 - [Troubleshooting](troubleshooting.html)

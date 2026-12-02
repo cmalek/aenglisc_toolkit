@@ -10,7 +10,8 @@ ADR 0023: Commands and services own the transaction; models never commit
 :Accepted: 2026-12-01
 :Amended: 2026-12-01 (D4 failure path and savepoint handling; D6; D8; ruling 2;
    D9 and D10 added and confirmed by the maintainer 2026-12-02;
-   warning wording remains a draft)
+   warning wording remains a draft); 2026-12-02 (D8 wording; D9 failed
+   undo or redo reload)
 
 Context
 =======
@@ -322,11 +323,11 @@ import service rollbacks and anything in D5 that fails mid-way.
 D8 — No migration, no help text
 -------------------------------
 
-No SQLAlchemy model changes, so no Alembic migration. Apart from D9 and D10, a
-user sees no behaviour change except that a failed command no longer leaves
-fragments, so
-and one changelog line records the fix. D9 and D10 add user-visible behaviour
-and their own help topic. Success log lines that were gated on ``if commit`` (for
+No SQLAlchemy model changes, so no Alembic migration. Apart from D9 and D10, the
+only change a user sees is that a failed command no longer leaves fragments.
+Three changelog lines record the user-visible changes: one for that fix, one
+for D9 and one for D10. D9 and D10 add user-visible behaviour and their own
+help topic. Success log lines that were gated on ``if commit`` (for
 example ``sentence.created``, ``project.created``) are emitted at flush time
 with unchanged wording, which now includes bulk import paths. A line can
 describe a change that is later rolled back.
@@ -388,7 +389,9 @@ exception:
 - Autosave: "Your changes could not be saved. What you see now is exactly what
   is saved. Please try again."
 - Undo: "That could not be undone. Your work is as it was before you pressed
-  Undo." Redo reads the same with "redone". A failed undo does not reload,
+  Undo." Redo reads the same with "redone". A failed undo or redo reloads the
+  screen only when the command needs a full reload
+  (``command.needs_full_reload``); otherwise it reports without reloading,
   because nothing changed on screen.
 
 The warning does not point at Backups or Restore. A restore replaces the whole

@@ -21,6 +21,10 @@
 
 - **Solution**: Check that autosave is working (changes save automatically after 500ms). Try using File → Save (Ctrl+S) to force an immediate save.
 
+**Problem**: A **Change not saved** message appears
+
+- **Solution**: The change was not made, and the screen now shows exactly what is saved. See [When a Change Is Not Saved](when-a-change-is-not-saved.html) for what to do next and how to copy an error report.
+
 **Problem**: Can't open project file
 
 - **Solution**: Ensure the project file (.db) isn't corrupted. Check file permissions.
