@@ -35,3 +35,4 @@ writing instructions.
    adr_0020_qlockfile_single_instance
    adr_0021_project_list_model_and_proxy
    adr_0022_reveal_first_search_match
+   adr_0023_transaction_ownership
