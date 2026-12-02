@@ -563,6 +563,78 @@ class TestBackupService:
                 reader.close()
             engine.dispose()
 
+    def test_metadata_extraction_failure_falls_back_to_empty_metadata(self, backup_service):
+        backup_service.db_path.write_bytes(b"this is not a sqlite database" * 200)
+
+        metadata = backup_service._collect_metadata("1.2.3")
+
+        assert metadata["projects"] == []
+        assert metadata["database_file_size"] == 0
+        assert metadata["migration_version"] is None
+        assert metadata["application_version"] == "1.2.3"
+
+    def test_prune_failure_is_logged_and_does_not_raise(self, backup_service, monkeypatch):
+        backup_service.settings.setValue("backup/num_backups", 1)
+        first = backup_service.create_backup()
+        real_unlink = Path.unlink
+
+        def failing_unlink(self, *args, **kwargs):
+            if self.parent == backup_service.backup_dir and self.suffix == ".db":
+                raise OSError("read-only")
+            return real_unlink(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "unlink", failing_unlink)
+
+        second = backup_service.create_backup()
+
+        assert second.exists()
+        assert first.exists()
+
+    def test_unreadable_metadata_sidecar_is_ignored(self, backup_service, temp_backup_dir):
+        backup_file = temp_backup_dir / "test_2024-01-01_12-00-00.db"
+        backup_file.touch()
+        sidecar = backup_file.with_suffix(".json")
+        sidecar.write_text("{not json")
+
+        backups = backup_service.get_backup_list()
+
+        assert [b["backup_path"] for b in backups] == [backup_file]
+        assert backups[0]["migration_version"] is None
+
+    def test_backup_whose_stats_cannot_be_read_is_skipped(
+        self, backup_service, temp_backup_dir, monkeypatch
+    ):
+        good = temp_backup_dir / "test_2024-01-01_12-00-00.db"
+        bad = temp_backup_dir / "test_2024-01-02_12-00-00.db"
+        good.touch()
+        bad.touch()
+        real_stat = Path.stat
+
+        def failing_stat(self, *args, **kwargs):
+            if self == bad:
+                raise OSError("unreadable")
+            return real_stat(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "stat", failing_stat)
+
+        backups = backup_service.get_backup_list()
+
+        assert [b["backup_path"] for b in backups] == [good]
+
+    def test_invalid_timestamp_in_sidecar_falls_back_to_mtime(self, backup_service, temp_backup_dir):
+        backup_file = temp_backup_dir / "test_2024-01-01_12-00-00.db"
+        backup_file.touch()
+        backup_file.with_suffix(".json").write_text(
+            json.dumps({"backup_timestamp": "not-a-date"})
+        )
+
+        backups = backup_service.get_backup_list()
+
+        assert len(backups) == 1
+        assert backups[0]["backup_timestamp"] == datetime.fromtimestamp(
+            backup_file.stat().st_mtime, tz=UTC
+        )
+
 
 def test_worker_backup_keeps_the_path_name() -> None:
     """Backup Now reads the filename off the worker's Path."""
