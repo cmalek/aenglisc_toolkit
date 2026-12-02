@@ -2,7 +2,8 @@ import time
 from datetime import UTC, datetime
 
 from oeapp.db import get_runtime_session
-from oeapp.models import Note, Project, Sentence
+from oeapp.models import Note, Project, Sentence, Token
+from structlog.testing import capture_logs
 
 
 def test_project_updated_at_on_sentence_create(db_session):
@@ -158,3 +159,37 @@ def test_timestamps_are_utc(db_session):
     # Should be within a small delta of now_utc
     assert abs((project.updated_at - now_utc).total_seconds()) < 5
     assert abs((project.created_at - now_utc).total_seconds()) < 5
+
+
+def test_touch_skips_an_object_whose_project_cannot_be_resolved_and_logs(
+    db_session, monkeypatch
+):
+    """One unresolvable object is logged and skipped; other projects still touch."""
+    session = get_runtime_session()
+    broken = Project.create(text="Se cyning.", name="Touch Broken", session=session)
+    healthy = Project.create(text="Se cyning.", name="Touch Healthy", session=session)
+    db_session.commit()
+    old = datetime(2000, 1, 1)  # noqa: DTZ001
+    broken.updated_at = old
+    healthy.updated_at = old
+    db_session.commit()
+
+    broken_token = broken.sentences[0].tokens[0]
+    healthy_sentence = healthy.sentences[0]
+    broken_token.surface = "Changed"
+    healthy_sentence.text_oe = "Updated text."
+
+    def _unresolvable(_self):
+        msg = "sentence unavailable"
+        raise RuntimeError(msg)
+
+    monkeypatch.setattr(Token, "sentence", property(_unresolvable))
+
+    with capture_logs() as logs:
+        db_session.flush()
+
+    errors = [e for e in logs if e["event"] == "project.touch_on_change.error"]
+    assert len(errors) == 1
+    assert errors[0]["log_level"] == "error"
+    assert healthy.updated_at > old
+    assert broken.updated_at == old
