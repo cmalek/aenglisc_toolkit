@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import inspect
+import json
 import os
 import subprocess
 import sys
@@ -179,6 +180,70 @@ def test_refused_launch_in_a_child_process_leaves_the_data_dir_untouched(
     assert result.returncode == 1, result.stderr
     assert "already running" in result.stderr
     assert not data.exists()
+
+
+_BOOT_CHILD = """\
+import json, sys
+from pathlib import Path
+sys.path.insert(0, {repo!r})
+tmp = Path({tmp!r})
+from PySide6.QtCore import QCoreApplication, QSettings
+QSettings.setDefaultFormat(QSettings.Format.IniFormat)
+for scope in (QSettings.Scope.UserScope, QSettings.Scope.SystemScope):
+    QSettings.setPath(QSettings.Format.IniFormat, scope, str(tmp / "settings"))
+from oeapp import __version__
+from oeapp.services.single_instance import SingleInstanceGuard
+SingleInstanceGuard.lock_path_for = staticmethod(lambda *a, **k: tmp / "app.lock")
+from oeapp.ui.main_window import MainWindow
+calls = []
+MainWindow._show_startup_dialog = lambda self: calls.append(1)
+from oeapp.ui.application import create_application
+app = create_application()
+QCoreApplication.processEvents()
+windows = [w for w in app.topLevelWidgets() if type(w).__name__ == "MainWindow"]
+print(json.dumps({{
+    "app_name": app.applicationName(),
+    "version_set": app.applicationVersion() == __version__,
+    "window_visible": len(windows) == 1 and windows[0].isVisible(),
+    "dialog_calls": len(calls),
+    "settings_file": QSettings().fileName(),
+}}))
+"""
+
+
+def test_create_application_builds_the_app_and_schedules_the_startup_dialog(
+    tmp_path,
+):
+    """
+    Boot ``create_application()`` offscreen in a child (ADR 0024 D5).
+
+    A second ``QApplication`` cannot exist in the test process. The child
+    redirects ``QSettings`` to ``tmp_path`` before anything creates one,
+    because a ``HOME`` override does not isolate macOS preferences.
+    """
+    script = tmp_path / "boot_child.py"
+    script.write_text(_BOOT_CHILD.format(repo=str(REPO), tmp=str(tmp_path)))
+    result = subprocess.run(
+        [sys.executable, "-I", str(script)],
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        env={
+            "PATH": os.environ.get("PATH", ""),
+            "QT_QPA_PLATFORM": "offscreen",
+            "AENGLISC_TOOLKIT_DB_PATH": str(tmp_path / "t.db"),
+            "AENGLISC_TOOLKIT_DATA_PATH": str(tmp_path / "data"),
+        },
+        check=False,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout.strip().splitlines()[-1])
+    assert report["app_name"] == NAME
+    assert report["version_set"] is True
+    assert report["window_visible"] is True
+    assert report["dialog_calls"] == 1
+    assert report["settings_file"].startswith(str(tmp_path))
 
 
 class TestLegacyDirectory:
