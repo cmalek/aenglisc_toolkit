@@ -572,6 +572,7 @@ def mock_migration_services():
 #: Test modules whose tests must leave no flushed-but-uncommitted work.
 UOW_GUARDED_MODULES: Final[frozenset[str]] = frozenset(
     {
+        "test_annotation_commands",
         "test_commands",
         "test_refusals",
         "test_hierarchy_commands",
