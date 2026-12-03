@@ -918,6 +918,7 @@ class TestNoteAndIdiomBoundaries:
 
         This pins current behaviour, which is a defect: sentence-level notes
         are lost on every ``update_from_sentence``, even with unchanged text.
+        Tracked at https://trello.com/c/Berrgf0H; flip this assertion when fixed.
         """
         session = get_runtime_session()
         project = create_test_project(db_session)
