@@ -38,11 +38,16 @@ def _two_tokens(command_setup, db_session):
     return token_ids[:2]
 
 
-@pytest.mark.parametrize("command_cls", BATCH_COMMANDS)
+@pytest.mark.parametrize("command_cls", [ApplyAnnotationPropagationCommand])
 def test_batch_execute_returns_false_when_apply_fails(
     command_cls, command_setup, db_session, fresh_session
 ):
-    """A mapping with no payload for the second token fails the whole apply."""
+    """
+    A mapping with no payload for the second token fails the whole apply.
+
+    Only the propagation command is parametrized here; the remembered-annotations
+    execute failure is already pinned by ``test_commands.TestApplyCommandFailure``.
+    """
     first, second = _two_tokens(command_setup, db_session)
     original = (_pos(fresh_session, first), _pos(fresh_session, second))
 
