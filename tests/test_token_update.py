@@ -619,19 +619,12 @@ class TestAnnotationFollowsTokenIdentity:
         # 2: cyning (meaning_1)
         # 3: wæs (meaning_2)
 
-        # BUG:
-        # 0: Se (meaning_0) - matches at index 0
-        # 1: god (meaning_1) - matches at index 1 (old "cyning")
-        # 2: cyning (meaning_2) - matches at index 2 (old "wæs")
-        # 3: wæs (new) - empty
-
         se_token = next(t for t in new_tokens if t.surface == "Se")
         god_token = next(t for t in new_tokens if t.surface == "god")
         cyning_token = next(t for t in new_tokens if t.surface == "cyning")
         waes_token = next(t for t in new_tokens if t.surface == "wæs")
 
         assert se_token.annotation.modern_english_meaning == "meaning_0"
-        # This is where it currently fails (it will have meaning_1 instead of None/empty)
         assert (
             god_token.annotation.modern_english_meaning is None
             or god_token.annotation.modern_english_meaning == ""
@@ -676,11 +669,6 @@ class TestAnnotationFollowsTokenIdentity:
         # 0: Se (meaning_0)
         # 1: cyning (meaning_2)
         # 2: wæs (meaning_3)
-
-        # BUG:
-        # 0: Se (meaning_0) - matches at index 0
-        # 1: cyning (meaning_1) - matches at index 1 (old "god")
-        # 2: wæs (meaning_2) - matches at index 2 (old "cyning")
 
         se_token = next(t for t in new_tokens if t.surface == "Se")
         cyning_token = next(t for t in new_tokens if t.surface == "cyning")
