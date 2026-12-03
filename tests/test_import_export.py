@@ -19,6 +19,7 @@ from oeapp.services import import_export as import_export_module
 from oeapp.services.import_export import ProjectExporter, ProjectImporter
 from oeapp.services.import_export_schema import ProjectExportPayload
 from pydantic import ValidationError
+from sqlalchemy import select
 
 from tests.conftest import create_test_project
 
@@ -742,6 +743,47 @@ def _unbuildable_chain_importer(min_version):
     )
 
 
+def _same_version_migration():
+    """Migration service fake whose code version matches the export."""
+    migration = MagicMock()
+    migration.db_migration_version.return_value = "v1"
+    migration.code_migration_version.return_value = "v1"
+    return migration
+
+
+def _write_real_export(db_session, path, name, migration_version="v1"):
+    """
+    Export a real two-sentence project to ``path``, then delete the project.
+
+    Args:
+        db_session: SQLAlchemy session
+        path: Export file path (``.gz`` suffix writes gzip)
+        name: Project name
+        migration_version: Migration version recorded in the export
+
+    Returns:
+        The exported payload
+
+    """
+    project = create_test_project(db_session, text="Se cyning. Þæt scip.", name=name)
+    migration = MagicMock()
+    migration.db_migration_version.return_value = migration_version
+    ProjectExporter(migration_service=migration).export_project_json(
+        project.id, str(path)
+    )
+    raw = path.read_bytes()
+    if path.suffix == ".gz":
+        raw = gzip.decompress(raw)
+    project.delete()
+    db_session.commit()
+    return json.loads(raw)
+
+
+def _project_names(db_session):
+    """Sorted names of every project in the database."""
+    return sorted(db_session.scalars(select(Project.name)).all())
+
+
 class TestImportExportFailurePaths:
     """One test per except/raise node in ``oeapp/services/import_export.py``."""
 
@@ -783,48 +825,73 @@ class TestImportExportFailurePaths:
         assert type(info.value.__cause__) is FileNotFoundError
         assert str(info.value).startswith("Failed to write export file:")
 
-    def test_corrupt_gzip_with_gzip_magic_is_rejected(self, tmp_path):
-        """Except 262 + raise 267: gzip magic with bad body is not decoded."""
-        path = tmp_path / "corrupt.json.gz"
-        path.write_bytes(b"\x1f\x8b" + b"junk")
+    def test_import_rejects_corrupt_gzip(self, db_session, tmp_path):
+        """Except 262 + raise 267: a truncated gzip export is not imported."""
+        path = tmp_path / "Truncated.json.gz"
+        _write_real_export(db_session, path, "Truncated")
+        raw = path.read_bytes()
+        path.write_bytes(raw[: len(raw) // 2])
+        before = _project_names(db_session)
+        importer = ProjectImporter(migration_service=_same_version_migration())
 
         with pytest.raises(ValueError, match="Failed to load project data") as info:
-            ProjectImporter(MagicMock())._load_json_payload(path)
+            importer.import_project_json(str(path))
 
         assert type(info.value) is ValueError
-        assert type(info.value.__cause__) in (gzip.BadGzipFile, EOFError)
+        assert type(info.value.__cause__) is EOFError
         assert str(info.value).startswith("Failed to load project data from file:")
+        assert _project_names(db_session) == before
+        assert "Truncated" not in before
 
-    def test_non_utf8_content_is_rejected(self, tmp_path):
-        """Except 274 + raise 276: undecodable bytes become a plain ValueError."""
-        path = tmp_path / "binary.json"
-        path.write_bytes(b"\xff\xfe\x00")
+    def test_import_rejects_non_utf8_content(self, db_session, tmp_path):
+        """Except 274 + raise 276: an export with undecodable bytes is rejected."""
+        path = tmp_path / "Binary.json"
+        _write_real_export(db_session, path, "Binary")
+        raw = path.read_bytes()
+        assert b'"Binary"' in raw
+        path.write_bytes(raw.replace(b'"Binary"', b'"Bin\xffary"', 1))
+        before = _project_names(db_session)
+        importer = ProjectImporter(migration_service=_same_version_migration())
 
         with pytest.raises(ValueError, match="Failed to load project data") as info:
-            ProjectImporter(MagicMock())._load_json_payload(path)
+            importer.import_project_json(str(path))
 
         assert type(info.value) is ValueError
         assert type(info.value.__cause__) is UnicodeDecodeError
         assert str(info.value).startswith("Failed to load project data from file:")
+        assert _project_names(db_session) == before
+        assert "Binary" not in before
 
-    def test_unbuildable_chain_names_the_minimum_version(self):
+    def test_import_with_unbuildable_chain_names_the_minimum_version(
+        self, db_session, tmp_path
+    ):
         """Except 329 + raise 340: chain failure reports the minimum version."""
+        path = tmp_path / "NeedsUpgrade.json"
+        _write_real_export(db_session, path, "NeedsUpgrade", "old_v")
+        before = _project_names(db_session)
         importer = _unbuildable_chain_importer("1.2.0")
 
         with pytest.raises(ValueError, match="requires at least version") as info:
-            importer._validate_migration_version("old_v")
+            importer.import_project_json(str(path))
 
         assert type(info.value) is ValueError
         assert type(info.value.__cause__) is RuntimeError
         assert str(info.value.__cause__) == "no path"
         assert "requires at least version 1.2.0" in str(info.value)
+        assert _project_names(db_session) == before
+        assert "NeedsUpgrade" not in before
 
-    def test_unbuildable_chain_without_a_minimum_is_incompatible(self):
+    def test_import_with_unbuildable_chain_and_no_minimum_is_incompatible(
+        self, db_session, tmp_path
+    ):
         """Raise 345: chain failure without a minimum version is incompatible."""
+        path = tmp_path / "Orphan.json"
+        _write_real_export(db_session, path, "Orphan", "old_v")
+        before = _project_names(db_session)
         importer = _unbuildable_chain_importer(None)
 
         with pytest.raises(ValueError, match="is not compatible") as info:
-            importer._validate_migration_version("old_v")
+            importer.import_project_json(str(path))
 
         assert type(info.value) is ValueError
         assert type(info.value.__cause__) is RuntimeError
@@ -833,22 +900,46 @@ class TestImportExportFailurePaths:
             "the current application version."
         )
         assert "requires at least version" not in str(info.value)
+        assert _project_names(db_session) == before
+        assert "Orphan" not in before
 
-    def test_transform_survives_an_unreadable_chain(self):
-        """Except 372: a chain lookup KeyError leaves the data untouched."""
+    def test_import_survives_an_unreadable_chain_during_transform(
+        self, db_session, tmp_path
+    ):
+        """
+        Except 372: a chain lookup KeyError in the transform step is ignored.
+
+        The version check sees a buildable chain; the second lookup, made by
+        the field-mapping step, raises ``KeyError``. The import still goes
+        ahead with the payload untouched.
+        """
+        path = tmp_path / "Unmapped.json"
+        data = _write_real_export(db_session, path, "Unmapped", "old_v")
         migration = MagicMock()
+        migration.db_migration_version.return_value = "old_v"
         migration.code_migration_version.return_value = "code_v"
-        migration.revision_chain.side_effect = KeyError("old_v")
+        migration.revision_chain.side_effect = [["rev1"], KeyError("old_v")]
         importer = ProjectImporter(migration_service=migration)
-        data = {"project": {"old_name": "P"}}
 
-        result = importer._transform_data(data, "old_v")
+        project, renamed = importer.import_project_json(str(path))
 
-        assert result is data
-        assert result == {"project": {"old_name": "P"}}
+        chain_lookups = [c.args for c in migration.revision_chain.call_args_list]
+        assert chain_lookups == [("old_v", "code_v"), ("old_v", "code_v")]
+        assert project.name == "Unmapped"
+        assert not renamed
+        assert _project_names(db_session) == ["Unmapped"]
+        reexport = tmp_path / "Unmapped-again.json"
+        ProjectExporter(migration_service=migration).export_project_json(
+            project.id, str(reexport)
+        )
+        assert json.loads(reexport.read_text(encoding="utf-8")) == data
 
-    def test_malformed_values_mapping_is_rejected(self, tmp_path, monkeypatch):
+    def test_import_rejects_malformed_values_mapping(
+        self, db_session, tmp_path, monkeypatch
+    ):
         """Raise 427: a non-dict ``values`` section in field mappings is rejected."""
+        path = tmp_path / "Malformed.json"
+        _write_real_export(db_session, path, "Malformed", "old_v")
         etc_dir = tmp_path / "etc"
         etc_dir.mkdir()
         (etc_dir / "field_mappings.json").write_text(
@@ -859,17 +950,26 @@ class TestImportExportFailurePaths:
         migration = MagicMock()
         migration.code_migration_version.return_value = "code_v"
         migration.revision_chain.return_value = ["rev1"]
+        before = _project_names(db_session)
         importer = ProjectImporter(migration_service=migration)
 
         with pytest.raises(ValueError, match="Malformed values mapping") as info:
-            importer._transform_data({"project": {}}, "old_v")
+            importer.import_project_json(str(path))
 
         assert type(info.value) is ValueError
         assert str(info.value) == "Malformed values mapping: 'not-a-dict'"
+        assert _project_names(db_session) == before
+        assert "Malformed" not in before
 
     @pytest.mark.usefixtures("db_session")
     def test_paragraph_lookup_for_a_missing_project_raises(self):
-        """Raise 582: paragraph lookup for an unknown project raises."""
+        """
+        Raise 582: paragraph lookup for an unknown project raises.
+
+        This stays a direct call: ``import_project_json`` only builds the
+        lookup for the project it has just created and flushed, so the
+        public entry point cannot reach this raise.
+        """
         with pytest.raises(ValueError, match="not found") as info:
             ProjectImporter(MagicMock())._build_paragraph_lookup(999999)
 
