@@ -11,6 +11,7 @@ from alembic.runtime.migration import MigrationContext
 from oeapp.db import create_engine_with_path, read_alembic_revision
 from oeapp.exc import MigrationCreationFailed
 from oeapp.services.migration import MigrationMetadataService, MigrationService
+from structlog.testing import capture_logs
 
 from tests.migration_baseline import SEED_COUNTS, build_baseline_db
 
@@ -145,11 +146,19 @@ def test_create_raises_when_alembic_returns_no_revision(tmp_path):
 
     with (
         patch("oeapp.services.migration.command.revision", return_value=None),
+        capture_logs() as logs,
         pytest.raises(MigrationCreationFailed) as failure,
     ):
         service.create("add_things")
 
     assert type(failure.value) is MigrationCreationFailed
+    assert str(failure.value) == (
+        "Migration creation failed: Failed to create migration: add_things"
+    )
+    assert str(failure.value.error) == "Failed to create migration: add_things"
+    assert [(e["event"], e["log_level"], e["name"]) for e in logs] == [
+        ("migration.creation.failed", "error", "add_things")
+    ]
     service.migration_metadata_service.update.assert_not_called()
 
 
@@ -162,3 +171,4 @@ def test_extract_revision_id_raises_when_absent(tmp_path):
         service.extract_revision_id(script)
 
     assert type(failure.value) is KeyError
+    assert failure.value.args == (f"Revision ID not found in migration file: {script}",)

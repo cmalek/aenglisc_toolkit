@@ -231,6 +231,7 @@ class TestNoteDialogFailurePaths:
             dialog._on_save_clicked()
 
         assert type(excinfo.value) is RuntimeError
+        assert str(excinfo.value) == "write failed"
         assert len(rollbacks) == 1
         assert db_session.query(Note).filter_by(sentence_id=sentence.id).count() == 0
 
@@ -256,6 +257,7 @@ class TestNoteDialogFailurePaths:
             dialog._on_save_clicked()
 
         assert type(excinfo.value) is RuntimeError
+        assert str(excinfo.value) == "write failed"
         assert len(rollbacks) == 0
         assert db_session.query(Note).filter_by(sentence_id=sentence.id).count() == 0
 
@@ -287,6 +289,7 @@ class TestNoteDialogFailurePaths:
             dialog._on_delete_clicked()
 
         assert type(excinfo.value) is RuntimeError
+        assert str(excinfo.value) == "write failed"
         assert len(rollbacks) == 1
         kept = db_session.get(Note, note_id)
         assert kept is not None
