@@ -5,11 +5,15 @@ from oeapp.models.chapter import Chapter
 from oeapp.models.note import Note
 from oeapp.models.paragraph import Paragraph
 from oeapp.models.project import Project
+from oeapp.models.search_result import SearchResult
 from oeapp.models.section import Section
 from oeapp.models.sentence import Sentence
 from oeapp.ui.main_window import MainWindow
+from oeapp.ui.mixins import AnnotationLookupsMixin
 from oeapp.ui.search_controller import SearchController
 from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QTextCursor
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QLineEdit, QPushButton
 
 
@@ -713,3 +717,657 @@ def test_escape_clears_search_and_restores_origin_mode_focus(
     restored_card = window.sentence_cards[0]
     assert restored_card.sentence.display_order == 1
     assert window.focusWidget() == restored_card.translation_edit
+
+
+ORANGE_NOTE = "background-color: #ff9632"
+
+
+@pytest.fixture
+def current_project(db_session, window):
+    """One sentence matching ``cyning`` in OE, ModE and two notes."""
+    session = window.app_context.session
+    project = Project(name="Current Match Project")
+    session.add(project)
+    session.flush()
+    chapter = Chapter(project_id=project.id, number=1)
+    session.add(chapter)
+    session.flush()
+    section = Section(chapter_id=chapter.id, number=1)
+    session.add(section)
+    session.flush()
+    paragraph = Paragraph(section_id=section.id, order=1)
+    session.add(paragraph)
+    session.flush()
+    sentences = []
+    for order, text in enumerate(("Se cyning rad.", "Se cyning sang."), start=1):
+        sentence = Sentence.create(
+            project_id=project.id,
+            paragraph_id=paragraph.id,
+            display_order=order,
+            text_oe=text,
+            session=session,
+        )
+        sentence.text_modern = "The cyning rode."
+        sentences.append(sentence)
+    session.add_all(sentences)
+    session.flush()
+    for text in ("cyning one", "cyning two"):
+        Note.create(
+            sentence_id=sentences[0].id,
+            note_text_md=text,
+            note_type="sentence",
+            session=session,
+        )
+    session.commit()
+    db_project = session.get(Project, project.id)
+    assert db_project is not None
+    window.load_project(db_project)
+    return db_project
+
+
+def _search(window, pattern, scope):
+    """Run a search and return the controller."""
+    window.search_scope_combo.setCurrentText(scope)
+    window.search_input.setText(pattern)
+    window.search_controller.perform_search(pattern, scope)
+    return window.search_controller
+
+
+def _make_current(window, controller, index):
+    """Select result ``index`` and repaint every visible card."""
+    controller.current_match_index = index
+    pattern = window.search_input.text()
+    scope = window.search_scope_combo.currentText()
+    controller._apply_visible_highlights(
+        pattern,
+        scope,
+        controller._normalized_oe_query(pattern, scope),
+        controller._search_token_map,
+    )
+
+
+def _index_of(controller, kind, nth=0):
+    hits = [i for i, r in enumerate(controller.search_results) if r.match_kind == kind]
+    return hits[nth]
+
+
+def _orange_oe(card):
+    selections = card.oe_text_edit.extraSelections()
+    return [
+        s
+        for s in selections
+        if s.format.background().color() == AnnotationLookupsMixin.CURRENT_SEARCH_COLOR
+    ]
+
+
+def _orange_mode(card):
+    selections = card.translation_edit.extraSelections()
+    return [
+        s
+        for s in selections
+        if s.format.background().color() == AnnotationLookupsMixin.CURRENT_SEARCH_COLOR
+    ]
+
+
+def _orange_notes(card):
+    return [
+        label for label in card.notes_panel.note_labels if ORANGE_NOTE in label.text()
+    ]
+
+
+def test_current_result_follows_current_match_index(qtbot, window, current_project):
+    controller = _search(window, "cyning", "All")
+    assert controller.current_result() is controller.search_results[0]
+    controller.current_match_index = 2
+    assert controller.current_result() is controller.search_results[2]
+    controller.current_match_index = len(controller.search_results)
+    assert controller.current_result() is None
+    controller.current_match_index = -1
+    assert controller.current_result() is None
+
+
+def test_only_the_current_matchs_card_paints_the_orange_mark(
+    qtbot, window, current_project
+):
+    controller = _search(window, "cyning", "ModE text")
+    first, second = window.sentence_cards
+    _make_current(window, controller, 1)
+    assert len(_orange_mode(second)) == 1
+    assert _orange_mode(first) == []
+    _make_current(window, controller, 0)
+    assert len(_orange_mode(first)) == 1
+    assert _orange_mode(second) == []
+
+
+def test_current_match_moves_between_fields_of_one_sentence(
+    qtbot, window, current_project
+):
+    controller = _search(window, "cyning", "All")
+    card = window.sentence_cards[0]
+    _make_current(window, controller, _index_of(controller, "oe_surface"))
+    assert (len(_orange_oe(card)), len(_orange_mode(card))) == (1, 0)
+    assert _orange_notes(card) == []
+    _make_current(window, controller, _index_of(controller, "mode_text"))
+    assert (len(_orange_oe(card)), len(_orange_mode(card))) == (0, 1)
+    assert _orange_notes(card) == []
+    _make_current(window, controller, _index_of(controller, "note_text"))
+    assert (len(_orange_oe(card)), len(_orange_mode(card))) == (0, 0)
+    assert len(_orange_notes(card)) == 1
+
+
+def test_note_ordinal_counts_earlier_note_results_in_the_same_sentence(
+    qtbot, window, current_project
+):
+    controller = _search(window, "cyning", "All")
+    notes = [r for r in controller.search_results if r.match_kind == "note_text"]
+    assert len(notes) >= 2
+    assert controller.current_note_ordinal(notes[0]) == 0
+    assert controller.current_note_ordinal(notes[1]) == 1
+
+
+def test_n_moves_the_orange_between_two_matching_notes_of_one_sentence(
+    qtbot, window, current_project
+):
+    controller = _search(window, "cyning", "Notes")
+    card = window.sentence_cards[0]
+    labels = card.notes_panel.note_labels
+    note_hits = [
+        i
+        for i, r in enumerate(controller.search_results)
+        if r.match_kind == "note_text"
+    ]
+    _make_current(window, controller, note_hits[0])
+    assert _orange_notes(card) == [labels[0]]
+    _make_current(window, controller, note_hits[1])
+    assert _orange_notes(card) == [labels[1]]
+
+
+def test_reapply_search_after_edit_keeps_the_current_mark(
+    qtbot, window, current_project
+):
+    controller = _search(window, "cyning", "ModE text")
+    card = window.sentence_cards[0]
+    _make_current(window, controller, 0)
+    card.translation_edit.setExtraSelections([])
+    card.reapply_search()
+    assert len(_orange_mode(card)) == 1
+
+
+def test_note_rebuild_through_real_reapply_search_keeps_the_orange_mark(
+    qtbot, window, current_project
+):
+    controller = _search(window, "cyning", "Notes")
+    card = window.sentence_cards[0]
+    _make_current(window, controller, _index_of(controller, "note_text", 1))
+    assert _orange_notes(card) == [card.notes_panel.note_labels[1]]
+    card.notes_panel.update_notes()
+    assert _orange_notes(card) == [card.notes_panel.note_labels[1]]
+
+
+def test_note_rebuild_does_not_highlight_notes_outside_the_search_scope(
+    qtbot, window, current_project
+):
+    _search(window, "cyning", "ModE text")
+    card = window.sentence_cards[0]
+    card.notes_panel.update_notes()
+    for label in card.notes_panel.note_labels:
+        assert "background-color: yellow" not in label.text()
+        assert ORANGE_NOTE not in label.text()
+
+
+def test_no_current_match_is_painted_without_results(qtbot, window, current_project):
+    _search(window, "zzzz", "All")
+    for card in window.sentence_cards:
+        assert _orange_oe(card) == []
+        assert _orange_mode(card) == []
+        assert _orange_notes(card) == []
+
+
+def test_stale_oe_current_result_paints_nothing_and_does_not_raise(
+    qtbot, window, current_project
+):
+    controller = _search(window, "cyning", "OE Text")
+    card = window.sentence_cards[0]
+    stale = controller.search_results[0]
+    stale = type(stale)(
+        chapter_id=stale.chapter_id,
+        section_id=stale.section_id,
+        sentence_id=stale.sentence_id,
+        match_kind="oe_surface",
+        token_id=-1,
+    )
+    card.highlight_search("cyning", "OE Text", None, set(), current=stale)
+    assert _orange_oe(card) == []
+
+
+@pytest.fixture
+def stops_project(db_session, window):
+    """Six sentences hold ``king`` in ModE; the first holds it three times."""
+    session = window.app_context.session
+    project = Project(name="Stops Project")
+    session.add(project)
+    session.flush()
+    chapter = Chapter(project_id=project.id, number=1)
+    session.add(chapter)
+    session.flush()
+    section = Section(chapter_id=chapter.id, number=1)
+    session.add(section)
+    session.flush()
+    paragraph = Paragraph(section_id=section.id, order=1)
+    session.add(paragraph)
+    session.flush()
+    texts = ["king king king"] + ["a king here"] * 5
+    sentences = []
+    for order, text in enumerate(texts, start=1):
+        sentence = Sentence.create(
+            project_id=project.id,
+            paragraph_id=paragraph.id,
+            display_order=order,
+            text_oe=f"Se cyning {order}.",
+            session=session,
+        )
+        sentence.text_modern = text
+        sentences.append(sentence)
+    session.add_all(sentences)
+    session.commit()
+    db_project = session.get(Project, project.id)
+    assert db_project is not None
+    window.load_project(db_project)
+    return db_project
+
+
+def test_counter_denominator_counts_results_not_occurrences(
+    qtbot, window, stops_project
+):
+    controller = _search(window, "king", "ModE text")
+    assert len(controller.search_results) == 6
+    assert window.search_counter_label.text() == "1 / 6"
+
+
+def test_last_result_reads_n_of_n_then_wraps_to_one(qtbot, window, stops_project):
+    controller = _search(window, "king", "ModE text")
+    for _ in range(5):
+        controller.next_match()
+    assert window.search_counter_label.text() == "6 / 6"
+    controller.next_match()
+    assert window.search_counter_label.text() == "1 / 6"
+
+
+def test_next_match_from_last_wraps_and_shows_message(qtbot, window, stops_project):
+    controller = _search(window, "king", "ModE text")
+    for _ in range(5):
+        controller.next_match()
+    window.statusBar().clearMessage()
+    controller.next_match()
+    assert window.statusBar().currentMessage() == "Wrapped to first match"
+
+
+def test_prev_match_from_first_wraps_and_shows_message(qtbot, window, stops_project):
+    controller = _search(window, "king", "ModE text")
+    window.statusBar().clearMessage()
+    controller.prev_match()
+    assert window.search_counter_label.text() == "6 / 6"
+    assert window.statusBar().currentMessage() == "Wrapped to last match"
+
+
+def test_single_result_next_match_shows_no_message(qtbot, window, current_project):
+    controller = _search(window, "rad", "OE Text")
+    assert len(controller.search_results) == 1
+    window.statusBar().clearMessage()
+    controller.next_match()
+    controller.prev_match()
+    assert window.statusBar().currentMessage() == ""
+
+
+def test_no_results_next_match_does_nothing(qtbot, window, stops_project):
+    controller = _search(window, "zzzz", "ModE text")
+    window.statusBar().clearMessage()
+    controller.next_match()
+    controller.prev_match()
+    assert window.search_counter_label.text() == "0 / 0"
+    assert window.statusBar().currentMessage() == ""
+
+
+def test_wrap_with_missing_card_shows_no_message(
+    qtbot, window, stops_project, monkeypatch
+):
+    controller = _search(window, "king", "ModE text")
+    window.statusBar().clearMessage()
+    monkeypatch.setattr(controller, "_show_result", lambda result: None)
+    controller.prev_match()
+    assert window.statusBar().currentMessage() == ""
+
+
+def test_next_match_moves_the_orange_mark_to_the_next_card(
+    qtbot, window, current_project
+):
+    controller = _search(window, "cyning", "ModE text")
+    cards = window.sentence_cards
+    controller.focus_first_match()
+    assert len(_orange_mode(cards[0])) == 1
+    assert _orange_mode(cards[1]) == []
+    controller.next_match()
+    assert _orange_mode(cards[0]) == []
+    assert len(_orange_mode(cards[1])) == 1
+
+
+def _refresh(window, controller, **kwargs):
+    """Re-run the active search the way a workspace reload does."""
+    controller.perform_search(
+        window.search_input.text(),
+        window.search_scope_combo.currentText(),
+        keep_current=True,
+        **kwargs,
+    )
+
+
+def test_reload_keeps_current_match_when_it_still_exists(qtbot, window, stops_project):
+    controller = _search(window, "king", "ModE text")
+    for _ in range(3):
+        controller.next_match()
+    before = controller.current_result()
+    _refresh(window, controller)
+    assert controller.current_match_index == 3
+    assert controller.current_result() == before
+    assert window.search_counter_label.text() == "4 / 6"
+
+
+def test_reload_uses_the_result_now_at_the_old_index_when_match_is_gone(
+    qtbot, window, stops_project
+):
+    controller = _search(window, "king", "ModE text")
+    for _ in range(2):
+        controller.next_match()
+    gone = controller.current_result()
+    sentence = window.app_context.session.get(Sentence, gone.sentence_id)
+    sentence.text_modern = "nothing"
+    window.app_context.session.commit()
+    _refresh(window, controller)
+    assert len(controller.search_results) == 5
+    assert controller.current_match_index == 2
+    assert controller.current_result().sentence_id != gone.sentence_id
+
+
+def test_reload_past_the_end_selects_the_last_result(qtbot, window, stops_project):
+    controller = _search(window, "king", "ModE text")
+    for _ in range(5):
+        controller.next_match()
+    sentence = window.app_context.session.get(
+        Sentence, controller.current_result().sentence_id
+    )
+    sentence.text_modern = "nothing"
+    window.app_context.session.commit()
+    _refresh(window, controller)
+    assert len(controller.search_results) == 5
+    assert controller.current_match_index == 4
+
+
+def test_typing_a_new_query_or_changing_scope_starts_at_match_one(
+    qtbot, window, stops_project
+):
+    controller = _search(window, "king", "ModE text")
+    for _ in range(3):
+        controller.next_match()
+    controller.perform_search("king", "ModE text")
+    assert controller.current_match_index == 0
+    for _ in range(3):
+        controller.next_match()
+    controller.perform_search("a king", "ModE text", keep_current=True)
+    assert controller.current_match_index == 0
+    for _ in range(3):
+        controller.next_match()
+    controller.perform_search("a king", "All", keep_current=True)
+    assert controller.current_match_index == 0
+
+
+def test_project_switch_resets_to_match_one(qtbot, window, stops_project):
+    controller = _search(window, "king", "ModE text")
+    for _ in range(3):
+        controller.next_match()
+    pattern, scope, project_id = controller._last_search_key
+    controller._last_search_key = (pattern, scope, project_id + 1000)
+    _refresh(window, controller)
+    assert controller.current_match_index == 0
+
+
+def test_workspace_load_of_another_project_resets_to_match_one(
+    qtbot, window, stops_project, current_project
+):
+    controller = _search(window, "king", "ModE text")
+    window.load_project(stops_project)
+    controller = _search(window, "king", "ModE text")
+    for _ in range(3):
+        controller.next_match()
+    window.project_ui.load(current_project, clear_search=False)
+    assert controller.current_match_index == 0
+
+
+def test_reload_does_not_scroll_or_move_focus(
+    qtbot, window, stops_project, monkeypatch
+):
+    controller = _search(window, "king", "ModE text")
+    controller.next_match()
+    calls = []
+    monkeypatch.setattr(controller, "_show_result", lambda r: calls.append(r))
+    monkeypatch.setattr(controller, "focus_current_match", lambda: calls.append(1))
+    focus = QApplication.focusWidget()
+    _refresh(window, controller)
+    assert calls == []
+    assert QApplication.focusWidget() is focus
+
+
+def test_refresh_after_a_project_switch_keeps_the_current_match(
+    qtbot, window, stops_project, current_project
+):
+    controller = _search(window, "cyning", "OE Text")
+    window.project_ui.load(stops_project, clear_search=False)
+    controller.current_match_index = 1
+    window.project_ui.refresh()
+    assert controller.current_match_index == 1
+
+
+@pytest.fixture
+def crossing_project(db_session, window):
+    """Create three one-section chapters of 40, 8 and 40 noted sentences."""
+    session = window.app_context.session
+    project = Project(name="Crossing Project")
+    session.add(project)
+    session.flush()
+    chapters = [Chapter(project_id=project.id, number=n) for n in (1, 2, 3)]
+    session.add_all(chapters)
+    session.flush()
+    sections = [Section(chapter_id=c.id, number=1) for c in chapters]
+    session.add_all(sections)
+    session.flush()
+    paragraphs = [Paragraph(section_id=s.id, order=1) for s in sections]
+    session.add_all(paragraphs)
+    session.flush()
+    order = 1
+    for paragraph, count in zip(paragraphs, (40, 8, 40), strict=True):
+        for _ in range(count):
+            sentence = Sentence.create(
+                project_id=project.id,
+                paragraph_id=paragraph.id,
+                display_order=order,
+                text_oe=f"Se hund rad ofer þone wudu {order}.",
+                session=session,
+            )
+            sentence.text_modern = (
+                f"The dog rode over the wood and the king sat {order}"
+            )
+            Note.create(
+                sentence_id=sentence.id,
+                note_text_md=f"Note {order} on the dog and the wood.",
+                note_type="sentence",
+                session=session,
+            )
+            order += 1
+    session.commit()
+    db_project = session.get(Project, project.id)
+    assert db_project is not None
+    window.resize(1280, 720)
+    window.load_project(db_project)
+    return db_project
+
+
+def _wait_until_still(scroller, window) -> None:
+    """
+    Wait until no reveal is pending and the main column has stopped moving.
+
+    Polls with ``QTest.qWait``, which (unlike ``qtbot.wait``'s nested loop)
+    also runs deferred deletes, as the application's own event loop does:
+    the cards ``load_section`` removed are really deleted. The layout counts
+    as still once the content height, scrollbar range and value read the same
+    on 4 consecutive samples 50 ms apart.
+    """
+    column = window.main_column
+    bar = column.verticalScrollBar()
+    samples: list[tuple[int, int, int]] = []
+    for _ in range(60):
+        QTest.qWait(50)
+        if scroller.pending:
+            samples.clear()
+            continue
+        samples.append((column.widget().height(), bar.maximum(), bar.value()))
+        if len(samples) >= 4 and len(set(samples[-4:])) == 1:
+            return
+    pytest.fail("the reveal did not finish and settle within 3 s")
+
+
+def _match_offset_in_viewport(window, result, pattern: str) -> tuple[int, int, int]:
+    """
+    Measure a ModE or note match independently of the scroller.
+
+    Returns the match's top relative to the viewport top, its height and the
+    viewport height. A ModE match is its line in the translation box; a note
+    match is its (short) note label.
+    """
+    card = window.project_ui.find_sentence_card(result.sentence_id)
+    assert card is not None
+    content = window.main_column.widget()
+    if result.match_kind == "note_text":
+        label = card.notes_panel.matching_labels(pattern)[0]
+        top = label.mapTo(content, QPoint(0, 0)).y()
+        height = label.height()
+    else:
+        box = card.translation_edit
+        hit = box.document().find(pattern)
+        assert not hit.isNull()
+        cursor = QTextCursor(hit)
+        cursor.setPosition(hit.selectionStart())
+        local = box.cursorRect(cursor)
+        top = box.viewport().mapTo(content, local.topLeft()).y()
+        height = local.height()
+    value = window.main_column.verticalScrollBar().value()
+    return top - value, height, window.main_column.viewport().height()
+
+
+@pytest.mark.parametrize(
+    ("scope", "pattern"), [("ModE text", "king"), ("Notes", "dog")]
+)
+@pytest.mark.parametrize("start", [39, 47, 87])
+def test_next_match_across_short_section_ends_with_match_in_viewport(
+    qtbot, window, crossing_project, start, scope, pattern
+):
+    _activate(qtbot, window)
+    controller = window.search_controller
+    scroller = controller.match_scroller
+    window.search_scope_combo.setCurrentText(scope)
+    window.search_input.setText(pattern)
+    assert len(controller.search_results) == 88
+    controller.current_match_index = start
+    controller.focus_current_match()
+    _wait_until_still(scroller, window)
+    controller.next_match()
+    _wait_until_still(scroller, window)
+    result = controller.current_result()
+    assert result is controller.search_results[(start + 1) % 88]
+    offset, height, viewport_height = _match_offset_in_viewport(window, result, pattern)
+    assert 0 <= offset, (offset, viewport_height)
+    assert offset + height <= viewport_height, (offset, viewport_height)
+
+
+@pytest.fixture
+def scroll_spies(window, monkeypatch):
+    """Record scroller reveals and top-level ``_scroll_to_sentence_later`` calls."""
+    controller = window.search_controller
+    calls: dict[str, list] = {"reveal": [], "legacy": []}
+    reveal = controller.match_scroller.reveal
+    legacy = controller._scroll_to_sentence_later
+
+    def reveal_spy(result, pattern, note_ordinal=0):
+        calls["reveal"].append((result, pattern, note_ordinal))
+        return reveal(result, pattern, note_ordinal)
+
+    def legacy_spy(sentence_id, *args):
+        # Retries re-enter through ``self._scroll_to_sentence_later`` with
+        # ``attempts_left``; while the scrollbar maximum is 0 (timing
+        # dependent) they would be counted too, so record only top-level calls.
+        if not args:
+            calls["legacy"].append(sentence_id)
+        return legacy(sentence_id, *args)
+
+    monkeypatch.setattr(controller.match_scroller, "reveal", reveal_spy)
+    monkeypatch.setattr(controller, "_scroll_to_sentence_later", legacy_spy)
+    return calls
+
+
+def test_typing_reveal_enter_ctrl_g_and_n_all_use_the_scroller(
+    qtbot, window, search_project, scroll_spies
+):
+    controller = window.search_controller
+    window.search_scope_combo.setCurrentText("All")
+    window.search_input.setText("helm")
+    expected = []
+    for action in (
+        controller.reveal_current_match,
+        controller.focus_current_match,
+        controller.focus_first_match,
+        controller.next_match,
+        controller.prev_match,
+    ):
+        action()
+        result = controller.current_result()
+        ordinal = (
+            controller.current_note_ordinal(result)
+            if result.match_kind == "note_text"
+            else 0
+        )
+        expected.append((result, "helm", ordinal))
+    assert scroll_spies["reveal"] == expected
+    assert scroll_spies["legacy"] == []
+
+
+def test_clear_search_and_empty_box_still_use_ensure_visible_not_the_scroller(
+    qtbot, window, search_project, scroll_spies, monkeypatch
+):
+    scroller = window.search_controller.match_scroller
+    cancels = []
+    cancel = scroller.cancel
+    monkeypatch.setattr(scroller, "cancel", lambda: (cancels.append(1), cancel()))
+    _reveal_into_chapter_two(qtbot, window, search_project)
+    assert len(scroll_spies["reveal"]) == 1
+    window.search_input.setText("")
+    assert cancels
+    assert not scroller.pending
+    assert len(scroll_spies["legacy"]) == 1
+    _reveal_into_chapter_two(qtbot, window, search_project)
+    cancels.clear()
+    window.search_controller.clear_search(restore_origin_focus=True)
+    assert len(cancels) == 1
+    assert not scroller.pending
+    assert len(scroll_spies["legacy"]) == 2
+    assert len(scroll_spies["reveal"]) == 2
+
+
+def test_failed_navigation_cancels_the_pending_reveal(qtbot, window, search_project):
+    controller = window.search_controller
+    window.search_scope_combo.setCurrentText("All")
+    window.search_input.setText("helm")
+    controller.focus_current_match()
+    assert controller.match_scroller.pending
+    stale = SearchResult(
+        chapter_id=-1, section_id=-1, sentence_id=-1, match_kind="mode_text"
+    )
+    assert controller._show_result(stale) is None
+    assert not controller.match_scroller.pending

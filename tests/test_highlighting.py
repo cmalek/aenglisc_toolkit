@@ -438,3 +438,48 @@ class TestSearchHighlighterClear:
         card.highlight_search("king", "OE Text")
 
         assert not card.translation_edit.extraSelections()
+
+
+class TestCurrentRangeMark:
+    def test_first_match_range_finds_first_occurrence_case_insensitively(self, qapp):
+        edit = QTextEdit()
+        edit.setPlainText("King king")
+        assert SearchHighlighter.first_match_range(edit, "king") == (0, 4)
+
+    def test_first_match_range_is_none_without_a_match(self, qapp):
+        edit = QTextEdit()
+        edit.setPlainText("Se cyning")
+        assert SearchHighlighter.first_match_range(edit, "xyz") is None
+        assert SearchHighlighter.first_match_range(edit, "") is None
+
+    def test_mark_current_range_adds_one_orange_underlined_selection_that_clear_removes(
+        self, qapp
+    ):
+        edit = QTextEdit()
+        edit.setPlainText("King king")
+        SearchHighlighter.highlight_text(edit, "king")
+        SearchHighlighter.mark_current_range(edit, 5, 9)
+
+        selections = edit.extraSelections()
+        assert len(selections) == 3
+        last = selections[-1]
+        assert (last.cursor.selectionStart(), last.cursor.selectionEnd()) == (5, 9)
+        assert last.format.background().color() == QColor(255, 150, 50)
+        assert last.format.foreground().color() == QColor("#111111")
+        assert last.format.fontUnderline()
+        assert last.format.property(SearchHighlighter.SEARCH_HIGHLIGHT_PROPERTY)
+
+        SearchHighlighter.clear_highlight(edit)
+        assert edit.extraSelections() == []
+
+    def test_highlight_text_output_is_unchanged_without_a_current_mark(self, qapp):
+        edit = QTextEdit()
+        edit.setPlainText("King king")
+        assert SearchHighlighter.highlight_text(edit, "king") == 2
+        selections = edit.extraSelections()
+        assert len(selections) == 2
+        assert all(
+            s.format.background().color() == SearchHighlighter.SEARCH_COLOR
+            for s in selections
+        )
+        assert not any(s.format.fontUnderline() for s in selections)

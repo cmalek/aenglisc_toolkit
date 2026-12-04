@@ -110,6 +110,8 @@ class ProjectUI:
             self.main_window.search_controller.perform_search(
                 self.main_window.search_input.text(),
                 self.main_window.search_scope_combo.currentText(),
+                keep_current=project.id == self.app_context.current_project_id,
+                project_id=project.id,
             )
 
         if self.main_window.autosave_service:
@@ -623,6 +625,7 @@ class ProjectUI:
         self.main_window.search_controller.perform_search(
             self.main_window.search_input.text(),
             self.main_window.search_scope_combo.currentText(),
+            keep_current=True,
         )
 
     def refresh_theme_colors(self) -> None:

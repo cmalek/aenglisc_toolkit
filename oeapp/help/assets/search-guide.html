@@ -70,9 +70,12 @@
 <li>Typing a query shows the first match: the app loads its chapter or section if needed and scrolls it into view. Your cursor stays in the search box, so you can keep typing.</li>
 <li>Press <strong>Enter</strong> to focus the current match.</li>
 <li>Press <strong>Ctrl+G</strong> (<strong>Command+G</strong> on macOS) to focus the first match.</li>
-<li>Press <strong>N</strong> for next match.</li>
+<li>Press <strong>N</strong> for next match. If the match is not already on screen, the app scrolls it into view, even in another chapter or section.</li>
 <li>Press <strong>Shift+N</strong> for previous match.</li>
-<li>The counter shows your current position as <code>current / total</code>.</li>
+<li>The current match is orange with an underline. The other matches stay yellow, so you can tell which one <strong>N</strong> will move on from.</li>
+<li>The counter shows your current position as <code>position / results</code>, for example <code>3 / 6</code>. It counts the places <strong>N</strong> stops, not every word. A Modern English box with two matches is one result.</li>
+<li>When <strong>N</strong> or <strong>Shift+N</strong> wraps from the last result to the first (or the reverse), a short message in the status bar says so.</li>
+<li>If a match is too tall for your window to show completely, the app shows its top and says so in the status bar.</li>
 </ul>
 <p>When you press Enter, Ctrl+G, N or Shift+N and the match is in another chapter or section, the app loads that location and moves focus to the matched context (typing alone only shows the match):</p>
 <ul>

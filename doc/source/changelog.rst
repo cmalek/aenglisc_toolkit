@@ -1,6 +1,21 @@
 CHANGELOG
 =========
 
+1.3.2 (unreleased)
+------------------
+
+Enhancements
+^^^^^^^^^^^^
+
+- Search now marks the Current Match: the match that **n** and **Shift+n**
+  step from is orange with an underline, and the other matches stay yellow.
+- **n** and **Shift+n** bring the match into view, including across chapters
+  and sections, and say when the search wraps around (ADR 0025).
+- The search counter now counts results (the stops **n** visits), not
+  occurrences, so ``6 / 6`` is the last stop.
+- Reloads (undo, redo, section changes) keep the Current Match instead of
+  returning to the first one.
+
 1.3.0 (unreleased)
 ------------------
 
