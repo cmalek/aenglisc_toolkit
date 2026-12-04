@@ -350,7 +350,18 @@ _Avoid_: Selection highlight, single-instance highlight
 **Search Layer**:
 The Highlight Layer marking matches for the current search. It always shows
 above the other layers, because a search match is the most important signal.
+Every match is marked in yellow, except the Current Match.
 _Avoid_: Find highlight, match highlight
+
+**Current Match**:
+The one match the translator is on, the one `n` and `Shift-n` step from and
+the one the match counter names. It is marked in orange with an underline, in
+both light and dark themes, so it stands apart from the other matches. A
+Modern English result that covers several occurrences in one sentence marks
+only the first occurrence as the Current Match. A note result stands for one
+note, and marks the first occurrence in that note. "Focus" in the app's
+search methods means keyboard focus, not this mark.
+_Avoid_: Active match, selected match, focused match, match focus
 
 ### Backup and transfer
 

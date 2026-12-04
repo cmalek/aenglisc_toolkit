@@ -37,3 +37,4 @@ writing instructions.
    adr_0022_reveal_first_search_match
    adr_0023_transaction_ownership
    adr_0024_test_ownership_and_failure_path_coverage
+   adr_0025_current_match_and_aligned_reveal
