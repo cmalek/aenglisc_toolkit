@@ -4,12 +4,13 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QPoint, QRect
 from PySide6.QtGui import QTextCursor, QTextDocument
-from PySide6.QtWidgets import QLabel, QTextEdit
+from PySide6.QtWidgets import QTextEdit
 
 from oeapp.ui.highlighting import SearchHighlighter
 
 if TYPE_CHECKING:
     from oeapp.models.search_result import SearchResult
+    from oeapp.ui.notes_panel import ClickableNoteLabel
     from oeapp.ui.sentence_card import SentenceCard
 
 
@@ -145,9 +146,12 @@ class MatchLocator:
         return line.translated(whole.topLeft())
 
     @staticmethod
-    def _label_line_rect(label: QLabel, pattern: str) -> QRect | None:
+    def _label_line_rect(label: "ClickableNoteLabel", pattern: str) -> QRect | None:
         """
         Measure the first occurrence's line in a wrapped rich-text label.
+
+        Only the note body is searched: the number and quoted token prefix
+        never carry the Current Match.
 
         Args:
             label: Note label.
@@ -162,7 +166,10 @@ class MatchLocator:
         document.setDefaultFont(label.font())
         document.setHtml(label.text())
         document.setTextWidth(label.contentsRect().width())
-        hit = document.find(pattern)
+        body = QTextDocument()
+        body.setHtml(label.note.note_text_md or "")
+        body_start = max(0, len(document.toPlainText()) - len(body.toPlainText()))
+        hit = document.find(pattern, body_start)
         if hit.isNull():
             return None
         block = hit.block()

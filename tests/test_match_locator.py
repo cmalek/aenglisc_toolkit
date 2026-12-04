@@ -6,7 +6,7 @@ from oeapp.models.search_result import SearchResult
 from oeapp.ui.match_locator import MatchLocator
 from oeapp.ui.sentence_card import SentenceCard
 from PySide6.QtCore import QRect
-from PySide6.QtGui import QUndoStack
+from PySide6.QtGui import QTextCursor, QTextDocument, QUndoStack
 
 from tests.conftest import create_test_project
 
@@ -52,31 +52,33 @@ def _result(sentence, kind, token_id=None):
 
 def test_oe_match_rect_is_the_token_line(db_session, qapp, qtbot, mock_main_window):
     card, sentence, token = _card(db_session, mock_main_window, qtbot)
+    token = sentence.tokens[1]
     rect = MatchLocator(card).rect(
         _result(sentence, "oe_surface", token.id), "cyning", 0, 500
     )
-    assert rect is not None
-    assert rect.height() > 0
-    assert QRect(0, 0, card.width(), card.height()).contains(rect)
     edit = card.oe_text_edit
-    top = edit.viewport().mapTo(card, edit.cursorRect().topLeft()).y()
-    assert abs(rect.y() - top) < edit.height()
+    cursor = QTextCursor(edit.document())
+    cursor.setPosition(edit.token_to_position[token.id][0])
+    local = edit.cursorRect(cursor)
+    expected = QRect(edit.viewport().mapTo(card, local.topLeft()), local.size())
+    assert rect == expected
 
 
 def test_mode_match_rect_is_the_first_occurrence_line(
     db_session, qapp, qtbot, mock_main_window
 ):
-    card, sentence, _ = _card(
-        db_session, mock_main_window, qtbot, mode="the king and the king"
-    )
-    rect = MatchLocator(card).rect(_result(sentence, "mode_text"), "king", 0, 500)
-    assert rect is not None
+    text = "\n".join(f"line {i}" for i in range(4)) + "\nking first\nking second"
+    card, sentence, _ = _card(db_session, mock_main_window, qtbot, mode=text)
     box = card.translation_edit
-    box_rect = QRect(
-        box.viewport().mapTo(card, box.viewport().rect().topLeft()),
-        box.viewport().size(),
-    )
-    assert box_rect.contains(rect)
+    rect = MatchLocator(card).rect(_result(sentence, "mode_text"), "king", 0, 500)
+    first = QTextCursor(box.document().find("king first"))
+    first.setPosition(first.selectionStart())
+    local = box.cursorRect(first)
+    expected = QRect(box.viewport().mapTo(card, local.topLeft()), local.size())
+    assert rect == expected
+    second = QTextCursor(box.document().find("king second"))
+    second.setPosition(second.selectionStart())
+    assert box.cursorRect(second).y() != local.y()
 
 
 def test_mode_match_on_a_hidden_line_is_scrolled_into_the_box_first(
@@ -120,22 +122,26 @@ def test_note_ordinal_selects_the_matching_note(
 def test_tall_note_returns_the_matching_line_not_the_label(
     db_session, qapp, qtbot, mock_main_window
 ):
-    long_note = (
-        "filler words " * 10
-        + "\n\n".join(["para"] * 3)
-        + " "
-        + "pad " * 150
-        + " king end"
-    )
+    # "Se" is also in the label prefix (the quoted token); the body hit is last.
+    long_note = "filler words " * 40 + "pad Se end"
     card, sentence, _ = _card(db_session, mock_main_window, qtbot, notes=[long_note])
-    label = card.notes_panel.matching_labels("king")[0]
+    label = card.notes_panel.matching_labels("Se")[0]
     label_rect = QRect(label.mapTo(card, label.rect().topLeft()), label.size())
     assert label.height() > 60
-    rect = MatchLocator(card).rect(_result(sentence, "note_text"), "king", 0, 40)
+    rect = MatchLocator(card).rect(_result(sentence, "note_text"), "Se", 0, 40)
     assert rect is not None
     assert rect.height() < label.height()
     assert label_rect.contains(rect)
-    assert rect.y() > label_rect.y()
+    # The match is in the last line, not the prefix line at the top.
+    assert rect.bottom() >= label_rect.bottom() - rect.height()
+    assert rect.y() > label_rect.y() + rect.height()
+    # The measuring document agrees with the label's own wrapped height.
+    document = QTextDocument()
+    document.setDocumentMargin(0)
+    document.setDefaultFont(label.font())
+    document.setHtml(label.text())
+    document.setTextWidth(label.contentsRect().width())
+    assert abs(document.size().height() - label.heightForWidth(label.width())) <= 2
 
 
 def test_stale_result_returns_none(db_session, qapp, qtbot, mock_main_window):
