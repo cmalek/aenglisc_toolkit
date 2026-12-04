@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QApplication
 from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
 from oeapp.models.search_result import ProjectSearchMatches, SearchResult
+from oeapp.ui.match_scroller import MatchScroller
 from oeapp.ui.mixins import ThemeMixin
 from oeapp.utils import normalize_old_english
 
@@ -89,6 +90,8 @@ class SearchController(ThemeMixin):
         self._reveal_timer = QTimer(main_window)
         self._reveal_timer.setSingleShot(True)
         self._reveal_timer.timeout.connect(self._on_reveal_timeout)
+        #: Brings the Current Match into view once layout settles (ADR 0025 D2).
+        self.match_scroller = MatchScroller(main_window)
 
     @property
     def sentence_cards(self) -> list[SentenceCard]:
@@ -124,6 +127,7 @@ class SearchController(ThemeMixin):
 
         """
         self.cancel_reveal()
+        self.match_scroller.cancel()
         if not pattern.strip():
             self._last_search_key = None
             self._restore_origin_view()
@@ -269,6 +273,7 @@ class SearchController(ThemeMixin):
 
         """
         self.cancel_reveal()
+        self.match_scroller.cancel()
         self._revealed_section_id = None
         scope = self.main_window.search_scope_combo.currentText()
         self.main_window.search_input.blockSignals(True)  # noqa: FBT003
@@ -552,6 +557,9 @@ class SearchController(ThemeMixin):
         """
         Navigate to a search result and scroll it into view without focusing it.
 
+        The scroll goes through ``match_scroller``, which waits for the layout
+        to settle and verifies the match ends inside the viewport (ADR 0025 D2).
+
         Args:
             result: Search result to show.
 
@@ -570,7 +578,10 @@ class SearchController(ThemeMixin):
         self._apply_visible_highlights(
             query, scope, normalized_oe, self._search_token_map
         )
-        self._scroll_to_sentence_later(result.sentence_id)
+        ordinal = (
+            self.current_note_ordinal(result) if result.match_kind == "note_text" else 0
+        )
+        self.match_scroller.reveal(result, query, ordinal)
         return card
 
     def _focus_result(self, result: SearchResult) -> bool:

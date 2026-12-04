@@ -11,6 +11,8 @@ from oeapp.ui.main_window import MainWindow
 from oeapp.ui.mixins import AnnotationLookupsMixin
 from oeapp.ui.search_controller import SearchController
 from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QTextCursor
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QLineEdit, QPushButton
 
 
@@ -1161,3 +1163,158 @@ def test_refresh_after_a_project_switch_keeps_the_current_match(
     controller.current_match_index = 1
     window.project_ui.refresh()
     assert controller.current_match_index == 1
+
+
+@pytest.fixture
+def crossing_project(db_session, window):
+    """Create three one-section chapters of 40, 8 and 40 noted sentences."""
+    session = window.app_context.session
+    project = Project(name="Crossing Project")
+    session.add(project)
+    session.flush()
+    chapters = [Chapter(project_id=project.id, number=n) for n in (1, 2, 3)]
+    session.add_all(chapters)
+    session.flush()
+    sections = [Section(chapter_id=c.id, number=1) for c in chapters]
+    session.add_all(sections)
+    session.flush()
+    paragraphs = [Paragraph(section_id=s.id, order=1) for s in sections]
+    session.add_all(paragraphs)
+    session.flush()
+    order = 1
+    for paragraph, count in zip(paragraphs, (40, 8, 40), strict=True):
+        for _ in range(count):
+            sentence = Sentence.create(
+                project_id=project.id,
+                paragraph_id=paragraph.id,
+                display_order=order,
+                text_oe=f"Se hund rad ofer þone wudu {order}.",
+                session=session,
+            )
+            sentence.text_modern = (
+                f"The dog rode over the wood and the king sat {order}"
+            )
+            Note.create(
+                sentence_id=sentence.id,
+                note_text_md=f"Note {order} on the dog and the wood.",
+                note_type="sentence",
+                session=session,
+            )
+            order += 1
+    session.commit()
+    db_project = session.get(Project, project.id)
+    assert db_project is not None
+    window.resize(1280, 720)
+    window.load_project(db_project)
+    return db_project
+
+
+def _match_offset_in_viewport(window, result, pattern: str) -> tuple[int, int, int]:
+    """
+    Measure a ModE match independently of the scroller.
+
+    Returns the match line's top relative to the viewport top, its height and
+    the viewport height.
+    """
+    card = window.project_ui.find_sentence_card(result.sentence_id)
+    assert card is not None
+    box = card.translation_edit
+    hit = box.document().find(pattern)
+    assert not hit.isNull()
+    cursor = QTextCursor(hit)
+    cursor.setPosition(hit.selectionStart())
+    local = box.cursorRect(cursor)
+    content = window.main_column.widget()
+    top = box.viewport().mapTo(content, local.topLeft()).y()
+    value = window.main_column.verticalScrollBar().value()
+    return top - value, local.height(), window.main_column.viewport().height()
+
+
+@pytest.mark.parametrize("start", [39, 47, 87])
+def test_next_match_across_short_section_ends_with_match_in_viewport(
+    qtbot, window, crossing_project, start
+):
+    _activate(qtbot, window)
+    controller = window.search_controller
+    window.search_scope_combo.setCurrentText("ModE text")
+    window.search_input.setText("king")
+    assert len(controller.search_results) == 88
+    controller.current_match_index = start
+    controller.focus_current_match()
+    QTest.qWait(500)
+    controller.next_match()
+    QTest.qWait(1500)
+    result = controller.current_result()
+    assert result is controller.search_results[(start + 1) % 88]
+    offset, height, viewport_height = _match_offset_in_viewport(window, result, "king")
+    assert 0 <= offset, (offset, viewport_height)
+    assert offset + height <= viewport_height, (offset, viewport_height)
+
+
+@pytest.fixture
+def scroll_spies(window, monkeypatch):
+    """Record scroller reveals and legacy ``_scroll_to_sentence_later`` calls."""
+    controller = window.search_controller
+    calls: dict[str, list] = {"reveal": [], "legacy": []}
+    reveal = controller.match_scroller.reveal
+    legacy = controller._scroll_to_sentence_later
+
+    def reveal_spy(result, pattern, note_ordinal=0):
+        calls["reveal"].append((result, pattern, note_ordinal))
+        return reveal(result, pattern, note_ordinal)
+
+    def legacy_spy(sentence_id, *args):
+        calls["legacy"].append(sentence_id)
+        return legacy(sentence_id, *args)
+
+    monkeypatch.setattr(controller.match_scroller, "reveal", reveal_spy)
+    monkeypatch.setattr(controller, "_scroll_to_sentence_later", legacy_spy)
+    return calls
+
+
+def test_typing_reveal_enter_ctrl_g_and_n_all_use_the_scroller(
+    qtbot, window, search_project, scroll_spies
+):
+    controller = window.search_controller
+    window.search_scope_combo.setCurrentText("All")
+    window.search_input.setText("helm")
+    expected = []
+    for action in (
+        controller.reveal_current_match,
+        controller.focus_current_match,
+        controller.focus_first_match,
+        controller.next_match,
+        controller.prev_match,
+    ):
+        action()
+        result = controller.current_result()
+        ordinal = (
+            controller.current_note_ordinal(result)
+            if result.match_kind == "note_text"
+            else 0
+        )
+        expected.append((result, "helm", ordinal))
+    assert scroll_spies["reveal"] == expected
+    assert scroll_spies["legacy"] == []
+
+
+def test_clear_search_and_empty_box_still_use_ensure_visible_not_the_scroller(
+    qtbot, window, search_project, scroll_spies, monkeypatch
+):
+    scroller = window.search_controller.match_scroller
+    cancels = []
+    cancel = scroller.cancel
+    monkeypatch.setattr(scroller, "cancel", lambda: (cancels.append(1), cancel()))
+    _reveal_into_chapter_two(qtbot, window, search_project)
+    assert len(scroll_spies["reveal"]) == 1
+    window.search_input.setText("")
+    assert cancels
+    assert not scroller.pending
+    assert len(scroll_spies["legacy"]) == 1
+    _reveal_into_chapter_two(qtbot, window, search_project)
+    cancels.clear()
+    window.search_controller.clear_search(restore_origin_focus=True)
+    assert len(cancels) == 1
+    assert not scroller.pending
+    assert len(scroll_spies["legacy"]) == 2
+    assert len(scroll_spies["reveal"]) == 2
