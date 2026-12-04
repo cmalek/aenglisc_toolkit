@@ -52,6 +52,8 @@ class SearchController(ThemeMixin):
     SCROLL_RETRIES: Final[int] = 20
     #: Typing pause before the first match is revealed (ADR 0022 D3).
     REVEAL_DELAY_MS: Final[int] = 200
+    #: How long the wrap-around status message stays visible (ADR 0025 D4).
+    WRAP_MESSAGE_MS: Final[int] = 2000
 
     def __init__(self, main_window: MainWindow, app_context: AppContext) -> None:
         """
@@ -113,7 +115,7 @@ class SearchController(ThemeMixin):
             self._reset_search_matches()
             self._search_origin = None
             self._apply_visible_highlights("", scope, None, {})
-            self._update_search_ui(0)
+            self._update_search_ui()
             return
 
         self._capture_search_origin()
@@ -124,27 +126,48 @@ class SearchController(ThemeMixin):
         self.current_match_index = -1 if not matches.results else 0
         normalized_oe = self._normalized_oe_query(pattern, scope)
         self._apply_visible_highlights(pattern, scope, normalized_oe, matches.token_map)
-        self._update_search_ui(matches.total_match_count)
+        self._update_search_ui()
 
     def next_match(self) -> None:
         """Navigate to the next matching search result."""
         if not self.search_results:
             return
 
+        wrapped = (
+            len(self.search_results) > 1
+            and self.current_match_index == len(self.search_results) - 1
+        )
         self.current_match_index = (self.current_match_index + 1) % len(
             self.search_results
         )
-        self.focus_current_match()
+        self._announce_wrap(wrapped, "Wrapped to first match")
 
     def prev_match(self) -> None:
         """Navigate to the previous matching search result."""
         if not self.search_results:
             return
 
+        wrapped = len(self.search_results) > 1 and self.current_match_index == 0
         self.current_match_index = (self.current_match_index - 1) % len(
             self.search_results
         )
-        self.focus_current_match()
+        self._announce_wrap(wrapped, "Wrapped to last match")
+
+    def _announce_wrap(self, wrapped: bool, message: str) -> None:
+        """
+        Focus the current match and announce a wrap once its card is shown.
+
+        Args:
+            wrapped: Whether the navigation wrapped around the result list.
+            message: Status-bar text to show when the wrap is announced.
+
+        Side Effects:
+            Focuses the current result and may show a status-bar message.
+
+        """
+        shown = self.focus_current_match()
+        if wrapped and shown:
+            self.main_window.statusBar().showMessage(message, self.WRAP_MESSAGE_MS)
 
     def focus_first_match(self) -> None:
         """Focus the first match in search results."""
@@ -168,7 +191,7 @@ class SearchController(ThemeMixin):
         self.main_window.search_input.blockSignals(False)  # noqa: FBT003
         self._reset_search_matches()
         self._apply_visible_highlights("", scope, None, {})
-        self._update_search_ui(0)
+        self._update_search_ui()
         self.main_window.search_input.setStyleSheet("")
         if restore_origin_focus:
             self._restore_origin_focus()
@@ -289,19 +312,14 @@ class SearchController(ThemeMixin):
             return ProjectSearchMatches()
         return project.search_matches(pattern, scope)
 
-    def _update_search_ui(self, total_matches: int) -> None:
-        """
-        Update search UI elements based on search results.
-
-        Args:
-            total_matches: Total number of matches.
-
-        """
+    def _update_search_ui(self) -> None:
+        """Update the counter and input style from the current search results."""
+        total = len(self.search_results)
         current = self.current_match_index + 1 if self.current_match_index >= 0 else 0
-        self.main_window.search_counter_label.setText(f"{current} / {total_matches}")
+        self.main_window.search_counter_label.setText(f"{current} / {total}")
 
         if self.main_window.search_input.text():
-            if total_matches == 0:
+            if total == 0:
                 self.main_window.search_input.setStyleSheet(
                     f"background-color: {self.reddish.name()};"
                 )
@@ -310,14 +328,22 @@ class SearchController(ThemeMixin):
         else:
             self.main_window.search_input.setStyleSheet("")
 
-    def focus_current_match(self) -> None:
-        """Focus the current search result and update the search counter."""
+    def focus_current_match(self) -> bool:
+        """
+        Focus the current search result and update the search counter.
+
+        Returns:
+            True if the result's card was shown, False otherwise.
+
+        """
         self.cancel_reveal()
         self._revealed_section_id = None  # the user's own move; never undone
-        if 0 <= self.current_match_index < len(self.search_results):
-            result = self.search_results[self.current_match_index]
-            self._focus_result(result)
-            self._update_search_ui(self.search_total_matches)
+        if not 0 <= self.current_match_index < len(self.search_results):
+            return False
+        result = self.search_results[self.current_match_index]
+        shown = self._focus_result(result)
+        self._update_search_ui()
+        return shown
 
     def _reset_search_matches(self) -> None:
         """Reset in-memory search results and counters."""
@@ -462,24 +488,27 @@ class SearchController(ThemeMixin):
         self._scroll_to_sentence_later(result.sentence_id)
         return card
 
-    def _focus_result(self, result: SearchResult) -> None:
+    def _focus_result(self, result: SearchResult) -> bool:
         """
         Navigate to, scroll to, and focus a specific search result.
 
         Args:
             result: Search result to focus.
 
+        Returns:
+            True if the result's card was shown, False if it was not found.
+
         """
         card = self._show_result(result)
         if card is None:
-            return
+            return False
         if result.match_kind in {"oe_surface", "oe_root"}:
             card.focus_token_by_id(result.token_id)
-            return
-        if result.match_kind == "mode_text":
+        elif result.match_kind == "mode_text":
             card.focus_translation()
-            return
-        card.setFocus(Qt.FocusReason.OtherFocusReason)
+        else:
+            card.setFocus(Qt.FocusReason.OtherFocusReason)
+        return True
 
     def _restore_origin_focus(self) -> None:
         """Restore focus to the ModE field where search mode began."""

@@ -935,3 +935,114 @@ def test_stale_oe_current_result_paints_nothing_and_does_not_raise(
     )
     card.highlight_search("cyning", "OE Text", None, set(), current=stale)
     assert _orange_oe(card) == []
+
+
+@pytest.fixture
+def stops_project(db_session, window):
+    """Six sentences hold ``king`` in ModE; the first holds it three times."""
+    session = window.app_context.session
+    project = Project(name="Stops Project")
+    session.add(project)
+    session.flush()
+    chapter = Chapter(project_id=project.id, number=1)
+    session.add(chapter)
+    session.flush()
+    section = Section(chapter_id=chapter.id, number=1)
+    session.add(section)
+    session.flush()
+    paragraph = Paragraph(section_id=section.id, order=1)
+    session.add(paragraph)
+    session.flush()
+    texts = ["king king king"] + ["a king here"] * 5
+    sentences = []
+    for order, text in enumerate(texts, start=1):
+        sentence = Sentence.create(
+            project_id=project.id,
+            paragraph_id=paragraph.id,
+            display_order=order,
+            text_oe=f"Se cyning {order}.",
+            session=session,
+        )
+        sentence.text_modern = text
+        sentences.append(sentence)
+    session.add_all(sentences)
+    session.commit()
+    db_project = session.get(Project, project.id)
+    assert db_project is not None
+    window.load_project(db_project)
+    return db_project
+
+
+def test_counter_denominator_counts_results_not_occurrences(
+    qtbot, window, stops_project
+):
+    controller = _search(window, "king", "ModE text")
+    assert len(controller.search_results) == 6
+    assert window.search_counter_label.text() == "1 / 6"
+
+
+def test_last_result_reads_n_of_n_then_wraps_to_one(qtbot, window, stops_project):
+    controller = _search(window, "king", "ModE text")
+    for _ in range(5):
+        controller.next_match()
+    assert window.search_counter_label.text() == "6 / 6"
+    controller.next_match()
+    assert window.search_counter_label.text() == "1 / 6"
+
+
+def test_next_match_from_last_wraps_and_shows_message(qtbot, window, stops_project):
+    controller = _search(window, "king", "ModE text")
+    for _ in range(5):
+        controller.next_match()
+    window.statusBar().clearMessage()
+    controller.next_match()
+    assert window.statusBar().currentMessage() == "Wrapped to first match"
+
+
+def test_prev_match_from_first_wraps_and_shows_message(qtbot, window, stops_project):
+    controller = _search(window, "king", "ModE text")
+    window.statusBar().clearMessage()
+    controller.prev_match()
+    assert window.search_counter_label.text() == "6 / 6"
+    assert window.statusBar().currentMessage() == "Wrapped to last match"
+
+
+def test_single_result_next_match_shows_no_message(qtbot, window, current_project):
+    controller = _search(window, "rad", "OE Text")
+    assert len(controller.search_results) == 1
+    window.statusBar().clearMessage()
+    controller.next_match()
+    controller.prev_match()
+    assert window.statusBar().currentMessage() == ""
+
+
+def test_no_results_next_match_does_nothing(qtbot, window, stops_project):
+    controller = _search(window, "zzzz", "ModE text")
+    window.statusBar().clearMessage()
+    controller.next_match()
+    controller.prev_match()
+    assert window.search_counter_label.text() == "0 / 0"
+    assert window.statusBar().currentMessage() == ""
+
+
+def test_wrap_with_missing_card_shows_no_message(
+    qtbot, window, stops_project, monkeypatch
+):
+    controller = _search(window, "king", "ModE text")
+    window.statusBar().clearMessage()
+    monkeypatch.setattr(controller, "_show_result", lambda result: None)
+    controller.prev_match()
+    assert window.statusBar().currentMessage() == ""
+
+
+def test_next_match_moves_the_orange_mark_to_the_next_card(
+    qtbot, window, current_project
+):
+    controller = _search(window, "cyning", "ModE text")
+    cards = window.sentence_cards
+    controller.focus_first_match()
+    assert len(_orange_mode(cards[0])) == 1
+    assert _orange_mode(cards[1]) == []
+    controller.next_match()
+    assert _orange_mode(cards[0]) == []
+    assert len(_orange_mode(cards[1])) == 1
