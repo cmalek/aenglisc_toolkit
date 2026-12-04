@@ -559,6 +559,7 @@ class SearchController(ThemeMixin):
 
         The scroll goes through ``match_scroller``, which waits for the layout
         to settle and verifies the match ends inside the viewport (ADR 0025 D2).
+        Any pending reveal is cancelled first, even when navigation fails.
 
         Args:
             result: Search result to show.
@@ -567,6 +568,7 @@ class SearchController(ThemeMixin):
             The result's sentence card, or None if it cannot be found.
 
         """
+        self.match_scroller.cancel()  # a failed navigation must not leave it running
         card = self.main_window.project_ui.navigate_to_sentence(
             result.chapter_id, result.section_id, result.sentence_id
         )

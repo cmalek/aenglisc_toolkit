@@ -91,12 +91,19 @@ def test_mode_match_on_a_hidden_line_is_scrolled_into_the_box_first(
     box.setFixedHeight(100)
     qapp.processEvents()
     box.verticalScrollBar().setValue(0)
+    selection = QTextCursor(box.document())
+    selection.setPosition(2)
+    selection.setPosition(5, QTextCursor.MoveMode.KeepAnchor)
+    box.setTextCursor(selection)
     rect = MatchLocator(card).rect(_result(sentence, "mode_text"), "needle", 0, 500)
     assert rect is not None
     vp = box.viewport()
     box_rect = QRect(vp.mapTo(card, vp.rect().topLeft()), vp.size())
     assert box_rect.contains(rect)
     assert box.verticalScrollBar().value() > 0
+    # The user's caret and selection are left alone.
+    caret = box.textCursor()
+    assert (caret.anchor(), caret.position()) == (2, 5)
 
 
 def test_short_note_returns_the_label_rect(db_session, qapp, qtbot, mock_main_window):

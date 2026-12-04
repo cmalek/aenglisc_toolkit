@@ -67,19 +67,34 @@ class MatchLocator:
         """
         Measure the line at ``position`` of ``edit`` in card coordinates.
 
+        The measuring cursor is never applied to ``edit``, so the user's caret
+        and selection are left alone. A line outside the box's own viewport is
+        first scrolled into it with the box's scrollbar.
+
+        Side Effects:
+            May move ``edit``'s vertical scrollbar.
+
         Args:
             edit: Text box to measure.
             position: Character offset.
 
         Returns:
-            The cursor rectangle mapped into the card.
+            The line rectangle mapped into the card.
 
         """
         cursor = QTextCursor(edit.document())
         cursor.setPosition(position)
-        edit.setTextCursor(cursor)
-        edit.ensureCursorVisible()
         local = edit.cursorRect(cursor)
+        view = edit.viewport().rect()
+        delta = 0
+        if local.top() < view.top():
+            delta = local.top() - view.top()
+        elif local.bottom() > view.bottom():
+            delta = local.bottom() - view.bottom()
+        if delta:
+            bar = edit.verticalScrollBar()
+            bar.setValue(bar.value() + delta)
+            local = edit.cursorRect(cursor)
         return QRect(edit.viewport().mapTo(self.card, local.topLeft()), local.size())
 
     def _oe_rect(self, token_id: int | None) -> QRect | None:
@@ -96,10 +111,7 @@ class MatchLocator:
         edit = self.card.oe_text_edit
         if token_id is None or token_id not in edit.token_to_position:
             return None
-        cursor = QTextCursor(edit.document())
-        cursor.setPosition(edit.token_to_position[token_id][0])
-        local = edit.cursorRect(cursor)
-        return QRect(edit.viewport().mapTo(self.card, local.topLeft()), local.size())
+        return self._edit_line_rect(edit, edit.token_to_position[token_id][0])
 
     def _mode_rect(self, pattern: str) -> QRect | None:
         """
@@ -161,10 +173,9 @@ class MatchLocator:
             Line rectangle in the label's coordinates, or ``None``.
 
         """
-        # The measuring document belongs to a hidden QTextEdit, so it is built
-        # in C++. Constructing a QTextDocument from Python here crashed
-        # intermittently in PySide 6.12: its constructor calls the virtual
-        # metaObject(), which can meet a stale wrapper at a reused address.
+        # Workaround: building a QTextDocument in Python here showed an
+        # intermittent segfault under PySide 6.12 (root cause not identified).
+        # A hidden QTextEdit's document is built in C++ and avoids it.
         measure = QTextEdit()
         document = measure.document()
         document.setDocumentMargin(0)

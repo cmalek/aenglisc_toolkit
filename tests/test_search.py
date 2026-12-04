@@ -5,6 +5,7 @@ from oeapp.models.chapter import Chapter
 from oeapp.models.note import Note
 from oeapp.models.paragraph import Paragraph
 from oeapp.models.project import Project
+from oeapp.models.search_result import SearchResult
 from oeapp.models.section import Section
 from oeapp.models.sentence import Sentence
 from oeapp.ui.main_window import MainWindow
@@ -1209,44 +1210,79 @@ def crossing_project(db_session, window):
     return db_project
 
 
+def _wait_until_still(scroller, window) -> None:
+    """
+    Wait until no reveal is pending and the main column has stopped moving.
+
+    Polls with ``QTest.qWait``, which (unlike ``qtbot.wait``'s nested loop)
+    also runs deferred deletes, as the application's own event loop does:
+    the cards ``load_section`` removed are really deleted. The layout counts
+    as still once the content height, scrollbar range and value read the same
+    on 4 consecutive samples 50 ms apart.
+    """
+    column = window.main_column
+    bar = column.verticalScrollBar()
+    samples: list[tuple[int, int, int]] = []
+    for _ in range(60):
+        QTest.qWait(50)
+        if scroller.pending:
+            samples.clear()
+            continue
+        samples.append((column.widget().height(), bar.maximum(), bar.value()))
+        if len(samples) >= 4 and len(set(samples[-4:])) == 1:
+            return
+    pytest.fail("the reveal did not finish and settle within 3 s")
+
+
 def _match_offset_in_viewport(window, result, pattern: str) -> tuple[int, int, int]:
     """
-    Measure a ModE match independently of the scroller.
+    Measure a ModE or note match independently of the scroller.
 
-    Returns the match line's top relative to the viewport top, its height and
-    the viewport height.
+    Returns the match's top relative to the viewport top, its height and the
+    viewport height. A ModE match is its line in the translation box; a note
+    match is its (short) note label.
     """
     card = window.project_ui.find_sentence_card(result.sentence_id)
     assert card is not None
-    box = card.translation_edit
-    hit = box.document().find(pattern)
-    assert not hit.isNull()
-    cursor = QTextCursor(hit)
-    cursor.setPosition(hit.selectionStart())
-    local = box.cursorRect(cursor)
     content = window.main_column.widget()
-    top = box.viewport().mapTo(content, local.topLeft()).y()
+    if result.match_kind == "note_text":
+        label = card.notes_panel.matching_labels(pattern)[0]
+        top = label.mapTo(content, QPoint(0, 0)).y()
+        height = label.height()
+    else:
+        box = card.translation_edit
+        hit = box.document().find(pattern)
+        assert not hit.isNull()
+        cursor = QTextCursor(hit)
+        cursor.setPosition(hit.selectionStart())
+        local = box.cursorRect(cursor)
+        top = box.viewport().mapTo(content, local.topLeft()).y()
+        height = local.height()
     value = window.main_column.verticalScrollBar().value()
-    return top - value, local.height(), window.main_column.viewport().height()
+    return top - value, height, window.main_column.viewport().height()
 
 
+@pytest.mark.parametrize(
+    ("scope", "pattern"), [("ModE text", "king"), ("Notes", "dog")]
+)
 @pytest.mark.parametrize("start", [39, 47, 87])
 def test_next_match_across_short_section_ends_with_match_in_viewport(
-    qtbot, window, crossing_project, start
+    qtbot, window, crossing_project, start, scope, pattern
 ):
     _activate(qtbot, window)
     controller = window.search_controller
-    window.search_scope_combo.setCurrentText("ModE text")
-    window.search_input.setText("king")
+    scroller = controller.match_scroller
+    window.search_scope_combo.setCurrentText(scope)
+    window.search_input.setText(pattern)
     assert len(controller.search_results) == 88
     controller.current_match_index = start
     controller.focus_current_match()
-    QTest.qWait(500)
+    _wait_until_still(scroller, window)
     controller.next_match()
-    QTest.qWait(1500)
+    _wait_until_still(scroller, window)
     result = controller.current_result()
     assert result is controller.search_results[(start + 1) % 88]
-    offset, height, viewport_height = _match_offset_in_viewport(window, result, "king")
+    offset, height, viewport_height = _match_offset_in_viewport(window, result, pattern)
     assert 0 <= offset, (offset, viewport_height)
     assert offset + height <= viewport_height, (offset, viewport_height)
 
@@ -1322,3 +1358,16 @@ def test_clear_search_and_empty_box_still_use_ensure_visible_not_the_scroller(
     assert not scroller.pending
     assert len(scroll_spies["legacy"]) == 2
     assert len(scroll_spies["reveal"]) == 2
+
+
+def test_failed_navigation_cancels_the_pending_reveal(qtbot, window, search_project):
+    controller = window.search_controller
+    window.search_scope_combo.setCurrentText("All")
+    window.search_input.setText("helm")
+    controller.focus_current_match()
+    assert controller.match_scroller.pending
+    stale = SearchResult(
+        chapter_id=-1, section_id=-1, sentence_id=-1, match_kind="mode_text"
+    )
+    assert controller._show_result(stale) is None
+    assert not controller.match_scroller.pending

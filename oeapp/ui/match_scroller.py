@@ -324,9 +324,10 @@ class MatchScroller:
 
         The reveal ends once the match is inside the viewport on a read whose
         layout has not moved since the previous one. Otherwise the match top is
-        aligned again, up to ``MAX_CORRECTIONS`` times; after that its top is
-        put at the viewport's top edge and, for a located match,
-        ``UNSHOWN_MESSAGE`` is shown.
+        aligned again (with ``PADDING_PX``, or less when the match only just
+        fits), up to ``MAX_CORRECTIONS`` times; after that its top is put at
+        the viewport's top edge and, for a located match taller than the
+        viewport, ``UNSHOWN_MESSAGE`` is shown.
 
         Side Effects:
             May set the main column's scrollbar value, schedule another verify
@@ -342,8 +343,9 @@ class MatchScroller:
         card, content = found
         geometry = self._read(card, content)
         rect, located = self._target_rect(run, card, geometry)
+        viewport_height = geometry[4]
         visible_top = self.main_window.main_column.verticalScrollBar().value()
-        if visible_top <= rect.top() and rect.bottom() < visible_top + geometry[4]:
+        if visible_top <= rect.top() and rect.bottom() < visible_top + viewport_height:
             if run.confirm(geometry):
                 self._run = None
             else:
@@ -352,12 +354,14 @@ class MatchScroller:
         if run.corrections < self.MAX_CORRECTIONS:
             run.corrections += 1
             run.last = geometry
-            self._scroll_to(rect.top() - self.PADDING_PX)
+            # A match that fits gets only the padding that still lets it fit.
+            padding = max(0, min(self.PADDING_PX, viewport_height - rect.height()))
+            self._scroll_to(rect.top() - padding)
             self._schedule(run, self.VERIFY_DELAY_MS, self._verify)
             return
         self._run = None
         self._scroll_to(rect.top())
-        if located:
+        if located and rect.height() > viewport_height:
             self.main_window.statusBar().showMessage(
                 self.UNSHOWN_MESSAGE, self.MESSAGE_MS
             )

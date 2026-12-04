@@ -51,6 +51,7 @@ class Step:
     height: int
     match: int | None = 10
     viewport: int = VIEWPORT
+    match_height: int = 20
     maximum: int | None = None
 
 
@@ -61,6 +62,7 @@ class _StubCard:
         self.top = 0
         self._height = 0
         self.match: int | None = 10
+        self.match_height = 20
 
     def height(self) -> int:
         return self._height
@@ -73,7 +75,7 @@ class _StubCard:
 
 
 class _ScriptedLocator:
-    """MatchLocator stand-in returning the scripted match line (height 20)."""
+    """MatchLocator stand-in returning the scripted match rectangle."""
 
     def __init__(self, card: _StubCard) -> None:
         self.card = card
@@ -81,7 +83,7 @@ class _ScriptedLocator:
     def rect(self, *_args: object) -> QRect | None:
         if self.card.match is None:
             return None
-        return QRect(0, self.card.match, 100, 20)
+        return QRect(0, self.card.match, 100, self.card.match_height)
 
 
 class _Sized:
@@ -169,6 +171,7 @@ class _ScriptedWindow(QObject):
         self.card.top = step.top
         self.card._height = step.height
         self.card.match = step.match
+        self.card.match_height = step.match_height
         return self.card
 
     @property
@@ -182,7 +185,8 @@ class _ScriptedWindow(QObject):
     def match_in_view(self) -> bool:
         assert self.card.match is not None
         top = self.card.top + self.card.match
-        return self.value <= top and top + 20 <= self.value + self.viewport_height
+        bottom = top + self.card.match_height
+        return self.value <= top and bottom <= self.value + self.viewport_height
 
 
 @pytest.fixture(autouse=True)
@@ -411,6 +415,19 @@ def test_viewport_shorter_than_a_line_puts_match_top_at_viewport_top_and_shows_m
     assert window.status.messages == [
         (MatchScroller.UNSHOWN_MESSAGE, MatchScroller.MESSAGE_MS)
     ]
+
+
+def test_match_just_shorter_than_the_viewport_fits_with_less_padding_and_no_message(
+    qapp, qtbot
+):
+    # A 596 px match (a note label) in a 600 px viewport: the full 8 px
+    # padding would push its bottom out, so it gets 4 px and no message.
+    steps = [Step(5000, 2500, 1000, match=100, match_height=VIEWPORT - 4)] * 3
+    window = _ScriptedWindow(steps, content=5000, value=0)
+    _reveal(qtbot, window)
+    assert window.match_in_view()
+    assert window.value == 2500 + 100 - 4
+    assert window.status.messages == []
 
 
 def test_stale_match_aligns_the_card_and_shows_no_message(qapp, qtbot):
