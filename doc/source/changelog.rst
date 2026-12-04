@@ -15,6 +15,8 @@ Enhancements
   occurrences, so ``6 / 6`` is the last stop.
 - Reloads (undo, redo, section changes) keep the Current Match instead of
   returning to the first one.
+- Leaving a search with **Esc** or **Clear** now brings the sentence you were
+  working on back into view, instead of leaving the top of the section showing.
 
 1.3.0 (unreleased)
 ------------------

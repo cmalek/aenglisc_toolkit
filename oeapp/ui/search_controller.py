@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtWidgets import QApplication
 
 from oeapp.db import get_runtime_session
@@ -82,6 +82,10 @@ class SearchController(ThemeMixin):
         self._search_token_map: dict[int, set[int]] = {}
         #: Starting location when search mode first becomes active.
         self._search_origin: tuple[int, int, int] | None = None
+        #: Sentence at the top of the view when search mode started; leaving the
+        #: search scrolls back to it (not to the focused or selected card, which
+        #: need not be on screen).
+        self._origin_view_sentence_id: int | None = None
         #: Section a reveal moved the view into, away from the origin's section.
         self._revealed_section_id: int | None = None
         #: Section id current when the pending reveal was scheduled.
@@ -366,7 +370,7 @@ class SearchController(ThemeMixin):
             return
         self._revealed_section_id = None
         if self.main_window.project_ui.navigate_to_sentence(*origin) is not None:
-            self._scroll_to_sentence_later(origin[2])
+            self.match_scroller.reveal_sentence(self._origin_view_target(origin[2]))
 
     def _on_reveal_timeout(self) -> None:
         """Reveal the current match unless the world changed since scheduling."""
@@ -455,6 +459,46 @@ class SearchController(ThemeMixin):
         section = sentence.paragraph.section
         chapter = section.chapter
         self._search_origin = (chapter.id, section.id, sentence.id)
+        self._origin_view_sentence_id = self._top_visible_sentence_id()
+
+    def _top_visible_sentence_id(self) -> int | None:
+        """
+        Find the sentence whose card is first fully on screen in the main column.
+
+        A card cut off at the top edge is skipped, so restoring it later does
+        not push the sentences the user was reading off the bottom. When no
+        card fits (all taller than the view) the first partly visible one is used.
+
+        Returns:
+            Id of the first fully visible card, else the first partly visible
+            one, or ``None``.
+
+        """
+        content = self.main_window.main_column.widget()
+        if content is None:
+            return None
+        top = self.main_window.main_column.verticalScrollBar().value()
+        partly: int | None = None
+        for card in self.sentence_cards:
+            card_top = card.mapTo(content, QPoint(0, 0)).y()
+            if card_top >= top:
+                return card.sentence.id
+            if partly is None and card_top + card.height() > top:
+                partly = card.sentence.id
+        return partly
+
+    def _origin_view_target(self, default: int) -> int:
+        """
+        Choose the sentence to scroll back to when a search ends.
+
+        Args:
+            default: Sentence to use when no view anchor was captured.
+
+        Returns:
+            The sentence that was at the top of the view, else ``default``.
+
+        """
+        return self._origin_view_sentence_id or default
 
     def _focused_or_selected_card(self) -> SentenceCard | None:
         """
@@ -617,11 +661,13 @@ class SearchController(ThemeMixin):
             )
             if card is not None:
                 card.focus_translation()
-                self._scroll_to_sentence_later(sentence_id)
+                self.match_scroller.reveal_sentence(
+                    self._origin_view_target(sentence_id)
+                )
                 self._search_origin = None
                 return
         if self.sentence_cards:
             first = self.sentence_cards[0]
             first.focus_translation()
-            self._scroll_to_sentence_later(first.sentence.id)
+            self.match_scroller.reveal_sentence(first.sentence.id)
         self._search_origin = None

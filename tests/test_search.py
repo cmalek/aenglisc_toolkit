@@ -1338,26 +1338,68 @@ def test_typing_reveal_enter_ctrl_g_and_n_all_use_the_scroller(
     assert scroll_spies["legacy"] == []
 
 
-def test_clear_search_and_empty_box_still_use_ensure_visible_not_the_scroller(
+def test_clear_search_and_empty_box_restore_the_origin_through_the_scroller(
     qtbot, window, search_project, scroll_spies, monkeypatch
 ):
     scroller = window.search_controller.match_scroller
-    cancels = []
-    cancel = scroller.cancel
-    monkeypatch.setattr(scroller, "cancel", lambda: (cancels.append(1), cancel()))
+    restores = []
+    reveal_sentence = scroller.reveal_sentence
+    monkeypatch.setattr(
+        scroller,
+        "reveal_sentence",
+        lambda sid: (restores.append(sid), reveal_sentence(sid)),
+    )
     _reveal_into_chapter_two(qtbot, window, search_project)
-    assert len(scroll_spies["reveal"]) == 1
     window.search_input.setText("")
-    assert cancels
-    assert not scroller.pending
-    assert len(scroll_spies["legacy"]) == 1
+    assert len(restores) == 1
     _reveal_into_chapter_two(qtbot, window, search_project)
-    cancels.clear()
     window.search_controller.clear_search(restore_origin_focus=True)
-    assert len(cancels) == 1
-    assert not scroller.pending
-    assert len(scroll_spies["legacy"]) == 2
-    assert len(scroll_spies["reveal"]) == 2
+    assert len(restores) == 2
+    assert scroll_spies["legacy"] == []
+
+
+@pytest.mark.parametrize("how", ["clear", "escape", "empty_box"])
+@pytest.mark.parametrize("focused", [True, False])
+def test_leaving_search_returns_the_origin_sentence_to_view(
+    qtbot, window, crossing_project, how, focused
+):
+    _activate(qtbot, window)
+    controller = window.search_controller
+    scroller = controller.match_scroller
+    origin = window.project_ui.find_sentence_card(
+        window.project_ui.sentence_cards[34].sentence.id
+    )
+    assert origin is not None
+    # Scrolling alone must be enough: the sentence in view is the origin even
+    # when no card has focus (the section's first card is then the "selected"
+    # one, which is what the first fix wrongly returned to).
+    if focused:
+        origin.focus_translation()
+    content = window.main_column.widget()
+    window.main_column.verticalScrollBar().setValue(
+        origin.mapTo(content, QPoint(0, 0)).y() - 40
+    )
+    QTest.qWait(100)
+    window.search_scope_combo.setCurrentText("ModE text")
+    window.search_input.setText("king")
+    # Cross into another chapter, so the section is reloaded.
+    controller.current_match_index = 60
+    if how == "empty_box":
+        controller.reveal_current_match()
+    else:
+        controller.focus_current_match()
+    _wait_until_still(scroller, window)
+    if how == "empty_box":
+        window.search_input.setText("")
+    else:
+        controller.clear_search(restore_origin_focus=True)
+    _wait_until_still(scroller, window)
+    card = window.project_ui.find_sentence_card(origin.sentence.id)
+    assert card is not None
+    value = window.main_column.verticalScrollBar().value()
+    top = card.mapTo(content, QPoint(0, 0)).y() - value
+    assert 0 <= top
+    assert top + card.height() <= window.main_column.viewport().height()
 
 
 def test_failed_navigation_cancels_the_pending_reveal(qtbot, window, search_project):

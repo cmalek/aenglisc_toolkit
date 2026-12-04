@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Final
 
 from PySide6.QtCore import QPoint, QRect, QTimer
 
+from oeapp.models.search_result import SearchResult
 from oeapp.ui.match_locator import MatchLocator
 
 if TYPE_CHECKING:
@@ -14,7 +15,6 @@ if TYPE_CHECKING:
 
     from PySide6.QtWidgets import QWidget
 
-    from oeapp.models.search_result import SearchResult
     from oeapp.ui.main_window import MainWindow
     from oeapp.ui.sentence_card import SentenceCard
 
@@ -51,6 +51,8 @@ class _RevealRun:
     verifies: int = 0
     #: Number of corrective scrolls made by the verify passes.
     corrections: int = 0
+    #: Reveal the whole card (no match to locate), e.g. restoring the search origin.
+    card_only: bool = False
 
     def record(self, geometry: Geometry) -> bool:
         """
@@ -180,6 +182,25 @@ class MatchScroller:
 
         """
         run = _RevealRun(result, pattern, note_ordinal)
+        self._run = run
+        self._schedule(run, 0, self._poll)
+
+    def reveal_sentence(self, sentence_id: int) -> None:
+        """
+        Scroll a sentence card into view once the layout has settled, then verify.
+
+        Used to return to the sentence the user was working on when a search
+        ends; there is no match, so the card rules alone decide the scroll.
+
+        Side Effects:
+            Schedules layout reads; later moves the main column's scrollbar.
+
+        Args:
+            sentence_id: Sentence whose card should come into view.
+
+        """
+        result = SearchResult(0, 0, sentence_id, "mode_text")
+        run = _RevealRun(result, "", card_only=True)
         self._run = run
         self._schedule(run, 0, self._poll)
 
@@ -382,6 +403,8 @@ class MatchScroller:
             result is stale.
 
         """
+        if run.card_only:
+            return None
         return MatchLocator(card).rect(
             run.result, run.pattern, run.note_ordinal, viewport_height
         )
