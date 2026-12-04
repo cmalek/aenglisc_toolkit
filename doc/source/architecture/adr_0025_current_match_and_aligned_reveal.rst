@@ -4,7 +4,7 @@
 ADR 0025: Mark the Current Match and align the view to it
 =====================================================================
 
-:Status: Proposed
+:Status: Accepted
 :Date: 2026-12-03
 
 Context
@@ -290,12 +290,18 @@ Which reveals use it
 ~~~~~~~~~~~~~~~~~~~~
 
 Typing (ADR 0022's reveal), Enter, Ctrl+G, ``n`` and ``Shift+n`` all go through
-``_show_result``, so all four use D2. **Cancelling search and the empty-box
-return keep calling** ``_scroll_to_sentence_later`` **(ADR 0022 D4 and D6)**,
-which still ends in ``ensure_visible``, so the sentence the translator was
-working on is not pulled to the top. ADR 0022 D5 (a re-scroll on every pause
-is accepted) is unchanged; with rule 1 it is a no-op while the match is in
-view.
+``_show_result``, so all four use D2. ADR 0022 D5 (a re-scroll on every pause is
+accepted) is unchanged; with rule 1 it is a no-op while the match is in view.
+
+**Leaving the search (Escape, Clear, the empty box)** also goes through the
+scroller, via ``MatchScroller.reveal_sentence``, which settles, aligns and
+verifies the card with no match to locate. The one-shot
+``_scroll_to_sentence_later`` that ADR 0022 D4 and D6 used here scrolled before
+the reloaded section had been laid out, so the translator landed at the top of
+the section. The sentence to return to is **the first card fully in view when
+the search started**, not the focused or selected card: when the translator only
+scrolls, the selected card is the section's first card, which is not where they
+were. If no card fits in the view, the first partly visible one is used.
 
 D3 — The counter counts stops
 -----------------------------
@@ -397,7 +403,8 @@ Good:
 - The Current Match is findable among many yellow ones, in both themes and
   without colour vision.
 - The counter, the wrap message and ``n`` agree.
-- Search-only code: undo, section loading and Escape behave as before.
+- Search-only code: undo and section loading behave as before; Escape and Clear
+  return to the sentence that was in view.
 - Undo or redo while searching no longer moves the Current Match to match 1.
 
 Costs and risks:
