@@ -28,9 +28,12 @@ Matching is partial (substring), so a query like `cyn` can match `cyning`.
 - Typing a query shows the first match: the app loads its chapter or section if needed and scrolls it into view. Your cursor stays in the search box, so you can keep typing.
 - Press **Enter** to focus the current match.
 - Press **Ctrl+G** (**Command+G** on macOS) to focus the first match.
-- Press **N** for next match.
+- Press **N** for next match. If the match is not already on screen, the app scrolls it into view, even in another chapter or section.
 - Press **Shift+N** for previous match.
-- The counter shows your current position as `current / total`.
+- The current match is orange with an underline. The other matches stay yellow, so you can tell which one **N** will move on from.
+- The counter shows your current position as `position / results`, for example `3 / 6`. It counts the places **N** stops, not every word. A Modern English box with two matches is one result.
+- When **N** or **Shift+N** wraps from the last result to the first (or the reverse), a short message in the status bar says so.
+- If a match is too tall for your window to show completely, the app shows its top and says so in the status bar.
 
 When you press Enter, Ctrl+G, N or Shift+N and the match is in another chapter or section, the app loads that location and moves focus to the matched context (typing alone only shows the match):
 

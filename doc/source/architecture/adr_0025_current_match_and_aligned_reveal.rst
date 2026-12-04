@@ -205,16 +205,19 @@ A new collaborator, ``MatchScroller`` (``oeapp/ui/match_scroller.py``), owned by
 inside a card. They are classes, not ``MainWindow`` methods, so ``MainWindow``
 does not grow and each has one job. ``ensure_visible`` is **not** changed: undo,
 section changes and the other callers keep today's behaviour. The constants are
-``SETTLE_POLL_MS`` (10), ``SETTLE_STABLE_READS`` (2), ``MAX_POLLS`` (20) and
-``MAX_CORRECTIONS`` (3); ``SearchController.SCROLL_RETRY_MS`` and
+``SETTLE_POLL_MS`` (10), ``SETTLE_STABLE_READS`` (2), ``MAX_POLLS`` (20),
+``VERIFY_DELAY_MS`` (30) and ``MAX_CORRECTIONS`` (3); ``SearchController.SCROLL_RETRY_MS`` and
 ``SCROLL_RETRIES`` stay for the cancel and empty-box path.
 
 Settling (this is the fix for the root cause above). ADR 0022 D4's "wait while
 the maximum is 0" is replaced for the search path by "wait until the layout is
-stable". A single-shot timer re-reads, every ``SCROLL_RETRY_MS``, the content
-widget's height, the target card's top and its height. When all three are
-unchanged for two consecutive reads, it aligns. After ``SCROLL_RETRIES`` reads
-it aligns anyway with whatever geometry it has. It looks the card up by
+stable". A single-shot timer re-reads, every ``SETTLE_POLL_MS``, the content
+widget's height, the target card's top and height, the scrollbar maximum
+(``bar_max``) and the viewport height. A read whose scrollbar maximum is not the
+content height minus the viewport height has a stale range and never counts as
+settled. When a consistent geometry is unchanged for ``SETTLE_STABLE_READS``
+(2) consecutive reads, it aligns. After ``MAX_POLLS`` reads it aligns anyway
+with whatever geometry it has. It looks the card up by
 sentence id on every read, as D4 does, because ``load_section`` removes cards
 with ``deleteLater``. A new scroll request replaces any pending one, so
 pressing ``n`` quickly twice ends on the second match, and a stale retry from
@@ -251,10 +254,14 @@ not a best effort: **after a reveal, the match's own rectangle lies inside the
 viewport**. The card-level rules above are the normal path; this step checks
 the result and corrects it.
 
-After aligning, the same callback re-measures the match rectangle in content
-coordinates and compares it with the viewport (the scrollbar value and the
-viewport height). If it is not inside, it corrects and re-measures, in this
-order, at most ``SCROLL_CORRECTIONS`` times (3):
+After aligning, a later timer tick (``VERIFY_DELAY_MS`` = 30 ms, not the same
+callback, so layout can move after the scroll) re-measures the match rectangle
+in content coordinates and compares it with the viewport (the scrollbar value
+and the viewport height). The reveal ends when the match is inside the viewport
+and the layout has not changed since the previous read; the verify pass repeats
+until then, or until ``MAX_POLLS`` passes. If the match is not inside, it
+corrects and re-measures on the next tick, in this order, at most
+``MAX_CORRECTIONS`` times (3):
 
 1. Align the match's own rectangle to the top with the padding. The rectangle
    comes from ``MatchLocator``: the line from ``cursorRect`` for Old English and
@@ -274,7 +281,7 @@ If the locator finds no match in the card (a result gone stale after an edit),
 no Current Match is painted and the scroller aligns the card by rules 1 and 2.
 
 Every path that can leave the match out of view is covered by this check: the
-settle timeout (``SCROLL_RETRIES`` reached before the layout was stable), a
+settle timeout (``MAX_POLLS`` reached before the layout was stable), a
 card taller than the viewport, a long note, a match in a field that grew after
 the first scroll, and a window resized during the reveal. A test asserts the
 invariant for each.
@@ -328,7 +335,9 @@ position. "Nearest" means the result now at the old index (the next one in
 project order) or, when the old index is past the end, the last result. Typing a
 new query or changing the scope still starts at match 1. Reload paths still do
 not scroll or move focus (ADR 0022). The identity is computed by a controller
-helper; ``SearchResult`` itself is not changed.
+helper; ``SearchResult`` itself is not changed. ``ProjectWorkspace.load()`` passes
+``project_id`` to ``perform_search``, so the project is part of the kept key
+and the Current Match is not carried across a project switch.
 
 D6 — Help, tests and changelog
 ------------------------------
