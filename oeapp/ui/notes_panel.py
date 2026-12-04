@@ -243,14 +243,86 @@ class NotesPanel(QWidget):
             hasattr(self.main_window, "search_input")
             and self.main_window.search_input.text()
         ):
-            self.highlight_search(self.main_window.search_input.text())
+            self.card.reapply_search()
 
-    def highlight_search(self, pattern: str) -> int:
+    def matching_labels(self, pattern: str) -> list[ClickableNoteLabel]:
+        """
+        List the note labels whose note text contains ``pattern``.
+
+        Matching is case-insensitive on the raw note text, the criterion the
+        project-wide search uses, not on the numbered display.
+
+        Args:
+            pattern: Search pattern
+
+        Returns:
+            Matching labels, in display order.
+
+        """
+        if not pattern:
+            return []
+        needle = pattern.lower()
+        return [
+            label
+            for label in self.note_labels
+            if needle in (label.note.note_text_md or "").lower()
+        ]
+
+    @staticmethod
+    def _mark_parts(text: str, pattern: str, *, mark_first: bool) -> tuple[str, int]:
+        """
+        Wrap matches in ``text`` in highlight spans, leaving HTML tags alone.
+
+        Args:
+            text: Label HTML fragment.
+            pattern: Search pattern.
+
+        Keyword Args:
+            mark_first: Style the first match as the Current Match.
+
+        Returns:
+            The marked HTML and the number of matches.
+
+        """
+        count = 0
+        marked = mark_first
+
+        def replace_func(match: re.Match[str]) -> str:
+            nonlocal count, marked
+            count += 1
+            if marked:
+                marked = False
+                return (
+                    '<span style="background-color: #ff9632; color: #111111;">'
+                    f"<u>{match.group(0)}</u></span>"
+                )
+            return (
+                '<span style="background-color: yellow; color: black;'
+                f'">{match.group(0)}</span>'
+            )
+
+        escaped_pattern = re.escape(pattern)
+        parts = re.split(r"(<[^>]+>)", text)
+        out = [
+            part
+            if part.startswith("<")
+            else re.sub(escaped_pattern, replace_func, part, flags=re.IGNORECASE)
+            for part in parts
+        ]
+        return "".join(out), count
+
+    def highlight_search(
+        self, pattern: str, *, current_note_ordinal: int | None = None
+    ) -> int:
         """
         Highlight matches in all note labels.
 
         Args:
             pattern: Search pattern
+
+        Keyword Args:
+            current_note_ordinal: Index among :meth:`matching_labels` of the
+                note whose first occurrence is the Current Match.
 
         Returns:
             int: Number of matches found
@@ -264,42 +336,30 @@ class NotesPanel(QWidget):
                     self.note_labels[i - 1].setText(self.build_note(i, note))
             return 0
 
+        current_label = None
+        matching = self.matching_labels(pattern)
+        if current_note_ordinal is not None and 0 <= current_note_ordinal < len(
+            matching
+        ):
+            current_label = matching[current_note_ordinal]
+
         for i, note in enumerate(self.sentence.sorted_notes, start=1):
             if i > len(self.note_labels):
                 continue
 
             label = self.note_labels[i - 1]
             original_text = self.build_note(i, note)
-
-            # Simple case-insensitive search and replace with HTML span
-            # We need to be careful about not breaking existing HTML tags
-            # A simple approach: split by tags, replace in text parts, rejoin
-            parts = re.split(r"(<[^>]+>)", original_text)
-            highlighted_parts = []
-            matches_in_note = 0
-
-            for part in parts:
-                if part.startswith("<"):
-                    highlighted_parts.append(part)
-                else:
-                    # Search in text part
-                    escaped_pattern = re.escape(pattern)
-
-                    def replace_func(match):
-                        nonlocal matches_in_note
-                        matches_in_note += 1
-                        return (
-                            '<span style="background-color: yellow; color: black;'
-                            f'">{match.group(0)}</span>'
-                        )
-
-                    highlighted_text = re.sub(
-                        escaped_pattern, replace_func, part, flags=re.IGNORECASE
-                    )
-                    highlighted_parts.append(highlighted_text)
-
-            label.setText("".join(highlighted_parts))
-            total_matches += matches_in_note
+            body = note.note_text_md or ""
+            split = len(original_text) - len(body)
+            prefix, text = original_text[:split], original_text[split:]
+            marked_prefix, prefix_matches = self._mark_parts(
+                prefix, pattern, mark_first=False
+            )
+            marked_body, body_matches = self._mark_parts(
+                text, pattern, mark_first=label is current_label
+            )
+            label.setText(marked_prefix + marked_body)
+            total_matches += prefix_matches + body_matches
 
         return total_matches
 

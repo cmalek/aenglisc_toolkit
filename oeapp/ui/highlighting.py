@@ -916,6 +916,56 @@ class SearchHighlighter:
         return matches
 
     @staticmethod
+    def first_match_range(text_edit: QTextEdit, pattern: str) -> tuple[int, int] | None:
+        """
+        Find the first occurrence of ``pattern`` in ``text_edit``.
+
+        Matching is the same case-insensitive search as :meth:`highlight_text`.
+
+        Args:
+            text_edit: QTextEdit to search.
+            pattern: Search pattern.
+
+        Returns:
+            ``(start, end)`` character offsets, or ``None`` without a match.
+
+        """
+        if not pattern:
+            return None
+        cursor = text_edit.document().find(pattern, QTextCursor(text_edit.document()))
+        if cursor.isNull():
+            return None
+        return cursor.selectionStart(), cursor.selectionEnd()
+
+    @staticmethod
+    def mark_current_range(text_edit: QTextEdit, start: int, end: int) -> None:
+        """
+        Mark ``start:end`` as the Current Match, after the ordinary matches.
+
+        The selection is tagged ``SEARCH_HIGHLIGHT_PROPERTY`` so
+        :meth:`clear_highlight` removes it.
+
+        Args:
+            text_edit: QTextEdit to mark.
+            start: Start character offset.
+            end: End character offset.
+
+        """
+        cursor = QTextCursor(text_edit.document())
+        cursor.setPosition(start)
+        cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
+        selection = QTextEdit.ExtraSelection()
+        selection.cursor = cursor  # type: ignore[attr-defined]
+        selection.format.setBackground(AnnotationLookupsMixin.CURRENT_SEARCH_COLOR)  # type: ignore[attr-defined]
+        selection.format.setForeground(AnnotationLookupsMixin.SEARCH_TEXT_COLOR)  # type: ignore[attr-defined]
+        selection.format.setFontUnderline(True)  # type: ignore[attr-defined]
+        selection.format.setProperty(  # type: ignore[attr-defined]
+            SearchHighlighter.SEARCH_HIGHLIGHT_PROPERTY,
+            True,  # noqa: FBT003
+        )
+        text_edit.setExtraSelections([*text_edit.extraSelections(), selection])
+
+    @staticmethod
     def highlight_token_ids(
         text_edit: "OldEnglishTextEdit",
         token_ids: set[int],

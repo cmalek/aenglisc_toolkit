@@ -269,3 +269,89 @@ class TestClickableNoteLabel:
 
         assert clicked_note == note
 
+
+
+class TestNotesPanelCurrentMark:
+    ORANGE = "background-color: #ff9632; color: #111111;"
+
+    def _panel(self, db_session, mock_main_window, qtbot, texts):
+        from oeapp.models.note import Note
+
+        project = create_test_project(db_session, name="Cur", text="Se cyning")
+        sentence = project.sentences[0]
+        token = sentence.tokens[0]
+        for text in texts:
+            Note(
+                sentence_id=sentence.id,
+                start_token=token.id,
+                end_token=token.id,
+                note_text_md=text,
+            ).save()
+        get_runtime_session().commit()
+        card = SentenceCard(
+            sentence=sentence,
+            undo_stack=QUndoStack(),
+            main_window=mock_main_window,
+            parent=None,
+        )
+        qtbot.addWidget(card)
+        card.notes_panel.update_notes()
+        return card, card.notes_panel
+
+    def test_matching_labels_use_note_text_not_the_numbered_display(
+        self, db_session, qapp, qtbot, mock_main_window
+    ):
+        _card, panel = self._panel(
+            db_session, mock_main_window, qtbot, ["alpha", "beta 1"]
+        )
+        labels = panel.matching_labels("1")
+        assert [lb.note.note_text_md for lb in labels] == ["beta 1"]
+        assert len(panel.matching_labels("A")) == 2
+
+    def test_ordinal_marks_only_that_notes_first_occurrence(
+        self, db_session, qapp, qtbot, mock_main_window
+    ):
+        _card, panel = self._panel(
+            db_session, mock_main_window, qtbot, ["king one king", "king two"]
+        )
+        panel.highlight_search("king", current_note_ordinal=1)
+        first, second = panel.note_labels
+        assert self.ORANGE not in first.text()
+        assert second.text().count(self.ORANGE) == 1
+        assert "<u>king</u>" in second.text()
+        assert first.text().count("background-color: yellow") == 2
+        panel.highlight_search("king", current_note_ordinal=0)
+        assert first.text().count(self.ORANGE) == 1
+        assert first.text().count("background-color: yellow") == 1
+        assert self.ORANGE not in second.text()
+
+    def test_no_mark_without_ordinal_and_output_is_unchanged(
+        self, db_session, qapp, qtbot, mock_main_window
+    ):
+        _card, panel = self._panel(db_session, mock_main_window, qtbot, ["king"])
+        assert panel.highlight_search("king") == 1
+        text = panel.note_labels[0].text()
+        assert self.ORANGE not in text
+        assert "<u>" not in text
+        assert 'background-color: yellow; color: black;">king</span>' in text
+
+    def test_special_characters_note_keeps_text_and_marks_exactly_one_occurrence(
+        self, db_session, qapp, qtbot, mock_main_window
+    ):
+        _card, panel = self._panel(db_session, mock_main_window, qtbot, ["a < b & c"])
+        panel.highlight_search("b", current_note_ordinal=0)
+        text = panel.note_labels[0].text()
+        assert "a < " in text and " & c" in text
+        assert text.count(self.ORANGE) == 1
+
+    def test_update_notes_keeps_the_current_mark_after_a_rebuild(
+        self, db_session, qapp, qtbot, mock_main_window
+    ):
+        card, panel = self._panel(db_session, mock_main_window, qtbot, ["king"])
+        mock_main_window.search_input = type("S", (), {"text": lambda s: "king"})()
+        card.reapply_search = lambda: panel.highlight_search(
+            "king", current_note_ordinal=0
+        )
+        panel.update_notes()
+        assert len(panel.note_labels) == 1
+        assert panel.note_labels[0].text().count(self.ORANGE) == 1
