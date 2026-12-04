@@ -1151,3 +1151,13 @@ def test_reload_does_not_scroll_or_move_focus(
     _refresh(window, controller)
     assert calls == []
     assert QApplication.focusWidget() is focus
+
+
+def test_refresh_after_a_project_switch_keeps_the_current_match(
+    qtbot, window, stops_project, current_project
+):
+    controller = _search(window, "cyning", "OE Text")
+    window.project_ui.load(stops_project, clear_search=False)
+    controller.current_match_index = 1
+    window.project_ui.refresh()
+    assert controller.current_match_index == 1

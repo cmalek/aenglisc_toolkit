@@ -102,7 +102,12 @@ class SearchController(ThemeMixin):
         return self.main_window.sentence_cards
 
     def perform_search(
-        self, pattern: str, scope: str, *, keep_current: bool = False
+        self,
+        pattern: str,
+        scope: str,
+        *,
+        keep_current: bool = False,
+        project_id: int | None = None,
     ) -> None:
         """
         Perform project-wide search and update visible highlights.
@@ -114,6 +119,8 @@ class SearchController(ThemeMixin):
         Keyword Args:
             keep_current: Keep the Current Match across a reload; honoured only
                 when the pattern, scope and project are unchanged.
+            project_id: Project the search belongs to; defaults to the
+                current project (pass it while a project is still loading).
 
         """
         self.cancel_reveal()
@@ -127,7 +134,9 @@ class SearchController(ThemeMixin):
             self._update_search_ui()
             return
 
-        key = (pattern, scope, self.app_context.current_project_id)
+        if project_id is None:
+            project_id = self.app_context.current_project_id
+        key = (pattern, scope, project_id)
         same_search = keep_current and key == self._last_search_key
         self._last_search_key = key
         previous = self.current_result() if same_search else None
