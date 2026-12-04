@@ -26,6 +26,7 @@ from oeapp.models.section import Section
 from oeapp.models.sentence import Sentence
 from oeapp.ui import match_scroller
 from oeapp.ui.main_window import MainWindow
+from oeapp.ui.match_locator import MatchLocator
 from oeapp.ui.match_scroller import MatchScroller
 from PySide6.QtCore import QObject, QPoint, QRect
 from PySide6.QtGui import QTextCursor
@@ -529,3 +530,21 @@ def test_long_modern_english_hidden_line_ends_inside_viewport(qapp, qtbot, real_
     top, bottom = _viewport_span(real_window)
     assert top <= line_top
     assert line_top + local.height() <= bottom
+
+
+def test_tall_note_measurement_survives_repeated_calls(qapp, qtbot, real_window):
+    # Regression: MatchLocator built a QTextDocument from Python on every call,
+    # which crashed intermittently in PySide 6.12 (segfault in the document's
+    # constructor, in SignalManager::retrieveMetaObject).
+    words = " ".join(f"word{i}" for i in range(1500))
+    sentence = _load_one_sentence(
+        real_window, modern="The dog rode.", note=f"{words} king"
+    )
+    card = real_window.project_ui.find_sentence_card(sentence.id)
+    qtbot.waitUntil(lambda: card.height() > 700, timeout=3000)
+    result = _result(sentence.id, "note_text")
+    locator = MatchLocator(card)
+    first = locator.rect(result, "king", 0, 600)
+    assert first is not None
+    for _ in range(300):
+        assert locator.rect(result, "king", 0, 600) == first

@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QPoint, QRect
-from PySide6.QtGui import QTextCursor, QTextDocument
+from PySide6.QtGui import QTextCursor, QTextDocumentFragment
 from PySide6.QtWidgets import QTextEdit
 
 from oeapp.ui.highlighting import SearchHighlighter
@@ -161,27 +161,33 @@ class MatchLocator:
             Line rectangle in the label's coordinates, or ``None``.
 
         """
-        document = QTextDocument()
+        # The measuring document belongs to a hidden QTextEdit, so it is built
+        # in C++. Constructing a QTextDocument from Python here crashed
+        # intermittently in PySide 6.12: its constructor calls the virtual
+        # metaObject(), which can meet a stale wrapper at a reused address.
+        measure = QTextEdit()
+        document = measure.document()
         document.setDocumentMargin(0)
         document.setDefaultFont(label.font())
         document.setHtml(label.text())
         document.setTextWidth(label.contentsRect().width())
-        body = QTextDocument()
-        body.setHtml(label.note.note_text_md or "")
+        body = QTextDocumentFragment.fromHtml(label.note.note_text_md or "")
         body_start = max(0, len(document.toPlainText()) - len(body.toPlainText()))
         hit = document.find(pattern, body_start)
         if hit.isNull():
             return None
         block = hit.block()
-        block_rect = document.documentLayout().blockBoundingRect(block)
+        # blockBoundingRect lays the block out; before that its lines are invalid.
+        block_top = document.documentLayout().blockBoundingRect(block).top()
         line = block.layout().lineForTextPosition(
             hit.selectionStart() - block.position()
         )
-        top = block_rect.top() + line.y()
+        if not line.isValid():
+            return None
         origin = label.contentsRect().topLeft()
         return QRect(
             origin.x() + int(line.x()),
-            origin.y() + int(top),
+            origin.y() + int(block_top + line.y()),
             int(line.width()),
             int(line.height()),
         )

@@ -6,7 +6,8 @@ from oeapp.models.search_result import SearchResult
 from oeapp.ui.match_locator import MatchLocator
 from oeapp.ui.sentence_card import SentenceCard
 from PySide6.QtCore import QRect
-from PySide6.QtGui import QTextCursor, QTextDocument, QUndoStack
+from PySide6.QtGui import QTextCursor, QUndoStack
+from PySide6.QtWidgets import QTextEdit
 
 from tests.conftest import create_test_project
 
@@ -136,7 +137,8 @@ def test_tall_note_returns_the_matching_line_not_the_label(
     assert rect.bottom() >= label_rect.bottom() - rect.height()
     assert rect.y() > label_rect.y() + rect.height()
     # The measuring document agrees with the label's own wrapped height.
-    document = QTextDocument()
+    measure = QTextEdit()
+    document = measure.document()
     document.setDocumentMargin(0)
     document.setDefaultFont(label.font())
     document.setHtml(label.text())

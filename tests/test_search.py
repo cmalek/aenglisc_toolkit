@@ -1253,7 +1253,7 @@ def test_next_match_across_short_section_ends_with_match_in_viewport(
 
 @pytest.fixture
 def scroll_spies(window, monkeypatch):
-    """Record scroller reveals and legacy ``_scroll_to_sentence_later`` calls."""
+    """Record scroller reveals and top-level ``_scroll_to_sentence_later`` calls."""
     controller = window.search_controller
     calls: dict[str, list] = {"reveal": [], "legacy": []}
     reveal = controller.match_scroller.reveal
@@ -1264,7 +1264,11 @@ def scroll_spies(window, monkeypatch):
         return reveal(result, pattern, note_ordinal)
 
     def legacy_spy(sentence_id, *args):
-        calls["legacy"].append(sentence_id)
+        # Retries re-enter through ``self._scroll_to_sentence_later`` with
+        # ``attempts_left``; while the scrollbar maximum is 0 (timing
+        # dependent) they would be counted too, so record only top-level calls.
+        if not args:
+            calls["legacy"].append(sentence_id)
         return legacy(sentence_id, *args)
 
     monkeypatch.setattr(controller.match_scroller, "reveal", reveal_spy)
