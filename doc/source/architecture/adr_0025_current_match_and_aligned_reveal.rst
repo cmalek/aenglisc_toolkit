@@ -296,7 +296,7 @@ accepted) is unchanged; with rule 1 it is a no-op while the match is in view.
 **Leaving the search (Escape, Clear, the empty box)** also goes through the
 scroller, via ``MatchScroller.reveal_sentence``, which settles, aligns and
 verifies the card with no match to locate. The one-shot
-``_scroll_to_sentence_later`` that ADR 0022 D4 and D6 used here scrolled before
+``_scroll_to_sentence_later`` that ADR 0022 D4 and D6 used here (since removed) scrolled before
 the reloaded section had been laid out, so the translator landed at the top of
 the section. The sentence to return to is **the first card fully in view when
 the search started**, not the focused or selected card: when the translator only

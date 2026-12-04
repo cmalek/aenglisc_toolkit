@@ -1289,26 +1289,16 @@ def test_next_match_across_short_section_ends_with_match_in_viewport(
 
 @pytest.fixture
 def scroll_spies(window, monkeypatch):
-    """Record scroller reveals and top-level ``_scroll_to_sentence_later`` calls."""
+    """Record scroller reveals."""
     controller = window.search_controller
-    calls: dict[str, list] = {"reveal": [], "legacy": []}
+    calls: dict[str, list] = {"reveal": []}
     reveal = controller.match_scroller.reveal
-    legacy = controller._scroll_to_sentence_later
 
     def reveal_spy(result, pattern, note_ordinal=0):
         calls["reveal"].append((result, pattern, note_ordinal))
         return reveal(result, pattern, note_ordinal)
 
-    def legacy_spy(sentence_id, *args):
-        # Retries re-enter through ``self._scroll_to_sentence_later`` with
-        # ``attempts_left``; while the scrollbar maximum is 0 (timing
-        # dependent) they would be counted too, so record only top-level calls.
-        if not args:
-            calls["legacy"].append(sentence_id)
-        return legacy(sentence_id, *args)
-
     monkeypatch.setattr(controller.match_scroller, "reveal", reveal_spy)
-    monkeypatch.setattr(controller, "_scroll_to_sentence_later", legacy_spy)
     return calls
 
 
@@ -1335,7 +1325,6 @@ def test_typing_reveal_enter_ctrl_g_and_n_all_use_the_scroller(
         )
         expected.append((result, "helm", ordinal))
     assert scroll_spies["reveal"] == expected
-    assert scroll_spies["legacy"] == []
 
 
 def test_clear_search_and_empty_box_restore_the_origin_through_the_scroller(
@@ -1355,7 +1344,6 @@ def test_clear_search_and_empty_box_restore_the_origin_through_the_scroller(
     _reveal_into_chapter_two(qtbot, window, search_project)
     window.search_controller.clear_search(restore_origin_focus=True)
     assert len(restores) == 2
-    assert scroll_spies["legacy"] == []
 
 
 @pytest.mark.parametrize("how", ["clear", "escape", "empty_box"])

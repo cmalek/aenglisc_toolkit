@@ -47,10 +47,6 @@ class SearchController(ThemeMixin):
 
     """
 
-    #: Delay between scroll retries while the scroll area has not laid out.
-    SCROLL_RETRY_MS: Final[int] = 10
-    #: Maximum scroll retries; bounds the wait for a short section (ADR 0022 D4).
-    SCROLL_RETRIES: Final[int] = 20
     #: Typing pause before the first match is revealed (ADR 0022 D3).
     REVEAL_DELAY_MS: Final[int] = 200
     #: How long the wrap-around status message stays visible (ADR 0025 D4).
@@ -561,41 +557,6 @@ class SearchController(ThemeMixin):
             card.highlight_search(
                 pattern, scope, normalized_oe, token_ids, current, ordinal
             )
-
-    def _scroll_to_sentence_later(
-        self, sentence_id: int, attempts_left: int = SCROLL_RETRIES
-    ) -> None:
-        """
-        Scroll a sentence card into view once layout has settled.
-
-        A freshly loaded section has a zero scrollbar maximum until Qt lays it
-        out, so this retries every ``SCROLL_RETRY_MS`` while that holds. The
-        card is looked up when the timer fires because the card shown now may
-        be deleted by a section reload first (ADR 0022 D4).
-
-        Args:
-            sentence_id: Sentence whose card should become visible.
-            attempts_left: Remaining retries while the scrollbar maximum is 0.
-
-        """
-
-        def scroll() -> None:
-            card = self.main_window.project_ui.find_sentence_card(sentence_id)
-            if card is None:
-                return
-            bar = self.main_window.main_column.verticalScrollBar()
-            if bar.maximum() == 0 and attempts_left > 0:
-                QTimer.singleShot(
-                    self.SCROLL_RETRY_MS,
-                    self.main_window,
-                    lambda: self._scroll_to_sentence_later(
-                        sentence_id, attempts_left - 1
-                    ),
-                )
-                return
-            self.main_window.ensure_visible(card)
-
-        QTimer.singleShot(0, self.main_window, scroll)
 
     def _show_result(self, result: SearchResult) -> SentenceCard | None:
         """
