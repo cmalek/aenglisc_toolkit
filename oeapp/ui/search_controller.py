@@ -75,6 +75,8 @@ class SearchController(ThemeMixin):
         self.search_total_matches: int = 0
         #: Current match index in search_results.
         self.current_match_index: int = -1
+        #: Pattern, scope and project id of the previous search, if any.
+        self._last_search_key: tuple[str, str, int | None] | None = None
         #: Sentence-to-token map for OE normalized matches.
         self._search_token_map: dict[int, set[int]] = {}
         #: Starting location when search mode first becomes active.
@@ -99,7 +101,9 @@ class SearchController(ThemeMixin):
         """
         return self.main_window.sentence_cards
 
-    def perform_search(self, pattern: str, scope: str) -> None:
+    def perform_search(
+        self, pattern: str, scope: str, *, keep_current: bool = False
+    ) -> None:
         """
         Perform project-wide search and update visible highlights.
 
@@ -107,9 +111,14 @@ class SearchController(ThemeMixin):
             pattern: Search pattern.
             scope: Search scope ("OE Text", "ModE text", "Notes", "All").
 
+        Keyword Args:
+            keep_current: Keep the Current Match across a reload; honoured only
+                when the pattern, scope and project are unchanged.
+
         """
         self.cancel_reveal()
         if not pattern.strip():
+            self._last_search_key = None
             self._restore_origin_view()
             self._revealed_section_id = None
             self._reset_search_matches()
@@ -118,15 +127,82 @@ class SearchController(ThemeMixin):
             self._update_search_ui()
             return
 
+        key = (pattern, scope, self.app_context.current_project_id)
+        same_search = keep_current and key == self._last_search_key
+        self._last_search_key = key
+        previous = self.current_result() if same_search else None
+        previous_ordinal = (
+            self.current_note_ordinal(previous)
+            if previous is not None and previous.match_kind == "note_text"
+            else 0
+        )
+        previous_index = self.current_match_index
         self._capture_search_origin()
         matches = self._project_search_matches(pattern, scope)
         self.search_results = matches.results
         self.search_total_matches = matches.total_match_count
         self._search_token_map = matches.token_map
-        self.current_match_index = -1 if not matches.results else 0
+        self.current_match_index = self._kept_index(
+            same_search, previous, previous_ordinal, previous_index
+        )
         normalized_oe = self._normalized_oe_query(pattern, scope)
         self._apply_visible_highlights(pattern, scope, normalized_oe, matches.token_map)
         self._update_search_ui()
+
+    def _kept_index(
+        self,
+        same_search: bool,
+        previous: SearchResult | None,
+        previous_ordinal: int,
+        previous_index: int,
+    ) -> int:
+        """
+        Choose the Current Match index after a search.
+
+        Args:
+            same_search: Whether the Current Match should be carried over.
+            previous: The Current Match before the search, if any.
+            previous_ordinal: Note ordinal of ``previous``.
+            previous_index: Current Match index before the search.
+
+        Returns:
+            Index of the same-identity result, else the old index clamped to
+            the last result, else 0; -1 when there are no results.
+
+        """
+        results = self.search_results
+        if not results:
+            return -1
+        if not same_search or previous_index < 0:
+            return 0
+        if previous is not None:
+            wanted = self._identity(previous, previous_ordinal)
+            for index, result in enumerate(results):
+                ordinal = (
+                    self.current_note_ordinal(result)
+                    if result.match_kind == "note_text"
+                    else 0
+                )
+                if self._identity(result, ordinal) == wanted:
+                    return index
+        return min(previous_index, len(results) - 1)
+
+    @staticmethod
+    def _identity(
+        result: SearchResult, ordinal: int
+    ) -> tuple[int, str, int | None, int]:
+        """
+        Build the stable identity of a result across reloads.
+
+        Args:
+            result: The search result.
+            ordinal: Note ordinal of ``result`` (0 for non-note results).
+
+        Returns:
+            ``(sentence_id, match_kind, token_id, ordinal)``.
+
+        """
+        return (result.sentence_id, result.match_kind, result.token_id, ordinal)
 
     def next_match(self) -> None:
         """Navigate to the next matching search result."""

@@ -1046,3 +1046,108 @@ def test_next_match_moves_the_orange_mark_to_the_next_card(
     controller.next_match()
     assert _orange_mode(cards[0]) == []
     assert len(_orange_mode(cards[1])) == 1
+
+
+def _refresh(window, controller, **kwargs):
+    """Re-run the active search the way a workspace reload does."""
+    controller.perform_search(
+        window.search_input.text(),
+        window.search_scope_combo.currentText(),
+        keep_current=True,
+        **kwargs,
+    )
+
+
+def test_reload_keeps_current_match_when_it_still_exists(qtbot, window, stops_project):
+    controller = _search(window, "king", "ModE text")
+    for _ in range(3):
+        controller.next_match()
+    before = controller.current_result()
+    _refresh(window, controller)
+    assert controller.current_match_index == 3
+    assert controller.current_result() == before
+    assert window.search_counter_label.text() == "4 / 6"
+
+
+def test_reload_uses_the_result_now_at_the_old_index_when_match_is_gone(
+    qtbot, window, stops_project
+):
+    controller = _search(window, "king", "ModE text")
+    for _ in range(2):
+        controller.next_match()
+    gone = controller.current_result()
+    sentence = window.app_context.session.get(Sentence, gone.sentence_id)
+    sentence.text_modern = "nothing"
+    window.app_context.session.commit()
+    _refresh(window, controller)
+    assert len(controller.search_results) == 5
+    assert controller.current_match_index == 2
+    assert controller.current_result().sentence_id != gone.sentence_id
+
+
+def test_reload_past_the_end_selects_the_last_result(qtbot, window, stops_project):
+    controller = _search(window, "king", "ModE text")
+    for _ in range(5):
+        controller.next_match()
+    sentence = window.app_context.session.get(
+        Sentence, controller.current_result().sentence_id
+    )
+    sentence.text_modern = "nothing"
+    window.app_context.session.commit()
+    _refresh(window, controller)
+    assert len(controller.search_results) == 5
+    assert controller.current_match_index == 4
+
+
+def test_typing_a_new_query_or_changing_scope_starts_at_match_one(
+    qtbot, window, stops_project
+):
+    controller = _search(window, "king", "ModE text")
+    for _ in range(3):
+        controller.next_match()
+    controller.perform_search("king", "ModE text")
+    assert controller.current_match_index == 0
+    for _ in range(3):
+        controller.next_match()
+    controller.perform_search("a king", "ModE text", keep_current=True)
+    assert controller.current_match_index == 0
+    for _ in range(3):
+        controller.next_match()
+    controller.perform_search("a king", "All", keep_current=True)
+    assert controller.current_match_index == 0
+
+
+def test_project_switch_resets_to_match_one(qtbot, window, stops_project):
+    controller = _search(window, "king", "ModE text")
+    for _ in range(3):
+        controller.next_match()
+    pattern, scope, project_id = controller._last_search_key
+    controller._last_search_key = (pattern, scope, project_id + 1000)
+    _refresh(window, controller)
+    assert controller.current_match_index == 0
+
+
+def test_workspace_load_of_another_project_resets_to_match_one(
+    qtbot, window, stops_project, current_project
+):
+    controller = _search(window, "king", "ModE text")
+    window.load_project(stops_project)
+    controller = _search(window, "king", "ModE text")
+    for _ in range(3):
+        controller.next_match()
+    window.project_ui.load(current_project, clear_search=False)
+    assert controller.current_match_index == 0
+
+
+def test_reload_does_not_scroll_or_move_focus(
+    qtbot, window, stops_project, monkeypatch
+):
+    controller = _search(window, "king", "ModE text")
+    controller.next_match()
+    calls = []
+    monkeypatch.setattr(controller, "_show_result", lambda r: calls.append(r))
+    monkeypatch.setattr(controller, "focus_current_match", lambda: calls.append(1))
+    focus = QApplication.focusWidget()
+    _refresh(window, controller)
+    assert calls == []
+    assert QApplication.focusWidget() is focus
