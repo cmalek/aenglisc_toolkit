@@ -1,0 +1,148 @@
+"""Tests for MatchLocator: the Current Match rectangle inside a card."""
+
+from oeapp.db import get_runtime_session
+from oeapp.models.note import Note
+from oeapp.models.search_result import SearchResult
+from oeapp.ui.match_locator import MatchLocator
+from oeapp.ui.sentence_card import SentenceCard
+from PySide6.QtCore import QRect
+from PySide6.QtGui import QUndoStack
+
+from tests.conftest import create_test_project
+
+
+def _card(db_session, mock_main_window, qtbot, *, text="Se cyning", notes=(), mode=""):
+    project = create_test_project(db_session, name="Loc", text=text)
+    sentence = project.sentences[0]
+    token = sentence.tokens[0]
+    for note_text in notes:
+        Note(
+            sentence_id=sentence.id,
+            start_token=token.id,
+            end_token=token.id,
+            note_text_md=note_text,
+        ).save()
+    get_runtime_session().commit()
+    card = SentenceCard(
+        sentence=sentence,
+        undo_stack=QUndoStack(),
+        main_window=mock_main_window,
+        parent=None,
+    )
+    qtbot.addWidget(card)
+    card.notes_panel.update_notes()
+    card.oe_text_edit.render_readonly_text()
+    if mode:
+        card.translation_edit.setPlainText(mode)
+    card.resize(600, 700)
+    card.show()
+    qtbot.waitExposed(card)
+    return card, sentence, token
+
+
+def _result(sentence, kind, token_id=None):
+    return SearchResult(
+        chapter_id=0,
+        section_id=0,
+        sentence_id=sentence.id,
+        match_kind=kind,
+        token_id=token_id,
+    )
+
+
+def test_oe_match_rect_is_the_token_line(db_session, qapp, qtbot, mock_main_window):
+    card, sentence, token = _card(db_session, mock_main_window, qtbot)
+    rect = MatchLocator(card).rect(
+        _result(sentence, "oe_surface", token.id), "cyning", 0, 500
+    )
+    assert rect is not None
+    assert rect.height() > 0
+    assert QRect(0, 0, card.width(), card.height()).contains(rect)
+    edit = card.oe_text_edit
+    top = edit.viewport().mapTo(card, edit.cursorRect().topLeft()).y()
+    assert abs(rect.y() - top) < edit.height()
+
+
+def test_mode_match_rect_is_the_first_occurrence_line(
+    db_session, qapp, qtbot, mock_main_window
+):
+    card, sentence, _ = _card(
+        db_session, mock_main_window, qtbot, mode="the king and the king"
+    )
+    rect = MatchLocator(card).rect(_result(sentence, "mode_text"), "king", 0, 500)
+    assert rect is not None
+    box = card.translation_edit
+    box_rect = QRect(
+        box.viewport().mapTo(card, box.viewport().rect().topLeft()),
+        box.viewport().size(),
+    )
+    assert box_rect.contains(rect)
+
+
+def test_mode_match_on_a_hidden_line_is_scrolled_into_the_box_first(
+    db_session, qapp, qtbot, mock_main_window
+):
+    text = "\n".join(f"line {i}" for i in range(12)) + "\nneedle"
+    card, sentence, _ = _card(db_session, mock_main_window, qtbot, mode=text)
+    box = card.translation_edit
+    box.setFixedHeight(100)
+    qapp.processEvents()
+    box.verticalScrollBar().setValue(0)
+    rect = MatchLocator(card).rect(_result(sentence, "mode_text"), "needle", 0, 500)
+    assert rect is not None
+    vp = box.viewport()
+    box_rect = QRect(vp.mapTo(card, vp.rect().topLeft()), vp.size())
+    assert box_rect.contains(rect)
+    assert box.verticalScrollBar().value() > 0
+
+
+def test_short_note_returns_the_label_rect(db_session, qapp, qtbot, mock_main_window):
+    card, sentence, _ = _card(db_session, mock_main_window, qtbot, notes=["short king"])
+    rect = MatchLocator(card).rect(_result(sentence, "note_text"), "king", 0, 500)
+    label = card.notes_panel.matching_labels("king")[0]
+    assert rect == QRect(label.mapTo(card, label.rect().topLeft()), label.size())
+
+
+def test_note_ordinal_selects_the_matching_note(
+    db_session, qapp, qtbot, mock_main_window
+):
+    card, sentence, _ = _card(
+        db_session, mock_main_window, qtbot, notes=["king one", "nothing", "king two"]
+    )
+    locator = MatchLocator(card)
+    labels = card.notes_panel.matching_labels("king")
+    for ordinal in (0, 1):
+        rect = locator.rect(_result(sentence, "note_text"), "king", ordinal, 500)
+        label = labels[ordinal]
+        assert rect == QRect(label.mapTo(card, label.rect().topLeft()), label.size())
+
+
+def test_tall_note_returns_the_matching_line_not_the_label(
+    db_session, qapp, qtbot, mock_main_window
+):
+    long_note = (
+        "filler words " * 10
+        + "\n\n".join(["para"] * 3)
+        + " "
+        + "pad " * 150
+        + " king end"
+    )
+    card, sentence, _ = _card(db_session, mock_main_window, qtbot, notes=[long_note])
+    label = card.notes_panel.matching_labels("king")[0]
+    label_rect = QRect(label.mapTo(card, label.rect().topLeft()), label.size())
+    assert label.height() > 60
+    rect = MatchLocator(card).rect(_result(sentence, "note_text"), "king", 0, 40)
+    assert rect is not None
+    assert rect.height() < label.height()
+    assert label_rect.contains(rect)
+    assert rect.y() > label_rect.y()
+
+
+def test_stale_result_returns_none(db_session, qapp, qtbot, mock_main_window):
+    card, sentence, _ = _card(
+        db_session, mock_main_window, qtbot, notes=["king"], mode="abc"
+    )
+    locator = MatchLocator(card)
+    assert locator.rect(_result(sentence, "oe_surface", 999999), "x", 0, 500) is None
+    assert locator.rect(_result(sentence, "mode_text"), "zzz", 0, 500) is None
+    assert locator.rect(_result(sentence, "note_text"), "king", 5, 500) is None
