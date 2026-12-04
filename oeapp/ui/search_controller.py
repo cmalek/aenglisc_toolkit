@@ -205,6 +205,40 @@ class SearchController(ThemeMixin):
         away = origin is not None and section_id != origin[1]
         self._revealed_section_id = section_id if away else None
 
+    def current_result(self) -> SearchResult | None:
+        """
+        Get the Current Match.
+
+        Returns:
+            The result at ``current_match_index``, or ``None`` when out of range.
+
+        """
+        if 0 <= self.current_match_index < len(self.search_results):
+            return self.search_results[self.current_match_index]
+        return None
+
+    def current_note_ordinal(self, result: SearchResult) -> int:
+        """
+        Count the note results before ``result`` in the same sentence.
+
+        Args:
+            result: A ``note_text`` result.
+
+        Returns:
+            Zero-based position of ``result`` among its sentence's note results.
+
+        """
+        count = 0
+        for other in self.search_results:
+            if other is result:
+                break
+            if (
+                other.sentence_id == result.sentence_id
+                and other.match_kind == "note_text"
+            ):
+                count += 1
+        return count
+
     def _restore_origin_view(self) -> None:
         """
         Return the view to the search origin after a reveal moved it away.
@@ -356,9 +390,17 @@ class SearchController(ThemeMixin):
             token_map: Sentence id to matched token ids.
 
         """
+        current = self.current_result()
+        ordinal = (
+            self.current_note_ordinal(current)
+            if current is not None and current.match_kind == "note_text"
+            else None
+        )
         for card in self.sentence_cards:
             token_ids = token_map.get(card.sentence.id, set())
-            card.highlight_search(pattern, scope, normalized_oe, token_ids)
+            card.highlight_search(
+                pattern, scope, normalized_oe, token_ids, current, ordinal
+            )
 
     def _scroll_to_sentence_later(
         self, sentence_id: int, attempts_left: int = SCROLL_RETRIES

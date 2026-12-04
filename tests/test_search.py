@@ -8,6 +8,7 @@ from oeapp.models.project import Project
 from oeapp.models.section import Section
 from oeapp.models.sentence import Sentence
 from oeapp.ui.main_window import MainWindow
+from oeapp.ui.mixins import AnnotationLookupsMixin
 from oeapp.ui.search_controller import SearchController
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QLineEdit, QPushButton
@@ -713,3 +714,224 @@ def test_escape_clears_search_and_restores_origin_mode_focus(
     restored_card = window.sentence_cards[0]
     assert restored_card.sentence.display_order == 1
     assert window.focusWidget() == restored_card.translation_edit
+
+
+ORANGE_NOTE = "background-color: #ff9632"
+
+
+@pytest.fixture
+def current_project(db_session, window):
+    """One sentence matching ``cyning`` in OE, ModE and two notes."""
+    session = window.app_context.session
+    project = Project(name="Current Match Project")
+    session.add(project)
+    session.flush()
+    chapter = Chapter(project_id=project.id, number=1)
+    session.add(chapter)
+    session.flush()
+    section = Section(chapter_id=chapter.id, number=1)
+    session.add(section)
+    session.flush()
+    paragraph = Paragraph(section_id=section.id, order=1)
+    session.add(paragraph)
+    session.flush()
+    sentences = []
+    for order, text in enumerate(("Se cyning rad.", "Se cyning sang."), start=1):
+        sentence = Sentence.create(
+            project_id=project.id,
+            paragraph_id=paragraph.id,
+            display_order=order,
+            text_oe=text,
+            session=session,
+        )
+        sentence.text_modern = "The cyning rode."
+        sentences.append(sentence)
+    session.add_all(sentences)
+    session.flush()
+    for text in ("cyning one", "cyning two"):
+        Note.create(
+            sentence_id=sentences[0].id,
+            note_text_md=text,
+            note_type="sentence",
+            session=session,
+        )
+    session.commit()
+    db_project = session.get(Project, project.id)
+    assert db_project is not None
+    window.load_project(db_project)
+    return db_project
+
+
+def _search(window, pattern, scope):
+    """Run a search and return the controller."""
+    window.search_scope_combo.setCurrentText(scope)
+    window.search_input.setText(pattern)
+    window.search_controller.perform_search(pattern, scope)
+    return window.search_controller
+
+
+def _make_current(window, controller, index):
+    """Select result ``index`` and repaint every visible card."""
+    controller.current_match_index = index
+    pattern = window.search_input.text()
+    scope = window.search_scope_combo.currentText()
+    controller._apply_visible_highlights(
+        pattern,
+        scope,
+        controller._normalized_oe_query(pattern, scope),
+        controller._search_token_map,
+    )
+
+
+def _index_of(controller, kind, nth=0):
+    hits = [i for i, r in enumerate(controller.search_results) if r.match_kind == kind]
+    return hits[nth]
+
+
+def _orange_oe(card):
+    selections = card.oe_text_edit.extraSelections()
+    return [
+        s
+        for s in selections
+        if s.format.background().color() == AnnotationLookupsMixin.CURRENT_SEARCH_COLOR
+    ]
+
+
+def _orange_mode(card):
+    selections = card.translation_edit.extraSelections()
+    return [
+        s
+        for s in selections
+        if s.format.background().color() == AnnotationLookupsMixin.CURRENT_SEARCH_COLOR
+    ]
+
+
+def _orange_notes(card):
+    return [
+        label for label in card.notes_panel.note_labels if ORANGE_NOTE in label.text()
+    ]
+
+
+def test_current_result_follows_current_match_index(qtbot, window, current_project):
+    controller = _search(window, "cyning", "All")
+    assert controller.current_result() is controller.search_results[0]
+    controller.current_match_index = 2
+    assert controller.current_result() is controller.search_results[2]
+    controller.current_match_index = len(controller.search_results)
+    assert controller.current_result() is None
+    controller.current_match_index = -1
+    assert controller.current_result() is None
+
+
+def test_only_the_current_matchs_card_paints_the_orange_mark(
+    qtbot, window, current_project
+):
+    controller = _search(window, "cyning", "ModE text")
+    first, second = window.sentence_cards
+    _make_current(window, controller, 1)
+    assert len(_orange_mode(second)) == 1
+    assert _orange_mode(first) == []
+    _make_current(window, controller, 0)
+    assert len(_orange_mode(first)) == 1
+    assert _orange_mode(second) == []
+
+
+def test_current_match_moves_between_fields_of_one_sentence(
+    qtbot, window, current_project
+):
+    controller = _search(window, "cyning", "All")
+    card = window.sentence_cards[0]
+    _make_current(window, controller, _index_of(controller, "oe_surface"))
+    assert (len(_orange_oe(card)), len(_orange_mode(card))) == (1, 0)
+    assert _orange_notes(card) == []
+    _make_current(window, controller, _index_of(controller, "mode_text"))
+    assert (len(_orange_oe(card)), len(_orange_mode(card))) == (0, 1)
+    assert _orange_notes(card) == []
+    _make_current(window, controller, _index_of(controller, "note_text"))
+    assert (len(_orange_oe(card)), len(_orange_mode(card))) == (0, 0)
+    assert len(_orange_notes(card)) == 1
+
+
+def test_note_ordinal_counts_earlier_note_results_in_the_same_sentence(
+    qtbot, window, current_project
+):
+    controller = _search(window, "cyning", "All")
+    notes = [r for r in controller.search_results if r.match_kind == "note_text"]
+    assert len(notes) >= 2
+    assert controller.current_note_ordinal(notes[0]) == 0
+    assert controller.current_note_ordinal(notes[1]) == 1
+
+
+def test_n_moves_the_orange_between_two_matching_notes_of_one_sentence(
+    qtbot, window, current_project
+):
+    controller = _search(window, "cyning", "Notes")
+    card = window.sentence_cards[0]
+    labels = card.notes_panel.note_labels
+    note_hits = [
+        i
+        for i, r in enumerate(controller.search_results)
+        if r.match_kind == "note_text"
+    ]
+    _make_current(window, controller, note_hits[0])
+    assert _orange_notes(card) == [labels[0]]
+    _make_current(window, controller, note_hits[1])
+    assert _orange_notes(card) == [labels[1]]
+
+
+def test_reapply_search_after_edit_keeps_the_current_mark(
+    qtbot, window, current_project
+):
+    controller = _search(window, "cyning", "ModE text")
+    card = window.sentence_cards[0]
+    _make_current(window, controller, 0)
+    card.translation_edit.setExtraSelections([])
+    card.reapply_search()
+    assert len(_orange_mode(card)) == 1
+
+
+def test_note_rebuild_through_real_reapply_search_keeps_the_orange_mark(
+    qtbot, window, current_project
+):
+    controller = _search(window, "cyning", "Notes")
+    card = window.sentence_cards[0]
+    _make_current(window, controller, _index_of(controller, "note_text", 1))
+    assert _orange_notes(card) == [card.notes_panel.note_labels[1]]
+    card.notes_panel.update_notes()
+    assert _orange_notes(card) == [card.notes_panel.note_labels[1]]
+
+
+def test_note_rebuild_does_not_highlight_notes_outside_the_search_scope(
+    qtbot, window, current_project
+):
+    _search(window, "cyning", "ModE text")
+    card = window.sentence_cards[0]
+    card.notes_panel.update_notes()
+    for label in card.notes_panel.note_labels:
+        assert "background-color: yellow" not in label.text()
+        assert ORANGE_NOTE not in label.text()
+
+
+def test_no_current_match_is_painted_without_results(qtbot, window, current_project):
+    _search(window, "zzzz", "All")
+    for card in window.sentence_cards:
+        assert _orange_oe(card) == []
+        assert _orange_mode(card) == []
+        assert _orange_notes(card) == []
+
+
+def test_stale_oe_current_result_paints_nothing_and_does_not_raise(
+    qtbot, window, current_project
+):
+    controller = _search(window, "cyning", "OE Text")
+    card = window.sentence_cards[0]
+    stale = controller.search_results[0]
+    stale = type(stale)(
+        chapter_id=stale.chapter_id,
+        section_id=stale.section_id,
+        sentence_id=stale.sentence_id,
+        match_kind="oe_surface",
+        token_id=-1,
+    )
+    card.highlight_search("cyning", "OE Text", None, set(), current=stale)
+    assert _orange_oe(card) == []

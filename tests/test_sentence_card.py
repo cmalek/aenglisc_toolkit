@@ -12,7 +12,7 @@ from oeapp.services.annotation_apply import AnnotationApplyService
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 from oeapp.ui.sentence_card import SentenceCard
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QKeyEvent, QUndoStack
+from PySide6.QtGui import QColor, QKeyEvent, QUndoStack
 from PySide6.QtWidgets import QComboBox
 
 from tests.conftest import create_test_project, create_test_sentence
@@ -886,3 +886,23 @@ class TestOldEnglishTextEditInternal:
         widget.keyPressEvent(event_right_edit)
         # When not read-only, it should be accepted by QTextEdit
         assert event_right_edit.isAccepted() is True
+
+
+def test_highlight_search_with_a_mock_controller_paints_no_current_match(
+    db_session, qapp, qtbot, mock_main_window
+):
+    project = create_test_project(db_session, name="Mock Ctl", text="Se cyning")
+    card = SentenceCard(
+        sentence=project.sentences[0],
+        undo_stack=QUndoStack(),
+        main_window=mock_main_window,
+        parent=None,
+    )
+    qtbot.addWidget(card)
+    card.translation_edit.setPlainText("The cyning")
+    mock_current = mock_main_window.search_controller.current_result()
+    card.highlight_search("cyning", "ModE text", None, set(), current=mock_current)
+    assert all(
+        s.format.background().color() != QColor(255, 150, 50)
+        for s in card.translation_edit.extraSelections()
+    )

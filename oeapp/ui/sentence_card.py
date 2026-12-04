@@ -44,6 +44,7 @@ from oeapp.ui.typed_run import TypedRun
 
 if TYPE_CHECKING:
     from oeapp.commands.abstract import Command
+    from oeapp.models.search_result import SearchResult
     from oeapp.models.token import Token
     from oeapp.ui.main_window import MainWindow
 
@@ -336,16 +337,40 @@ class SentenceCard(AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget):
         if not pattern:
             return 0
         scope = scope_combo.currentText()
+        current, ordinal = self._current_match_from_controller()
         return self.highlight_search(
-            pattern, scope, normalized_oe_query(pattern, scope), None
+            pattern, scope, normalized_oe_query(pattern, scope), None, current, ordinal
         )
 
-    def highlight_search(
+    def _current_match_from_controller(
+        self,
+    ) -> tuple["SearchResult | None", int | None]:
+        """
+        Ask the search controller for the Current Match and its note ordinal.
+
+        Returns:
+            The Current Match and, for a note result, its ordinal among the
+            sentence's note results; ``(None, None)`` without a controller.
+
+        """
+        controller = getattr(self.main_window, "search_controller", None)
+        if controller is None:
+            return None, None
+        current = controller.current_result()
+        if current is None or current.sentence_id != self.sentence.id:
+            return None, None
+        if current.match_kind != "note_text":
+            return current, None
+        return current, controller.current_note_ordinal(current)
+
+    def highlight_search(  # noqa: PLR0913, PLR0917
         self,
         pattern: str,
         scope: str,
         normalized_oe: str | None = None,
         oe_token_ids: set[int] | None = None,
+        current: "SearchResult | None" = None,
+        current_note_ordinal: int | None = None,
     ) -> int:
         """
         Highlight matches in OE text, translation, and notes.
@@ -355,17 +380,23 @@ class SentenceCard(AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget):
             scope: Search scope ("OE Text", "ModE text", "Notes", "All")
             normalized_oe: Normalized OE query for token/root matching.
             oe_token_ids: Optional precomputed token ids to highlight.
+            current: The Current Match; painted orange only if it belongs to
+                this card's sentence.
+            current_note_ordinal: Ordinal of the Current Match among this
+                sentence's matching notes, when it is a note result.
 
         Returns:
             int: Number of matches found
 
         """
         total_matches = 0
+        if current is None or current.sentence_id != self.sentence.id:
+            current = None
 
         # OE Text scope
         if scope in ["OE Text", "Notes", "All"]:
             total_matches += self._highlight_oe_search(
-                pattern, normalized_oe, oe_token_ids
+                pattern, normalized_oe, oe_token_ids, current
             )
         else:
             SearchHighlighter.clear_highlight(self.oe_text_edit)
@@ -375,12 +406,21 @@ class SentenceCard(AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget):
             total_matches += SearchHighlighter.highlight_text(
                 self.translation_edit, pattern
             )
+            if current is not None and current.match_kind == "mode_text":
+                self._mark_current_mode_text(pattern)
         else:
             SearchHighlighter.clear_highlight(self.translation_edit)
 
         # Notes scope
         if scope in ["Notes", "All"]:
-            total_matches += self.notes_panel.highlight_search(pattern)
+            ordinal = (
+                current_note_ordinal
+                if current is not None and current.match_kind == "note_text"
+                else None
+            )
+            total_matches += self.notes_panel.highlight_search(
+                pattern, current_note_ordinal=ordinal
+            )
         else:
             self.notes_panel.highlight_search("")
 
@@ -395,6 +435,7 @@ class SentenceCard(AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget):
         pattern: str,
         normalized_oe: str | None,
         oe_token_ids: set[int] | None,
+        current: "SearchResult | None" = None,
     ) -> int:
         """
         Highlight OE token matches for search.
@@ -403,6 +444,7 @@ class SentenceCard(AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget):
             pattern: Raw search query.
             normalized_oe: Normalized OE query, if enabled.
             oe_token_ids: Optional precomputed token id set.
+            current: This sentence's Current Match, if it is an OE result.
 
         Returns:
             Number of OE matches highlighted.
@@ -414,8 +456,28 @@ class SentenceCard(AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget):
         if not token_ids and normalized_oe:
             token_ids = self._matching_oe_token_ids(normalized_oe)
         if token_ids:
-            return SearchHighlighter.highlight_token_ids(self.oe_text_edit, token_ids)
+            current_token_id = (
+                current.token_id
+                if current is not None
+                and current.match_kind in {"oe_surface", "oe_root"}
+                else None
+            )
+            return SearchHighlighter.highlight_token_ids(
+                self.oe_text_edit, token_ids, current_token_id=current_token_id
+            )
         return SearchHighlighter.highlight_text(self.oe_text_edit, pattern)
+
+    def _mark_current_mode_text(self, pattern: str) -> None:
+        """
+        Mark the first ModE occurrence of ``pattern`` as the Current Match.
+
+        Args:
+            pattern: Raw search query.
+
+        """
+        found = SearchHighlighter.first_match_range(self.translation_edit, pattern)
+        if found is not None:
+            SearchHighlighter.mark_current_range(self.translation_edit, *found)
 
     def _matching_oe_token_ids(self, normalized_oe: str) -> set[int]:
         """
