@@ -327,6 +327,10 @@ class AnnotationLookupsMixin(ThemeMixin):
     SPAN_IDIOM_COLOR: Final[QColor] = QColor(255, 200, 255, 150)
     #: Color for search matches (bright yellow)
     SEARCH_COLOR: Final[QColor] = QColor(255, 255, 0)
+    #: Color for the current search match (orange)
+    CURRENT_SEARCH_COLOR: Final[QColor] = QColor(255, 150, 50)
+    #: Text color on the current search match (near-black, both themes)
+    SEARCH_TEXT_COLOR: Final[QColor] = QColor("#111111")
 
     def color_map(self, color_map_name: str) -> dict[str | None, QColor]:
         """

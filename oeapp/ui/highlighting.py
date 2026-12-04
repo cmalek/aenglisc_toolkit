@@ -11,6 +11,7 @@ from oeapp.ui.dialogs import (
     PartOfSpeechFilterDialog,
 )
 from oeapp.ui.highlight_layers import (
+    CURRENT_SEARCH_STYLE,
     SEARCH_STYLE,
     HighlightEntry,
     HighlightLayer,
@@ -916,7 +917,9 @@ class SearchHighlighter:
 
     @staticmethod
     def highlight_token_ids(
-        text_edit: "OldEnglishTextEdit", token_ids: set[int]
+        text_edit: "OldEnglishTextEdit",
+        token_ids: set[int],
+        current_token_id: int | None = None,
     ) -> int:
         """
         Highlight tokens as search matches in a layered editor.
@@ -924,6 +927,8 @@ class SearchHighlighter:
         Args:
             text_edit: Editor whose search layer to set.
             token_ids: Ids of the tokens that matched.
+            current_token_id: Id of the Current Match token, painted last in
+                the current-match style in place of its ordinary entry.
 
         Returns:
             Number of tokens that currently resolve to a position (ids not yet
@@ -936,10 +941,18 @@ class SearchHighlighter:
         ordered = sorted(
             token_ids, key=lambda token_id: positions.get(token_id, (1 << 62,))[0]
         )
-        text_edit.set_layer(
-            HighlightLayer.SEARCH,
-            [HighlightEntry(token_id, token_id, SEARCH_STYLE) for token_id in ordered],
-        )
+        entries = [
+            HighlightEntry(token_id, token_id, SEARCH_STYLE)
+            for token_id in ordered
+            if token_id != current_token_id
+        ]
+        if current_token_id is not None and current_token_id in token_ids:
+            entries.append(
+                HighlightEntry(
+                    current_token_id, current_token_id, CURRENT_SEARCH_STYLE
+                )
+            )
+        text_edit.set_layer(HighlightLayer.SEARCH, entries)
         return text_edit.highlight_layers.match_count(HighlightLayer.SEARCH)
 
     @staticmethod

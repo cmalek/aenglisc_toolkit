@@ -15,7 +15,7 @@ from oeapp.ui.mixins import AnnotationLookupsMixin, ThemeMixin
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 from oeapp.ui.search_controller import normalized_oe_query
 from oeapp.ui.sentence_card import SentenceCard
-from PySide6.QtGui import QTextFormat, QUndoStack
+from PySide6.QtGui import QTextCharFormat, QTextFormat, QUndoStack
 from PySide6.QtWidgets import QComboBox, QLineEdit
 from PySide6.QtWidgets import QTextEdit as PlainTextEdit
 
@@ -522,3 +522,92 @@ class TestSearchBeforeFirstRender:
         edit.initial_render()
 
         assert selection_ranges(edit.extraSelections()) == [(3, 9)]
+
+
+class TestCurrentMatchStyle:
+    @staticmethod
+    def _dark(monkeypatch, dark):
+        monkeypatch.setattr(ThemeMixin, "is_dark_theme", property(lambda self: dark))
+
+    @staticmethod
+    def _last_format(edit):
+        # Hold the list: a temporary one frees its formats immediately.
+        selections = edit.extraSelections()
+        return QTextCharFormat(selections[-1].format)
+
+    def test_current_token_replaces_its_yellow_entry_and_paints_last(self, card):
+        edit = card.oe_text_edit
+        a, b = edit.tokens[0].id, edit.tokens[1].id
+        count = SearchHighlighter.highlight_token_ids(edit, {a, b}, current_token_id=b)
+        selections = edit.extraSelections()
+        assert count == 2
+        assert len(selections) == 2
+        assert selection_ranges(selections)[-1] == (3, 9)
+        last, first = selections[-1].format, selections[0].format
+        assert last.background().color() == AnnotationLookupsMixin.CURRENT_SEARCH_COLOR
+        assert last.fontUnderline()
+        assert first.background().color() == AnnotationLookupsMixin.SEARCH_COLOR
+        assert not first.fontUnderline()
+
+    def test_match_count_is_unchanged_by_marking_a_current_token(self, card):
+        edit = card.oe_text_edit
+        ids = {edit.tokens[0].id, edit.tokens[1].id}
+        plain = SearchHighlighter.highlight_token_ids(edit, ids)
+        marked = SearchHighlighter.highlight_token_ids(
+            edit, ids, current_token_id=edit.tokens[0].id
+        )
+        assert plain == marked == 2
+
+    def test_current_match_format_is_identical_in_dark_and_light(
+        self, card, monkeypatch
+    ):
+        edit = card.oe_text_edit
+        seen = []
+        for dark in (True, False):
+            self._dark(monkeypatch, dark)
+            SearchHighlighter.highlight_token_ids(
+                edit, {edit.tokens[1].id}, current_token_id=edit.tokens[1].id
+            )
+            fmt = self._last_format(edit)
+            seen.append(
+                (
+                    fmt.background().color(),
+                    fmt.foreground().color(),
+                    fmt.fontUnderline(),
+                )
+            )
+        assert seen[0] == seen[1]
+        assert seen[0][1] == AnnotationLookupsMixin.SEARCH_TEXT_COLOR
+
+    def test_ordinary_match_foreground_is_unchanged_in_dark_theme(
+        self, card, monkeypatch
+    ):
+        edit = card.oe_text_edit
+        self._dark(monkeypatch, True)
+        SearchHighlighter.highlight_token_ids(edit, {edit.tokens[1].id})
+        fmt = self._last_format(edit)
+        assert fmt.foreground().color() == AnnotationLookupsMixin().theme_base_color
+
+    def test_live_theme_switch_keeps_current_match_orange_and_underlined(
+        self, card, monkeypatch
+    ):
+        edit = card.oe_text_edit
+        SearchHighlighter.highlight_token_ids(
+            edit, {edit.tokens[1].id}, current_token_id=edit.tokens[1].id
+        )
+        self._dark(monkeypatch, True)
+        card.refresh_theme()
+        fmt = self._last_format(edit)
+        assert fmt.fontUnderline()
+        assert fmt.background().color() == AnnotationLookupsMixin.CURRENT_SEARCH_COLOR
+
+    def test_highlight_token_ids_without_current_is_unchanged(self, card):
+        edit = card.oe_text_edit
+        SearchHighlighter.highlight_token_ids(edit, {edit.tokens[1].id})
+        selections = edit.extraSelections()
+        assert len(selections) == 1
+        assert not selections[0].format.fontUnderline()
+        assert (
+            selections[0].format.background().color()
+            == AnnotationLookupsMixin.SEARCH_COLOR
+        )

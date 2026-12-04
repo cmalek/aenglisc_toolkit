@@ -38,6 +38,9 @@ class HighlightStyle:
 
     Keyword Args:
         key: Key into the colour map named by ``source``.
+        underline: Whether the run is underlined.
+        foreground: Name of an :class:`~oeapp.ui.mixins.AnnotationLookupsMixin`
+            colour constant for the text, or ``None`` for the theme default.
 
     """
 
@@ -45,6 +48,10 @@ class HighlightStyle:
     source: str
     #: Key into the colour map, or ``None`` for a single colour constant
     key: str | None = None
+    #: Whether the run is underlined
+    underline: bool = False
+    #: Name of the text colour constant, or ``None`` for the theme default
+    foreground: str | None = None
 
 
 @dataclass(frozen=True)
@@ -70,6 +77,10 @@ class HighlightEntry:
 
 #: Style for search matches.
 SEARCH_STYLE: HighlightStyle = HighlightStyle("SEARCH_COLOR")
+#: Style for the current search match.
+CURRENT_SEARCH_STYLE: HighlightStyle = HighlightStyle(
+    "CURRENT_SEARCH_COLOR", underline=True, foreground="SEARCH_TEXT_COLOR"
+)
 
 
 class HighlightLayers:
@@ -248,6 +259,24 @@ class HighlightLayers:
             return QColor(colors.get(style.key, colors[None]))
         return QColor(getattr(AnnotationLookupsMixin, style.source))
 
+    def _foreground(self, style: HighlightStyle) -> QColor | None:
+        """
+        Resolve a style's text colour.
+
+        Args:
+            style: Style to resolve.
+
+        Returns:
+            The style's own text colour, else the theme base colour in a dark
+            theme, else ``None``.
+
+        """
+        if style.foreground is not None:
+            return QColor(getattr(AnnotationLookupsMixin, style.foreground))
+        if self._lookups.is_dark_theme:
+            return self._lookups.theme_base_color
+        return None
+
     def _selection(
         self, start: int, end: int, style: HighlightStyle
     ) -> QTextEdit.ExtraSelection:
@@ -268,8 +297,11 @@ class HighlightLayers:
         cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
         char_format = QTextCharFormat()
         char_format.setBackground(self._color(style))
-        if self._lookups.is_dark_theme:
-            char_format.setForeground(self._lookups.theme_base_color)
+        foreground = self._foreground(style)
+        if foreground is not None:
+            char_format.setForeground(foreground)
+        if style.underline:
+            char_format.setFontUnderline(True)
         selection = QTextEdit.ExtraSelection()
         selection.cursor = cursor  # type: ignore[attr-defined]
         selection.format = char_format  # type: ignore[attr-defined]
