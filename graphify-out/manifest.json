@@ -24,9 +24,9 @@
     "semantic_hash": ""
   },
   "oeapp/__init__.py": {
-    "mtime": 1796092666.2018359,
-    "seen": 1796100453.768758,
-    "ast_hash": "661829c855c555d7149e300601cef437",
+    "mtime": 1796271809.13676,
+    "seen": 1796353312.0935411,
+    "ast_hash": "b864224f77bcc5e954d799e312fbe98d",
     "semantic_hash": ""
   },
   "oeapp/commands/__init__.py": {
@@ -42,8 +42,8 @@
     "semantic_hash": ""
   },
   "oeapp/commands/annotation.py": {
-    "mtime": 1796253456.076471,
-    "seen": 1796254373.434269,
+    "mtime": 1796254764.51331,
+    "seen": 1796353312.093544,
     "ast_hash": "78f85a0b606e351ca65be914e93023b2",
     "semantic_hash": ""
   },
@@ -426,8 +426,8 @@
     "semantic_hash": ""
   },
   "oeapp/services/backup.py": {
-    "mtime": 1796252963.776861,
-    "seen": 1796254373.4343412,
+    "mtime": 1796254765.7811506,
+    "seen": 1796353312.093607,
     "ast_hash": "9320a41a67e86b3b462cf49bc26ff527",
     "semantic_hash": ""
   },
@@ -444,8 +444,8 @@
     "semantic_hash": ""
   },
   "oeapp/services/import_export.py": {
-    "mtime": 1796252787.5816557,
-    "seen": 1796254373.434346,
+    "mtime": 1796271353.466906,
+    "seen": 1796353312.093611,
     "ast_hash": "0e35f400e640d73a0f9aa0bdd8bb8f7e",
     "semantic_hash": ""
   },
@@ -468,8 +468,8 @@
     "semantic_hash": ""
   },
   "oeapp/services/migration.py": {
-    "mtime": 1796253383.3103194,
-    "seen": 1796254373.434349,
+    "mtime": 1796270861.4387996,
+    "seen": 1796353312.093614,
     "ast_hash": "3d8da577cf99aa04abce9a1aba6960cb",
     "semantic_hash": ""
   },
@@ -606,8 +606,8 @@
     "semantic_hash": ""
   },
   "oeapp/ui/dialogs/note_dialog.py": {
-    "mtime": 1796253876.887803,
-    "seen": 1796254373.4343722,
+    "mtime": 1796270865.1916852,
+    "seen": 1796353312.093636,
     "ast_hash": "641ebeae2d241a2fc329baa7f04a7b97",
     "semantic_hash": ""
   },
@@ -660,9 +660,9 @@
     "semantic_hash": ""
   },
   "oeapp/ui/highlighting.py": {
-    "mtime": 1795915356.1456523,
-    "seen": 1795918616.919072,
-    "ast_hash": "c640affd56d72f2a45bf2968be0b03ef",
+    "mtime": 1796351062.2275865,
+    "seen": 1796353312.093646,
+    "ast_hash": "c9ed4c0fd054846cd30b2339d00fa42c",
     "semantic_hash": ""
   },
   "oeapp/ui/main_window.py": {
@@ -678,15 +678,15 @@
     "semantic_hash": ""
   },
   "oeapp/ui/mixins.py": {
-    "mtime": 1790992737.4152095,
-    "seen": 1791003556.215863,
-    "ast_hash": "8da08630654f34457803e6758e8e0c00",
+    "mtime": 1796350860.481391,
+    "seen": 1796353312.0936499,
+    "ast_hash": "e4d01c113ce632ce38eadd394f3ed32b",
     "semantic_hash": ""
   },
   "oeapp/ui/notes_panel.py": {
-    "mtime": 1792882619.790272,
-    "seen": 1793037380.2856991,
-    "ast_hash": "2894646b31f7abb59f85d371b942cb2c",
+    "mtime": 1796351062.2280207,
+    "seen": 1796353312.093651,
+    "ast_hash": "4a948203b6af00d87774d596348e39aa",
     "semantic_hash": ""
   },
   "oeapp/ui/oe_text_edit.py": {
@@ -696,21 +696,21 @@
     "semantic_hash": ""
   },
   "oeapp/ui/project_workspace.py": {
-    "mtime": 1796246929.9609447,
-    "seen": 1796254373.43439,
-    "ast_hash": "1e08066408deb3a3915bf038b0687f20",
+    "mtime": 1796351916.2149222,
+    "seen": 1796353312.093654,
+    "ast_hash": "34241886bdf7638da290500d68fbf8b5",
     "semantic_hash": ""
   },
   "oeapp/ui/search_controller.py": {
-    "mtime": 1796101763.9189403,
-    "seen": 1796229536.632521,
-    "ast_hash": "f2863779fe73dd5ebf3f1a527f89863c",
+    "mtime": 1796353209.1613011,
+    "seen": 1796353312.093656,
+    "ast_hash": "c49b0f12231b6ec2b5a58fa67b87cdbf",
     "semantic_hash": ""
   },
   "oeapp/ui/sentence_card.py": {
-    "mtime": 1796246929.9615657,
-    "seen": 1796254373.4343932,
-    "ast_hash": "98bf3a7639e3fcdba8ecb75675e107e9",
+    "mtime": 1796351391.7379892,
+    "seen": 1796353312.093657,
+    "ast_hash": "b92eab0be61e8cf1efb4cd6109fda905",
     "semantic_hash": ""
   },
   "oeapp/ui/sentence_card_controller.py": {
@@ -756,9 +756,9 @@
     "semantic_hash": ""
   },
   "pyproject.toml": {
-    "mtime": 1796251067.6537795,
-    "seen": 1796254373.434405,
-    "ast_hash": "903a11bf69ccd2817d516606b712716c",
+    "mtime": 1796271809.137363,
+    "seen": 1796353312.093667,
+    "ast_hash": "53f0bb235f64991ea6e75100055fe503",
     "semantic_hash": ""
   },
   "scripts/build_help.py": {
@@ -792,8 +792,8 @@
     "semantic_hash": "312c77df3bcab90f156e39dbc1b0beb5"
   },
   "tests/conftest.py": {
-    "mtime": 1796253543.149165,
-    "seen": 1796254373.434411,
+    "mtime": 1796271568.966496,
+    "seen": 1796353312.093673,
     "ast_hash": "928e816bcb6c166f0963dc9e550fc4d0",
     "semantic_hash": ""
   },
@@ -864,9 +864,9 @@
     "semantic_hash": "3226094047de3ecf985e329889adae4d"
   },
   "tests/test_backup.py": {
-    "mtime": 1796253041.700809,
-    "seen": 1796254373.43443,
-    "ast_hash": "d7a8d0bb3331338efead819e0a93eb06",
+    "mtime": 1796271568.9679592,
+    "seen": 1796353312.0936902,
+    "ast_hash": "828cd2947134f9afbfc9b9de36ae3006",
     "semantic_hash": ""
   },
   "tests/test_backups_view_dialog.py": {
@@ -948,15 +948,15 @@
     "semantic_hash": ""
   },
   "tests/test_hierarchy_models.py": {
-    "mtime": 1796251809.7492843,
-    "seen": 1796254373.4344478,
+    "mtime": 1796271568.9682975,
+    "seen": 1796353312.093708,
     "ast_hash": "07e71581fb4ad73e7a3bdf69fc81b490",
     "semantic_hash": ""
   },
   "tests/test_highlighting.py": {
-    "mtime": 1792882619.7971475,
-    "seen": 1793037380.286345,
-    "ast_hash": "280c681d374ed4e60d0ef2a61135103e",
+    "mtime": 1796351041.4347014,
+    "seen": 1796353312.0937102,
+    "ast_hash": "97f6611402ec34d581088a358ef66cd6",
     "semantic_hash": ""
   },
   "tests/test_hyphenated_word_migration.py": {
@@ -972,9 +972,9 @@
     "semantic_hash": ""
   },
   "tests/test_import_export.py": {
-    "mtime": 1796252769.5417135,
-    "seen": 1796254373.434452,
-    "ast_hash": "ca93a757b579ff76d3f459f8a0199e21",
+    "mtime": 1796271568.9685328,
+    "seen": 1796353312.0937128,
+    "ast_hash": "de5dda19526f9a83596aafdfecd34273",
     "semantic_hash": ""
   },
   "tests/test_import_project_dialog.py": {
@@ -1038,15 +1038,15 @@
     "semantic_hash": ""
   },
   "tests/test_note_dialog.py": {
-    "mtime": 1796253855.682251,
-    "seen": 1796254373.434468,
-    "ast_hash": "77abaae45402d1dc6e969aeb8f3dc18e",
+    "mtime": 1796271568.969819,
+    "seen": 1796353312.0937312,
+    "ast_hash": "86bde2d0a601440bf498526e8c72a320",
     "semantic_hash": ""
   },
   "tests/test_notes_panel.py": {
-    "mtime": 1796246929.9754965,
-    "seen": 1796254373.4344692,
-    "ast_hash": "ce719b1ae8e146fd031ab3ae5e24a4b7",
+    "mtime": 1796351046.6000898,
+    "seen": 1796353312.0937312,
+    "ast_hash": "95eaf78e89bad255dd366a72fc897137",
     "semantic_hash": ""
   },
   "tests/test_oe_text_edit.py": {
@@ -1074,8 +1074,8 @@
     "semantic_hash": ""
   },
   "tests/test_pdf_engine.py": {
-    "mtime": 1796253117.4220765,
-    "seen": 1796254373.434473,
+    "mtime": 1796271568.9701676,
+    "seen": 1796353312.093736,
     "ast_hash": "da3a9b66db3abea36ac588b0ca86115c",
     "semantic_hash": ""
   },
@@ -1086,8 +1086,8 @@
     "semantic_hash": ""
   },
   "tests/test_project_touch.py": {
-    "mtime": 1796253601.669592,
-    "seen": 1796254373.434479,
+    "mtime": 1796271568.9707093,
+    "seen": 1796353312.0937421,
     "ast_hash": "b1c6c20f2e427e4604b634d039690758",
     "semantic_hash": ""
   },
@@ -1104,9 +1104,9 @@
     "semantic_hash": ""
   },
   "tests/test_search.py": {
-    "mtime": 1796246929.9797316,
-    "seen": 1796254373.434489,
-    "ast_hash": "bc0eb73bf2b0671e95a6aa6071b3356c",
+    "mtime": 1796353147.1516345,
+    "seen": 1796353312.0937521,
+    "ast_hash": "9e614ffbb61277e163ce745bd29b4e74",
     "semantic_hash": ""
   },
   "tests/test_sentence.py": {
@@ -1116,9 +1116,9 @@
     "semantic_hash": ""
   },
   "tests/test_sentence_card.py": {
-    "mtime": 1796246929.9800835,
-    "seen": 1796254373.434491,
-    "ast_hash": "0f7ce8421d8ef33346c6edc653f0b88c",
+    "mtime": 1796351384.3222096,
+    "seen": 1796353312.093754,
+    "ast_hash": "c44a1b9ad1c606cbb12021874b26ade9",
     "semantic_hash": ""
   },
   "tests/test_sentence_card_hierarchy.py": {
@@ -1128,8 +1128,8 @@
     "semantic_hash": ""
   },
   "tests/test_sentence_card_selection.py": {
-    "mtime": 1796251672.3309925,
-    "seen": 1796254373.4344919,
+    "mtime": 1796271568.9710088,
+    "seen": 1796353312.0937548,
     "ast_hash": "be8e358f7ce5f11406ea1ed713355002",
     "semantic_hash": ""
   },
@@ -1170,14 +1170,14 @@
     "semantic_hash": ""
   },
   "tests/test_token.py": {
-    "mtime": 1796252055.695956,
-    "seen": 1796254373.434502,
+    "mtime": 1796271568.9713116,
+    "seen": 1796353312.093765,
     "ast_hash": "c1e509b4f87304426f64a65e675c2c1f",
     "semantic_hash": ""
   },
   "tests/test_token_create.py": {
-    "mtime": 1796251239.323921,
-    "seen": 1796254373.4345028,
+    "mtime": 1796271568.9716086,
+    "seen": 1796353312.093766,
     "ast_hash": "173e1257d47ce590667db86f1f7478ae",
     "semantic_hash": ""
   },
@@ -1194,9 +1194,9 @@
     "semantic_hash": ""
   },
   "tests/test_token_update.py": {
-    "mtime": 1796252523.7828486,
-    "seen": 1796254373.434505,
-    "ast_hash": "f1223bf9a174162beb5aad72d854ea79",
+    "mtime": 1796271568.9719696,
+    "seen": 1796353312.093768,
+    "ast_hash": "1c8e57d24ce1e0f9492998fea2118e30",
     "semantic_hash": ""
   },
   "tests/test_utils.py": {
@@ -1248,188 +1248,188 @@
     "semantic_hash": "c45558d84c8dd04a0431ff5f4b6c64a8"
   },
   "oeapp/help/assets/annotation-guide.html": {
-    "mtime": 1796243934.0608847,
-    "seen": 1796246332.537339,
+    "mtime": 1796271871.7808008,
+    "seen": 1796353312.0938408,
     "ast_hash": "f2ada052aa8a54ebc6251eefb78c5fa0",
     "semantic_hash": ""
   },
   "oeapp/help/assets/automatic-backups.html": {
-    "mtime": 1796246929.9384005,
-    "seen": 1796254373.434578,
+    "mtime": 1796271871.809408,
+    "seen": 1796353312.093842,
     "ast_hash": "8dc21df11ba8d1c75bbe176650fdcd30",
     "semantic_hash": ""
   },
   "oeapp/help/assets/export-formatting.html": {
-    "mtime": 1796243934.0776427,
-    "seen": 1796246332.53734,
+    "mtime": 1796271871.8010325,
+    "seen": 1796353312.093843,
     "ast_hash": "e10d91e1518f41b8398efd0b129fe0c7",
     "semantic_hash": ""
   },
   "oeapp/help/assets/full-translation-window.html": {
-    "mtime": 1796243934.0729098,
-    "seen": 1796246332.5373409,
+    "mtime": 1796271871.795821,
+    "seen": 1796353312.093844,
     "ast_hash": "d3fe0c0da3466b10f26c0050cd5a7364",
     "semantic_hash": ""
   },
   "oeapp/help/assets/idioms-guide.html": {
-    "mtime": 1796243934.0652955,
-    "seen": 1796246332.5373418,
+    "mtime": 1796271871.787327,
+    "seen": 1796353312.093845,
     "ast_hash": "da46a3beb0daa5b48562f103b52b7460",
     "semantic_hash": ""
   },
   "oeapp/help/assets/incremental-annotation.html": {
-    "mtime": 1796243934.0669158,
-    "seen": 1796246332.537343,
+    "mtime": 1796271871.7890594,
+    "seen": 1796353312.093846,
     "ast_hash": "6c41e6fbb4a4dc1036c0799434e8f835",
     "semantic_hash": ""
   },
   "oeapp/help/assets/index.html": {
-    "mtime": 1796243934.0969691,
-    "seen": 1796246332.537344,
+    "mtime": 1796271871.8217509,
+    "seen": 1796353312.093847,
     "ast_hash": "5d1252c9b69e3b06a010436ad5da74f2",
     "semantic_hash": "5d1252c9b69e3b06a010436ad5da74f2"
   },
   "oeapp/help/assets/keybindings.html": {
-    "mtime": 1796246929.9388173,
-    "seen": 1796254373.434585,
+    "mtime": 1796271871.7741096,
+    "seen": 1796353312.093847,
     "ast_hash": "b01c9ae6b37637766c14ed7effd38f7f",
     "semantic_hash": ""
   },
   "oeapp/help/assets/morphological-reference.html": {
-    "mtime": 1796243934.0927427,
-    "seen": 1796246332.537345,
+    "mtime": 1796271871.8167818,
+    "seen": 1796353312.093848,
     "ast_hash": "2de9a6bb4d73b29575835bcd2aab38db",
     "semantic_hash": "2de9a6bb4d73b29575835bcd2aab38db"
   },
   "oeapp/help/assets/notes-guide.html": {
-    "mtime": 1796243934.0696223,
-    "seen": 1796246332.5373461,
+    "mtime": 1796271871.791995,
+    "seen": 1796353312.0938492,
     "ast_hash": "a90351c5abf7bd31ea54bd6da7a4cfb0",
     "semantic_hash": "a90351c5abf7bd31ea54bd6da7a4cfb0"
   },
   "oeapp/help/assets/project-export-import.html": {
-    "mtime": 1796243934.082645,
-    "seen": 1796246332.537347,
+    "mtime": 1796271871.806081,
+    "seen": 1796353312.0938501,
     "ast_hash": "14ff1c274bde34c876322f6aa13ea8e4",
     "semantic_hash": ""
   },
   "oeapp/help/assets/remembered-annotations.html": {
-    "mtime": 1796243934.0636697,
-    "seen": 1796246332.537347,
+    "mtime": 1796271871.785527,
+    "seen": 1796353312.0938509,
     "ast_hash": "08bfed1a71486addec62643004ad46bb",
     "semantic_hash": ""
   },
   "oeapp/help/assets/search-guide.html": {
-    "mtime": 1796243934.0710413,
-    "seen": 1796246332.537348,
+    "mtime": 1796271871.7935102,
+    "seen": 1796353312.0938509,
     "ast_hash": "ade2384ba2b1bc7b62bf96f3a01371ee",
     "semantic_hash": ""
   },
   "oeapp/help/assets/settings.html": {
-    "mtime": 1796246929.9391568,
-    "seen": 1796254373.4345899,
+    "mtime": 1796271871.769961,
+    "seen": 1796353312.0938518,
     "ast_hash": "9ca46bcc50bd1118c058e74451b87e0a",
     "semantic_hash": ""
   },
   "oeapp/help/assets/start-here.html": {
-    "mtime": 1796246929.9396894,
-    "seen": 1796254373.4345899,
+    "mtime": 1796271871.7684035,
+    "seen": 1796353312.093853,
     "ast_hash": "4f5850a5b0be49c47310098ce5802de5",
     "semantic_hash": ""
   },
   "oeapp/help/assets/troubleshooting.html": {
-    "mtime": 1796246929.9405265,
-    "seen": 1796254373.434591,
+    "mtime": 1796271871.8213553,
+    "seen": 1796353312.093854,
     "ast_hash": "d9681dc1db9feb16f479cbbabd0561c4",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/annotation-guide.html": {
-    "mtime": 1796243934.0608847,
-    "seen": 1796246332.5373518,
+    "mtime": 1796271871.7808008,
+    "seen": 1796353312.093855,
     "ast_hash": "f2ada052aa8a54ebc6251eefb78c5fa0",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/automatic-backups.html": {
-    "mtime": 1796246929.9409132,
-    "seen": 1796254373.4345942,
+    "mtime": 1796271871.809408,
+    "seen": 1796353312.093856,
     "ast_hash": "8dc21df11ba8d1c75bbe176650fdcd30",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/export-formatting.html": {
-    "mtime": 1796243934.0776427,
-    "seen": 1796246332.537353,
+    "mtime": 1796271871.8010325,
+    "seen": 1796353312.093857,
     "ast_hash": "e10d91e1518f41b8398efd0b129fe0c7",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/full-translation-window.html": {
-    "mtime": 1796243934.0729098,
-    "seen": 1796246332.537354,
+    "mtime": 1796271871.795821,
+    "seen": 1796353312.093858,
     "ast_hash": "d3fe0c0da3466b10f26c0050cd5a7364",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/idioms-guide.html": {
-    "mtime": 1796243934.0652955,
-    "seen": 1796246332.5373561,
+    "mtime": 1796271871.787327,
+    "seen": 1796353312.0938601,
     "ast_hash": "da46a3beb0daa5b48562f103b52b7460",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/incremental-annotation.html": {
-    "mtime": 1796243934.0669158,
-    "seen": 1796246332.5373561,
+    "mtime": 1796271871.7890594,
+    "seen": 1796353312.0938601,
     "ast_hash": "6c41e6fbb4a4dc1036c0799434e8f835",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/index.html": {
-    "mtime": 1796243934.0969691,
-    "seen": 1796246332.537357,
+    "mtime": 1796271871.8217509,
+    "seen": 1796353312.093861,
     "ast_hash": "5d1252c9b69e3b06a010436ad5da74f2",
     "semantic_hash": "5d1252c9b69e3b06a010436ad5da74f2"
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/keybindings.html": {
-    "mtime": 1796246929.941128,
-    "seen": 1796254373.4345999,
+    "mtime": 1796271872.1503317,
+    "seen": 1796353312.0938618,
     "ast_hash": "817fe2b7859d7a947bf9371cec16dca5",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/morphological-reference.html": {
-    "mtime": 1796243934.0927427,
-    "seen": 1796246332.537358,
+    "mtime": 1796271871.8167818,
+    "seen": 1796353312.0938618,
     "ast_hash": "2de9a6bb4d73b29575835bcd2aab38db",
     "semantic_hash": "2de9a6bb4d73b29575835bcd2aab38db"
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/notes-guide.html": {
-    "mtime": 1796243934.0696223,
-    "seen": 1796246332.537359,
+    "mtime": 1796271871.791995,
+    "seen": 1796353312.093863,
     "ast_hash": "a90351c5abf7bd31ea54bd6da7a4cfb0",
     "semantic_hash": "a90351c5abf7bd31ea54bd6da7a4cfb0"
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/project-export-import.html": {
-    "mtime": 1796243934.082645,
-    "seen": 1796246332.53736,
+    "mtime": 1796271871.806081,
+    "seen": 1796353312.093864,
     "ast_hash": "14ff1c274bde34c876322f6aa13ea8e4",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/search-guide.html": {
-    "mtime": 1796243934.0710413,
-    "seen": 1796246332.537361,
+    "mtime": 1796271871.7935102,
+    "seen": 1796353312.093865,
     "ast_hash": "ade2384ba2b1bc7b62bf96f3a01371ee",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/settings.html": {
-    "mtime": 1796246929.9423,
-    "seen": 1796254373.4346051,
+    "mtime": 1796271871.769961,
+    "seen": 1796353312.0938659,
     "ast_hash": "9ca46bcc50bd1118c058e74451b87e0a",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/start-here.html": {
-    "mtime": 1796246929.9425447,
-    "seen": 1796254373.4346051,
+    "mtime": 1796271871.7684035,
+    "seen": 1796353312.093867,
     "ast_hash": "4f5850a5b0be49c47310098ce5802de5",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/troubleshooting.html": {
-    "mtime": 1796246929.9427977,
-    "seen": 1796254373.434606,
+    "mtime": 1796271871.8213553,
+    "seen": 1796353312.093867,
     "ast_hash": "d9681dc1db9feb16f479cbbabd0561c4",
     "semantic_hash": ""
   },
@@ -1626,9 +1626,9 @@
     "semantic_hash": "d0b97779b3a5faddb9f18f22146d6b29"
   },
   "CONTEXT.md": {
-    "mtime": 1794782576.4071255,
-    "seen": 1794785108.0895202,
-    "ast_hash": "2f44a3e1466866d4188b69bbe3789b8b",
+    "mtime": 1796349669.246365,
+    "seen": 1796353312.093781,
+    "ast_hash": "ae1a87a5c06271400c5b272089d9b47b",
     "semantic_hash": ""
   },
   "assets/tectonic/README.md": {
@@ -1662,9 +1662,9 @@
     "semantic_hash": ""
   },
   "doc/source/conf.py": {
-    "mtime": 1796092666.203622,
-    "seen": 1796100453.768757,
-    "ast_hash": "84c30fa53930fa8296ab6c26892f04bc",
+    "mtime": 1796271809.1374664,
+    "seen": 1796353312.0935402,
+    "ast_hash": "1c6c78f50d56cf115631f9940dd2a6b2",
     "semantic_hash": ""
   },
   "oeapp/services/export_reading_text.py": {
@@ -1716,9 +1716,9 @@
     "semantic_hash": ""
   },
   "doc/source/architecture/index.rst": {
-    "mtime": 1796247376.9047701,
-    "seen": 1796254373.434544,
-    "ast_hash": "e48ca3aff90938bc0a04e80433903078",
+    "mtime": 1796347809.1473014,
+    "seen": 1796353312.0938072,
+    "ast_hash": "be0621dc94d8716aad14f22abdfcf63a",
     "semantic_hash": ""
   },
   "doc/source/changelog.rst": {
@@ -1836,8 +1836,8 @@
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/remembered-annotations.html": {
-    "mtime": 1796243934.0636697,
-    "seen": 1796246332.537361,
+    "mtime": 1796271871.785527,
+    "seen": 1796353312.093865,
     "ast_hash": "08bfed1a71486addec62643004ad46bb",
     "semantic_hash": ""
   },
@@ -1968,15 +1968,15 @@
     "semantic_hash": ""
   },
   "oeapp/ui/highlight_layers.py": {
-    "mtime": 1790964231.420165,
-    "seen": 1790974932.751894,
-    "ast_hash": "13cfc07ee336fe37403babd41f2a7bfa",
+    "mtime": 1796350860.4816332,
+    "seen": 1796353312.093646,
+    "ast_hash": "201fa4ccbc886de8dddcd0ec21afb29f",
     "semantic_hash": ""
   },
   "tests/test_highlight_layers.py": {
-    "mtime": 1792882619.7967467,
-    "seen": 1793037380.286344,
-    "ast_hash": "6bf161edc06a2df30caa12570d2eab37",
+    "mtime": 1796350872.6396937,
+    "seen": 1796353312.093709,
+    "ast_hash": "c3698b62def095dde155b6808cf40032",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-10-02-f3-highlight-layers.md": {
@@ -2088,14 +2088,14 @@
     "semantic_hash": ""
   },
   "tests/test_migration_engine.py": {
-    "mtime": 1796253293.31013,
-    "seen": 1796254373.4344609,
-    "ast_hash": "3fc8ca3cc0cf1a4b995a4b72071ad6e1",
+    "mtime": 1796271568.9690182,
+    "seen": 1796353312.093724,
+    "ast_hash": "e936e13f7db6b34f70bfc48daad739aa",
     "semantic_hash": ""
   },
   "tests/test_migration_flow.py": {
-    "mtime": 1796253293.3104062,
-    "seen": 1796254373.434463,
+    "mtime": 1796271568.9694118,
+    "seen": 1796353312.093725,
     "ast_hash": "57137f9f9703924e9c9e8992e0716b3d",
     "semantic_hash": ""
   },
@@ -2376,8 +2376,8 @@
     "semantic_hash": ""
   },
   "oeapp/help/assets/headings.html": {
-    "mtime": 1796243934.0744264,
-    "seen": 1796246332.5373409,
+    "mtime": 1796271871.7977,
+    "seen": 1796353312.093844,
     "ast_hash": "79ababca5b16a2b27b95ca35d75e452b",
     "semantic_hash": ""
   },
@@ -2442,8 +2442,8 @@
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/headings.html": {
-    "mtime": 1796243934.0744264,
-    "seen": 1796246332.537355,
+    "mtime": 1796271871.7977,
+    "seen": 1796353312.093859,
     "ast_hash": "79ababca5b16a2b27b95ca35d75e452b",
     "semantic_hash": ""
   },
@@ -2622,9 +2622,9 @@
     "semantic_hash": ""
   },
   "tests/test_application_startup.py": {
-    "mtime": 1796254103.5990162,
-    "seen": 1796254373.4344268,
-    "ast_hash": "9fa76b0d96cc52bed8ed63d331597aba",
+    "mtime": 1796271568.9672065,
+    "seen": 1796353312.093687,
+    "ast_hash": "6e6c8addb9560169383435f7c1628d71",
     "semantic_hash": ""
   },
   "tests/test_import_side_effects.py": {
@@ -2814,14 +2814,14 @@
     "semantic_hash": ""
   },
   "oeapp/help/assets/when-a-change-is-not-saved.html": {
-    "mtime": 1796246929.9406939,
-    "seen": 1796254373.434592,
+    "mtime": 1796271871.811165,
+    "seen": 1796353312.093854,
     "ast_hash": "d49bdf0769f8e650114b5b89c92faa4a",
     "semantic_hash": ""
   },
   "oeapp/help/macos/AengliscToolkit.help/Contents/Resources/en.lproj/when-a-change-is-not-saved.html": {
-    "mtime": 1796246929.9429355,
-    "seen": 1796254373.434607,
+    "mtime": 1796271871.811165,
+    "seen": 1796353312.093868,
     "ast_hash": "d49bdf0769f8e650114b5b89c92faa4a",
     "semantic_hash": ""
   },
@@ -2832,21 +2832,63 @@
     "semantic_hash": ""
   },
   "tests/test_annotation_commands.py": {
-    "mtime": 1796253543.1915178,
-    "seen": 1796254373.434419,
-    "ast_hash": "d3a6bbfa6e0d3c1bcec198b3b02b117e",
+    "mtime": 1796271568.9667742,
+    "seen": 1796353312.0936801,
+    "ast_hash": "ee4cb05a8aeebc7d22f413d7dd1dcd49",
     "semantic_hash": ""
   },
   "doc/source/architecture/adr_0024_test_ownership_and_failure_path_coverage.rst": {
-    "mtime": 1796249567.794549,
-    "seen": 1796254373.4345431,
+    "mtime": 1796271568.9640567,
+    "seen": 1796353312.093805,
     "ast_hash": "2716f52a578d7506f32162469c48973b",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-02-f10-test-ownership-and-failure-paths.md": {
-    "mtime": 1796249567.5712945,
-    "seen": 1796254373.4345758,
+    "mtime": 1796271568.9651392,
+    "seen": 1796353312.0938392,
     "ast_hash": "d61664db3c0a8562eb744055f61f9626",
+    "semantic_hash": ""
+  },
+  "doc/source/_static/overrides.css": {
+    "mtime": 1790918837.6742601,
+    "seen": 1796353312.093539,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  "oeapp/ui/match_locator.py": {
+    "mtime": 1796352321.0838454,
+    "seen": 1796353312.093648,
+    "ast_hash": "8012d544f84fc8e9bcf6e9196ba7f9e1",
+    "semantic_hash": ""
+  },
+  "oeapp/ui/match_scroller.py": {
+    "mtime": 1796353201.299703,
+    "seen": 1796353312.093649,
+    "ast_hash": "28445ff577879bf4def873347295284f",
+    "semantic_hash": ""
+  },
+  "tests/test_match_locator.py": {
+    "mtime": 1796352314.6873705,
+    "seen": 1796353312.09372,
+    "ast_hash": "04192bbad02420b267a69be14ff303b7",
+    "semantic_hash": ""
+  },
+  "tests/test_match_scroller.py": {
+    "mtime": 1796353209.161311,
+    "seen": 1796353312.09372,
+    "ast_hash": "ff569eae89244a7c69a22d5d36a2e726",
+    "semantic_hash": ""
+  },
+  "doc/source/architecture/adr_0025_current_match_and_aligned_reveal.rst": {
+    "mtime": 1796350462.6163127,
+    "seen": 1796353312.093806,
+    "ast_hash": "3ea3e8cd62253b50b2a22aa7927056bc",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-12-03-search-current-match-aligned-reveal.md": {
+    "mtime": 1796350457.9233732,
+    "seen": 1796353312.09384,
+    "ast_hash": "ee0e259891e2b46ba5998fe9f393cfbc",
     "semantic_hash": ""
   }
 }
