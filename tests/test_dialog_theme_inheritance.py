@@ -12,17 +12,21 @@ from oeapp.ui.theming import (
     LIGHT_PALETTE,
     Palette,
     apply_theme,
+    composite,
     contrast_ratio,
 )
 from PySide6.QtCore import QPoint
-from PySide6.QtGui import QColor, QImage
+from PySide6.QtGui import QColor, QImage, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
-    QApplication,
     QComboBox,
+    QDialog,
     QDialogButtonBox,
     QLineEdit,
+    QListWidget,
     QMessageBox,
+    QTableView,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -33,8 +37,10 @@ from tests.support.pixels import _pixel
 TOLERANCE = 40
 
 
-def _near(a: QColor, b: QColor) -> bool:
-    return all(abs(x - y) <= TOLERANCE for x, y in zip(a.getRgb()[:3], b.getRgb()[:3], strict=True))
+def _near(a: QColor, b: QColor, tol: int = TOLERANCE) -> bool:
+    return all(
+        abs(x - y) <= tol for x, y in zip(a.getRgb()[:3], b.getRgb()[:3], strict=True)
+    )
 
 
 def _dist(a: QColor, b: QColor) -> int:
@@ -42,21 +48,19 @@ def _dist(a: QColor, b: QColor) -> int:
 
 
 def _assert_is_theme_colour(
-    got: QColor, expected: str, other: str, what: str
+    got: QColor, expected: str, other: str, what: str, tol: int = TOLERANCE
 ) -> None:
-    """Assert ``got`` is within tolerance of ``expected`` and closer to it than ``other``."""
+    """Assert ``got`` is within ``tol`` of ``expected`` and nearer it than ``other``."""
     want = QColor(expected)
-    assert _near(got, want), f"{what}: {got.name()} not near {expected}"
+    assert _near(got, want, tol), f"{what}: {got.name()} not near {expected}"
     assert _dist(got, want) < _dist(got, QColor(other)), (
         f"{what}: {got.name()} is closer to the other theme's {other}"
     )
 
 
-class _Holder:
-    """Keeps the builder object (which owns the dialog) alive with the dialog."""
-
-
 def _keep(dialog, owner):
+    # The builder object owns the dialog's widgets; pin it to the dialog so a
+    # PySide temporary is not garbage-collected mid-test.
     dialog._owner = owner
     return dialog
 
@@ -111,13 +115,31 @@ DIALOG_FACTORIES = [
     question_message_box,
 ]
 
-SCHEMES = [("dark", DARK_PALETTE, LIGHT_PALETTE), ("light", LIGHT_PALETTE, DARK_PALETTE)]
+MIN_EDIT_HEIGHT = 8
+
+# Restore has no line edit (table only), so it is not required to have one.
+INPUT_DIALOGS = (
+    settings_dialog_built,
+    new_project_dialog_built,
+)
+
+SCHEMES = [
+    ("dark", DARK_PALETTE, LIGHT_PALETTE),
+    ("light", LIGHT_PALETTE, DARK_PALETTE),
+]
 
 
 @pytest.mark.parametrize(("scheme", "pal", "other"), SCHEMES, ids=["dark", "light"])
 @pytest.mark.parametrize("make", DIALOG_FACTORIES, ids=lambda f: f.__name__)
 def test_dialog_inherits_background_and_inputs(
-    make, scheme, pal: Palette, other: Palette, qapp, qtbot, mock_main_window, db_session
+    make,
+    scheme,
+    pal: Palette,
+    other: Palette,
+    qapp,
+    qtbot,
+    mock_main_window,
+    db_session,
 ):
     apply_theme(scheme)
     dlg = make(mock_main_window, db_session)
@@ -126,20 +148,37 @@ def test_dialog_inherits_background_and_inputs(
     img = dlg.grab().toImage()
     # (2, 2) sits inside the client area for these dialogs: Qt grabs only the
     # widget's own surface, with no native frame, and the template draws no
-    # dialog border.
-    _assert_is_theme_colour(img.pixelColor(2, 2), pal.dialog, other.dialog, "dialog bg")
+    # dialog border. Tight tolerance: QPalette Window differs from
+    # palette.dialog by only ~10 per channel, so only the QSS rule yields it.
+    _assert_is_theme_colour(
+        img.pixelColor(2, 2), pal.dialog, other.dialog, "dialog bg", tol=3
+    )
+    checked = 0
     for edit in dlg.findChildren(QLineEdit):
-        if not edit.isVisible() or edit.height() < 8:
+        if not edit.isVisible() or edit.height() < MIN_EDIT_HEIGHT:
             continue
         assert edit.styleSheet() == ""
         # The line edit inside a spin box / combo box is drawn by its parent
-        # control, so sample the control's own surface instead. Sampled near the
-        # top edge (10, 4): clear of the border, corner radius and glyphs.
+        # control, so sample the control's own surface instead.
         host = edit.parentWidget()
         target = host if isinstance(host, QAbstractSpinBox | QComboBox) else edit
+        # The 1px border exists only through the QSS rule (QPalette Base ==
+        # input paints the fill without it): sample the left edge, mid-height.
+        target.clearFocus()  # a focused edit draws the accent border instead
+        _assert_is_theme_colour(
+            _pixel(target, 0, target.height() // 2),
+            pal.input_border,
+            other.input_border,
+            "input border",
+            tol=3,
+        )
+        # Fill sampled near the top edge: clear of border, radius and glyphs.
         _assert_is_theme_colour(
             _pixel(target, 10, 4), pal.input, other.input, "input bg"
         )
+        checked += 1
+    if make in INPUT_DIALOGS:
+        assert checked >= 1, "no QLineEdit was actually checked"
 
 
 def _ok_rect_pixels(dlg: QWidget, ok: QWidget) -> tuple[QImage, QPoint]:
@@ -182,4 +221,52 @@ def test_default_button_renders_primary(
     _assert_is_theme_colour(fill, pal.accent, other.accent, "default button fill")
     text = _text_colour(img, origin, ok, fill)
     assert contrast_ratio(text, fill) >= floor
-    QApplication.processEvents()
+
+
+def _selected_fill(pal: Palette) -> QColor:
+    """Expected selected-row colour: the template's accent tint over input."""
+    return composite(QColor(pal.input), pal.tint(QColor(pal.accent)))
+
+
+@pytest.mark.parametrize(("scheme", "pal", "other"), SCHEMES, ids=["dark", "light"])
+def test_list_selection_uses_template_tint(scheme, pal, other, qapp, qtbot):
+    apply_theme(scheme)
+    dlg = QDialog()
+    lst = QListWidget(dlg)
+    lst.addItems(["one", "two", "three"])
+    QVBoxLayout(dlg).addWidget(lst)
+    qtbot.addWidget(dlg)
+    dlg.show()
+    lst.setCurrentRow(1)
+    row = lst.visualItemRect(lst.item(1))
+    img = lst.viewport().grab().toImage()
+    # Right-hand part of the row: clear of the label glyphs.
+    sel = img.pixelColor(row.right() - 10, row.center().y())
+    assert _near(sel, _selected_fill(pal), 3), sel.name()
+    other_sel = _selected_fill(other)
+    assert _dist(sel, _selected_fill(pal)) < _dist(sel, other_sel)
+
+
+@pytest.mark.parametrize(("scheme", "pal", "other"), SCHEMES, ids=["dark", "light"])
+def test_table_gridlines_are_transparent(scheme, pal, other, qapp, qtbot):
+    apply_theme(scheme)
+    dlg = QDialog()
+    model = QStandardItemModel(3, 3)
+    for r in range(3):
+        for c in range(3):
+            model.setItem(r, c, QStandardItem(f"{r}{c}"))
+    table = QTableView(dlg)
+    table.setModel(model)
+    QVBoxLayout(dlg).addWidget(table)
+    qtbot.addWidget(dlg)
+    dlg.show()
+    img = table.viewport().grab().toImage()
+    x = table.columnViewportPosition(1) - 1
+    y = table.rowViewportPosition(0) + table.rowHeight(0) // 2 + 8
+    line = img.pixelColor(x, y)
+    # gridline-color: transparent leaves the gridline showing the view fill.
+    _assert_is_theme_colour(line, pal.input, other.input, "grid line", tol=3)
+    xr = table.columnViewportPosition(0) + 5
+    yb = table.rowViewportPosition(1) - 1
+    below = img.pixelColor(xr, yb)
+    _assert_is_theme_colour(below, pal.input, other.input, "grid line", tol=3)
