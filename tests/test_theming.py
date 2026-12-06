@@ -22,7 +22,7 @@ from oeapp.ui.theming import (
 )
 from PySide6.QtCore import QEvent, QSettings, Qt, qInstallMessageHandler
 from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QApplication, QComboBox, QPushButton, QWidget
+from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QPushButton, QWidget
 
 CORE = {  # field: (dark, light)
     "window": ("#14161b", "#f6f3ec"), "title_bar": ("#0f1115", "#e9e5dc"),
@@ -363,3 +363,16 @@ def test_variant_property_change_repaints(qapp, qtbot):
     before = px()
     set_style_property(b, "variant", "primary")
     assert px() != before
+
+
+@pytest.mark.parametrize("name", ["dark", "light"])
+def test_checkbox_indicator_is_stable_and_draws_check(qapp, qtbot, name):
+    apply_theme(name)
+    box = QCheckBox("Label")
+    qtbot.addWidget(box)
+    box.show()
+    unchecked_hint = box.sizeHint()
+    unchecked = box.grab().toImage().copy(0, 0, 18, box.height())
+    box.setChecked(True)
+    assert box.sizeHint() == unchecked_hint
+    assert box.grab().toImage().copy(0, 0, 18, box.height()) != unchecked
