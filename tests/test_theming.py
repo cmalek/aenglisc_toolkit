@@ -1,9 +1,16 @@
 """Unit tests for the Scriptorium palette."""
 
 import pytest
+from PySide6.QtCore import QSettings
 from PySide6.QtGui import QColor
 
-from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE
+from oeapp.ui.theming import (
+    DARK_PALETTE,
+    LIGHT_PALETTE,
+    THEME_KEY,
+    migrate_theme_setting,
+    normalize_theme_setting,
+)
 
 CORE = {  # field: (dark, light)
     "window": ("#14161b", "#f6f3ec"), "title_bar": ("#0f1115", "#e9e5dc"),
@@ -49,3 +56,22 @@ def test_is_dark_and_unknown_key():
 def test_tint_keeps_hue_sets_alpha():
     c = DARK_PALETTE.tint(DARK_PALETTE.category_color("case", "n"))
     assert c.alpha() == 0x80 and c.rgb() == QColor("#4ea8f0").rgb()
+
+
+@pytest.mark.parametrize("stored,want", [
+    ("nord", "dark"), ("modern_light", "light"), ("dark", "dark"), ("light", "light"),
+    ("system", "system"), ("Dark", "dark"), (" light ", "light"), ("", "system"), ("chartreuse", "system"),
+])
+def test_normalize(stored, want):
+    assert normalize_theme_setting(stored) == want
+
+
+def test_migrate_rewrites_legacy_value(tmp_path):
+    s = QSettings(str(tmp_path / "t.ini"), QSettings.Format.IniFormat)
+    s.setValue(THEME_KEY, "nord")
+    assert migrate_theme_setting(s) == "dark" and s.value(THEME_KEY) == "dark"
+
+
+def test_migrate_fresh_install_defaults_to_system_without_writing(tmp_path):
+    s = QSettings(str(tmp_path / "t.ini"), QSettings.Format.IniFormat)
+    assert migrate_theme_setting(s) == "system" and not s.contains(THEME_KEY)

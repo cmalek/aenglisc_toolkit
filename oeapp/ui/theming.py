@@ -11,6 +11,8 @@ from PySide6.QtGui import QColor
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from PySide6.QtCore import QSettings
+
 #: Name of a selectable concrete theme.
 ThemeName = Literal["light", "dark"]
 
@@ -47,6 +49,63 @@ def resolve_theme_name(stored: str) -> str:
     if stored in THEMES.values():
         return stored
     return DEFAULT_THEME
+
+
+#: ``QSettings`` key holding the user's theme choice.
+THEME_KEY: Final = "theme/name"
+
+#: User-facing theme setting values.
+SettingValue = Literal["system", "light", "dark"]
+
+#: Legacy ``qt_themes`` names mapped to the setting value they meant.
+_LEGACY_SETTINGS: Final[dict[str, SettingValue]] = {
+    "nord": "dark",
+    "modern_light": "light",
+}
+
+
+def normalize_theme_setting(stored: str) -> SettingValue:
+    """
+    Normalize a stored theme value to a valid setting value.
+
+    Args:
+        stored: Raw value read from ``QSettings``.
+
+    Returns:
+        ``"system"``, ``"light"`` or ``"dark"``; legacy names are mapped and
+        anything unrecognized becomes ``"system"``.
+
+    """
+    value = stored.strip().lower()
+    if value in _LEGACY_SETTINGS:
+        return _LEGACY_SETTINGS[value]
+    if value == "light":
+        return "light"
+    if value == "dark":
+        return "dark"
+    return "system"
+
+
+def migrate_theme_setting(settings: QSettings) -> SettingValue:
+    """
+    Read the stored theme setting, rewriting legacy or invalid values.
+
+    Args:
+        settings: Settings store holding :data:`THEME_KEY`.
+
+    Returns:
+        The normalized setting value (``"system"`` when the key is absent).
+
+    Side Effects:
+        Rewrites :data:`THEME_KEY` when the stored value is not already
+        normalized. Nothing is written when the key is absent.
+
+    """
+    stored = str(settings.value(THEME_KEY, "system"))
+    value = normalize_theme_setting(stored)
+    if settings.contains(THEME_KEY) and stored != value:
+        settings.setValue(THEME_KEY, value)
+    return value
 
 
 @dataclass(frozen=True)
