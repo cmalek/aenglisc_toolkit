@@ -3,6 +3,7 @@
 import pytest
 from oeapp.models.annotation import Annotation
 from oeapp.ui.token_details_sidebar import (
+    FullTranslationSidebar,
     NounRenderer,
     PronounRenderer,
     TokenDetailsSidebar,
@@ -423,6 +424,37 @@ class TestSidebarRendersFromCatalog:
         assert texts[texts.index("Impersonal: ") + 1] == "No"
 
 
+class TestLongRootTooltip:
+    """A clipped long root stays recoverable and the button stays visible."""
+
+    ROOT = "x" * 80
+
+    @pytest.mark.parametrize(
+        "sidebar_cls", [TokenDetailsSidebar, FullTranslationSidebar]
+    )
+    def test_long_root_tooltip_and_button_visible(self, db_session, qapp, sidebar_cls):
+        project = create_test_project(db_session, name="T", text="Se cyning")
+        sentence = project.sentences[0]
+        token = sentence.tokens[1]
+        token.annotation.pos = "N"
+        token.annotation.root = self.ROOT
+        db_session.commit()
+
+        sidebar = sidebar_cls(parent=None)
+        sidebar.render_token(token, sentence)
+        sidebar.resize(sidebar.minimumWidth(), 600)
+        sidebar.show()
+        qapp.processEvents()
+
+        value = next(w for w in sidebar.findChildren(QLabel) if w.text() == self.ROOT)
+        assert value.toolTip() == self.ROOT
+        button = sidebar.content_widget.findChildren(QPushButton)[0]
+        viewport = sidebar.content_widget.parentWidget()
+        right_edge = button.mapTo(viewport, button.rect().topRight()).x()
+        assert button.isVisible()
+        assert 0 <= right_edge < viewport.width()
+
+
 class TestSidebarMinimumWidth:
     """Narrowing the sidebar must never hide the Bosworth-Toller button."""
 
@@ -475,7 +507,10 @@ def _muted_label(sidebar):
     )
 
 
-def _close(a: QColor, b: QColor, tol: int = 40) -> bool:
+_TOLERANCE = 40
+
+
+def _close(a: QColor, b: QColor, tol: int = _TOLERANCE) -> bool:
     return (
         abs(a.red() - b.red()) <= tol
         and abs(a.green() - b.green()) <= tol
@@ -494,6 +529,16 @@ def test_muted_role_renders_muted_color(sidebar_with_token, qapp):
     # Anti-aliased glyph edges blend with the background, so the dominant
     # pixel is compared within a small tolerance rather than exactly.
     assert _close(_dominant_text_color(label), QColor(DARK_PALETTE.muted))
+
+
+def test_muted_colors_differ_beyond_tolerance():
+    dark, light = QColor(DARK_PALETTE.muted), QColor(LIGHT_PALETTE.muted)
+    diffs = (
+        abs(dark.red() - light.red()),
+        abs(dark.green() - light.green()),
+        abs(dark.blue() - light.blue()),
+    )
+    assert max(diffs) > _TOLERANCE
 
 
 def test_muted_label_rerenders_on_theme_switch(sidebar_with_token, qapp):

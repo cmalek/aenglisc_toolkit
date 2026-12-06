@@ -472,6 +472,8 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
             root_layout.setContentsMargins(0, 0, 0, 0)
             value_widget = QLabel(str(root_value), self.content_widget)
             value_widget.setProperty("role", "value")
+            # The label may clip an unbreakable root, so keep it recoverable.
+            value_widget.setToolTip(str(root_value))
             # Wrap so a long root shrinks instead of pushing the button out.
             value_widget.setWordWrap(True)
             # A wrapped label's minimum is its longest word; the themed font
