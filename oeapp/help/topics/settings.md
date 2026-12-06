@@ -18,19 +18,11 @@ Use Settings to control backup behavior and the application theme.
 
 ### Theme Setting
 
-- **Theme**: choose `dark` or `light`
+- **Theme**: choose `system`, `light` or `dark`
+  - `system` follows your computer's light or dark appearance and changes with it. If the app cannot tell what your computer is using, it shows the dark theme.
+  - `light` and `dark` always use that theme, whatever your computer is set to.
 
-## Theme Changes Require Restart
-
-When you change the theme, the app shows a confirmation message. The new theme is saved immediately, but it does **not** apply until you fully quit and restart Ænglisc Toolkit.
-
-Recommended sequence:
-
-1. Open Settings.
-2. Select `dark` or `light`.
-3. Click **OK**.
-4. Quit the app completely.
-5. Launch the app again.
+The theme applies as soon as you click **OK**, and windows that are already open change too. Themes saved by older versions are mapped to `light` or `dark` automatically, and a missing or unrecognised value becomes `system`.
 
 ## Notes
 
@@ -39,7 +31,7 @@ Recommended sequence:
 
 ## Undo Support
 
-> **Undo support:** Settings changes are not part of the editor undo stack. `Ctrl+Z` does not revert settings. To revert, open Settings and change values back manually. Theme changes still require restart.
+> **Undo support:** Settings changes are not part of the editor undo stack. `Ctrl+Z` does not revert settings. To revert, open Settings and change values back manually.
 
 ## Back to Start Here
 

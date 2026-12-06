@@ -96,3 +96,11 @@ def test_remembered_annotations_markdown_exists():
     """Remembered annotations help topic should exist in source topics."""
     topic_path = Path("oeapp/help/topics/remembered-annotations.md")
     assert topic_path.exists()
+
+
+def test_settings_topic_describes_system_theme_and_no_restart():
+    """The settings topic names every theme option and no longer demands a restart."""
+    text = Path("oeapp/help/topics/settings.md").read_text().lower()
+    assert "restart" not in text
+    for option in ("system", "light", "dark"):
+        assert f"`{option}`" in text
