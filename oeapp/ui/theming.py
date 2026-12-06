@@ -33,7 +33,7 @@ THEME_KEY: Final = "theme/name"
 #: User-facing theme setting values.
 SettingValue = Literal["system", "light", "dark"]
 
-#: Legacy theme names from the old palette package mapped to the setting value they meant.
+#: Legacy theme names from the old palette package, mapped to their setting value.
 _LEGACY_SETTINGS: Final[dict[str, SettingValue]] = {
     "nord": "dark",
     "modern_light": "light",

@@ -234,13 +234,12 @@ def test_blink_restarts_when_called_twice(qtbot):
 
 def test_blink_survives_editor_destroyed_before_timer(qtbot, monkeypatch):
     """A destroyed editor raises nothing from the pending clear callback."""
+    import gc  # noqa: PLC0415
     import sys  # noqa: PLC0415
+    import weakref  # noqa: PLC0415
 
     from oeapp.ui import undo_presenter  # noqa: PLC0415
     from PySide6.QtWidgets import QTextEdit  # noqa: PLC0415
-
-    import gc  # noqa: PLC0415
-    import weakref  # noqa: PLC0415
 
     errors: list[object] = []
     monkeypatch.setattr(sys, "excepthook", lambda *args: errors.append(args))

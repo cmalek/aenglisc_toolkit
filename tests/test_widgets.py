@@ -1,7 +1,7 @@
-from PySide6.QtGui import QColor
-
 from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme
 from oeapp.ui.widgets import ColorSwatch, HorizontalSeparatorWidget
+from PySide6.QtGui import QColor
+
 from tests.support.pixels import _pixel
 
 

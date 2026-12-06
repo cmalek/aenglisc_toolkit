@@ -14,9 +14,9 @@ from oeapp.ui.main_window import MainWindow
 from oeapp.ui.mixins import AnnotationLookupsMixin
 from oeapp.ui.search_controller import SearchController
 from oeapp.ui.theming import (
-    set_style_property,
     apply_theme,
     contrast_ratio,
+    set_style_property,
 )
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QTextCursor

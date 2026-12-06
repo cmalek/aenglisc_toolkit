@@ -14,11 +14,11 @@ from oeapp.state import AppContext
 from oeapp.ui.dock_title_bar import DockTitleBar
 from oeapp.ui.main_window import MainWindow, Messages
 from oeapp.ui.screen_fit import ScreenFit
+from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme
 from PySide6.QtCore import QByteArray, QPoint, QRect, QSettings, QSize, Qt
 from PySide6.QtGui import QAction, QCloseEvent, QColor, QKeySequence
 from PySide6.QtWidgets import QDockWidget, QLabel, QStatusBar, QWidget
 
-from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme
 from tests.conftest import create_test_project, create_test_sentence
 from tests.support.pixels import _dominant_text_color, _pixel
 

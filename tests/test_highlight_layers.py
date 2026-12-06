@@ -1,4 +1,5 @@
 import gc
+from types import SimpleNamespace
 
 import pytest
 from oeapp.models.annotation import Annotation
@@ -12,17 +13,14 @@ from oeapp.ui.highlight_layers import (
     HighlightLayers,
     HighlightStyle,
 )
-from oeapp.ui.highlighting import SearchHighlighter
+from oeapp.ui.highlighting import POSHighlighterCommand, SearchHighlighter
 from oeapp.ui.mixins import AnnotationLookupsMixin
-from PySide6.QtCore import QCoreApplication, QEvent
-from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme, theme
-from PySide6.QtGui import QColor
-from types import SimpleNamespace
-from oeapp.ui.highlighting import POSHighlighterCommand
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 from oeapp.ui.search_controller import normalized_oe_query
 from oeapp.ui.sentence_card import SentenceCard
-from PySide6.QtGui import QTextCharFormat, QTextFormat, QUndoStack
+from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme, theme
+from PySide6.QtCore import QCoreApplication, QEvent
+from PySide6.QtGui import QColor, QTextCharFormat, QTextFormat, QUndoStack
 from PySide6.QtWidgets import QComboBox, QLineEdit
 from PySide6.QtWidgets import QTextEdit as PlainTextEdit
 

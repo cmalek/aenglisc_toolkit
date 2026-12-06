@@ -1,10 +1,10 @@
 """Unit tests for AnnotationModal and related POS field classes."""
 
-from oeapp.db import get_runtime_session
 import weakref
 from unittest.mock import MagicMock
 
 import pytest
+from oeapp.db import get_runtime_session
 from oeapp.models import Annotation, Idiom
 from oeapp.models.annotation_preset import AnnotationPreset
 from oeapp.ui.annotation_form_state import AnnotationFormState
@@ -12,8 +12,8 @@ from oeapp.ui.dialogs.annotation_modal import (
     CLEAR_SENTINEL,
     AdjectiveFields,
     AdverbFields,
-    AnnotationPosFormManager,
     AnnotationModal,
+    AnnotationPosFormManager,
     ArticleFields,
     ConjunctionFields,
     InterjectionFields,
