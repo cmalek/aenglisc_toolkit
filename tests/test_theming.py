@@ -6,6 +6,7 @@ from pathlib import Path
 from string import Template
 
 import pytest
+from oeapp.ui.mixins import AnnotationLookupsMixin
 from oeapp.ui.theming import (
     DARK_PALETTE,
     LIGHT_PALETTE,
@@ -15,6 +16,8 @@ from oeapp.ui.theming import (
     Theme,
     ThemeAssets,
     apply_theme,
+    composite,
+    contrast_ratio,
     default_assets_dir,
     migrate_theme_setting,
     normalize_theme_setting,
@@ -57,7 +60,7 @@ def test_palette_values(i, pal):
     for kind, codes in CATS.items():
         for code, pair in codes.items():
             assert pal.category_color(kind, code) == QColor(pair[i])
-    assert pal.tint_alpha == (0x80, 0x4D)[i]
+    assert pal.tint_alpha == (0x70, 0x4D)[i]
 
 
 def test_is_dark_and_unknown_key():
@@ -68,7 +71,7 @@ def test_is_dark_and_unknown_key():
 
 def test_tint_keeps_hue_sets_alpha():
     c = DARK_PALETTE.tint(DARK_PALETTE.category_color("case", "n"))
-    assert c.alpha() == 0x80 and c.rgb() == QColor("#4ea8f0").rgb()
+    assert c.alpha() == DARK_PALETTE.tint_alpha == 0x70 and c.rgb() == QColor("#4ea8f0").rgb()
 
 
 @pytest.mark.parametrize("stored,want", [
@@ -397,3 +400,58 @@ def test_default_assets_dir_falls_back_to_temp_when_cache_is_empty(monkeypatch):
     )
     assert default_assets_dir().name == "aenglisc-toolkit-theme"
 
+
+
+def test_contrast_ratio_known_values():
+    assert contrast_ratio(QColor("#000000"), QColor("#ffffff")) == pytest.approx(21.0)
+    assert contrast_ratio(QColor("#777777"), QColor("#777777")) == pytest.approx(1.0)
+
+
+def test_composite_source_over_known_values():
+    white, black = QColor("#ffffff"), QColor(0, 0, 0, 128)
+    out = composite(white, black)
+    assert abs(out.red() - 127) <= 1 and out.red() == out.green() == out.blue()
+    assert out.alpha() == 255
+    assert composite(white, QColor(10, 20, 30, 255)) == QColor(10, 20, 30)
+    assert composite(white, QColor(10, 20, 30, 0)) == white
+
+
+def test_composite_does_not_mutate_arguments():
+    base, tint = QColor("#102030"), QColor(200, 100, 50, 90)
+    composite(base, tint)
+    assert base == QColor("#102030")
+    assert tint.getRgb() == (200, 100, 50, 90)
+
+
+@pytest.mark.parametrize("pal", [DARK_PALETTE, LIGHT_PALETTE], ids=["dark", "light"])
+def test_category_tint_over_card_meets_aa_with_default_text(pal):
+    card, text = QColor(pal.card), QColor(pal.text_primary)
+    failing = []
+    for kind, codes in pal.categories.items():
+        for code in codes:
+            ratio = contrast_ratio(
+                composite(card, pal.tint(pal.category_color(kind, code))), text
+            )
+            if ratio < 4.5:
+                failing.append((kind, code, round(ratio, 2)))
+    assert failing == []
+
+
+@pytest.mark.parametrize("pal", [DARK_PALETTE, LIGHT_PALETTE], ids=["dark", "light"])
+def test_constant_and_accent_styles_meet_aa(pal):
+    card = QColor(pal.card)
+    default = QColor(pal.text_primary)
+    mixin = AnnotationLookupsMixin
+    cases = [  # (background, foreground)
+        (pal.tint(QColor(pal.accent)), default),
+        (mixin.SPAN_COLOR, default),
+        (mixin.SPAN_IDIOM_COLOR, default),
+        (mixin.SEARCH_COLOR, mixin.SEARCH_TEXT_COLOR),
+        (mixin.CURRENT_SEARCH_COLOR, mixin.SEARCH_TEXT_COLOR),
+    ]
+    bad = [
+        (bg.name(), round(contrast_ratio(composite(card, bg), fg), 2))
+        for bg, fg in cases
+        if contrast_ratio(composite(card, bg), fg) < 4.5
+    ]
+    assert bad == []

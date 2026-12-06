@@ -324,7 +324,7 @@ class TestLayerCoexistence:
 
         edit.span_highlighter.highlight(0, 1, color_name="idiom")
         span_colours = backgrounds(edit)[2:]
-        assert [c.alpha() for c in span_colours] == [150, 150]
+        assert [c.alpha() for c in span_colours] == [AnnotationLookupsMixin.SPAN_IDIOM_COLOR.alpha()] * 2
         assert not any(s.format.fontItalic() for s in edit.extraSelections())
 
 

@@ -234,7 +234,7 @@ DARK_PALETTE: Final[Palette] = Palette(
     on_accent="#1b1407",
     positive="#6cc4b8",
     danger="#e58a7e",
-    tint_alpha=0x80,
+    tint_alpha=0x70,
     categories={
         "case": {
             "n": "#4ea8f0",
@@ -323,6 +323,68 @@ PALETTES: Final[Mapping[ThemeName, Palette]] = {
     "dark": DARK_PALETTE,
     "light": LIGHT_PALETTE,
 }
+
+
+#: sRGB channel value below which WCAG uses the linear segment.
+_SRGB_LINEAR_CUTOFF: Final = 0.03928
+
+
+def composite(over: QColor, tint: QColor) -> QColor:
+    """
+    Composite a translucent tint onto an opaque color (source-over).
+
+    Args:
+        over: Opaque backdrop color; its alpha is ignored.
+        tint: Translucent source color.
+
+    Returns:
+        A new opaque color; neither argument is modified.
+
+    """
+    alpha = tint.alphaF()
+    pairs = (
+        (tint.red(), over.red()),
+        (tint.green(), over.green()),
+        (tint.blue(), over.blue()),
+    )
+    r, g, b = (round(t * alpha + o * (1.0 - alpha)) for t, o in pairs)
+    return QColor(r, g, b)
+
+
+def _relative_luminance(color: QColor) -> float:
+    """
+    Compute WCAG 2.x relative luminance.
+
+    Args:
+        color: Opaque color.
+
+    Returns:
+        Luminance in the range 0 to 1.
+
+    """
+
+    def linear(value: int) -> float:
+        c = value / 255.0
+        return c / 12.92 if c <= _SRGB_LINEAR_CUTOFF else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (linear(v) for v in (color.red(), color.green(), color.blue()))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast_ratio(a: QColor, b: QColor) -> float:
+    """
+    Compute the WCAG 2.x contrast ratio between two opaque colors.
+
+    Args:
+        a: First color.
+        b: Second color.
+
+    Returns:
+        Ratio from 1.0 to 21.0.
+
+    """
+    hi, lo = sorted((_relative_luminance(a), _relative_luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
 
 
 class QPaletteBuilder:
