@@ -1,39 +1,51 @@
-"""Unit tests for theme resolution and application."""
+"""Unit tests for the Scriptorium palette."""
 
-from unittest.mock import patch
+import pytest
+from PySide6.QtGui import QColor
 
-from oeapp.ui.theming import THEMES, apply_theme, resolve_theme_name
+from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE
+
+CORE = {  # field: (dark, light)
+    "window": ("#14161b", "#f6f3ec"), "title_bar": ("#0f1115", "#e9e5dc"),
+    "toolbar": ("#171a20", "#efebe3"), "card": ("#191c22", "#fffdf8"),
+    "dialog": ("#1b1e25", "#fbf9f4"), "input": ("#1d2128", "#ffffff"),
+    "button": ("#1a1d24", "#ffffff"), "chip": ("#262b35", "#ece7dd"),
+    "divider": ("#23272f", "#e3ded3"), "input_border": ("#2c313b", "#d8d2c5"),
+    "hover_border": ("#434b5a", "#b9b1a2"), "text_primary": ("#f0ece2", "#24211c"),
+    "text_body": ("#e7e4dc", "#2a2722"), "text_secondary": ("#d6d2c8", "#3b3832"),
+    "text_modern": ("#c4c9d2", "#4a4740"), "muted": ("#8a919d", "#7d786e"),
+    "faint": ("#6f7684", "#9a958b"), "accent": ("#e0a458", "#b06a22"),
+    "on_accent": ("#1b1407", "#ffffff"), "positive": ("#6cc4b8", "#2f9488"),
+    "danger": ("#e58a7e", "#c0453a"),
+}
+BLUE, GREEN, YELLOW = ("#4ea8f0", "#2f80c9"), ("#5ec46e", "#3a9a4f"), ("#e6cf3c", "#c9a400")
+ORANGE, PINK = ("#f39a3c", "#e07b1f"), ("#ef6f8e", "#d64f73")
+CATS = {  # kind: {code: (dark, light)}
+    "case": {"n": BLUE, "a": GREEN, "g": YELLOW, "d": ORANGE, "i": PINK},
+    "number": {"s": BLUE, "d": GREEN, "pl": PINK, "p": PINK},
+    "pos": {"N": BLUE, "A": GREEN, "E": YELLOW, "R": ORANGE, "V": PINK,
+            "D": ("#b08cf0", "#8a63d6"), "B": ("#3fc6c6", "#1f9d9d"),
+            "C": ("#e05ad0", "#c43ab5"), "I": ("#ff8a7a", "#e0604f"),
+            "L": ("#a6d23c", "#7fa81c")},
+}
 
 
-class TestResolveThemeName:
-    """Test cases for resolve_theme_name."""
-
-    def test_maps_user_facing_names_to_qt_themes_names(self):
-        """User-facing setting values map to qt_themes theme names."""
-        assert resolve_theme_name("dark") == "nord"
-        assert resolve_theme_name("light") == "modern_light"
-
-    def test_passes_through_qt_themes_names_unchanged(self):
-        """An already-resolved qt_themes name is returned as-is."""
-        assert resolve_theme_name("nord") == "nord"
-        assert resolve_theme_name("modern_light") == "modern_light"
-
-    def test_falls_back_to_nord_for_unknown_value(self):
-        """An unrecognized stored value falls back to the default theme."""
-        assert resolve_theme_name("chartreuse") == "nord"
-
-    def test_themes_mapping_covers_both_user_facing_values(self):
-        """THEMES exposes exactly the two user-selectable themes."""
-        assert THEMES == {"dark": "nord", "light": "modern_light"}
+@pytest.mark.parametrize("i,pal", [(0, DARK_PALETTE), (1, LIGHT_PALETTE)])
+def test_palette_values(i, pal):
+    for field, pair in CORE.items():
+        assert getattr(pal, field) == pair[i], field
+    for kind, codes in CATS.items():
+        for code, pair in codes.items():
+            assert pal.category_color(kind, code) == QColor(pair[i])
+    assert pal.tint_alpha == (0x80, 0x4D)[i]
 
 
-class TestApplyTheme:
-    """Test cases for apply_theme."""
+def test_is_dark_and_unknown_key():
+    assert DARK_PALETTE.is_dark and not LIGHT_PALETTE.is_dark
+    with pytest.raises(KeyError):
+        DARK_PALETTE.category_color("pos", "X")
 
-    def test_calls_qt_themes_set_theme_with_resolved_name(self):
-        """apply_theme resolves the name before handing it to qt_themes."""
-        with patch("oeapp.ui.theming.qt_themes.set_theme") as mock_set_theme:
-            result = apply_theme("light")
 
-        mock_set_theme.assert_called_once_with("modern_light")
-        assert result == "modern_light"
+def test_tint_keeps_hue_sets_alpha():
+    c = DARK_PALETTE.tint(DARK_PALETTE.category_color("case", "n"))
+    assert c.alpha() == 0x80 and c.rgb() == QColor("#4ea8f0").rgb()
