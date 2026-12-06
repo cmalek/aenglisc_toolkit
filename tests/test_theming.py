@@ -15,12 +15,13 @@ from oeapp.ui.theming import (
     Theme,
     ThemeAssets,
     apply_theme,
+    default_assets_dir,
     migrate_theme_setting,
     normalize_theme_setting,
     set_style_property,
     theme,
 )
-from PySide6.QtCore import QEvent, QSettings, Qt, qInstallMessageHandler
+from PySide6.QtCore import QEvent, QSettings, QStandardPaths, Qt, qInstallMessageHandler
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QPushButton, QWidget
 
@@ -376,3 +377,23 @@ def test_checkbox_indicator_is_stable_and_draws_check(qapp, qtbot, name):
     box.setChecked(True)
     assert box.sizeHint() == unchecked_hint
     assert box.grab().toImage().copy(0, 0, 18, box.height()) != unchecked
+
+
+def test_default_assets_dir_is_per_user_cache_location():
+    QStandardPaths.setTestModeEnabled(True)
+    try:
+        cache = QStandardPaths.writableLocation(
+            QStandardPaths.StandardLocation.CacheLocation
+        )
+        assert cache
+        assert default_assets_dir() == Path(cache) / "theme"
+    finally:
+        QStandardPaths.setTestModeEnabled(False)
+
+
+def test_default_assets_dir_falls_back_to_temp_when_cache_is_empty(monkeypatch):
+    monkeypatch.setattr(
+        QStandardPaths, "writableLocation", staticmethod(lambda _loc: "")
+    )
+    assert default_assets_dir().name == "aenglisc-toolkit-theme"
+

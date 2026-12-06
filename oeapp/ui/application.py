@@ -12,7 +12,7 @@ from oeapp.ui.dialogs.instance_lock_notice import InstanceLockNotice
 from oeapp.utils import get_resource_path, migrate_legacy_data_path
 
 from .main_window import MainWindow
-from .theming import apply_theme
+from .theming import apply_theme, migrate_theme_setting
 
 #: Fonts.
 FONTS = [
@@ -118,7 +118,7 @@ def create_application() -> QApplication:
     app = QApplication(sys.argv)
     begin_session(app)
     settings = QSettings()
-    apply_theme(settings.value("theme/name", "dark", type=str))
+    apply_theme(migrate_theme_setting(settings))
     # Create the icon
     icon_path = get_resource_path("assets/logo.icns")
     icon = QIcon(str(icon_path))

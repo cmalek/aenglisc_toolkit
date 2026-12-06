@@ -9,7 +9,7 @@ from pathlib import Path
 from string import Template
 from typing import TYPE_CHECKING, ClassVar, Final, Literal
 
-from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QStandardPaths, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPalette, QWindow
 from PySide6.QtWidgets import QApplication, QWidget
 from shiboken6 import isValid
@@ -833,6 +833,23 @@ _SCHEMES: Final[Mapping[SettingValue, Qt.ColorScheme]] = {
 _THEME: Theme | None = None
 
 
+def default_assets_dir() -> Path:
+    """
+    Return the per-user directory that receives the themed SVG files.
+
+    Returns:
+        ``<CacheLocation>/theme``; the shared temp directory only when the
+        platform reports no cache location.
+
+    """
+    cache = QStandardPaths.writableLocation(
+        QStandardPaths.StandardLocation.CacheLocation
+    )
+    if cache:
+        return Path(cache) / "theme"
+    return Path(tempfile.gettempdir()) / "aenglisc-toolkit-theme"
+
+
 def theme() -> Theme:
     """
     Return the application :class:`Theme`, creating it on first use.
@@ -843,7 +860,7 @@ def theme() -> Theme:
     """
     global _THEME  # noqa: PLW0603
     if _THEME is None or not isValid(_THEME):
-        _THEME = Theme(QApplication.instance())
+        _THEME = Theme(QApplication.instance(), assets_dir=default_assets_dir())
     return _THEME
 
 

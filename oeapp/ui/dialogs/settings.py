@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from oeapp.ui.theming import apply_theme
+from oeapp.ui.theming import apply_theme, normalize_theme_setting
 
 if TYPE_CHECKING:
     from oeapp.ui.main_window import MainWindow
@@ -18,7 +18,10 @@ if TYPE_CHECKING:
 
 class SettingsDialog:
     """
-    Settings dialog for backup configuration.
+    Settings dialog for backup and theme configuration.
+
+    The theme setting is ``"system"``, ``"light"`` or ``"dark"``; legacy
+    stored names are mapped on read, and a change is applied immediately.
 
     Args:
         main_window: Main window.
@@ -87,8 +90,10 @@ class SettingsDialog:
         self.interval_spin = self.add_spin_box(
             "Backup interval (minutes):", 1, 1440, interval
         )
-        theme = self.get_str_value("theme/name", "dark")
-        self.theme_combo = self.add_combo_box("Theme:", ["dark", "light"], theme)
+        theme = normalize_theme_setting(self.get_str_value("theme/name", "system"))
+        self.theme_combo = self.add_combo_box(
+            "Theme:", ["system", "light", "dark"], theme
+        )
         self.layout.addWidget(self.theme_combo)
 
         self.button_box = self.add_button_box()
@@ -170,7 +175,7 @@ class SettingsDialog:
         """
         self.settings.setValue("backup/num_backups", self.num_backups_spin.value())
         self.settings.setValue("backup/interval_minutes", self.interval_spin.value())
-        old_theme = self.get_str_value("theme/name", "dark")
+        old_theme = normalize_theme_setting(self.get_str_value("theme/name", "system"))
         new_theme = self.theme_combo.currentText()
         if old_theme != new_theme:
             QTimer.singleShot(0, self._on_theme_changed)
