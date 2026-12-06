@@ -581,9 +581,6 @@ class ProjectUI:
 
         - If there is no database or the current project ID is not set, do nothing.
         - Reload annotations for all sentence cards.
-        - Recompute palette-derived styling (verse card backgrounds,
-          paragraph separators, and active highlighting commands) so a live
-          theme switch never leaves a stale panel.
         """
         if not self._can_reload_current_project():
             return
@@ -592,30 +589,12 @@ class ProjectUI:
             if card.sentence.id:
                 card.set_tokens()
 
-        self.refresh_theme_colors()
-
         # Re-apply search highlighting after refresh
         self.main_window.search_controller.perform_search(
             self.main_window.search_input.text(),
             self.main_window.search_scope_combo.currentText(),
             keep_current=True,
         )
-
-    def refresh_theme_colors(self) -> None:
-        """
-        Recompute colors baked from the palette at construction time.
-
-        Paragraph separators and verse/flash card backgrounds follow the
-        application stylesheet on their own. Active per-card highlighting
-        commands (POS/case/number/idiom) do not, so this recomputes them
-        against the current palette.
-
-        Returns:
-            None
-
-        """
-        for card in self.sentence_cards:
-            card.refresh_theme()
 
     def save(self) -> None:
         """

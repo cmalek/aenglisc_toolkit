@@ -1014,44 +1014,36 @@ class TestWindowStatePersistence:
         assert calls == ["save", "stop"]
 
 
-class TestThemeRefreshReachesStaleSites:
-    """
-    Regression tests for D5's "no visibly stale panel" acceptance criterion.
+class TestThemeChangedSignal:
+    """Live theme refresh runs through ``Theme.changed``, not per-widget plumbing."""
 
-    The former reddish helper was not the only value baked from the palette at
-    construction time: verse card backgrounds, paragraph separators, and
-    active per-card highlighting commands all compute a concrete color from
-    the palette once and never update on their own. A live theme switch must
-    re-render all of them, not just the help dialog.
-    """
+    def test_deleted_refresh_methods(self):
+        from oeapp.ui.project_workspace import ProjectUI
+        from oeapp.ui.sentence_card import SentenceCard
 
-    def test_refresh_theme_dependent_widgets_rerenders_open_project(
-        self, main_window, qapp
-    ):
-        """
-        The theme refresh hook must re-render loaded sentence cards and
-        paragraph separators, not just call the help dialog's refresh.
+        assert not hasattr(MainWindow, "refresh_theme_dependent_widgets")
+        assert not hasattr(ProjectUI, "refresh_theme_colors")
+        assert not hasattr(SentenceCard, "refresh_theme")
 
-        Against the pre-fix code, ``refresh_theme_dependent_widgets`` never
-        touches the project at all, so ``set_tokens``/``refresh_theme`` are
-        never called and the separator's stylesheet is never recomputed.
-        """
-        main_window.app_context.current_project_id = 1
+    def test_help_dialog_refreshes_on_theme_change(self, main_window, qapp):
+        from oeapp.ui.theming import apply_theme
 
-        mock_card = MagicMock()
-        mock_card.sentence.id = 1
-        main_window.project_ui.sentence_cards = [mock_card]
+        main_window._help_dialog = MagicMock()
+        try:
+            apply_theme("light")
+            main_window._help_dialog.refresh_theme.assert_called_once()
+        finally:
+            apply_theme("dark")
 
-        separator = QWidget()
-        style_spy = MagicMock(wraps=separator.setStyleSheet)
-        separator.setStyleSheet = style_spy
-        main_window.project_ui.paragraph_separators = [separator]
+    def test_theme_change_does_not_reload_project(self, main_window, qapp):
+        from oeapp.ui.theming import apply_theme
 
-        main_window.refresh_theme_dependent_widgets()
-
-        mock_card.set_tokens.assert_called_once()
-        mock_card.refresh_theme.assert_called_once()
-        style_spy.assert_not_called()  # separators follow the template
+        main_window.refresh_project = MagicMock()
+        try:
+            apply_theme("light")
+        finally:
+            apply_theme("dark")
+        main_window.refresh_project.assert_not_called()
 
 
 def _tol_close(a, b, tol=40):

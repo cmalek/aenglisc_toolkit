@@ -1,3 +1,5 @@
+import gc
+
 import pytest
 from oeapp.models.annotation import Annotation
 from oeapp.models.idiom import Idiom
@@ -12,6 +14,7 @@ from oeapp.ui.highlight_layers import (
 )
 from oeapp.ui.highlighting import SearchHighlighter
 from oeapp.ui.mixins import AnnotationLookupsMixin
+from PySide6.QtCore import QCoreApplication, QEvent
 from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme, theme
 from PySide6.QtGui import QColor
 from types import SimpleNamespace
@@ -475,14 +478,65 @@ class TestEditModeAndRerender:
 
 
 class TestThemeSwitch:
-    def test_refresh_theme_recolours_mode_layer(self, card, token_ids):
+    def test_destroyed_cards_do_not_leak_theme_connections(
+        self, db_session, qapp, mock_main_window
+    ):
+        """Twenty cards destroyed: a later theme switch neither raises nor calls them."""
+        project = create_test_project(db_session, name="Many", text="Se cyning.")
+        calls = []
+        original = SentenceCard.on_theme_changed
+        SentenceCard.on_theme_changed = lambda self, palette: calls.append(self)
+        try:
+            cards = [
+                SentenceCard(
+                    project.sentences[0],
+                    undo_stack=QUndoStack(),
+                    main_window=mock_main_window,
+                    parent=None,
+                )
+                for _ in range(20)
+            ]
+            qapp.processEvents()  # let each card's deferred initial render run
+            apply_theme("light")
+            assert sum(c in cards for c in calls) == 20
+            calls.clear()
+            created = list(cards)
+            for c in cards:
+                c.deleteLater()
+            del cards, c
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            gc.collect()
+            apply_theme("dark")
+            assert not any(c in created for c in calls)
+        finally:
+            SentenceCard.on_theme_changed = original
+            apply_theme("dark")
+
+    def test_card_recolors_on_theme_signal(self, card, token_ids):
+        """Without calling the hook: Theme.changed alone recomposes the card."""
+        apply_theme("dark")
+        edit = card.oe_text_edit
+        edit.set_layer(
+            HighlightLayer.MODE,
+            [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("pos", "N"))],
+        )
+        dark_selections = edit.extraSelections()  # hold: Qt frees formats
+        dark = dark_selections[0].format.background().color()
+        apply_theme("light")
+        try:
+            selections = edit.extraSelections()
+            assert selections[0].format.background().color() != dark
+        finally:
+            apply_theme("dark")
+
+    def test_on_theme_changed_recolours_mode_layer(self, card, token_ids):
         edit = card.oe_text_edit
         edit.set_layer(
             HighlightLayer.MODE,
             [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("pos", "N"))],
         )
         apply_theme("light")
-        card.refresh_theme()
+        card.on_theme_changed(theme().current())
 
         selections = edit.extraSelections()  # hold the list: Qt frees formats
         assert selections[0].format.background().color() == LIGHT_PALETTE.tint(
@@ -498,9 +552,9 @@ class TestThemeSwitch:
         assert not selections[0].format.hasProperty(has_foreground)
         assert selections[1].format.foreground().color() == QColor("#111111")
 
-    def test_refresh_theme_without_active_command_does_not_crash(self, card):
+    def test_on_theme_changed_without_active_command_does_not_crash(self, card):
         card.sentence_highlighter.build_combo_box()
-        card.refresh_theme()
+        card.on_theme_changed(theme().current())
 
 
 class TestSearchBeforeFirstRender:
@@ -614,7 +668,7 @@ class TestCurrentMatchStyle:
             edit, {edit.tokens[1].id}, current_token_id=edit.tokens[1].id
         )
         self._dark(True)
-        card.refresh_theme()
+        card.on_theme_changed(theme().current())
         fmt = self._last_format(edit)
         assert fmt.fontUnderline()
         assert fmt.background().color() == AnnotationLookupsMixin.CURRENT_SEARCH_COLOR

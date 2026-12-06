@@ -18,9 +18,9 @@ from PySide6.QtWidgets import (
 )
 
 from oeapp.exc import NoAnnotationAvailable
-from oeapp.ui.mixins import AnnotationLookupsMixin
+from oeapp.ui.mixins import AnnotationLookupsMixin, ThemedWidgetMixin
 from oeapp.ui.pos_field_catalog import PosFieldCatalog
-from oeapp.ui.theming import theme
+from oeapp.ui.theming import Palette, theme
 from oeapp.utils import clear_layout, open_bosworth_toller, render_svg
 
 if TYPE_CHECKING:
@@ -239,7 +239,7 @@ class NoneRenderer(AbstractPartOfSpeechRenderer):
     pass
 
 
-class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
+class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget):
     """
     Base sidebar widget displaying detailed token information.
 
@@ -328,6 +328,24 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
         #: Field renderer.
         self.field_renderer = FieldRenderer
         self.build()
+
+    def on_theme_changed(self, palette: Palette) -> None:  # noqa: ARG002
+        """
+        Re-render the shown token or idiom so rich-text marks take the new accent.
+
+        Args:
+            palette: The newly active palette.
+
+        Side Effects:
+            Rebuilds the sidebar content; does not emit ``rendered``.
+
+        """
+        if self._current_sentence is None:
+            return
+        if self._current_token is not None:
+            self._render_token(self._current_token, self._current_sentence)
+        elif self._current_idiom is not None:
+            self._render_idiom(self._current_idiom, self._current_sentence)
 
     def build(self) -> None:
         """Set up the UI layout."""

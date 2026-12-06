@@ -31,12 +31,12 @@ from oeapp.models.headings import HeadingRole, allowed_role
 from oeapp.models.sentence import Sentence
 from oeapp.ui.dialogs import NoteDialog
 from oeapp.ui.highlighting import SearchHighlighter, WholeSentenceHighlighter
-from oeapp.ui.mixins import AnnotationLookupsMixin
+from oeapp.ui.mixins import AnnotationLookupsMixin, ThemedWidgetMixin
 from oeapp.ui.notes_panel import NotesPanel
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 from oeapp.ui.search_controller import normalized_oe_query
 from oeapp.ui.sentence_card_controller import HierarchyPosition, SentenceCardController
-from oeapp.ui.theming import set_style_property
+from oeapp.ui.theming import Palette, set_style_property
 from oeapp.ui.token_table import TokenTable
 from oeapp.ui.translation_undo_filter import TranslationUndoFilter
 from oeapp.ui.typed_run import TypedRun
@@ -48,7 +48,9 @@ if TYPE_CHECKING:
     from oeapp.ui.main_window import MainWindow
 
 
-class SentenceCard(AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget):
+class SentenceCard(
+    ThemedWidgetMixin, AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget
+):
     """
     Widget representing a sentence card with annotations.
 
@@ -811,23 +813,22 @@ class SentenceCard(AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget):
         if self.sentence.is_verse:
             set_style_property(self, "verse", "true")
 
-    def refresh_theme(self) -> None:
+    def on_theme_changed(self, palette: Palette) -> None:  # noqa: ARG002
         """
-        Recompute theme-derived styling after the application palette changes.
+        Recompose token highlighting after the application palette changes.
 
         The verse and flash backgrounds follow the application stylesheet on
-        their own. Active token highlighting (POS/case/number/idiom colors
-        computed from the palette) does not, so this must be called by
-        whatever drives a live theme switch. The highlight layers resolve
-        their styles at compose time, so recomposing them is enough.
+        their own. The highlight layers resolve their styles at compose time,
+        so recomposing them recolours the mode, span and search layers.
 
-        Returns:
-            None
+        Args:
+            palette: The newly active palette.
+
+        Side Effects:
+            Re-applies the sentence highlighter and recomposes the layers.
 
         """
         self.sentence_highlighter.highlight()
-        # Layer entries hold semantic styles, so recomposing recolours the
-        # mode, span and search layers against the new palette.
         self.oe_text_edit.recompose_highlights()
 
     # ========================================================================

@@ -50,7 +50,7 @@ from oeapp.models.text_flow import plain_text_separator, sentence_separator_kind
 from oeapp.services.export_pdf import FullTranslationPDFExporter
 from oeapp.services.pdf_engine import PDFEngineError, tectonic_compile_command
 from oeapp.ui.highlighting import SearchHighlighter
-from oeapp.ui.mixins import AnnotationLookupsMixin
+from oeapp.ui.mixins import AnnotationLookupsMixin, ThemedWidgetMixin
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit, OldEnglishTextSelector
 from oeapp.ui.pdf_export_job import PdfExportJob
 from oeapp.ui.theming import set_style_property
@@ -1076,7 +1076,7 @@ class FullProjectTextSelector(OldEnglishTextSelector):
         self.text_edit.token_deselected.emit()
 
 
-class FullTranslationWindow(QMainWindow):
+class FullTranslationWindow(ThemedWidgetMixin, QMainWindow):
     """
     Window for side-by-side OE and ModE translation view.
 

@@ -194,7 +194,6 @@ class SettingsDialog:
 
         """
         apply_theme(self.theme_combo.currentText())
-        self.main_window.refresh_theme_dependent_widgets()
 
     def execute(self) -> None:
         """

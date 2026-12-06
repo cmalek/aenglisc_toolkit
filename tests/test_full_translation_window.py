@@ -31,16 +31,41 @@ from PySide6.QtGui import QColor, QFont, QTextCursor
 from PySide6.QtWidgets import QLabel
 
 
-@pytest.fixture
-def full_window(qapp, db_session, mock_main_window):
-    """Fixture to create a FullTranslationWindow instance."""
+def make_full_window(mock_main_window):
+    """Build a FullTranslationWindow over a fresh two-sentence project."""
     session = get_runtime_session()
     project = Project.create(
         name="Test Project", text="First sentence. Second sentence.", session=session
     )
     get_runtime_session().commit()  # setup: models flush, the test commits
-    window = FullTranslationWindow(project, mock_main_window)
-    return window
+    return FullTranslationWindow(project, mock_main_window)
+
+
+@pytest.fixture
+def full_window(qapp, db_session, mock_main_window):
+    """Fixture to create a FullTranslationWindow instance."""
+    return make_full_window(mock_main_window)
+
+
+def test_full_window_receives_theme_changes(
+    qapp, db_session, mock_main_window, monkeypatch
+):
+    """The window joins Theme.changed through ThemedWidgetMixin."""
+    seen = []
+    # Patch before construction so the connection binds the spy.
+    monkeypatch.setattr(
+        FullTranslationWindow,
+        "on_theme_changed",
+        lambda self, palette: seen.append(palette),
+    )
+    window = make_full_window(mock_main_window)
+    try:
+        apply_theme("dark")
+        apply_theme("light")
+        assert seen[-1] is LIGHT_PALETTE
+    finally:
+        apply_theme("dark")
+        window.close()
 
 
 def _stub_async_pdf_export(

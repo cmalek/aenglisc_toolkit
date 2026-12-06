@@ -87,6 +87,7 @@ from oeapp.ui.session_task import (
     start_session_task,
 )
 from oeapp.ui.shortcuts import GlobalShortcuts
+from oeapp.ui.theming import Palette, theme
 from oeapp.ui.token_details_sidebar import TokenDetailsSidebar
 from oeapp.ui.window_state_store import WindowStateStore
 from oeapp.utils import get_logo_pixmap
@@ -263,6 +264,7 @@ class MainWindow(QMainWindow):
         self._edit_mode_count = 0
         #: Non-modal help center dialog.
         self._help_dialog: HelpCenterDialog | None = None
+        theme().changed.connect(self._on_theme_changed)
         #: Content layout.
         self.content_layout: QVBoxLayout | None = None
         # Build the main window
@@ -1254,25 +1256,19 @@ class MainWindow(QMainWindow):
 
         self._help_dialog.show()
 
-    def refresh_theme_dependent_widgets(self) -> None:
+    def _on_theme_changed(self, palette: Palette) -> None:  # noqa: ARG002
         """
-        Re-apply styling that does not follow the application palette.
+        Refresh the help center, whose HTML bakes palette colors, on a theme change.
 
-        Most widgets restyle automatically when the palette changes, but a
-        few things bake a concrete palette-derived color into a stylesheet
-        or text format at construction/render time and never update on
-        their own: the help center's own CSS in a ``QTextBrowser``, verse
-        card backgrounds, paragraph separators, and active per-card
-        highlighting commands. Refreshing the open project re-renders the
-        latter three via :meth:`refresh_project`.
+        Args:
+            palette: The newly active palette.
 
-        Returns:
-            None
+        Side Effects:
+            Re-renders the open help dialog's stylesheet.
 
         """
         if self._help_dialog is not None:
             self._help_dialog.refresh_theme()
-        self.refresh_project()
 
     def show_settings_dialog(self) -> None:
         """
