@@ -655,6 +655,7 @@ UOW_GUARDED_MODULES: Final[frozenset[str]] = frozenset(
         "test_annotation_modal",
         "test_change_failure",
         "test_save_truthfulness",
+        "test_dialog_theme_inheritance",
     }
 )
 
