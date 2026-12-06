@@ -97,10 +97,12 @@ def test_apply_sets_fusion_palette_and_requests_scheme(qapp, monkeypatch):
     asked = []
     monkeypatch.setattr(Theme, "_set_color_scheme", lambda self, s: asked.append(s))
     assert apply_theme("dark") == "dark"
-    # With the app-wide sheet installed style().name() is the proxy's ""; drop
-    # the sheet to see the base style.
-    qapp.setStyleSheet("")
-    assert qapp.style().name().lower() == "fusion"
+    # With the app-wide sheet installed style().name() is the QStyleSheetStyle
+    # proxy's "". Never clear the sheet here: that leaves widgets polished under
+    # the old proxy and crashes the next app-wide setStyleSheet.
+    assert qapp.styleSheet()
+    assert qapp.style().name().lower() in {"", "fusion"}
+    assert theme()._fusion_set
     assert qapp.palette().color(QPalette.ColorRole.Window) == QColor("#14161b")
     assert qapp.palette().color(QPalette.ColorRole.Highlight) == QColor("#e0a458")
     assert asked[-1] == Qt.ColorScheme.Dark

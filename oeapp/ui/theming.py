@@ -7,10 +7,10 @@ import tempfile
 from dataclasses import dataclass, fields
 from pathlib import Path
 from string import Template
-from typing import TYPE_CHECKING, ClassVar, Final, Literal
+from typing import TYPE_CHECKING, Final, Literal
 
 from PySide6.QtCore import QEvent, QObject, QStandardPaths, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPalette, QWindow
+from PySide6.QtGui import QColor, QFont, QPalette, QWindow
 from PySide6.QtWidgets import QApplication, QWidget
 from shiboken6 import isValid
 
@@ -646,6 +646,27 @@ class StyleSheetRenderer:
         return Template(text).substitute(self.tokens(palette))
 
 
+def ui_font(point_size: int, *, bold: bool = False) -> QFont:
+    """
+    Build a font that names no family, so the application font (Inter) applies.
+
+    Args:
+        point_size: Size in points; the application font is point-sized, so
+            the same unit keeps the former rendered size.
+
+    Keyword Args:
+        bold: Whether to embolden the font.
+
+    Returns:
+        A font with only size and weight set; the family is inherited.
+
+    """
+    font = QFont()
+    font.setPointSize(point_size)
+    font.setBold(bold)
+    return font
+
+
 def set_style_property(widget: QWidget, name: str, value: str | None) -> None:
     """
     Set a dynamic property and re-evaluate the widget's QSS rules.
@@ -681,9 +702,6 @@ class Theme(QObject):
 
     #: Emitted with the new :class:`Palette` when the effective palette changes.
     changed = Signal(object)
-
-    #: Event types treated as an OS appearance change.
-    _SCHEME_EVENTS: ClassVar[tuple[QEvent.Type, ...]] = (QEvent.Type.ThemeChange,)
 
     def __init__(
         self, parent: QObject | None = None, *, assets_dir: Path | None = None

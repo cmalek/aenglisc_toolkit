@@ -898,7 +898,7 @@ class TestVisualSystemChrome:
 
     @pytest.mark.parametrize("theme", ["dark", "light"])
     def test_selected_note_text_contrast(self, qapp, qtbot, theme):
-        """On-accent text is AA-readable on the real rendered selected note."""
+        """On-accent text on the real selected note stays at its pinned floor (below AA in light)."""
         widget = self._note_widget()
         qtbot.addWidget(widget)
         try:
@@ -908,8 +908,8 @@ class TestVisualSystemChrome:
             bg = widget.grab().toImage().pixelColor(150, 30)
             palette = DARK_PALETTE if theme == "dark" else LIGHT_PALETTE
             # Palette-level pairing (also used by primary buttons): light is
-            # 4.26, just under AA 4.5; flagged in the task report. Guard it
-            # against regressing below that rather than hiding it.
+            # 4.26, just under AA 4.5 (known, flagged). Floor-pinned at 4.2 so
+            # it cannot regress, not an AA claim.
             assert contrast_ratio(bg, QColor(palette.on_accent)) >= 4.2
         finally:
             apply_theme("dark")

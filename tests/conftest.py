@@ -170,9 +170,7 @@ def reset_theme_after_test():
     yield
     from oeapp.ui import theming
 
-    if theming._THEME is not None and theming.theme().current() is not (
-        theming.DARK_PALETTE
-    ):
+    if theming._THEME is not None and theming.theme()._setting != "dark":
         theming.apply_theme("dark")
 
 

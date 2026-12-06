@@ -662,3 +662,26 @@ def test_sup_accent_contrast_on_rendered_background(sup_sidebar, theme, palette,
         assert contrast_ratio(bg, QColor(palette.accent)) >= floor
     finally:
         apply_theme("dark")
+
+
+def test_theme_switch_with_deleted_token_falls_back_to_empty(
+    sidebar_with_token, monkeypatch
+):
+    """A token deleted since it was shown must not break the theme slot."""
+    from sqlalchemy.orm.exc import ObjectDeletedError
+
+    sidebar = sidebar_with_token
+    emitted = []
+    sidebar.rendered.connect(lambda: emitted.append(1))
+
+    def boom(*_args, **_kwargs):
+        raise ObjectDeletedError(None)
+
+    monkeypatch.setattr(sidebar, "_render_token", boom)
+    try:
+        apply_theme("light")
+    finally:
+        apply_theme("dark")
+    assert sidebar._current_token is None
+    assert "Word details" in _label_texts(sidebar.content_layout)
+    assert emitted == []

@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING, cast
 
 from PySide6.QtCore import Signal
-from PySide6.QtGui import QFont, QUndoStack
+from PySide6.QtGui import QUndoStack
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
@@ -22,6 +22,7 @@ from oeapp.commands import (
 )
 from oeapp.models.note import Note
 from oeapp.ui.change_failure import dialog_not_saved_text
+from oeapp.ui.theming import ui_font
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -106,13 +107,13 @@ class NoteDialog(QDialog):
 
         # Token range display
         token_range_label = QLabel("Selected tokens:")
-        token_range_label.setFont(QFont("Helvetica", 16))
+        token_range_label.setFont(ui_font(16))
         layout.addWidget(token_range_label)
 
         # Get token text for display
         token_text = self._get_token_range_text()
         token_display = QLabel(f'<i>"{token_text}"</i>')
-        token_display.setFont(QFont("Helvetica", 16))
+        token_display.setFont(ui_font(16))
         token_display.setProperty("role", "status")
         layout.addWidget(token_display)
 
@@ -120,11 +121,11 @@ class NoteDialog(QDialog):
 
         # Note text area
         note_label = QLabel("Note text:")
-        note_label.setFont(QFont("Helvetica", 16))
+        note_label.setFont(ui_font(16))
         layout.addWidget(note_label)
 
         self.note_text_edit = QTextEdit()
-        self.note_text_edit.setFont(QFont("Helvetica", 16))
+        self.note_text_edit.setFont(ui_font(16))
         self.note_text_edit.setPlaceholderText("Enter your note here...")
         if self.note:
             self.note_text_edit.setPlainText(self.note.note_text_md)

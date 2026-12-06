@@ -16,11 +16,12 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from sqlalchemy.exc import InvalidRequestError
 
 from oeapp.exc import NoAnnotationAvailable
 from oeapp.ui.mixins import AnnotationLookupsMixin, ThemedWidgetMixin
 from oeapp.ui.pos_field_catalog import PosFieldCatalog
-from oeapp.ui.theming import Palette, theme
+from oeapp.ui.theming import Palette, theme, ui_font
 from oeapp.utils import clear_layout, open_bosworth_toller, render_svg
 
 if TYPE_CHECKING:
@@ -281,10 +282,10 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
     }
 
     #: Font for line labels (e.g. [1] ¶:1 S:1)
-    LINE_LABEL_FONT: Final[QFont] = QFont("Helvetica", 12, QFont.Weight.Bold)
+    LINE_LABEL_FONT: Final[QFont] = ui_font(12, bold=True)
 
     #: Font for label text (e.g. Part of Speech: Noun)
-    LABEL_FONT: Final[QFont] = QFont("Helvetica", 12, QFont.Weight.Bold)
+    LABEL_FONT: Final[QFont] = ui_font(12, bold=True)
 
     @staticmethod
     def script_style() -> str:
@@ -298,12 +299,10 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
 
         """
         accent = theme().current().accent
-        return f"color: {accent}; font-family: Helvetica; font-weight: normal;"
+        return f"color: {accent}; font-weight: normal;"
 
     #: Style for the token text (e.g. Dog) for the surface form
-    TOKEN_STYLE: Final[str] = (
-        "color: palette(text); font-family: Helvetica; font-weight: normal;"  # noqa: S105
-    )
+    TOKEN_STYLE: Final[str] = "color: palette(text); font-weight: normal;"  # noqa: S105
     #: Token font.
     TOKEN_FONT: Final[QFont] = QFont("DOE", 18)
     #: Narrowest width, in pixels, that keeps every field and button visible.
@@ -337,15 +336,20 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
             palette: The newly active palette.
 
         Side Effects:
-            Rebuilds the sidebar content; does not emit ``rendered``.
+            Rebuilds the sidebar content; does not emit ``rendered``. Falls
+            back to the empty state when the shown object was deleted or
+            detached since it was rendered.
 
         """
         if self._current_sentence is None:
             return
-        if self._current_token is not None:
-            self._render_token(self._current_token, self._current_sentence)
-        elif self._current_idiom is not None:
-            self._render_idiom(self._current_idiom, self._current_sentence)
+        try:
+            if self._current_token is not None:
+                self._render_token(self._current_token, self._current_sentence)
+            elif self._current_idiom is not None:
+                self._render_idiom(self._current_idiom, self._current_sentence)
+        except InvalidRequestError:
+            self.show_empty()
 
     def build(self) -> None:
         """Set up the UI layout."""
@@ -377,7 +381,7 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
 
         empty_label = QLabel("Word details", self.content_widget)
         empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        empty_label.setFont(QFont("Arial", 16))
+        empty_label.setFont(ui_font(16))
         empty_label.setProperty("role", "muted")
 
         self.content_layout.addStretch()
@@ -545,7 +549,7 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
 
         mod_e_label = QLabel("Definition of root word:", self.content_widget)
         mod_e_label.setWordWrap(True)
-        mod_e_label.setFont(QFont("Helvetica", 14, QFont.Weight.Bold))
+        mod_e_label.setFont(ui_font(14, bold=True))
         if not annotation.modern_english_meaning:
             mod_e_label.setProperty("role", "muted")
             container = QHBoxLayout()
@@ -594,7 +598,7 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         """
         sense_label = QLabel("Sense in this instance:", self.content_widget)
         sense_label.setWordWrap(True)
-        sense_label.setFont(QFont("Helvetica", 14, QFont.Weight.Bold))
+        sense_label.setFont(ui_font(14, bold=True))
         if not annotation.sense:
             sense_label.setProperty("role", "muted")
             container = QHBoxLayout()

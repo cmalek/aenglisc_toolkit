@@ -4,7 +4,7 @@ import re
 from typing import TYPE_CHECKING, Final, cast
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFont, QMouseEvent
+from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import (
     QLabel,
     QLayout,
@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from oeapp.ui.dialogs.note_dialog import NoteDialog
+from oeapp.ui.theming import ui_font
 from oeapp.utils import clear_layout
 
 if TYPE_CHECKING:
@@ -103,8 +104,6 @@ class NotesPanel(QWidget):
 
     #: Font size in points for note labels.
     FONT_SIZE_IN_POINTS: Final[int] = 12
-    #: Font family for note labels.
-    FONT_FAMILY: Final[str] = "Helvetica"
 
     def __init__(
         self,
@@ -172,7 +171,7 @@ class NotesPanel(QWidget):
         note_text = self.build_note(note_index, note)
         note_label = ClickableNoteLabel(note, self)
         note_label.setText(note_text)
-        note_label.setFont(QFont(self.FONT_FAMILY, self.FONT_SIZE_IN_POINTS))
+        note_label.setFont(ui_font(self.FONT_SIZE_IN_POINTS))
         note_label.setWordWrap(True)
         note_label.clicked.connect(self.note_clicked.emit)
         note_label.double_clicked.connect(self.note_double_clicked.emit)
