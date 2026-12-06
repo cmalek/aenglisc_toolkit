@@ -627,7 +627,10 @@ def test_sup_marks_refresh_on_rerender_after_theme_switch(sup_sidebar, qapp):
 @pytest.mark.xfail(
     strict=True,
     reason="Known gap: built rich-text sup/sub labels are not recoloured in place "
-    "on a theme switch; they update only when the token is rendered again.",
+    "on a theme switch; they update only when the token is rendered again. "
+    "Owned by Plan 1 Task 22 (Theme.changed replaces the refresh plumbing; the "
+    "sidebar must re-render on Theme.changed, after which this test must pass "
+    "and the xfail marker must be removed).",
 )
 def test_sup_marks_recolour_in_place_on_theme_switch(sup_sidebar):
     sidebar, _, _ = sup_sidebar
