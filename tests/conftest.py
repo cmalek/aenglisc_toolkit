@@ -147,6 +147,23 @@ def isolated_qsettings():
     QSettings().clear()
 
 
+@pytest.fixture(autouse=True, scope="session")
+def isolate_theme_assets(tmp_path_factory):
+    """
+    Point the theme singleton's SVG assets at a pytest temp directory.
+
+    ``theme()`` otherwise writes its generated SVGs under the real per-user
+    cache directory. ``default_assets_dir`` itself is left untouched, so its
+    own tests still exercise the real function.
+    """
+    from oeapp.ui import theming
+
+    assets = tmp_path_factory.mktemp("theme-assets")
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(theming, "default_assets_dir", lambda: assets)
+        yield assets
+
+
 @pytest.fixture(autouse=True)
 def reset_theme_after_test():
     """Restore the dark palette so theme state never leaks between tests."""

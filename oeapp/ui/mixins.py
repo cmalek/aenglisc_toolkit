@@ -2,7 +2,6 @@
 
 import contextlib
 import weakref
-from copy import deepcopy
 from typing import Any, Final, cast
 
 from PySide6.QtGui import QColor, QPalette
@@ -158,19 +157,6 @@ class AnnotationLookupsMixin(ThemeMixin):
     PART_OF_SPEECH_REVERSE_MAP: Final[dict[str, str]] = {
         v: k for k, v in PART_OF_SPEECH_MAP.items() if k is not None
     }
-    #: Color maps for highlighting POS tags
-    POS_COLORS: Final[dict[str | None, QColor]] = {
-        "N": QColor(173, 216, 230),  # Light blue for Noun
-        "V": QColor(255, 182, 193),  # Light pink for Verb
-        "A": QColor(144, 238, 144),  # Light green for Adjective
-        "R": QColor(255, 165, 0),  # Orange for Pronoun
-        "D": QColor(221, 160, 221),  # Plum for Determiner/Article
-        "B": QColor(175, 238, 238),  # Pale turquoise for Adverb
-        "C": QColor(255, 20, 147),  # Deep pink for Conjunction
-        "E": QColor(255, 255, 0),  # Yellow for Preposition
-        "I": QColor(255, 192, 203),  # Pink for Interjection
-        "L": QColor(193, 240, 0),  # Light beige for Number
-    }
     #: A lookup map for article type codes to their long form.
     ARTICLE_TYPE_MAP: Final[dict[str | None, str]] = {
         None: "",
@@ -194,14 +180,6 @@ class AnnotationLookupsMixin(ThemeMixin):
         "s": "Singular (s)",
         "p": "Plural (p)",
     }
-    #: Color maps for highlighting numbers (both from NUMBER_MAP and
-    #: PRONOUN_NUMBER_MAP)
-    NUMBER_COLORS: Final[dict[str | None, QColor]] = {
-        "s": QColor(173, 216, 230),  # Light blue for Singular
-        "d": QColor(144, 238, 144),  # Light green for Dual
-        "pl": QColor(255, 127, 127),  # Light coral for Plural
-        "p": QColor(255, 127, 127),  # Light coral for Plural (Verbs)
-    }
 
     #: A lookup map for case codes to their long form.
     CASE_MAP: Final[dict[str | None, str]] = {
@@ -211,14 +189,6 @@ class AnnotationLookupsMixin(ThemeMixin):
         "g": "Genitive (g)",
         "d": "Dative (d)",
         "i": "Instrumental (i)",
-    }
-    #: Color maps for highlighting cases
-    CASE_COLORS: Final[dict[str | None, QColor]] = {
-        "n": QColor(173, 216, 230),  # Light blue for Nominative
-        "a": QColor(144, 238, 144),  # Light green for Accusative
-        "g": QColor(255, 255, 153),  # Light yellow for Genitive
-        "d": QColor(255, 200, 150),  # Light orange for Dative
-        "i": QColor(255, 182, 193),  # Light pink for Instrumental
     }
 
     #: A lookup map for declension codes to their long form.
@@ -381,8 +351,6 @@ class AnnotationLookupsMixin(ThemeMixin):
         "s": "Subordinating (s)",
     }
 
-    #: Color for idiom highlighting mode (pale magenta)
-    IDIOM_HIGHLIGHT_COLOR: Final[QColor] = QColor(255, 200, 255)
     #: Color for the selected token or span (translucent yellow)
     SPAN_COLOR: Final[QColor] = QColor(200, 200, 0, 150)
     #: Color for the selected idiom span (translucent pale magenta)
@@ -393,20 +361,3 @@ class AnnotationLookupsMixin(ThemeMixin):
     CURRENT_SEARCH_COLOR: Final[QColor] = QColor(255, 150, 50)
     #: Text color on the current search match (near-black, both themes)
     SEARCH_TEXT_COLOR: Final[QColor] = QColor("#111111")
-
-    def color_map(self, color_map_name: str) -> dict[str | None, QColor]:
-        """
-        Get the color map for the given prefix.
-
-        Args:
-            color_map_name: The name of the color map to get.
-
-        Returns:
-            The color map for the given prefix.
-
-        """
-        colors = deepcopy(getattr(self, color_map_name))
-        if self.is_dark_theme:
-            colors = {k: self.darken_color(v) for k, v in colors.items()}
-        colors[None] = self.theme_base_color
-        return colors

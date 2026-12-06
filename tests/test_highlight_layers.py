@@ -12,6 +12,10 @@ from oeapp.ui.highlight_layers import (
 )
 from oeapp.ui.highlighting import SearchHighlighter
 from oeapp.ui.mixins import AnnotationLookupsMixin, ThemeMixin
+from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme
+from PySide6.QtGui import QColor
+from types import SimpleNamespace
+from oeapp.ui.highlighting import POSHighlighterCommand
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 from oeapp.ui.search_controller import normalized_oe_query
 from oeapp.ui.sentence_card import SentenceCard
@@ -50,7 +54,7 @@ def token_ids(card):
 class TestHighlightLayers:
     def test_entry_resolves_to_token_range_and_colour(self, card, token_ids):
         layers = HighlightLayers(card.oe_text_edit)
-        style = HighlightStyle("SPAN_COLOR")
+        style = HighlightStyle("constant", "SPAN_COLOR")
         layers.set_layer(
             HighlightLayer.SPAN, [HighlightEntry(token_ids[1], token_ids[1], style)]
         )
@@ -66,7 +70,7 @@ class TestHighlightLayers:
         layers = HighlightLayers(card.oe_text_edit)
         layers.set_layer(
             HighlightLayer.MODE,
-            [HighlightEntry(token_ids[0], token_ids[1], HighlightStyle("IDIOM_HIGHLIGHT_COLOR"))],
+            [HighlightEntry(token_ids[0], token_ids[1], HighlightStyle("accent"))],
         )
 
         assert selection_ranges(layers.compose()) == [(0, 9)]
@@ -75,10 +79,10 @@ class TestHighlightLayers:
         layers = HighlightLayers(card.oe_text_edit)
         layers.set_layer(
             HighlightLayer.MODE,
-            [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("POS_COLORS", "N"))],
+            [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("pos", "N"))],
         )
 
-        expected = AnnotationLookupsMixin().color_map("POS_COLORS")["N"]
+        expected = DARK_PALETTE.tint(DARK_PALETTE.category_color("pos", "N"))
         assert layers.compose()[0].format.background().color() == expected
 
     def test_missing_token_id_is_skipped(self, card, token_ids):
@@ -87,8 +91,8 @@ class TestHighlightLayers:
         layers.set_layer(
             HighlightLayer.SPAN,
             [
-                HighlightEntry(999_999, 999_999, HighlightStyle("SPAN_COLOR")),
-                HighlightEntry(token_ids[0], token_ids[0], HighlightStyle("SPAN_COLOR")),
+                HighlightEntry(999_999, 999_999, HighlightStyle("constant", "SPAN_COLOR")),
+                HighlightEntry(token_ids[0], token_ids[0], HighlightStyle("constant", "SPAN_COLOR")),
             ],
         )
 
@@ -102,11 +106,11 @@ class TestHighlightLayers:
         )
         layers.set_layer(
             HighlightLayer.SPAN,
-            [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("SPAN_COLOR"))],
+            [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("constant", "SPAN_COLOR"))],
         )
         layers.set_layer(
             HighlightLayer.MODE,
-            [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("POS_COLORS", "N"))],
+            [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("pos", "N"))],
         )
 
         colours = [s.format.background().color() for s in layers.compose()]
@@ -118,7 +122,7 @@ class TestHighlightLayers:
         layers = HighlightLayers(card.oe_text_edit)
         layers.set_layer(
             HighlightLayer.SPAN,
-            [HighlightEntry(token_ids[0], token_ids[0], HighlightStyle("SPAN_COLOR"))],
+            [HighlightEntry(token_ids[0], token_ids[0], HighlightStyle("constant", "SPAN_COLOR"))],
         )
         monkeypatch.setattr(
             type(card.oe_text_edit), "in_edit_mode", property(lambda self: True)
@@ -172,7 +176,7 @@ class TestEditorLayerApi:
         edit = card.oe_text_edit
         edit.set_layer(
             HighlightLayer.SPAN,
-            [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("SPAN_COLOR"))],
+            [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("constant", "SPAN_COLOR"))],
         )
 
         assert selection_ranges(edit.extraSelections()) == [(3, 9)]
@@ -181,7 +185,7 @@ class TestEditorLayerApi:
         edit = card.oe_text_edit
         edit.set_layer(
             HighlightLayer.SPAN,
-            [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("SPAN_COLOR"))],
+            [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("constant", "SPAN_COLOR"))],
         )
         edit.set_layer(
             HighlightLayer.SEARCH, [HighlightEntry(token_ids[0], token_ids[0], SEARCH_STYLE)]
@@ -316,7 +320,7 @@ class TestLayerCoexistence:
 
         mode_colours = backgrounds(edit)
         assert len(mode_colours) == 2
-        assert all(c.alpha() == 255 for c in mode_colours)
+        assert all(c.alpha() == DARK_PALETTE.tint_alpha for c in mode_colours)
 
         edit.span_highlighter.highlight(0, 1, color_name="idiom")
         span_colours = backgrounds(edit)[2:]
@@ -471,17 +475,28 @@ class TestEditModeAndRerender:
 
 
 class TestThemeSwitch:
-    def test_refresh_theme_recolours_span_and_search_layers(self, card, monkeypatch):
+    def test_refresh_theme_recolours_mode_layer(self, card, token_ids):
+        edit = card.oe_text_edit
+        edit.set_layer(
+            HighlightLayer.MODE,
+            [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("pos", "N"))],
+        )
+        apply_theme("light")
+        card.refresh_theme()
+
+        selections = edit.extraSelections()  # hold the list: Qt frees formats
+        assert selections[0].format.background().color() == LIGHT_PALETTE.tint(
+            LIGHT_PALETTE.category_color("pos", "N")
+        )
+
+    def test_search_text_is_dark_and_mode_text_is_default(self, card, token_ids):
         edit = card.oe_text_edit
         edit.span_highlighter.highlight(0)
         SearchHighlighter.highlight_text(edit, "fēoll")
+        selections = edit.extraSelections()
         has_foreground = QTextFormat.Property.ForegroundBrush
-        assert not any(s.format.hasProperty(has_foreground) for s in edit.extraSelections())
-
-        monkeypatch.setattr(ThemeMixin, "is_dark_theme", property(lambda self: True))
-        card.refresh_theme()
-
-        assert all(s.format.hasProperty(has_foreground) for s in edit.extraSelections())
+        assert not selections[0].format.hasProperty(has_foreground)
+        assert selections[1].format.foreground().color() == QColor("#111111")
 
     def test_refresh_theme_without_active_command_does_not_crash(self, card):
         card.sentence_highlighter.build_combo_box()
@@ -579,14 +594,14 @@ class TestCurrentMatchStyle:
         assert seen[0] == seen[1]
         assert seen[0][1] == AnnotationLookupsMixin.SEARCH_TEXT_COLOR
 
-    def test_ordinary_match_foreground_is_unchanged_in_dark_theme(
+    def test_ordinary_match_foreground_is_dark_text_in_dark_theme(
         self, card, monkeypatch
     ):
         edit = card.oe_text_edit
         self._dark(monkeypatch, True)
         SearchHighlighter.highlight_token_ids(edit, {edit.tokens[1].id})
         fmt = self._last_format(edit)
-        assert fmt.foreground().color() == AnnotationLookupsMixin().theme_base_color
+        assert fmt.foreground().color() == AnnotationLookupsMixin.SEARCH_TEXT_COLOR
 
     def test_live_theme_switch_keeps_current_match_orange_and_underlined(
         self, card, monkeypatch
@@ -611,3 +626,65 @@ class TestCurrentMatchStyle:
             selections[0].format.background().color()
             == AnnotationLookupsMixin.SEARCH_COLOR
         )
+
+
+def test_category_style_resolves_to_tint_of_current_palette(card, qapp):
+    token_id = card.oe_text_edit.tokens[0].id
+    layers = card.oe_text_edit.highlight_layers
+    apply_theme("dark")
+    layers.set_layer(
+        HighlightLayer.MODE,
+        [HighlightEntry(token_id, token_id, HighlightStyle("pos", "N"))],
+    )
+    selections = layers.compose()
+    bg = selections[0].format.background().color()
+    assert bg == DARK_PALETTE.tint(DARK_PALETTE.category_color("pos", "N"))
+    apply_theme("light")
+    selections = layers.compose()
+    bg = selections[0].format.background().color()
+    assert bg == LIGHT_PALETTE.tint(LIGHT_PALETTE.category_color("pos", "N"))
+
+
+def test_accent_style_resolves_to_tint_of_palette_accent(card, qapp):
+    token_id = card.oe_text_edit.tokens[0].id
+    layers = card.oe_text_edit.highlight_layers
+    apply_theme("light")
+    layers.set_layer(
+        HighlightLayer.MODE,
+        [HighlightEntry(token_id, token_id, HighlightStyle("accent"))],
+    )
+    selections = layers.compose()
+    bg = selections[0].format.background().color()
+    assert bg == LIGHT_PALETTE.tint(QColor(LIGHT_PALETTE.accent))
+
+
+def test_mode_text_keeps_default_color_and_search_text_is_dark(card, qapp):
+    apply_theme("dark")
+    layers = card.oe_text_edit.highlight_layers
+    mode = HighlightLayers._foreground(layers, HighlightStyle("case", "n"))
+    search = HighlightLayers._foreground(layers, SEARCH_STYLE)
+    assert mode is None
+    assert search == QColor("#111111")
+
+
+def test_unknown_annotation_value_is_skipped_not_raised(card):
+    token_id = card.oe_text_edit.tokens[0].id
+    card.sentence_highlighter.annotations = {token_id: SimpleNamespace(pos="X")}
+    POSHighlighterCommand(card.sentence_highlighter).highlight()  # no KeyError
+    assert card.oe_text_edit.highlight_layers._entries[HighlightLayer.MODE] == []
+
+
+def test_removed_constants_are_gone():
+    for n in (
+        "POS_COLORS",
+        "CASE_COLORS",
+        "NUMBER_COLORS",
+        "IDIOM_HIGHLIGHT_COLOR",
+        "color_map",
+    ):
+        assert not hasattr(AnnotationLookupsMixin, n)
+
+
+def test_number_codes_p_and_pl_both_resolve():
+    for key in ("s", "d", "pl", "p"):
+        assert DARK_PALETTE.category_color("number", key).isValid()

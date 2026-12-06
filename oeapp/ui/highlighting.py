@@ -19,6 +19,7 @@ from oeapp.ui.highlight_layers import (
 )
 
 from .mixins import AnnotationLookupsMixin
+from .theming import CategoryKind, theme
 
 if TYPE_CHECKING:
     from oeapp.models.annotation import Annotation
@@ -112,9 +113,9 @@ class HighlighterCommandBase(SelectTokensMixin):
     #: Descriptive name of the highlighting mode.  This will be used in the
     #: highlighting dropdown and filter dialog.
     DESCRIPTIVE_NAME: ClassVar[str] = ""
-    #: Name of a color map or of a single color constant on
-    #: :class:`~oeapp.ui.mixins.AnnotationLookupsMixin`.
-    COLORS: ClassVar[str] = ""
+    #: Palette category kind (``"pos"``, ``"case"``, ``"number"``) of the
+    #: highlighted values, or ``"accent"`` for the idiom command.
+    KIND: ClassVar[str] = ""
     #: Atrribute db code to human-readable name.  Set this to one of the `*_MAP`
     # attributes : From :class:`~oeapp.mixins.AnnotationLookupsMixin`.
     CODE_TO_NAME_MAPPING: ClassVar[dict[str | None, str] | None] = None
@@ -203,7 +204,7 @@ class HighlighterCommandBase(SelectTokensMixin):
         Apply the highlighting for the command.
         """
         self.refresh_command_views()
-        colors = self.color_map(self.COLORS)
+        palette = theme().current()
         self.unhighlight()
         text = self.highlighter.get_oe_text()
         if not text or not self.tokens:
@@ -221,13 +222,13 @@ class HighlighterCommandBase(SelectTokensMixin):
                 # Don't highlight if there is no value for the annotation
                 continue
             if not self.dialog or value in self.filter_selection:
-                if colors.get(value, colors[None]) == colors[None]:
-                    # Don't highlight if the value is the default
+                try:
+                    palette.category_color(cast("CategoryKind", self.KIND), value)
+                except KeyError:
+                    # Don't highlight a value the palette has no color for
                     continue
                 entries.append(
-                    HighlightEntry(
-                        token.id, token.id, HighlightStyle(self.COLORS, value)
-                    )
+                    HighlightEntry(token.id, token.id, HighlightStyle(self.KIND, value))
                 )
 
         self.highlighter.set_highlights(entries)
@@ -302,7 +303,7 @@ class POSHighlighterCommand(HighlighterCommandBase):
     #: Descriptive name.
     DESCRIPTIVE_NAME: ClassVar[str] = "Part of Speech"
     #: Colors.
-    COLORS: ClassVar[str] = "POS_COLORS"
+    KIND: ClassVar[str] = "pos"
     #: Code to name mapping.
     CODE_TO_NAME_MAPPING: ClassVar[dict[str | None, str] | None] = (
         AnnotationLookupsMixin.PART_OF_SPEECH_MAP
@@ -333,7 +334,7 @@ class CaseHighlighterCommand(HighlighterCommandBase):
     #: Descriptive name.
     DESCRIPTIVE_NAME: ClassVar[str] = "Case"
     #: Colors.
-    COLORS: ClassVar[str] = "CASE_COLORS"
+    KIND: ClassVar[str] = "case"
     #: Code to name mapping.
     CODE_TO_NAME_MAPPING: ClassVar[dict[str | None, str] | None] = (
         AnnotationLookupsMixin.CASE_MAP
@@ -379,7 +380,7 @@ class NumberHighlighterCommand(HighlighterCommandBase):
     #: Descriptive name.
     DESCRIPTIVE_NAME: ClassVar[str] = "Number"
     #: Colors.
-    COLORS: ClassVar[str] = "NUMBER_COLORS"
+    KIND: ClassVar[str] = "number"
     #: Code to name mapping.
     CODE_TO_NAME_MAPPING: ClassVar[dict[str | None, str] | None] = (
         AnnotationLookupsMixin.NUMBER_MAP
@@ -425,8 +426,8 @@ class IdiomHighlighterCommand(HighlighterCommandBase):
 
     #: Descriptive name.
     DESCRIPTIVE_NAME: ClassVar[str] = "Idiom"
-    #: Name of the idiom color constant
-    COLORS: ClassVar[str] = "IDIOM_HIGHLIGHT_COLOR"
+    #: Idiom mode tints with the palette accent until ADR 0028 removes it
+    KIND: ClassVar[str] = "accent"
 
     def highlight(self) -> None:
         """
@@ -444,7 +445,7 @@ class IdiomHighlighterCommand(HighlighterCommandBase):
         if not text or not self.tokens or not self.idioms:
             return
 
-        style = HighlightStyle(self.COLORS)
+        style = HighlightStyle(self.KIND)
         entries: list[HighlightEntry] = []
         for idiom in self.idioms:
             # Highlight every token in the idiom
@@ -721,8 +722,8 @@ class SingleInstanceHighlighter(SelectTokensMixin):
     }
     #: Highlight style for each color name
     STYLES: ClassVar[dict[str, HighlightStyle]] = {
-        "default": HighlightStyle("SPAN_COLOR"),
-        "idiom": HighlightStyle("SPAN_IDIOM_COLOR"),
+        "default": HighlightStyle("constant", "SPAN_COLOR"),
+        "idiom": HighlightStyle("constant", "SPAN_IDIOM_COLOR"),
     }
 
     def __init__(self, card: "SentenceCard"):

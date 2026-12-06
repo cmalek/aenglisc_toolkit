@@ -11,6 +11,7 @@ from oeapp.models.token import Token
 from oeapp.services.annotation_apply import AnnotationApplyService
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 from oeapp.ui.sentence_card import SentenceCard
+from oeapp.ui.theming import DARK_PALETTE
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QColor, QKeyEvent, QUndoStack
 from PySide6.QtWidgets import QComboBox
@@ -79,9 +80,10 @@ class TestSentenceCard:
             parent=None,
         )
 
-        assert "N" in card.POS_COLORS
-        assert "n" in card.CASE_COLORS
-        assert "s" in card.NUMBER_COLORS
+        assert DARK_PALETTE.category_color("pos", "N").isValid()
+        assert DARK_PALETTE.category_color("case", "n").isValid()
+        assert DARK_PALETTE.category_color("number", "s").isValid()
+        assert not hasattr(card, "POS_COLORS")
 
     def test_sentence_card_emits_token_selected_signal(
         self, db_session, qapp, mock_main_window

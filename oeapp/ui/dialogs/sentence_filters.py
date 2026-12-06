@@ -13,10 +13,10 @@ from PySide6.QtWidgets import (
 )
 
 from oeapp.ui.mixins import AnnotationLookupsMixin
+from oeapp.ui.theming import theme
+from oeapp.ui.widgets import ColorSwatch
 
 if TYPE_CHECKING:
-    from PySide6.QtGui import QColor
-
     from oeapp.ui.highlighting import HighlighterCommandBase
 
 
@@ -31,8 +31,8 @@ class SentenceFilterDialog(AnnotationLookupsMixin, QDialog):
 
     #: Title of the dialog
     TITLE: ClassVar[str] = "Select Items to Highlight"
-    #: Colors for the items
-    COLORS: ClassVar[dict[str | None, "QColor"]] = {}
+    #: Palette category kind of the items (``"pos"``, ``"case"``, ``"number"``)
+    KIND: ClassVar[str] = ""
     #: Mapping of codes to names.  We use this to display the name of the item
     #: in the checkbox.
     CODE_TO_NAME_MAPPING: ClassVar[dict[str | None, str]] = {}
@@ -136,17 +136,10 @@ class SentenceFilterDialog(AnnotationLookupsMixin, QDialog):
         row_layout.addWidget(checkbox)
 
         # Create color indicator
-        color = self.COLORS.get(code)
-        if color:
-            color_label = QLabel()
-            color_label.setFixedSize(20, 20)
-            # Convert QColor to RGB for stylesheet
-            rgb = f"rgb({color.red()}, {color.green()}, {color.blue()})"
-            color_label.setStyleSheet(
-                f"background-color: {rgb}; border: 1px solid #999;"
-            )
-            color_label.setToolTip(f"Color for {name}")
-            row_layout.addWidget(color_label)
+        if code in theme().current().categories.get(self.KIND, {}):
+            swatch = ColorSwatch(self.KIND, code)
+            swatch.setToolTip(f"Color for {name}")
+            row_layout.addWidget(swatch)
 
         row_layout.addStretch()
         return row_layout
@@ -218,8 +211,8 @@ class PartOfSpeechFilterDialog(SentenceFilterDialog):
 
     #: Title of the dialog
     TITLE: ClassVar[str] = "Select Parts of Speech to Highlight"
-    #: Colors for the parts of speech
-    COLORS: ClassVar[dict[str | None, "QColor"]] = AnnotationLookupsMixin.POS_COLORS
+    #: Palette category kind
+    KIND: ClassVar[str] = "pos"
     #: Mapping of codes to names.  We use this to display the name of the part of speech
     #: in the checkbox.
     CODE_TO_NAME_MAPPING: ClassVar[dict[str | None, str]] = (
@@ -234,8 +227,8 @@ class CaseFilterDialog(SentenceFilterDialog):
 
     #: Title of the dialog
     TITLE: ClassVar[str] = "Select Cases to Highlight"
-    #: Colors for the cases
-    COLORS: ClassVar[dict[str | None, "QColor"]] = AnnotationLookupsMixin.CASE_COLORS
+    #: Palette category kind
+    KIND: ClassVar[str] = "case"
     #: Mapping of codes to names.  We use this to display the name of the case
     #: in the checkbox.
     CODE_TO_NAME_MAPPING: ClassVar[dict[str | None, str]] = (
@@ -250,8 +243,8 @@ class NumberFilterDialog(SentenceFilterDialog):
 
     #: Title of the dialog
     TITLE: ClassVar[str] = "Select Numbers to Highlight"
-    #: Colors for the numbers
-    COLORS: ClassVar[dict[str | None, "QColor"]] = AnnotationLookupsMixin.NUMBER_COLORS
+    #: Palette category kind
+    KIND: ClassVar[str] = "number"
     #: Mapping of codes to names.  We use this to display the name of the number
     #: in the checkbox.
     CODE_TO_NAME_MAPPING: ClassVar[dict[str | None, str]] = (

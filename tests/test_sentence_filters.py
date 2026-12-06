@@ -92,3 +92,27 @@ class TestSentenceFilters:
         """Test that dialog_closed signal is emitted."""
         with qtbot.waitSignal(pos_dialog.dialog_closed):
             pos_dialog.close()
+
+
+@pytest.mark.parametrize(
+    ("dialog_class", "kind"),
+    [
+        (PartOfSpeechFilterDialog, "pos"),
+        (CaseFilterDialog, "case"),
+        (NumberFilterDialog, "number"),
+    ],
+)
+def test_filter_dialog_declares_kind_and_swatches_known_codes(
+    dialog_class, kind, qapp, qtbot
+):
+    from oeapp.ui.theming import DARK_PALETTE
+    from oeapp.ui.widgets import ColorSwatch
+
+    assert dialog_class.KIND == kind
+    assert not hasattr(dialog_class, "COLORS")
+    dialog = dialog_class()
+    qtbot.addWidget(dialog)
+    swatches = dialog.findChildren(ColorSwatch)
+    known = DARK_PALETTE.categories[kind]
+    expected = [c for c in dialog.checkboxes if c in known]
+    assert len(swatches) == len(expected)

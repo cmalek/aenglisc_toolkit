@@ -1,11 +1,12 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import IntEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QTextEdit
 
 from oeapp.ui.mixins import AnnotationLookupsMixin
+from oeapp.ui.theming import CategoryKind, theme
 
 if TYPE_CHECKING:
     from oeapp.ui.oe_text_edit import OldEnglishTextEdit
@@ -32,26 +33,31 @@ class HighlightStyle:
     A semantic highlight style, resolved to a colour at compose time.
 
     Args:
-        source: Name of an :class:`~oeapp.ui.mixins.AnnotationLookupsMixin`
-            attribute: a colour map name when ``key`` is given, otherwise a
-            single :class:`~PySide6.QtGui.QColor` constant.
+        kind: ``"pos"``, ``"case"`` or ``"number"`` for a palette category
+            (the tint of ``Palette.category_color(kind, name)``);
+            ``"accent"`` for the tint of the palette accent; or
+            ``"constant"`` for a theme-independent colour constant.
+        name: Stored annotation code for a category kind (never a display
+            name), or the name of an
+            :class:`~oeapp.ui.mixins.AnnotationLookupsMixin` colour constant
+            for ``"constant"``.
 
     Keyword Args:
-        key: Key into the colour map named by ``source``.
         underline: Whether the run is underlined.
         foreground: Name of an :class:`~oeapp.ui.mixins.AnnotationLookupsMixin`
-            colour constant for the text, or ``None`` for the theme default.
+            colour constant for the text, or ``None`` for the default text
+            colour.
 
     """
 
-    #: Name of the colour map or colour constant
-    source: str
-    #: Key into the colour map, or ``None`` for a single colour constant
-    key: str | None = None
+    #: Palette category kind, ``"accent"`` or ``"constant"``
+    kind: str
+    #: Annotation code or colour constant name
+    name: str | None = None
     #: Whether the run is underlined
-    underline: bool = False
-    #: Name of the text colour constant, or ``None`` for the theme default
-    foreground: str | None = None
+    underline: bool = field(default=False, kw_only=True)
+    #: Name of the text colour constant, or ``None`` for the default
+    foreground: str | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -76,10 +82,12 @@ class HighlightEntry:
 
 
 #: Style for search matches.
-SEARCH_STYLE: HighlightStyle = HighlightStyle("SEARCH_COLOR")
+SEARCH_STYLE: HighlightStyle = HighlightStyle(
+    "constant", "SEARCH_COLOR", foreground="SEARCH_TEXT_COLOR"
+)
 #: Style for the current search match.
 CURRENT_SEARCH_STYLE: HighlightStyle = HighlightStyle(
-    "CURRENT_SEARCH_COLOR", underline=True, foreground="SEARCH_TEXT_COLOR"
+    "constant", "CURRENT_SEARCH_COLOR", underline=True, foreground="SEARCH_TEXT_COLOR"
 )
 
 
@@ -108,8 +116,6 @@ class HighlightLayers:
         """
         #: The editor whose layers we manage
         self.editor = editor
-        #: Palette and colour lookups
-        self._lookups = AnnotationLookupsMixin()
         #: Token entries per layer
         self._entries: dict[HighlightLayer, list[HighlightEntry]] = {
             layer: [] for layer in HighlightLayer
@@ -254,10 +260,15 @@ class HighlightLayers:
             The colour.
 
         """
-        if style.key is not None:
-            colors = self._lookups.color_map(style.source)
-            return QColor(colors.get(style.key, colors[None]))
-        return QColor(getattr(AnnotationLookupsMixin, style.source))
+        palette = theme().current()
+        if style.kind == "accent":
+            return palette.tint(QColor(palette.accent))
+        if style.kind == "constant":
+            return QColor(getattr(AnnotationLookupsMixin, cast("str", style.name)))
+        solid = palette.category_color(
+            cast("CategoryKind", style.kind), cast("str", style.name)
+        )
+        return palette.tint(solid)
 
     def _foreground(self, style: HighlightStyle) -> QColor | None:
         """
@@ -267,14 +278,12 @@ class HighlightLayers:
             style: Style to resolve.
 
         Returns:
-            The style's own text colour, else the theme base colour in a dark
-            theme, else ``None``.
+            The constant named by the style, or ``None`` for the default text
+            colour.
 
         """
         if style.foreground is not None:
             return QColor(getattr(AnnotationLookupsMixin, style.foreground))
-        if self._lookups.is_dark_theme:
-            return self._lookups.theme_base_color
         return None
 
     def _selection(
