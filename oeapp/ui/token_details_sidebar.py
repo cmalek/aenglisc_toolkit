@@ -286,7 +286,7 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
         "color: palette(text); font-family: Helvetica; font-weight: normal;"  # noqa: S105
     )
     #: Token font.
-    TOKEN_FONT: Final[QFont] = QFont("Anvers", 18, QFont.Weight.Bold)
+    TOKEN_FONT: Final[QFont] = QFont("DOE", 18)
     #: Narrowest width, in pixels, that keeps every field and button visible.
     MIN_WIDTH: Final[int] = 260
 

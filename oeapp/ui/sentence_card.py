@@ -607,7 +607,7 @@ class SentenceCard(AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget):
         layout = QHBoxLayout()
         # Add "Old English:" label
         self.oe_label = QLabel("Old English:")
-        self.oe_label.setFont(QFont("Anvers", 18))
+        self.oe_label.setFont(QFont("DOE", 18))
         layout.addWidget(self.oe_label)
         layout.addStretch()
 
@@ -651,7 +651,7 @@ class SentenceCard(AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget):
         """
         oe_text_edit = OldEnglishTextEdit()
         oe_text_edit.setPlainText(self.sentence.text_oe)
-        oe_text_edit.setFont(QFont("Anvers", 18))
+        oe_text_edit.setFont(QFont("DOE", 18))
         oe_text_edit.setPlaceholderText("Enter Old English text...")
         return oe_text_edit
 

@@ -1,7 +1,7 @@
 import sys
 
 from PySide6.QtCore import QCoreApplication, QSettings, QTimer
-from PySide6.QtGui import QFontDatabase, QGuiApplication, QIcon
+from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QIcon
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from oeapp import __version__
@@ -19,10 +19,6 @@ FONTS = [
     "assets/DOE.ttf",
     "assets/Inter-Regular.ttf",
     "assets/Inter-SemiBold.ttf",
-    "assets/Maranatha.ttf",
-    "assets/Anvers-Bold.ttf",
-    "assets/Anvers-Regular.ttf",
-    "assets/Anvers-Semibold.ttf",
 ]
 
 
@@ -47,6 +43,22 @@ def register_fonts() -> dict[str, list[str]]:
         if font_id != -1:
             registered[font] = QFontDatabase.applicationFontFamilies(font_id)
     return registered
+
+
+def apply_ui_font(app: QApplication) -> None:
+    """
+    Make Inter the application default family, keeping the current size.
+
+    Args:
+        app: The running application.
+
+    Side Effects:
+        Replaces the application default font.
+
+    """
+    font = QFont(app.font())
+    font.setFamily("Inter")
+    app.setFont(font)
 
 
 #: The instance guard, kept for the life of the process so its lock is held and
@@ -135,6 +147,7 @@ def create_application() -> QApplication:
         app.setWindowIcon(QIcon(str(logo_path)))
 
     register_fonts()
+    apply_ui_font(app)
 
     window = MainWindow()
     window.show()
