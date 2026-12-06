@@ -8,9 +8,12 @@ from oeapp.ui.token_details_sidebar import (
     TokenDetailsSidebar,
     VerbRenderer,
 )
+from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from tests.conftest import create_test_project, create_test_sentence
+from tests.support.pixels import _dominant_text_color
 
 
 class TestTokenDetailsSidebar:
@@ -179,10 +182,7 @@ class TestTokenDetailsSidebar:
                     if value_label.text() == "the king; a ruler of a people":
                         definition_value_found = True
                         assert value_label.wordWrap() is True
-                        assert (
-                            "background-color: palette(base)"
-                            in value_label.styleSheet()
-                        )
+                        assert value_label.property("role") == "note"
             if label.text() == "Sense in this instance:":
                 sense_label_found = True
                 if i + 1 < len(labels):
@@ -190,10 +190,7 @@ class TestTokenDetailsSidebar:
                     if value_label.text() == "ruler in this line":
                         sense_value_found = True
                         assert value_label.wordWrap() is True
-                        assert (
-                            "background-color: palette(base)"
-                            in value_label.styleSheet()
-                        )
+                        assert value_label.property("role") == "note"
 
         assert definition_label_found is True
         assert definition_value_found is True
@@ -452,3 +449,56 @@ class TestSidebarMinimumWidth:
         qapp.processEvents()
 
         assert self._dict_button_inside_viewport(sidebar)
+
+
+@pytest.fixture
+def sidebar_with_token(db_session, qtbot):
+    """Sidebar rendering a noun that has no definition, so muted labels exist."""
+    project = create_test_project(db_session, name="Muted", text="Se")
+    sentence = project.sentences[0]
+    token = sentence.tokens[0]
+    annotation = token.annotation or Annotation(token_id=token.id)
+    annotation.pos = "N"
+    annotation.modern_english_meaning = None
+    annotation.save()
+    sidebar = TokenDetailsSidebar()
+    qtbot.addWidget(sidebar)
+    sidebar.render_token(token, sentence)
+    sidebar.show()
+    QApplication.processEvents()
+    return sidebar
+
+
+def _muted_label(sidebar):
+    return next(
+        w for w in sidebar.findChildren(QLabel) if w.property("role") == "muted"
+    )
+
+
+def _close(a: QColor, b: QColor, tol: int = 40) -> bool:
+    return (
+        abs(a.red() - b.red()) <= tol
+        and abs(a.green() - b.green()) <= tol
+        and abs(a.blue() - b.blue()) <= tol
+    )
+
+
+def test_sidebar_has_no_inline_stylesheets(sidebar_with_token):
+    widgets = sidebar_with_token.findChildren(QWidget)
+    assert all(w.styleSheet() == "" for w in widgets)
+
+
+def test_muted_role_renders_muted_color(sidebar_with_token, qapp):
+    apply_theme("dark")
+    label = _muted_label(sidebar_with_token)
+    # Anti-aliased glyph edges blend with the background, so the dominant
+    # pixel is compared within a small tolerance rather than exactly.
+    assert _close(_dominant_text_color(label), QColor(DARK_PALETTE.muted))
+
+
+def test_muted_label_rerenders_on_theme_switch(sidebar_with_token, qapp):
+    apply_theme("dark")
+    label = _muted_label(sidebar_with_token)
+    apply_theme("light")
+    QApplication.processEvents()
+    assert _close(_dominant_text_color(label), QColor(LIGHT_PALETTE.muted))

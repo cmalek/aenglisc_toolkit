@@ -5,12 +5,14 @@ from typing import TYPE_CHECKING, Any, Final, cast
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont, QPalette
 from PySide6.QtWidgets import (
+    QApplication,
     QFrame,
     QHBoxLayout,
     QLabel,
     QLayout,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -27,19 +29,33 @@ if TYPE_CHECKING:
     from oeapp.models.token import Token
 
 
+def _font(
+    *, bold: bool = False, italic: bool = False, pixel_size: int | None = None
+) -> QFont:
+    """
+    Build a font from the application font with the given emphasis.
+
+    Keyword Args:
+        bold: Whether to embolden the font.
+        italic: Whether to italicize the font.
+        pixel_size: Optional pixel size.
+
+    Returns:
+        The font; no family is named so the application font applies.
+
+    """
+    font = QFont(QApplication.font())
+    font.setBold(bold)
+    font.setItalic(italic)
+    if pixel_size is not None:
+        font.setPixelSize(pixel_size)
+    return font
+
+
 class FieldRenderer(AnnotationLookupsMixin):
     """
     Field Renderer for this module.
     """
-
-    #: Style for label text (e.g. Part of Speech:)
-    LABEL_STYLE: Final[str] = (
-        "color: palette(text); font-family: Helvetica; font-weight: bold;"
-    )
-    #: Style for unset value text (e.g. ?)
-    UNSET_VALUE_STYLE: Final[str] = "color: palette(text-muted); font-style: italic;"
-    #: Style for set value text (e.g. Dog)
-    SET_VALUE_STYLE: Final[str] = "color: palette(text); font-family: Helvetica; "
 
     @classmethod
     def format_field(
@@ -65,7 +81,8 @@ class FieldRenderer(AnnotationLookupsMixin):
         container = QHBoxLayout()
         container.setContentsMargins(0, 0, 0, 0)
         label_widget = QLabel(f"{label}: ", parent_widget)
-        label_widget.setStyleSheet(cls.LABEL_STYLE)
+        label_widget.setProperty("role", "label")
+        label_widget.setFont(_font(bold=True))
         container.addWidget(label_widget)
         container.addSpacing(spacing)
         if isinstance(value, QWidget):
@@ -74,7 +91,7 @@ class FieldRenderer(AnnotationLookupsMixin):
             if value is None:
                 value = "?"
             value_widget = QLabel(str(value), parent_widget)
-            value_widget.setStyleSheet(cls.SET_VALUE_STYLE)
+            value_widget.setProperty("role", "value")
             container.addWidget(value_widget)
         parent_layout.addLayout(container)
 
@@ -87,11 +104,6 @@ class AbstractPartOfSpeechRenderer(AnnotationLookupsMixin):
         annotation: Annotation.
 
     """
-
-    #: Font for part of speech label text (e.g. Part of Speech:)
-    POS_LABEL_STYLE: Final[str] = (
-        "color: palette(text-muted); font-family: Helvetica; font-size: 18px;"
-    )
 
     def __init__(self, annotation: "Annotation | None") -> None:
         """
@@ -124,9 +136,8 @@ class AbstractPartOfSpeechRenderer(AnnotationLookupsMixin):
         if not self.annotation or not self.annotation.pos:
             # No annotation or POS set
             no_pos_label = QLabel("No annotation available", parent_widget)
-            no_pos_label.setStyleSheet(
-                "color: palette(text-muted); font-style: italic;"
-            )
+            no_pos_label.setProperty("role", "muted")
+            no_pos_label.setFont(_font(italic=True))
             parent_layout.addWidget(no_pos_label)
             raise NoAnnotationAvailable
         pos_text = self.PART_OF_SPEECH_MAP[self.annotation.pos]
@@ -134,7 +145,8 @@ class AbstractPartOfSpeechRenderer(AnnotationLookupsMixin):
             pos_text += " (idiom)"
         if pos_text:
             pos_label = QLabel(pos_text, parent_widget)
-            pos_label.setStyleSheet(self.POS_LABEL_STYLE)
+            pos_label.setProperty("role", "muted")
+            pos_label.setFont(_font(pixel_size=18))
             parent_layout.addWidget(pos_label)
             parent_layout.addSpacing(23)
         self._render_fields(parent_layout)
@@ -269,8 +281,6 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
 
     #: Font for line labels (e.g. [1] ¶:1 S:1)
     LINE_LABEL_FONT: Final[QFont] = QFont("Helvetica", 12, QFont.Weight.Bold)
-    #: Style for line labels (e.g. [1] ¶:1 S:1)
-    LINE_LABEL_STYLE: Final[str] = "color: palette(text);"
 
     #: Font for label text (e.g. Part of Speech: Noun)
     LABEL_FONT: Final[QFont] = QFont("Helvetica", 12, QFont.Weight.Bold)
@@ -341,7 +351,7 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
         empty_label = QLabel("Word details", self.content_widget)
         empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         empty_label.setFont(QFont("Arial", 16))
-        empty_label.setStyleSheet("color: palette(text-muted);")
+        empty_label.setProperty("role", "muted")
 
         self.content_layout.addStretch()
         self.content_layout.addWidget(empty_label)
@@ -383,7 +393,7 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
         separator = QFrame(self.content_widget)
         separator.setFrameShape(QFrame.Shape.HLine)
         separator.setFrameShadow(QFrame.Shadow.Plain)
-        separator.setStyleSheet("color: palette(border);")
+        separator.setProperty("role", "rule")
         self.content_layout.addWidget(separator)
         self.content_layout.addSpacing(10)
 
@@ -440,7 +450,7 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
             self.content_widget,
         )
         number_label.setFont(self.LINE_LABEL_FONT)
-        number_label.setStyleSheet(self.LINE_LABEL_STYLE)
+        number_label.setProperty("role", "label")
         self.content_layout.addWidget(number_label)
 
     def root(self, annotation: "Annotation") -> None:
@@ -461,9 +471,15 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
             root_layout = QHBoxLayout()
             root_layout.setContentsMargins(0, 0, 0, 0)
             value_widget = QLabel(str(root_value), self.content_widget)
-            value_widget.setStyleSheet(self.field_renderer.SET_VALUE_STYLE)
+            value_widget.setProperty("role", "value")
             # Wrap so a long root shrinks instead of pushing the button out.
             value_widget.setWordWrap(True)
+            # A wrapped label's minimum is its longest word; the themed font
+            # is wider than the old Helvetica, so let the label go below that
+            # rather than push the button out of view at MIN_WIDTH.
+            value_widget.setSizePolicy(
+                QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
+            )
             root_layout.addWidget(value_widget)
             dict_button = QPushButton(self.content_widget)
             icon_color = (
@@ -476,11 +492,7 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
             )
             dict_button.setMaximumWidth(25)
             dict_button.setToolTip("Open in Bosworth-Toller dictionary")
-            dict_button.setStyleSheet(
-                "QPushButton { padding: 2px; } "
-                "QPushButton:hover { background-color: palette(base); "
-                "border-radius: 3px; }"
-            )
+            dict_button.setProperty("role", "link")
             dict_button.clicked.connect(
                 lambda _checked=False, rv=annotation.root: open_bosworth_toller(rv)
             )
@@ -505,7 +517,7 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
         mod_e_label.setWordWrap(True)
         mod_e_label.setFont(QFont("Helvetica", 14, QFont.Weight.Bold))
         if not annotation.modern_english_meaning:
-            mod_e_label.setStyleSheet("color: palette(text-muted); font-style: bold;")
+            mod_e_label.setProperty("role", "muted")
             container = QHBoxLayout()
             container.setContentsMargins(0, 0, 0, 0)
             container.addWidget(mod_e_label)
@@ -514,9 +526,7 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
             container.addWidget(mod_e_value_label)
             self.content_layout.addLayout(container)
             return
-        mod_e_label.setStyleSheet(
-            "color: palette(text); font-family: Helvetica; font-weight: bold;"
-        )
+        mod_e_label.setProperty("role", "label")
         self.content_layout.addWidget(mod_e_label)
 
         # Root-word definition value
@@ -525,15 +535,10 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
         mod_e_value_label.setWordWrap(True)
         self.content_layout.addWidget(mod_e_value_label)
         if not annotation.modern_english_meaning:
-            mod_e_value_label.setStyleSheet(
-                "color: palette(text-muted); font-style: italic;"
-            )
+            mod_e_value_label.setProperty("role", "muted")
+            mod_e_value_label.setFont(_font(italic=True))
         else:
-            mod_e_value_label.setStyleSheet(
-                "background-color: palette(base); color: palette(text); "
-                "font-family: Helvetica; "
-                "font-weight: normal; padding: 5px; border-radius: 3px;"
-            )
+            mod_e_value_label.setProperty("role", "note")
             mod_e_value_label.setSizePolicy(
                 mod_e_value_label.sizePolicy().horizontalPolicy(),
                 mod_e_value_label.sizePolicy().verticalPolicy(),
@@ -561,7 +566,7 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
         sense_label.setWordWrap(True)
         sense_label.setFont(QFont("Helvetica", 14, QFont.Weight.Bold))
         if not annotation.sense:
-            sense_label.setStyleSheet("color: palette(text-muted); font-style: bold;")
+            sense_label.setProperty("role", "muted")
             container = QHBoxLayout()
             container.setContentsMargins(0, 0, 0, 0)
             container.addWidget(sense_label)
@@ -570,9 +575,7 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
             container.addWidget(sense_value_label)
             self.content_layout.addLayout(container)
             return
-        sense_label.setStyleSheet(
-            "color: palette(text); font-family: Helvetica; font-weight: bold;"
-        )
+        sense_label.setProperty("role", "label")
         self.content_layout.addWidget(sense_label)
 
         sense_value_text = annotation.sense or "?"
@@ -580,15 +583,10 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
         sense_value_label.setWordWrap(True)
         self.content_layout.addWidget(sense_value_label)
         if not annotation.sense:
-            sense_value_label.setStyleSheet(
-                "color: palette(text-muted); font-style: italic;"
-            )
+            sense_value_label.setProperty("role", "muted")
+            sense_value_label.setFont(_font(italic=True))
         else:
-            sense_value_label.setStyleSheet(
-                "background-color: palette(base); color: palette(text); "
-                "font-family: Helvetica; "
-                "font-weight: normal; padding: 5px; border-radius: 3px;"
-            )
+            sense_value_label.setProperty("role", "note")
             sense_value_label.setSizePolicy(
                 sense_value_label.sizePolicy().horizontalPolicy(),
                 sense_value_label.sizePolicy().verticalPolicy(),
@@ -749,9 +747,8 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
             no_ann_label = QLabel(
                 "No annotation available for this idiom.", self.content_widget
             )
-            no_ann_label.setStyleSheet(
-                "color: palette(text-muted); font-style: italic;"
-            )
+            no_ann_label.setProperty("role", "muted")
+            no_ann_label.setFont(_font(italic=True))
             self.content_layout.addWidget(no_ann_label)
 
         self.content_layout.addStretch()

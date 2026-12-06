@@ -151,3 +151,42 @@ QToolTip {
 QSplitter::handle {
     background-color: $divider;
 }
+
+QLabel[role="label"] {
+    color: $text_primary;
+}
+
+QLabel[role="value"] {
+    color: $text_body;
+}
+
+QLabel[role="muted"] {
+    color: $muted;
+}
+
+QLabel[role="accent"] {
+    color: $accent;
+}
+
+QLabel[role="note"] {
+    background-color: $input;
+    color: $text_body;
+    padding: 5px;
+    border-radius: 3px;
+}
+
+QPushButton[role="link"] {
+    background-color: transparent;
+    color: $accent;
+    border: none;
+    padding: 2px;
+}
+
+QPushButton[role="link"]:hover {
+    background-color: $input;
+    border-radius: 3px;
+}
+
+QFrame[role="rule"] {
+    color: $divider;
+}
