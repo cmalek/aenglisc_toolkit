@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Final, Literal
 
-from PySide6.QtCore import QEvent, QObject, Qt, Signal
-from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QPalette, QWindow
+from PySide6.QtWidgets import QApplication, QWidget
 from shiboken6 import isValid
 
 if TYPE_CHECKING:
@@ -355,7 +355,31 @@ class QPaletteBuilder:
         disabled = QPalette.ColorGroup.Disabled
         for key in (role.WindowText, role.Text, role.ButtonText):
             qt.setColor(disabled, key, QColor(palette.muted))
+        self._derive_chrome(qt, palette)
         return qt
+
+    def _derive_chrome(self, qt: QPalette, palette: Palette) -> None:
+        """
+        Derive bevel, frame and link roles so no system color survives.
+
+        Args:
+            qt: Palette to update in place.
+            palette: Source semantic palette.
+
+        """
+        role = QPalette.ColorRole
+        button = QColor(palette.button)
+        qt.setColor(role.Light, button.lighter(150))
+        qt.setColor(role.Midlight, button.lighter(125))
+        qt.setColor(role.Mid, button.darker(130))
+        qt.setColor(role.Dark, button.darker(160))
+        qt.setColor(role.Shadow, button.darker(220))
+        qt.setColor(role.Link, QColor(palette.accent))
+        qt.setColor(role.LinkVisited, QColor(palette.accent).darker(120))
+        qt.setColor(role.BrightText, QColor(palette.text_primary))
+        accent_role = getattr(role, "Accent", None)
+        if accent_role is not None:
+            qt.setColor(accent_role, QColor(palette.accent))
 
 
 class Theme(QObject):
@@ -404,10 +428,13 @@ class Theme(QObject):
         self._applying = False
         #: Builder for ``QPalette`` instances.
         self._builder = QPaletteBuilder()
-        app = QApplication.instance()
-        if isinstance(app, QApplication):
-            app.styleHints().colorSchemeChanged.connect(self._on_scheme_changed)
-            app.installEventFilter(self)
+        #: Application the filter is installed on.
+        self._app = QApplication.instance()
+        #: Whether a coalesced scheme re-apply is already queued.
+        self._pending = False
+        if isinstance(self._app, QApplication):
+            self._app.styleHints().colorSchemeChanged.connect(self._on_scheme_changed)
+            self._app.installEventFilter(self)
 
     def current(self) -> Palette:
         """
@@ -540,7 +567,7 @@ class Theme(QObject):
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
         """
-        Treat ``ThemeChange`` on the application as a scheme change.
+        Treat ``ThemeChange`` on a window or the application as a scheme change.
 
         Args:
             watched: Object the event was sent to.
@@ -550,9 +577,27 @@ class Theme(QObject):
             Always ``False``; the event is never consumed.
 
         """
-        if event.type() in self._SCHEME_EVENTS and watched is QApplication.instance():
-            self._on_scheme_changed()
+        if event.type() != QEvent.Type.ThemeChange:
+            return False
+        if (
+            watched is self._app
+            or isinstance(watched, QWindow)
+            or (isinstance(watched, QWidget) and watched.isWindow())
+        ) and not self._pending:
+            self._pending = True
+            QTimer.singleShot(0, self._flush_scheme_change)
         return False
+
+    def _flush_scheme_change(self) -> None:
+        """
+        Run one scheme re-apply for a burst of ``ThemeChange`` events.
+
+        Side Effects:
+            Clears the pending flag and re-applies the palette.
+
+        """
+        self._pending = False
+        self._on_scheme_changed()
 
 
 #: Color scheme requested for each setting value.

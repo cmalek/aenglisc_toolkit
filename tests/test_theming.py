@@ -1,10 +1,6 @@
 """Unit tests for the Scriptorium palette."""
 
 import pytest
-from PySide6.QtCore import QEvent, QSettings, Qt
-from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QApplication
-
 from oeapp.ui.theming import (
     DARK_PALETTE,
     LIGHT_PALETTE,
@@ -12,10 +8,13 @@ from oeapp.ui.theming import (
     QPaletteBuilder,
     Theme,
     apply_theme,
-    theme,
     migrate_theme_setting,
     normalize_theme_setting,
+    theme,
 )
+from PySide6.QtCore import QEvent, QSettings, Qt
+from PySide6.QtGui import QColor, QPalette
+from PySide6.QtWidgets import QApplication, QWidget
 
 CORE = {  # field: (dark, light)
     "window": ("#14161b", "#f6f3ec"), "title_bar": ("#0f1115", "#e9e5dc"),
@@ -151,6 +150,44 @@ def test_theme_change_event_reapplies_for_system(qapp, qtbot, monkeypatch):
     assert theme().current() is DARK_PALETTE
 
 
+def test_theme_change_on_windows_coalesces_to_one_reapply(qapp, qtbot, monkeypatch):
+    monkeypatch.setattr(Theme, "system_scheme", lambda self: Qt.ColorScheme.Light)
+    apply_theme("system")
+    monkeypatch.setattr(Theme, "system_scheme", lambda self: Qt.ColorScheme.Dark)
+    calls = []
+    real = Theme.apply
+    monkeypatch.setattr(Theme, "apply", lambda self, s: calls.append(s) or real(self, s))
+    w1, w2 = QWidget(), QWidget()
+    qtbot.addWidget(w1)
+    qtbot.addWidget(w2)
+    with qtbot.waitSignal(theme().changed, timeout=2000):
+        for w in (w1, w2):
+            QApplication.sendEvent(w, QEvent(QEvent.Type.ThemeChange))
+        QApplication.sendEvent(w1, QEvent(QEvent.Type.ThemeChange))
+    qtbot.wait(20)
+    assert calls == ["system"]
+    assert theme().current() is DARK_PALETTE
+
+
+@pytest.mark.parametrize("pal", [DARK_PALETTE, LIGHT_PALETTE])
+def test_palette_builder_derives_chrome_roles(pal):
+    qt = QPaletteBuilder().build(pal)
+    role = QPalette.ColorRole
+    stale = {  # system defaults seen on macOS before the fix
+        role.Light: "#ffffff", role.Mid: "#b8b8b8", role.Dark: "#9f9f9f",
+        role.Shadow: "#767676", role.Link: "#0000ff", role.BrightText: "#ffffff",
+    }
+    for r, hex_ in stale.items():
+        if pal is DARK_PALETTE:
+            assert qt.color(r) != QColor(hex_)
+    assert qt.color(role.Mid) != QColor("#b8b8b8")
+    assert qt.color(role.Link) != QColor("#0000ff")
+    button = qt.color(role.Button)
+    assert qt.color(role.Light).lightness() >= button.lightness()
+    assert qt.color(role.Dark).lightness() < button.lightness()
+    assert qt.color(role.Link) == QColor(pal.accent)
+
+
 def test_theme_change_event_for_explicit_setting_resets_palette_silently(
     qapp, qtbot
 ):
@@ -158,6 +195,7 @@ def test_theme_change_event_for_explicit_setting_resets_palette_silently(
     qapp.setPalette(QPalette(QColor("#123456")))  # simulate OS clobbering it
     with qtbot.assertNotEmitted(theme().changed):
         QApplication.sendEvent(qapp, QEvent(QEvent.Type.ThemeChange))
+        qtbot.wait(20)
     assert qapp.palette().color(QPalette.ColorRole.Window) == QColor("#f6f3ec")
     assert theme().current() is LIGHT_PALETTE
 
