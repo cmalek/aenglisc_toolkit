@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QByteArray, Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QPalette, QTextDocument
+from PySide6.QtGui import QDesktopServices, QFont, QPalette, QTextDocument
 from PySide6.QtHelp import QHelpLink
 from PySide6.QtWidgets import (
     QDialog,
@@ -166,7 +166,11 @@ class HelpCenterDialog(QDialog):
         root_layout = QVBoxLayout(self)
 
         header = QLabel("Help Center")
-        header.setStyleSheet("font-size: 18px; font-weight: 600;")
+        header.setProperty("role", "heading")
+        header_font = header.font()
+        header_font.setPixelSize(18)
+        header_font.setWeight(QFont.Weight.DemiBold)
+        header.setFont(header_font)
         root_layout.addWidget(header)
 
         splitter = QSplitter(Qt.Orientation.Horizontal, self)

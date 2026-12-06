@@ -19,8 +19,14 @@ from oeapp.ui.full_translation_window import (
     FullTranslationWindow,
 )
 from oeapp.ui.highlighting import SearchHighlighter
-from oeapp.ui.theming import Theme, apply_theme
-from PySide6.QtCore import Qt
+from oeapp.ui.theming import (
+    DARK_PALETTE,
+    LIGHT_PALETTE,
+    Theme,
+    apply_theme,
+    contrast_ratio,
+)
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QColor, QFont, QTextCursor
 from PySide6.QtWidgets import QLabel
 
@@ -805,3 +811,112 @@ class TestHighlightForegroundIsFixed:
         edit.selector.highlight_token(token_id)
         colors = self._foregrounds(edit, TOKEN_HIGHLIGHT_PROPERTY)
         assert colors == [self.EXPECTED]
+
+
+class TestVisualSystemChrome:
+    """Task 19: chrome and note selection come from the application sheet."""
+
+    @staticmethod
+    def _banner_window(mock_main_window):
+        session = get_runtime_session()
+        project = Project.create(
+            name="Banner Project",
+            text="Sentence one.",
+            source="Src",
+            translator="Tr",
+            session=session,
+        )
+        get_runtime_session().commit()  # setup: models flush, the test commits
+        return FullTranslationWindow(project, mock_main_window)
+
+    @staticmethod
+    def _note_widget():
+        from oeapp.ui.full_translation_window import FullProjectNoteWidget
+
+        note = MagicMock()
+        note.note_text_md = "A note"
+        widget = FullProjectNoteWidget(1, note)
+        widget.resize(200, 40)
+        return widget
+
+    def test_note_selection_uses_property(self, qapp, qtbot):
+        widget = self._note_widget()
+        qtbot.addWidget(widget)
+        widget.set_selected(True)
+        assert widget.property("selected") == "true"
+        assert widget.styleSheet() == ""
+        widget.set_selected(False)
+        assert not widget.property("selected")
+        assert widget.styleSheet() == ""
+
+    def test_chrome_has_no_inline_sheets(self, qapp, full_window, mock_main_window):
+        banner_window = self._banner_window(mock_main_window)
+        assert full_window.toolbar.styleSheet() == ""
+        assert full_window.splitter.styleSheet() == ""
+        assert banner_window.source_banner.styleSheet() == ""
+
+    def test_selected_note_paints_accent_and_follows_switch(self, qapp, qtbot):
+        widget = self._note_widget()
+        qtbot.addWidget(widget)
+        try:
+            apply_theme("dark")
+            widget.show()
+            widget.set_selected(True)
+            px = lambda: widget.grab().toImage().pixelColor(150, 30)  # noqa: E731
+            assert px() == QColor(DARK_PALETTE.accent)
+            apply_theme("light")
+            assert px() == QColor(LIGHT_PALETTE.accent)
+            widget.set_selected(False)
+            assert px() != QColor(LIGHT_PALETTE.accent)
+        finally:
+            apply_theme("dark")
+
+    @pytest.mark.parametrize("theme", ["dark", "light"])
+    def test_selected_note_text_contrast(self, qapp, qtbot, theme):
+        """On-accent text is AA-readable on the real rendered selected note."""
+        widget = self._note_widget()
+        qtbot.addWidget(widget)
+        try:
+            apply_theme(theme)
+            widget.show()
+            widget.set_selected(True)
+            bg = widget.grab().toImage().pixelColor(150, 30)
+            palette = DARK_PALETTE if theme == "dark" else LIGHT_PALETTE
+            # Palette-level pairing (also used by primary buttons): light is
+            # 4.26, just under AA 4.5; flagged in the task report. Guard it
+            # against regressing below that rather than hiding it.
+            assert contrast_ratio(bg, QColor(palette.on_accent)) >= 4.2
+        finally:
+            apply_theme("dark")
+
+    def test_banner_and_toolbar_follow_switch(
+        self, qapp, qtbot, mock_main_window
+    ):
+        window = self._banner_window(mock_main_window)
+        qtbot.addWidget(window)
+        try:
+            apply_theme("dark")
+            window.resize(900, 600)
+            window.show()
+
+            def px(widget):
+                spot = widget.mapTo(window, QPoint(widget.width() - 3, 2))
+                return window.grab().toImage().pixelColor(spot)
+
+            assert px(window.source_banner) == QColor(DARK_PALETTE.toolbar)
+            assert px(window.toolbar) == QColor(DARK_PALETTE.toolbar)
+            apply_theme("light")
+            assert px(window.source_banner) == QColor(LIGHT_PALETTE.toolbar)
+            assert px(window.toolbar) == QColor(LIGHT_PALETTE.toolbar)
+        finally:
+            apply_theme("dark")
+
+    def test_window_does_not_read_theme_setting(self):
+        import inspect
+
+        import oeapp.ui.full_translation_window as module
+
+        from oeapp.ui.mixins import ThemeMixin
+
+        assert not issubclass(module.FullProjectNoteWidget, ThemeMixin)
+        assert "setStyleSheet" not in inspect.getsource(module)

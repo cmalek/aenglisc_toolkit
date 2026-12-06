@@ -240,3 +240,21 @@ QWidget#paragraph_separator {
     border-top: 2px solid $divider;
     border-bottom: 2px solid $divider;
 }
+
+QWidget#source_banner, QWidget#full_toolbar {
+    background-color: $toolbar;
+    border-bottom: 1px solid $divider;
+}
+
+FullProjectNoteWidget[selected="true"] {
+    background-color: $accent;
+    color: $on_accent;
+}
+
+QLabel[role="status"] {
+    color: $muted;
+}
+
+QLabel[role="heading"] {
+    color: $text_primary;
+}

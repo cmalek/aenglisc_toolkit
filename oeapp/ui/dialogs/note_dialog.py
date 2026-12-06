@@ -113,7 +113,7 @@ class NoteDialog(QDialog):
         token_text = self._get_token_range_text()
         token_display = QLabel(f'<i>"{token_text}"</i>')
         token_display.setFont(QFont("Helvetica", 16))
-        token_display.setStyleSheet("color: #666; font-style: italic;")
+        token_display.setProperty("role", "status")
         layout.addWidget(token_display)
 
         layout.addSpacing(10)

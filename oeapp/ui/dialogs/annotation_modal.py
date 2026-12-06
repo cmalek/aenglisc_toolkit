@@ -282,7 +282,10 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
             self.build_idiom_header(layout)
 
         self.status_label = QLabel("POS: Not set", self)
-        self.status_label.setStyleSheet("color: #666; font-style: italic;")
+        self.status_label.setProperty("role", "status")
+        status_font = self.status_label.font()
+        status_font.setItalic(True)
+        self.status_label.setFont(status_font)
         layout.addWidget(self.status_label)
 
     def build_token_header(self, layout: QVBoxLayout) -> None:
@@ -327,7 +330,10 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
                 if start_order <= token.order_index <= end_order:
                     btn = QPushButton(token.surface, self)
                     btn.setFlat(True)
-                    btn.setStyleSheet("color: blue; text-decoration: underline;")
+                    btn.setProperty("role", "link")
+                    link_font = btn.font()
+                    link_font.setUnderline(True)
+                    btn.setFont(link_font)
                     btn.clicked.connect(
                         lambda _, t=token: self._on_token_link_clicked(t)
                     )

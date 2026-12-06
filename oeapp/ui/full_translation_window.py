@@ -53,6 +53,7 @@ from oeapp.ui.highlighting import SearchHighlighter
 from oeapp.ui.mixins import AnnotationLookupsMixin, ThemeMixin
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit, OldEnglishTextSelector
 from oeapp.ui.pdf_export_job import PdfExportJob
+from oeapp.ui.theming import set_style_property
 from oeapp.ui.token_details_sidebar import FullTranslationSidebar
 from oeapp.ui.widgets import HorizontalSeparatorWidget
 
@@ -1181,11 +1182,9 @@ class FullTranslationWindow(QMainWindow):
         if self.project.source or self.project.translator:
             self.source_banner = QWidget()
             self.source_banner.setObjectName("source_banner")
-            self.source_banner.setStyleSheet(
-                "QWidget#source_banner { "
-                "background-color: palette(alternate-base); "
-                "border-bottom: 1px solid palette(border);"
-                "}"
+            self.source_banner.setAttribute(
+                Qt.WidgetAttribute.WA_StyledBackground,
+                True,  # noqa: FBT003
             )
             self.source_banner.setSizePolicy(
                 QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum
@@ -1224,9 +1223,8 @@ class FullTranslationWindow(QMainWindow):
         Build the toolbar.
         """
         self.toolbar = QWidget()
-        self.toolbar.setStyleSheet(
-            "background-color: palette(base); border-bottom: 1px solid palette(border);"
-        )
+        self.toolbar.setObjectName("full_toolbar")
+        self.toolbar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)  # noqa: FBT003
         self.toolbar_layout = QHBoxLayout(self.toolbar)
         self.build_search_input()
         self.build_show_notes_btn()
@@ -1278,10 +1276,6 @@ class FullTranslationWindow(QMainWindow):
         # Text Content Splitter (OE and ModE columns)
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
         self.splitter.setContentsMargins(10, 10, 10, 10)
-        self.splitter.setStyleSheet(
-            "QSplitter::handle { border-top: 3px solid palette(border); "
-            "border-bottom: 3px solid palette(border);}"
-        )
         self.build_oe_edit()
         self.build_modern_english_edit()
         # Synchronized Scrolling
@@ -1765,7 +1759,7 @@ class FullTranslationWindow(QMainWindow):
             shutil.rmtree(work_dir, ignore_errors=True)
 
 
-class FullProjectNoteWidget(ThemeMixin, QWidget):
+class FullProjectNoteWidget(QWidget):
     """
     Widget for a single note in the notes area.
 
@@ -1807,6 +1801,7 @@ class FullProjectNoteWidget(ThemeMixin, QWidget):
         self.label.setWordWrap(True)
         layout.addWidget(self.label)
 
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)  # noqa: FBT003
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
@@ -1829,13 +1824,7 @@ class FullProjectNoteWidget(ThemeMixin, QWidget):
 
         """
         self.is_selected = selected
-        if selected:
-            self.setStyleSheet(
-                "background-color: palette(highlight); "
-                "color: palette(highlighted-text);"
-            )
-        else:
-            self.setStyleSheet("")
+        set_style_property(self, "selected", "true" if selected else None)
 
 
 class FullProjectNotesArea(QScrollArea):

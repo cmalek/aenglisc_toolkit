@@ -294,3 +294,26 @@ class TestNoteDialogFailurePaths:
         kept = db_session.get(Note, note_id)
         assert kept is not None
         assert kept.note_text_md == "Note to keep"
+
+
+class TestNoteDialogVisualSystem:
+    """Task 19: the token display is a status-role label, not inline styled."""
+
+    def test_token_display_uses_status_role(self, db_session, qapp):
+        from PySide6.QtWidgets import QLabel
+
+        project = create_test_project(db_session, name="Test", text="Se cyning")
+        sentence = project.sentences[0]
+        token = sentence.tokens[0]
+        dialog = NoteDialog(
+            sentence=sentence,
+            start_token_id=token.id,
+            end_token_id=token.id,
+            note=None,
+            session=db_session,
+        )
+        labels = [
+            lb for lb in dialog.findChildren(QLabel) if lb.property("role") == "status"
+        ]
+        assert len(labels) == 1
+        assert labels[0].styleSheet() == ""

@@ -173,3 +173,17 @@ class TestHelpCenterDialog:
     def test_search_guide_topic_is_registered(self):
         """Search Guide should be available in help topic mappings."""
         assert TOPIC_TO_HTML["Search Guide"] == "search-guide.html"
+
+
+def test_help_center_header_uses_heading_role(qapp, tmp_path, monkeypatch):
+    """The header is a heading-role label with a code font, no inline sheet."""
+    from PySide6.QtWidgets import QLabel
+
+    monkeypatch.setenv("AENGLISC_TOOLKIT_DATA_PATH", str(tmp_path))
+    dialog = HelpCenterDialog(parent=None)
+    headers = [
+        lb for lb in dialog.findChildren(QLabel) if lb.property("role") == "heading"
+    ]
+    assert len(headers) == 1
+    assert headers[0].styleSheet() == ""
+    assert headers[0].font().pixelSize() == 18

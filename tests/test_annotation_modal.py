@@ -808,3 +808,43 @@ class TestAnnotationModalLifecycle:
         assert new_windows[0] == modal
 
         modal.reject()
+
+
+class TestAnnotationModalVisualSystem:
+    """Task 19: status label and token links use roles, not inline sheets."""
+
+    def test_modal_status_label_role(self, qtbot, db_session):
+        sentence = create_test_sentence(db_session, project_id=create_test_project(db_session, name="P", text="Se cyning").id, text="Se cyning")
+        modal = AnnotationModal(token=sentence.tokens[1])
+        qtbot.addWidget(modal)
+        assert modal.status_label.property("role") == "status"
+        assert modal.status_label.styleSheet() == ""
+        assert modal.status_label.font().italic()
+
+    def test_idiom_token_buttons_use_link_role(self, qtbot, db_session):
+        from PySide6.QtWidgets import QPushButton
+
+        project = create_test_project(db_session, name="P2", text="Se cyning")
+        tokens = list(project.sentences[0].tokens)
+        idiom = Idiom(
+            sentence_id=tokens[0].sentence_id,
+            start_token_id=tokens[0].id,
+            end_token_id=tokens[-1].id,
+        )
+        idiom.save()
+        db_session.commit()
+
+        class DummyParent(QWidget):
+            def __init__(self, toks):
+                super().__init__()
+                self.oe_text_edit = MagicMock()
+                self.oe_text_edit.tokens = toks
+
+        parent = DummyParent(tokens)
+        modal = AnnotationModal(idiom=idiom, parent=parent)
+        qtbot.addWidget(parent)
+        buttons = [
+            b for b in modal.findChildren(QPushButton) if b.property("role") == "link"
+        ]
+        assert len(buttons) == len(tokens)
+        assert all(b.styleSheet() == "" for b in buttons)
