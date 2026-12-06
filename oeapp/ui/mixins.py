@@ -1,10 +1,15 @@
 """Annotation lookup maps mixin."""
 
+import contextlib
+import weakref
 from copy import deepcopy
-from typing import Final, cast
+from typing import Any, Final, cast
 
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication
+from shiboken6 import isValid
+
+from oeapp.ui.theming import Palette, theme
 
 
 class ThemeMixin:
@@ -72,6 +77,63 @@ class ThemeMixin:
 
         """
         return self.theme_base_color.lightness() < 128  # noqa: PLR2004
+
+
+class ThemedWidgetMixin:
+    """
+    Mixin for widgets that paint with palette colors.
+
+    Mix in before the Qt base (``class W(ThemedWidgetMixin, QWidget)``).
+    The widget subscribes to ``theme().changed`` through a weak reference,
+    so a destroyed or garbage-collected widget is never called, and the
+    subscription is dropped when the C++ object is destroyed.
+
+    Args:
+        *args: Forwarded to the Qt base class.
+        **kwargs: Forwarded to the Qt base class.
+
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """
+        Initialise the Qt base and subscribe to theme changes.
+
+        Args:
+            *args: Forwarded to the Qt base class.
+
+        Keyword Args:
+            **kwargs: Forwarded to the Qt base class.
+
+        Side Effects:
+            Connects to ``theme().changed``.
+
+        """
+        super().__init__(*args, **kwargs)
+        ref = weakref.ref(self)
+
+        def _slot(palette: Palette) -> None:
+            widget = ref()
+            if widget is not None and isValid(widget):
+                widget.on_theme_changed(palette)
+
+        changed = theme().changed
+        changed.connect(_slot)
+
+        def _disconnect() -> None:
+            with contextlib.suppress(RuntimeError, TypeError):
+                changed.disconnect(_slot)
+
+        cast("Any", self).destroyed.connect(_disconnect)
+
+    def on_theme_changed(self, palette: Palette) -> None:  # noqa: ARG002
+        """
+        React to a theme change; the default schedules a repaint.
+
+        Args:
+            palette: The newly active palette.
+
+        """
+        cast("Any", self).update()
 
 
 class AnnotationLookupsMixin(ThemeMixin):
