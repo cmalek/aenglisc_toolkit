@@ -105,8 +105,6 @@ class NotesPanel(QWidget):
     FONT_SIZE_IN_POINTS: Final[int] = 12
     #: Font family for note labels.
     FONT_FAMILY: Final[str] = "Helvetica"
-    #: Font style for note labels.
-    NOTE_STYLE: Final[str] = "color: #666; font-style: italic;"
 
     def __init__(
         self,
@@ -152,8 +150,11 @@ class NotesPanel(QWidget):
 
         """
         empty_label = QLabel("(No notes yet)")
-        empty_label.setStyleSheet(self.NOTE_STYLE)
-        empty_label.setFont(QFont("Helvetica", 10))
+        empty_label.setProperty("role", "muted")
+        empty_font = empty_label.font()
+        empty_font.setPointSize(10)
+        empty_font.setItalic(True)
+        empty_label.setFont(empty_font)
         return empty_label
 
     def note_line(self, note_index: int, note: "Note") -> ClickableNoteLabel:

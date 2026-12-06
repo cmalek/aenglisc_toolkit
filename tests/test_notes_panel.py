@@ -355,3 +355,21 @@ class TestNotesPanelCurrentMark:
         panel.update_notes()
         assert len(panel.note_labels) == 1
         assert panel.note_labels[0].text().count(self.ORANGE) == 1
+
+
+def test_empty_state_label_uses_muted_role_without_stylesheet(
+    db_session, qapp, mock_main_window
+):
+    """The empty-state label is styled by role, with italic set in code."""
+    project = create_test_project(db_session, name="T", text="Se cyning")
+    card = SentenceCard(
+        sentence=project.sentences[0],
+        undo_stack=QUndoStack(),
+        main_window=mock_main_window,
+        parent=None,
+    )
+    label = card.notes_panel.empty_state()
+    assert label.styleSheet() == ""
+    assert label.property("role") == "muted"
+    assert label.font().italic()
+    assert not hasattr(NotesPanel, "NOTE_STYLE")

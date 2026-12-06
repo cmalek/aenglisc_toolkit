@@ -15,10 +15,12 @@ from oeapp.ui.dock_title_bar import DockTitleBar
 from oeapp.ui.main_window import MainWindow, Messages
 from oeapp.ui.screen_fit import ScreenFit
 from PySide6.QtCore import QByteArray, QPoint, QRect, QSettings, QSize, Qt
-from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
+from PySide6.QtGui import QAction, QCloseEvent, QColor, QKeySequence
 from PySide6.QtWidgets import QDockWidget, QLabel, QStatusBar, QWidget
 
+from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme
 from tests.conftest import create_test_project, create_test_sentence
+from tests.support.pixels import _dominant_text_color, _pixel
 
 
 class _OkCommand(Command):
@@ -1050,3 +1052,91 @@ class TestThemeRefreshReachesStaleSites:
         mock_card.set_tokens.assert_called_once()
         mock_card.refresh_theme.assert_called_once()
         style_spy.assert_called_once()
+
+
+def _tol_close(a, b, tol=40):
+    return all(abs(x - y) <= tol for x, y in zip(a.getRgb()[:3], b.getRgb()[:3]))
+
+
+def _welcome_label(main_window):
+    for i in range(main_window.content_layout.count()):
+        widget = main_window.content_layout.itemAt(i).widget()
+        if isinstance(widget, QLabel) and "Welcome" in widget.text():
+            return widget
+    raise AssertionError("no welcome label")
+
+
+class TestMainWindowChromeStyling:
+    """Main window chrome is styled by the QSS template, not inline sheets."""
+
+    def test_widgets_carry_no_inline_stylesheet(self, main_window):
+        """No chrome widget keeps an inline stylesheet."""
+        main_window.show()
+        assert main_window.search_counter_label.styleSheet() == ""
+        assert main_window.search_counter_label.objectName() == "search_counter"
+        for name in ("main_toolbar", "navigation_toolbar"):
+            toolbar = main_window.findChild(QWidget, name)
+            assert toolbar is not None
+            assert toolbar.styleSheet() == ""
+        assert main_window.token_details_sidebar.styleSheet() == ""
+        welcome = _welcome_label(main_window)
+        assert welcome.styleSheet() == ""
+        assert welcome.property("role") == "welcome"
+        assert not hasattr(MainWindow, "SIDEBAR_STYLE")
+
+    def test_search_counter_follows_theme_accent(self, main_window):
+        """Counter color is the palette accent, dark then light."""
+        main_window.show()
+        label = main_window.search_counter_label
+        assert not _tol_close(
+            QColor(DARK_PALETTE.accent), QColor(LIGHT_PALETTE.accent)
+        )
+        apply_theme("dark")
+        assert _tol_close(_dominant_text_color(label), QColor(DARK_PALETTE.accent))
+        apply_theme("light")
+        assert _tol_close(_dominant_text_color(label), QColor(LIGHT_PALETTE.accent))
+        assert label.font().bold()
+
+    def test_welcome_follows_theme_body(self, main_window):
+        """Welcome text uses the body text color in both themes."""
+        main_window.show()
+        label = _welcome_label(main_window)
+        assert not _tol_close(
+            QColor(DARK_PALETTE.text_body), QColor(LIGHT_PALETTE.text_body)
+        )
+        apply_theme("dark")
+        assert _tol_close(_dominant_text_color(label), QColor(DARK_PALETTE.text_body))
+        apply_theme("light")
+        assert _tol_close(_dominant_text_color(label), QColor(LIGHT_PALETTE.text_body))
+
+    def test_toolbar_borders_follow_theme(self, main_window):
+        """Bottom borders: 1px divider (search), 3px accent (navigation)."""
+        main_window.show()
+        search = main_window.findChild(QWidget, "main_toolbar")
+        nav = main_window.findChild(QWidget, "navigation_toolbar")
+        assert not _tol_close(
+            QColor(DARK_PALETTE.accent), QColor(LIGHT_PALETTE.accent)
+        )
+        assert not _tol_close(
+            QColor(DARK_PALETTE.divider), QColor(LIGHT_PALETTE.divider)
+        )
+        for name, pal in (("dark", DARK_PALETTE), ("light", LIGHT_PALETTE)):
+            apply_theme(name)
+            assert _tol_close(
+                _pixel(search, search.width() // 2, search.height() - 1),
+                QColor(pal.divider),
+            )
+            assert _tol_close(
+                _pixel(nav, nav.width() // 2, nav.height() - 1), QColor(pal.accent)
+            )
+            assert _tol_close(
+                _pixel(nav, nav.width() // 2, nav.height() - 3), QColor(pal.accent)
+            )
+
+    def test_sidebar_background_is_card(self, main_window):
+        """Sidebar background is the card color."""
+        main_window.show()
+        sidebar = main_window.token_details_sidebar
+        for name, pal in (("dark", DARK_PALETTE), ("light", LIGHT_PALETTE)):
+            apply_theme(name)
+            assert _tol_close(_pixel(sidebar, 2, 2), QColor(pal.card))

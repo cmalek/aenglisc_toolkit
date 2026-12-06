@@ -190,3 +190,29 @@ QPushButton[role="link"]:hover {
 QFrame[role="rule"] {
     color: $divider;
 }
+
+QWidget#main_toolbar {
+    border-bottom: 1px solid $divider;
+}
+
+QWidget#navigation_toolbar {
+    border-bottom: 3px solid $accent;
+}
+
+QLabel#search_counter {
+    color: $accent;
+}
+
+QLabel[role="welcome"] {
+    color: $text_body;
+    padding: 50px;
+}
+
+QWidget#sidebar {
+    background-color: $card;
+}
+
+QFrame#separator {
+    border: none;
+    background-color: $divider;
+}

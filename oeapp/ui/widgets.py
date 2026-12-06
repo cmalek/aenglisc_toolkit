@@ -17,7 +17,6 @@ class HorizontalSeparatorWidget(QFrame):
 
     Example:
         >>> separator = HorizontalSeparatorWidget()
-        >>> separator.setStyleSheet("border: 1px solid palette(border);")
         >>> separator.show()
 
     """
@@ -36,7 +35,7 @@ class HorizontalSeparatorWidget(QFrame):
         self.setFrameShadow(QFrame.Shadow.Sunken)
         self.setLineWidth(height)
         self.setMidLineWidth(height)
-        self.setStyleSheet(f"border: {height}px solid palette(border);")
+        self.setObjectName("separator")
 
 
 class ColorSwatch(ThemedWidgetMixin, QWidget):

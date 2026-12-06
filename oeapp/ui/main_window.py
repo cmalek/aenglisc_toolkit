@@ -206,7 +206,6 @@ class MainWindow(QMainWindow):
         "Word details are hidden. Show them with View > Word Details."
     )
     #: Sidebar Style
-    SIDEBAR_STYLE: Final[str] = "#sidebar { background-color: palette(base); }"
     #: Status bar text while a close waits for a background database task.
     CLOSE_WAITING_TEXT: Final[str] = (
         "Finishing a background task. The window will close when it is done."
@@ -424,9 +423,6 @@ class MainWindow(QMainWindow):
         """
         toolbar = QWidget()
         toolbar.setObjectName("main_toolbar")
-        toolbar.setStyleSheet(
-            "#main_toolbar { border-bottom: 1px solid palette(mid); }"
-        )
         layout = QHBoxLayout(toolbar)
         layout.setContentsMargins(10, 5, 10, 5)
         layout.setSpacing(10)
@@ -453,9 +449,10 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.search_input, stretch=1)
 
         self.search_counter_label = QLabel("0 / 0")
-        self.search_counter_label.setStyleSheet(
-            "color: palette(highlight); font-weight: bold;"
-        )
+        self.search_counter_label.setObjectName("search_counter")
+        counter_font = self.search_counter_label.font()
+        counter_font.setBold(True)
+        self.search_counter_label.setFont(counter_font)
         layout.addWidget(self.search_counter_label)
 
         self.search_clear_button = QPushButton("Clear")
@@ -573,9 +570,6 @@ class MainWindow(QMainWindow):
         """
         toolbar = QWidget()
         toolbar.setObjectName("navigation_toolbar")
-        toolbar.setStyleSheet(
-            "#navigation_toolbar { border-bottom: 3px solid palette(highlight); }"
-        )
         layout = QHBoxLayout(toolbar)
         layout.setContentsMargins(10, 5, 10, 5)
         layout.setSpacing(10)
@@ -788,9 +782,10 @@ class MainWindow(QMainWindow):
             "Welcome to Ænglisc Toolkit\n\nUse File → New Project to get started"
         )
         welcome_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        welcome_label.setStyleSheet(
-            "font-size: 14pt; color: palette(text); padding: 50px;"
-        )
+        welcome_label.setProperty("role", "welcome")
+        welcome_font = welcome_label.font()
+        welcome_font.setPointSize(14)
+        welcome_label.setFont(welcome_font)
         layout.addWidget(welcome_label)
 
     def build_main_content_area(self) -> QScrollArea:
@@ -844,7 +839,6 @@ class MainWindow(QMainWindow):
         """
         sidebar = TokenDetailsSidebar()
         sidebar.setObjectName("sidebar")
-        sidebar.setStyleSheet(self.SIDEBAR_STYLE)
         # No visible title: the sidebar already says "Word details" in its
         # body. The View menu entry and screen readers keep the name.
         dock = QDockWidget(self)
