@@ -1,4 +1,9 @@
+from pathlib import Path
+
+import oeapp.ui.highlighting as highlighting_module
 import pytest
+from oeapp.ui.theming import Theme, apply_theme
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QTextCursor
 from PySide6.QtWidgets import QComboBox, QTextEdit
 from unittest.mock import patch
@@ -483,3 +488,50 @@ class TestCurrentRangeMark:
             for s in selections
         )
         assert not any(s.format.fontUnderline() for s in selections)
+
+
+_SCHEMES = [
+    ("dark", None),
+    ("light", None),
+    ("system", Qt.ColorScheme.Dark),
+    ("system", Qt.ColorScheme.Light),
+]
+
+
+def _set_scheme(monkeypatch, stored, system):
+    if system is not None:
+        monkeypatch.setattr(Theme, "system_scheme", lambda self: system)
+    apply_theme(stored)
+
+
+@pytest.mark.parametrize(("stored", "system"), _SCHEMES)
+def test_direct_search_selection_foreground_is_fixed(
+    stored, system, qapp, qtbot, monkeypatch
+):
+    """Direct-path search selections use the fixed dark text in every theme."""
+    _set_scheme(monkeypatch, stored, system)
+    edit = QTextEdit()
+    qtbot.addWidget(edit)
+    edit.setPlainText("Se cyning")
+    SearchHighlighter.highlight_text(edit, "cyning")
+    selections = edit.extraSelections()  # keep alive: format is a view
+    assert selections[0].format.foreground().color() == QColor("#111111")
+
+
+@pytest.mark.parametrize(("stored", "system"), _SCHEMES)
+def test_direct_token_range_foreground_is_fixed(
+    stored, system, qapp, qtbot, monkeypatch
+):
+    """Direct-path token-range selections use the fixed dark text in every theme."""
+    _set_scheme(monkeypatch, stored, system)
+    edit = QTextEdit()
+    qtbot.addWidget(edit)
+    edit.setPlainText("Se cyning")
+    assert SearchHighlighter.highlight_token_ranges(edit, [(3, 9)]) == 1
+    selections = edit.extraSelections()  # keep alive: format is a view
+    assert selections[0].format.foreground().color() == QColor("#111111")
+
+
+def test_highlighting_module_does_not_read_theme_setting():
+    source = Path(highlighting_module.__file__).read_text()
+    assert "theme/name" not in source

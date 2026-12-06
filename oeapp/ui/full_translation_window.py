@@ -50,7 +50,7 @@ from oeapp.models.text_flow import plain_text_separator, sentence_separator_kind
 from oeapp.services.export_pdf import FullTranslationPDFExporter
 from oeapp.services.pdf_engine import PDFEngineError, tectonic_compile_command
 from oeapp.ui.highlighting import SearchHighlighter
-from oeapp.ui.mixins import ThemeMixin
+from oeapp.ui.mixins import AnnotationLookupsMixin, ThemeMixin
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit, OldEnglishTextSelector
 from oeapp.ui.pdf_export_job import PdfExportJob
 from oeapp.ui.token_details_sidebar import FullTranslationSidebar
@@ -639,8 +639,9 @@ class FullProjectOldEnglishTextEdit(ThemeMixin, OldEnglishTextEdit):
             selection.format.setBackground(  # type: ignore[attr-defined]
                 QColor("#fff9c4")
             )  # Very light yellow
-            if self.is_dark_theme:
-                selection.format.setForeground(self.theme_base_color)  # type: ignore[attr-defined]
+            selection.format.setForeground(  # type: ignore[attr-defined]
+                AnnotationLookupsMixin.SEARCH_TEXT_COLOR
+            )
             selection.format.setProperty(SENTENCE_HIGHLIGHT_PROPERTY, True)  # type: ignore[attr-defined]  # noqa: FBT003
             selections.append(selection)
 
@@ -706,8 +707,9 @@ class FullProjectOldEnglishTextEdit(ThemeMixin, OldEnglishTextEdit):
                     selection.format.setBackground(  # type: ignore[attr-defined]
                         QColor("#e1f5fe")
                     )  # Light blue for notes
-                    if self.is_dark_theme:
-                        selection.format.setForeground(self.theme_base_color)  # type: ignore[attr-defined]
+                    selection.format.setForeground(  # type: ignore[attr-defined]
+                        AnnotationLookupsMixin.SEARCH_TEXT_COLOR
+                    )
                     selection.format.setProperty(NOTE_HIGHLIGHT_PROPERTY, note.id)  # type: ignore[attr-defined]
                     selections.append(selection)
 
@@ -897,8 +899,9 @@ class FullProjectModernEnglishTextEdit(ThemeMixin, QTextEdit):
             selection.format.setBackground(  # type: ignore[attr-defined]
                 QColor("#e3f2fd")
             )  # Light blue
-            if self.is_dark_theme:
-                selection.format.setForeground(self.theme_base_color)  # type: ignore[attr-defined]
+            selection.format.setForeground(  # type: ignore[attr-defined]
+                AnnotationLookupsMixin.SEARCH_TEXT_COLOR
+            )
             selection.format.setProperty(SENTENCE_HIGHLIGHT_PROPERTY, True)  # type: ignore[attr-defined]  # noqa: FBT003
             selections.append(selection)
 
@@ -1042,10 +1045,9 @@ class FullProjectTextSelector(OldEnglishTextSelector):
             selection.format.setBackground(  # type: ignore[attr-defined]
                 QColor("#ffeb3b")
             )  # Light yellow
-            if self.text_edit.is_dark_theme:
-                selection.format.setForeground(  # type: ignore[attr-defined]
-                    self.text_edit.theme_base_color
-                )
+            selection.format.setForeground(  # type: ignore[attr-defined]
+                AnnotationLookupsMixin.SEARCH_TEXT_COLOR
+            )
             selection.format.setProperty(TOKEN_HIGHLIGHT_PROPERTY, True)  # type: ignore[attr-defined]  # noqa: FBT003
             selections.append(selection)
 

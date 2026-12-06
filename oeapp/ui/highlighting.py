@@ -1,9 +1,7 @@
 from typing import TYPE_CHECKING, ClassVar, cast
 
-from PySide6.QtCore import QSettings
-from PySide6.QtGui import QColor, QPalette, QTextCursor, QTextDocument
+from PySide6.QtGui import QColor, QTextCursor, QTextDocument
 from PySide6.QtWidgets import QComboBox, QTextEdit
-from qtpy.QtWidgets import QApplication
 
 from oeapp.ui.dialogs import (
     CaseFilterDialog,
@@ -866,8 +864,6 @@ class SearchHighlighter:
             editor = cast("OldEnglishTextEdit", text_edit)
             editor.set_search_pattern(pattern or None)
             return editor.highlight_layers.match_count(HighlightLayer.SEARCH)
-        settings = QSettings()
-        is_dark_theme = settings.value("theme/name", "dark", type=str) == "dark"
         # First, remove existing search highlights
         selections = text_edit.extraSelections()
         selections = [
@@ -899,13 +895,9 @@ class SearchHighlighter:
 
             selection = QTextEdit.ExtraSelection()
             selection.format.setBackground(SearchHighlighter.SEARCH_COLOR)  # type: ignore[attr-defined]
-            if is_dark_theme:
-                theme_base_color = (
-                    cast("QApplication", QApplication.instance())
-                    .palette()
-                    .color(QPalette.ColorRole.Base)
-                )
-                selection.format.setForeground(theme_base_color)  # type: ignore[attr-defined]
+            selection.format.setForeground(  # type: ignore[attr-defined]
+                AnnotationLookupsMixin.SEARCH_TEXT_COLOR
+            )
             selection.format.setProperty(  # type: ignore[attr-defined]
                 SearchHighlighter.SEARCH_HIGHLIGHT_PROPERTY,
                 True,  # noqa: FBT003
@@ -1022,12 +1014,11 @@ class SearchHighlighter:
             Number of highlighted ranges.
 
         """
-        settings = QSettings()
-        is_dark_theme = settings.value("theme/name", "dark", type=str) == "dark"
+        marker = SearchHighlighter.SEARCH_HIGHLIGHT_PROPERTY
         selections = [
             selection
             for selection in text_edit.extraSelections()
-            if not selection.format.property(SearchHighlighter.SEARCH_HIGHLIGHT_PROPERTY)  # type: ignore[attr-defined]
+            if not selection.format.property(marker)  # type: ignore[attr-defined]
         ]
         for start, end in token_ranges:
             cursor = QTextCursor(text_edit.document())
@@ -1036,13 +1027,9 @@ class SearchHighlighter:
             selection = QTextEdit.ExtraSelection()
             selection.cursor = cursor  # type: ignore[attr-defined]
             selection.format.setBackground(SearchHighlighter.SEARCH_COLOR)  # type: ignore[attr-defined]
-            if is_dark_theme:
-                theme_base_color = (
-                    cast("QApplication", QApplication.instance())
-                    .palette()
-                    .color(QPalette.ColorRole.Base)
-                )
-                selection.format.setForeground(theme_base_color)  # type: ignore[attr-defined]
+            selection.format.setForeground(  # type: ignore[attr-defined]
+                AnnotationLookupsMixin.SEARCH_TEXT_COLOR
+            )
             selection.format.setProperty(  # type: ignore[attr-defined]
                 SearchHighlighter.SEARCH_HIGHLIGHT_PROPERTY,
                 True,  # noqa: FBT003

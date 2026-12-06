@@ -19,8 +19,9 @@ from oeapp.ui.full_translation_window import (
     FullTranslationWindow,
 )
 from oeapp.ui.highlighting import SearchHighlighter
+from oeapp.ui.theming import Theme, apply_theme
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont, QTextCursor
+from PySide6.QtGui import QColor, QFont, QTextCursor
 from PySide6.QtWidgets import QLabel
 
 
@@ -730,3 +731,77 @@ class TestHeadingRendering:
         assert "[...]" in mode_text
         assert "Word1" not in mode_text
         assert window.oe_edit.toPlainText().startswith("Head0")
+
+
+_THEME_CASES = [
+    ("dark", None),
+    ("light", None),
+    ("system", Qt.ColorScheme.Dark),
+    ("system", Qt.ColorScheme.Light),
+]
+
+
+@pytest.fixture(params=_THEME_CASES, ids=lambda c: f"{c[0]}-{c[1]}")
+def themed_window(request, full_window, monkeypatch):
+    """Full window built after applying each stored theme setting."""
+    stored, system = request.param
+    if system is not None:
+        monkeypatch.setattr(Theme, "system_scheme", lambda self: system)
+    apply_theme(stored)
+    return full_window
+
+
+class TestHighlightForegroundIsFixed:
+    """Legacy highlights always use SEARCH_TEXT_COLOR, whatever the theme."""
+
+    EXPECTED = QColor("#111111")
+
+    def _foregrounds(self, edit, prop):
+        return [
+            s.format.foreground().color()
+            for s in edit.extraSelections()
+            if s.format.property(prop)
+        ]
+
+    def test_oe_sentence_highlight(self, themed_window):
+        from oeapp.ui.full_translation_window import SENTENCE_HIGHLIGHT_PROPERTY
+
+        edit = themed_window.oe_edit
+        edit.highlight_sentence(themed_window.project.sentences[0].id)
+        colors = self._foregrounds(edit, SENTENCE_HIGHLIGHT_PROPERTY)
+        assert colors == [self.EXPECTED]
+
+    def test_oe_note_token_highlight(self, themed_window, db_session):
+        s1 = themed_window.project.sentences[0]
+        t1 = s1.tokens[0]
+        note = Note(
+            sentence_id=s1.id,
+            start_token=t1.id,
+            end_token=t1.id,
+            note_text_md="Test Note",
+        )
+        note.save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
+        db_session.refresh(s1)
+        edit = themed_window.oe_edit
+        edit.render_readonly_text()
+        edit.highlight_note_tokens(note, True)
+        colors = self._foregrounds(edit, NOTE_HIGHLIGHT_PROPERTY)
+        assert colors == [self.EXPECTED]
+
+    def test_modern_sentence_highlight(self, themed_window):
+        from oeapp.ui.full_translation_window import SENTENCE_HIGHLIGHT_PROPERTY
+
+        edit = themed_window.mode_edit
+        edit.highlight_sentence(themed_window.project.sentences[0].id)
+        colors = self._foregrounds(edit, SENTENCE_HIGHLIGHT_PROPERTY)
+        assert colors == [self.EXPECTED]
+
+    def test_selector_token_highlight(self, themed_window):
+        from oeapp.ui.full_translation_window import TOKEN_HIGHLIGHT_PROPERTY
+
+        edit = themed_window.oe_edit
+        token_id = next(iter(edit.token_positions))[1]
+        edit.selector.highlight_token(token_id)
+        colors = self._foregrounds(edit, TOKEN_HIGHLIGHT_PROPERTY)
+        assert colors == [self.EXPECTED]
