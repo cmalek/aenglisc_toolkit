@@ -608,10 +608,9 @@ class StyleSheetRenderer:
         }
         result.update(self._assets.write(palette))
         result["accent_tint"] = self._rgba(palette.tint(QColor(palette.accent)))
-        # The input paints its background twice, so the invalid wash uses
-        # half the tint alpha to keep the input text at AA contrast.
+        # Same tint alpha as the accent; the real rendered invalid input
+        # keeps AA contrast with its text in both themes (see test_search).
         danger = palette.tint(QColor(palette.danger))
-        danger.setAlpha(palette.tint_alpha // 2)
         result["danger_tint"] = self._rgba(danger)
         return result
 

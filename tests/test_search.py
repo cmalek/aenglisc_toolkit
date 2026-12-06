@@ -14,14 +14,12 @@ from oeapp.ui.main_window import MainWindow
 from oeapp.ui.mixins import AnnotationLookupsMixin
 from oeapp.ui.search_controller import SearchController
 from oeapp.ui.theming import (
-    DARK_PALETTE,
-    LIGHT_PALETTE,
+    set_style_property,
     apply_theme,
-    composite,
     contrast_ratio,
 )
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QPalette, QTextCursor
+from PySide6.QtGui import QTextCursor
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QLineEdit, QPushButton
 
@@ -1459,26 +1457,48 @@ def test_search_controller_has_no_theme_mixin():
     assert not issubclass(SearchController, ThemeMixin)
 
 
+def _window_pixels(window):
+    """Grab the whole window and return (image, search input rect in it)."""
+    window.show()
+    edit = window.search_input
+    top_left = edit.mapTo(window, QPoint(0, 0))
+    return window.grab().toImage(), top_left, edit
+
+
+def _real_background_and_text(window):
+    """
+    Return the really rendered input background and text pixel colors.
+
+    The background is sampled in the text area, right of the glyphs; the text
+    color is the pixel farthest in luminance from that background.
+    """
+    image, origin, edit = _window_pixels(window)
+    y = origin.y() + edit.height() // 2
+    bg = image.pixelColor(origin.x() + edit.width() - 40, y)
+    best, best_ratio = bg, 1.0
+    for yy in range(origin.y() + 4, origin.y() + edit.height() - 4):
+        for xx in range(origin.x() + 8, origin.x() + 60):
+            px = image.pixelColor(xx, yy)
+            ratio = contrast_ratio(bg, px)
+            if ratio > best_ratio:
+                best, best_ratio = px, ratio
+    return bg, best
+
+
 @pytest.mark.parametrize("theme", ["dark", "light"])
 def test_invalid_background_keeps_text_contrast(window, theme):
-    """The translucent danger tint, over what is behind it, stays AA readable."""
+    """The real rendered invalid background stays AA readable and differs."""
     apply_theme(theme)
-    palette = DARK_PALETTE if theme == "dark" else LIGHT_PALETTE
     edit = window.search_input
-    window.show()
     window.search_controller.search_results = []
-    edit.setText("")
-    window.search_controller._update_search_ui()
-    parent = edit.parentWidget()
-    spot = edit.mapTo(parent, QPoint(3, edit.height() // 2))
-    backdrop = parent.grab().toImage().pixelColor(spot.x(), spot.y())
     edit.setText("zzzz")
     window.search_controller._update_search_ui()
-    shown = _invalid_background(window)
-    assert shown.alpha() >= palette.tint_alpha // 2
-    flat = composite(backdrop, shown)
-    text = edit.palette().color(QPalette.ColorRole.Text)
-    assert contrast_ratio(flat, text) >= 4.5
+    set_style_property(edit, "invalid", None)
+    normal_bg, _ = _real_background_and_text(window)
+    window.search_controller._update_search_ui()
+    invalid_bg, text = _real_background_and_text(window)
+    assert invalid_bg.getRgb() != normal_bg.getRgb()
+    assert contrast_ratio(invalid_bg, text) >= 4.5
 
 
 def test_invalid_background_follows_theme_switch(window):

@@ -464,8 +464,7 @@ def test_tint_tokens_present(tmp_path, palette):
     assert tokens["accent_tint"] == (
         f"rgba({accent.red()}, {accent.green()}, {accent.blue()}, {accent.alpha()})"
     )
-    danger = QColor(palette.danger)
+    danger = palette.tint(QColor(palette.danger))
     assert tokens["danger_tint"] == (
-        f"rgba({danger.red()}, {danger.green()}, {danger.blue()}, "
-        f"{palette.tint_alpha // 2})"
+        f"rgba({danger.red()}, {danger.green()}, {danger.blue()}, {danger.alpha()})"
     )

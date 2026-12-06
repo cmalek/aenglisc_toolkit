@@ -232,15 +232,26 @@ def test_blink_restarts_when_called_twice(qtbot):
         qtbot.waitUntil(lambda: not edit.property("blink"), timeout=2000)
 
 
-def test_blink_survives_editor_destroyed_before_timer(qtbot):
-    """A destroyed editor does not break the pending clear callback."""
+def test_blink_survives_editor_destroyed_before_timer(qtbot, monkeypatch):
+    """A destroyed editor raises nothing from the pending clear callback."""
+    import sys  # noqa: PLC0415
+
     from oeapp.ui import undo_presenter  # noqa: PLC0415
     from PySide6.QtWidgets import QTextEdit  # noqa: PLC0415
 
+    import gc  # noqa: PLC0415
+    import weakref  # noqa: PLC0415
+
+    errors: list[object] = []
+    monkeypatch.setattr(sys, "excepthook", lambda *args: errors.append(args))
     edit = QTextEdit()
     with patch.object(undo_presenter, "BLINK_MS", 50):
         undo_presenter.blink_translation(edit)
+        ref = weakref.ref(edit)
         edit.deleteLater()
         del edit
         QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         qtbot.wait(150)
+    assert errors == []
+    gc.collect()
+    assert ref() is None
