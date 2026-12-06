@@ -5,8 +5,8 @@ from __future__ import annotations
 import os
 import tempfile
 from dataclasses import dataclass, fields
-from string import Template
 from pathlib import Path
+from string import Template
 from typing import TYPE_CHECKING, ClassVar, Final, Literal
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
