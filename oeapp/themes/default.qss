@@ -25,6 +25,14 @@ QComboBox:focus {
     border: 1px solid $accent;
 }
 
+QLineEdit[invalid="true"] {
+    background-color: $danger_tint;
+}
+
+QTextEdit[blink="true"] {
+    background-color: $accent_tint;
+}
+
 QComboBox {
     padding-right: 24px;
 }

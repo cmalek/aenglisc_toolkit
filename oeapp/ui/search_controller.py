@@ -11,7 +11,7 @@ from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
 from oeapp.models.search_result import ProjectSearchMatches, SearchResult
 from oeapp.ui.match_scroller import MatchScroller
-from oeapp.ui.mixins import ThemeMixin
+from oeapp.ui.theming import set_style_property
 from oeapp.utils import normalize_old_english
 
 if TYPE_CHECKING:
@@ -37,7 +37,7 @@ def normalized_oe_query(pattern: str, scope: str) -> str | None:
     return normalize_old_english(pattern) or None
 
 
-class SearchController(ThemeMixin):
+class SearchController:
     """
     Manage project search UI state and navigation.
 
@@ -282,7 +282,6 @@ class SearchController(ThemeMixin):
         self._reset_search_matches()
         self._apply_visible_highlights("", scope, None, {})
         self._update_search_ui()
-        self.main_window.search_input.setStyleSheet("")
         if restore_origin_focus:
             self._restore_origin_focus()
         else:
@@ -408,15 +407,10 @@ class SearchController(ThemeMixin):
         current = self.current_match_index + 1 if self.current_match_index >= 0 else 0
         self.main_window.search_counter_label.setText(f"{current} / {total}")
 
-        if self.main_window.search_input.text():
-            if total == 0:
-                self.main_window.search_input.setStyleSheet(
-                    f"background-color: {self.reddish.name()};"
-                )
-            else:
-                self.main_window.search_input.setStyleSheet("")
-        else:
-            self.main_window.search_input.setStyleSheet("")
+        invalid = bool(self.main_window.search_input.text()) and total == 0
+        set_style_property(
+            self.main_window.search_input, "invalid", "true" if invalid else None
+        )
 
     def focus_current_match(self) -> bool:
         """

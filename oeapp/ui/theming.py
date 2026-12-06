@@ -607,11 +607,27 @@ class StyleSheetRenderer:
             if isinstance(getattr(palette, f.name), (str, int))
         }
         result.update(self._assets.write(palette))
-        tint = palette.tint(QColor(palette.accent))
-        result["accent_tint"] = (
-            f"rgba({tint.red()}, {tint.green()}, {tint.blue()}, {tint.alpha()})"
-        )
+        result["accent_tint"] = self._rgba(palette.tint(QColor(palette.accent)))
+        # The input paints its background twice, so the invalid wash uses
+        # half the tint alpha to keep the input text at AA contrast.
+        danger = palette.tint(QColor(palette.danger))
+        danger.setAlpha(palette.tint_alpha // 2)
+        result["danger_tint"] = self._rgba(danger)
         return result
+
+    @staticmethod
+    def _rgba(color: QColor) -> str:
+        """
+        Format a color as a QSS ``rgba(...)`` value.
+
+        Args:
+            color: Color to format.
+
+        Returns:
+            The ``rgba(r, g, b, a)`` string with 0-255 alpha.
+
+        """
+        return f"rgba({color.red()}, {color.green()}, {color.blue()}, {color.alpha()})"
 
     def render(self, palette: Palette) -> str:
         """

@@ -1,9 +1,10 @@
 """Show the result of an application undo or redo in the main window."""
 
+import weakref
 from typing import TYPE_CHECKING, Final
 
+import shiboken6
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QPalette
 
 from oeapp.commands import (
     ClearHeadingCommand,
@@ -13,6 +14,7 @@ from oeapp.commands import (
 )
 from oeapp.db import get_runtime_session
 from oeapp.models.sentence import Sentence
+from oeapp.ui.theming import set_style_property
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -26,25 +28,39 @@ if TYPE_CHECKING:
 #: How long a translation editor stays highlighted after an undo, in ms.
 BLINK_MS: Final[int] = 550
 
+#: Latest blink number per editor, so an older timer cannot clear a newer blink.
+_blink_serial: "weakref.WeakKeyDictionary[QTextEdit, int]" = weakref.WeakKeyDictionary()
+
 
 def blink_translation(editor: "QTextEdit") -> None:
     """
     Flash a Modern English editor's background, then restore it.
 
+    A blink already in progress is restarted, so the highlight lasts
+    :data:`BLINK_MS` after the latest call.
+
     Args:
         editor: Editor to flash.
 
     Side Effects:
-        Changes the editor's stylesheet and restores it after
+        Sets the editor's ``blink`` style property and clears it after
         :data:`BLINK_MS`. The text is not touched, so no command is pushed.
 
     """
-    base = editor.styleSheet()
-    color = editor.palette().color(QPalette.ColorRole.Highlight)
-    color.setAlpha(90)
-    rule = f"QTextEdit {{ background-color: {color.name(color.NameFormat.HexArgb)}; }}"
-    editor.setStyleSheet(f"{base}\n{rule}" if base else rule)
-    QTimer.singleShot(BLINK_MS, editor, lambda: editor.setStyleSheet(base))
+    _blink_serial[editor] = serial = _blink_serial.get(editor, 0) + 1
+    set_style_property(editor, "blink", "true")
+    ref = weakref.ref(editor)
+
+    def clear() -> None:
+        target = ref()
+        if (
+            target is not None
+            and shiboken6.isValid(target)
+            and _blink_serial.get(target) == serial
+        ):
+            set_style_property(target, "blink", None)
+
+    QTimer.singleShot(BLINK_MS, clear)
 
 
 def _heading_sentence_id(command: object) -> int | None:

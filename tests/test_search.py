@@ -1,5 +1,7 @@
 """Unit tests for project search behavior."""
 
+from unittest.mock import MagicMock
+
 import pytest
 from oeapp.models.chapter import Chapter
 from oeapp.models.note import Note
@@ -11,10 +13,19 @@ from oeapp.models.sentence import Sentence
 from oeapp.ui.main_window import MainWindow
 from oeapp.ui.mixins import AnnotationLookupsMixin
 from oeapp.ui.search_controller import SearchController
+from oeapp.ui.theming import (
+    DARK_PALETTE,
+    LIGHT_PALETTE,
+    apply_theme,
+    composite,
+    contrast_ratio,
+)
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QTextCursor
+from PySide6.QtGui import QPalette, QTextCursor
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QLineEdit, QPushButton
+
+from tests.support.pixels import _pixel
 
 
 @pytest.fixture
@@ -1401,3 +1412,82 @@ def test_failed_navigation_cancels_the_pending_reveal(qtbot, window, search_proj
     )
     assert controller._show_result(stale) is None
     assert not controller.match_scroller.pending
+
+
+def _invalid_background(window):
+    """Return the search input's rendered background (left padding pixel)."""
+    window.show()
+    return _pixel(window.search_input, 3, window.search_input.height() // 2)
+
+
+def test_no_match_marks_search_input_invalid_without_stylesheet(window):
+    controller = window.search_controller
+    window.search_input.setText("zzzz")
+    controller.search_results = []
+    controller._update_search_ui()
+    assert window.search_input.property("invalid") == "true"
+    assert window.search_input.styleSheet() == ""
+
+
+def test_invalid_clears_on_match_empty_text_and_clear(window):
+    controller = window.search_controller
+    window.search_input.setText("zzzz")
+    controller.search_results = []
+    controller._update_search_ui()
+    controller.search_results = [MagicMock()]
+    controller._update_search_ui()
+    assert not window.search_input.property("invalid")
+    controller.search_results = []
+    controller._update_search_ui()
+    assert window.search_input.property("invalid") == "true"
+    window.search_input.blockSignals(True)
+    window.search_input.clear()
+    window.search_input.blockSignals(False)
+    controller._update_search_ui()
+    assert not window.search_input.property("invalid")
+    window.search_input.setText("zzzz")
+    controller._update_search_ui()
+    assert window.search_input.property("invalid") == "true"
+    controller.clear_search()
+    assert not window.search_input.property("invalid")
+    assert window.search_input.styleSheet() == ""
+
+
+def test_search_controller_has_no_theme_mixin():
+    from oeapp.ui.mixins import ThemeMixin  # noqa: PLC0415
+
+    assert not issubclass(SearchController, ThemeMixin)
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+def test_invalid_background_keeps_text_contrast(window, theme):
+    """The translucent danger tint, over what is behind it, stays AA readable."""
+    apply_theme(theme)
+    palette = DARK_PALETTE if theme == "dark" else LIGHT_PALETTE
+    edit = window.search_input
+    window.show()
+    window.search_controller.search_results = []
+    edit.setText("")
+    window.search_controller._update_search_ui()
+    parent = edit.parentWidget()
+    spot = edit.mapTo(parent, QPoint(3, edit.height() // 2))
+    backdrop = parent.grab().toImage().pixelColor(spot.x(), spot.y())
+    edit.setText("zzzz")
+    window.search_controller._update_search_ui()
+    shown = _invalid_background(window)
+    assert shown.alpha() >= palette.tint_alpha // 2
+    flat = composite(backdrop, shown)
+    text = edit.palette().color(QPalette.ColorRole.Text)
+    assert contrast_ratio(flat, text) >= 4.5
+
+
+def test_invalid_background_follows_theme_switch(window):
+    edit = window.search_input
+    window.search_controller.search_results = []
+    edit.setText("zzzz")
+    window.search_controller._update_search_ui()
+    apply_theme("dark")
+    dark = _invalid_background(window).getRgb()
+    apply_theme("light")
+    light = _invalid_background(window).getRgb()
+    assert dark != light

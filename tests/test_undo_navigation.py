@@ -11,6 +11,8 @@ from oeapp.models.section import Section
 from oeapp.models.sentence import Sentence
 from oeapp.state import AppContext
 from oeapp.ui.main_window import MainWindow
+from PySide6.QtCore import QEvent
+from PySide6.QtWidgets import QApplication
 
 BLINK = "oeapp.ui.undo_presenter.blink_translation"
 
@@ -198,13 +200,47 @@ def test_search_navigation_to_other_chapter_keeps_focus_choice(main_window, qapp
     assert main_window.app_context.current_chapter_id == chapter_two
 
 
-def test_blink_translation_restores_style_without_push(main_window, qtbot):
+def test_blink_translation_sets_property_then_restores_without_push(
+    main_window, qtbot
+):
+    """The blink is the ``blink`` property (no inline sheet) and pushes nothing."""
     from oeapp.ui.undo_presenter import blink_translation  # noqa: PLC0415
 
     edit = main_window.sentence_cards[0].translation_edit
-    before = edit.styleSheet()
+    sheet = edit.styleSheet()
     count = main_window.app_context.undo_stack.count()
     blink_translation(edit)
-    assert edit.styleSheet() != before
-    qtbot.waitUntil(lambda: edit.styleSheet() == before, timeout=2000)
+    assert edit.property("blink") == "true"
+    assert edit.styleSheet() == sheet
+    qtbot.waitUntil(lambda: not edit.property("blink"), timeout=2000)
     assert main_window.app_context.undo_stack.count() == count
+
+
+def test_blink_restarts_when_called_twice(qtbot):
+    """A second blink is not cleared by the first blink's timer."""
+    from oeapp.ui import undo_presenter  # noqa: PLC0415
+    from PySide6.QtWidgets import QTextEdit  # noqa: PLC0415
+
+    edit = QTextEdit()
+    qtbot.addWidget(edit)
+    with patch.object(undo_presenter, "BLINK_MS", 200):
+        undo_presenter.blink_translation(edit)
+        qtbot.wait(120)
+        undo_presenter.blink_translation(edit)
+        qtbot.wait(120)  # first timer (200ms) has fired by now
+        assert edit.property("blink") == "true"
+        qtbot.waitUntil(lambda: not edit.property("blink"), timeout=2000)
+
+
+def test_blink_survives_editor_destroyed_before_timer(qtbot):
+    """A destroyed editor does not break the pending clear callback."""
+    from oeapp.ui import undo_presenter  # noqa: PLC0415
+    from PySide6.QtWidgets import QTextEdit  # noqa: PLC0415
+
+    edit = QTextEdit()
+    with patch.object(undo_presenter, "BLINK_MS", 50):
+        undo_presenter.blink_translation(edit)
+        edit.deleteLater()
+        del edit
+        QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        qtbot.wait(150)

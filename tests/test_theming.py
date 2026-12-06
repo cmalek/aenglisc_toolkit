@@ -455,3 +455,17 @@ def test_constant_and_accent_styles_meet_aa(pal):
         if contrast_ratio(composite(card, bg), fg) < 4.5
     ]
     assert bad == []
+
+
+@pytest.mark.parametrize("palette", [DARK_PALETTE, LIGHT_PALETTE])
+def test_tint_tokens_present(tmp_path, palette):
+    tokens = StyleSheetRenderer(TEMPLATE, ThemeAssets(tmp_path)).tokens(palette)
+    accent = palette.tint(QColor(palette.accent))
+    assert tokens["accent_tint"] == (
+        f"rgba({accent.red()}, {accent.green()}, {accent.blue()}, {accent.alpha()})"
+    )
+    danger = QColor(palette.danger)
+    assert tokens["danger_tint"] == (
+        f"rgba({danger.red()}, {danger.green()}, {danger.blue()}, "
+        f"{palette.tint_alpha // 2})"
+    )
