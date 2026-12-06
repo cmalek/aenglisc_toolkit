@@ -181,7 +181,7 @@ class SettingsDialog:
         """
         Apply the newly selected theme to the running application.
 
-        ``qt_themes.set_theme`` sets the application palette, which Qt
+        Setting the theme sets the application palette, which Qt
         propagates to already-constructed widgets, so no restart is needed.
 
         Returns:

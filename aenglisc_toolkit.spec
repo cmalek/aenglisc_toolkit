@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_data_files
 
 block_cipher = None
 
@@ -24,7 +23,6 @@ a = Analysis(
         ('assets/tectonic', 'assets/tectonic'),
         ('assets/*.ttf', 'assets'),
         ('assets/licenses', 'assets/licenses'),
-        *collect_data_files('qt_themes'),
     ],
     hiddenimports=[],
     hookspath=[],

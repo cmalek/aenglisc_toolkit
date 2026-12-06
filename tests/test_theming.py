@@ -1,5 +1,7 @@
 """Unit tests for the Scriptorium palette."""
 
+from pathlib import Path
+
 import pytest
 from oeapp.ui.theming import (
     DARK_PALETTE,
@@ -214,3 +216,9 @@ def test_migrate_theme_setting_is_idempotent_and_rewrites(tmp_path):
     store.setValue(THEME_KEY, "Dark")
     assert migrate_theme_setting(store) == "dark"
     assert store.value(THEME_KEY) == "dark"
+
+
+def test_qt_themes_is_gone():
+    assert "qt-themes" not in Path("pyproject.toml").read_text()
+    assert "qt_themes" not in Path("aenglisc_toolkit.spec").read_text()
+    assert not [p for p in Path("oeapp").rglob("*.py") if "qt_themes" in p.read_text()]
