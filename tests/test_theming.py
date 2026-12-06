@@ -1,5 +1,6 @@
 """Unit tests for the Scriptorium palette."""
 
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ from oeapp.ui.theming import (
     THEME_KEY,
     QPaletteBuilder,
     Theme,
+    ThemeAssets,
     apply_theme,
     migrate_theme_setting,
     normalize_theme_setting,
@@ -16,7 +18,7 @@ from oeapp.ui.theming import (
 )
 from PySide6.QtCore import QEvent, QSettings, Qt
 from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QComboBox, QWidget
 
 CORE = {  # field: (dark, light)
     "window": ("#14161b", "#f6f3ec"), "title_bar": ("#0f1115", "#e9e5dc"),
@@ -222,3 +224,58 @@ def test_qt_themes_is_gone():
     assert "qt-themes" not in Path("pyproject.toml").read_text()
     assert "qt_themes" not in Path("aenglisc_toolkit.spec").read_text()
     assert not [p for p in Path("oeapp").rglob("*.py") if "qt_themes" in p.read_text()]
+
+
+def test_assets_are_per_theme_and_use_palette_colors(tmp_path):
+    a = ThemeAssets(tmp_path)
+    dark, light = a.write(DARK_PALETTE), a.write(LIGHT_PALETTE)
+    assert dark["arrow_down"] != light["arrow_down"]
+    assert DARK_PALETTE.muted in Path(dark["arrow_down"]).read_text()
+    assert LIGHT_PALETTE.muted in Path(light["arrow_down"]).read_text()
+    assert set(dark) == {"arrow_down", "check", "spin_up", "spin_down"}
+    assert "combo-arrow-dark" in dark["arrow_down"]
+    assert DARK_PALETTE.accent in Path(dark["check"]).read_text()
+    assert DARK_PALETTE.on_accent in Path(dark["check"]).read_text()
+
+
+def test_write_is_idempotent_and_path_with_spaces_works(tmp_path):
+    d = tmp_path / "Ænglisc Toolkit" / "theme cache"
+    first = ThemeAssets(d).write(DARK_PALETTE)
+    assert ThemeAssets(d).write(DARK_PALETTE) == first
+    assert all(Path(p).exists() for p in first.values())
+
+
+def test_assets_are_valid_xml_and_rewrite_repairs_truncation(tmp_path):
+    tokens = ThemeAssets(tmp_path).write(LIGHT_PALETTE)
+    for path in tokens.values():
+        assert ET.parse(path).getroot().tag.endswith("svg")
+    Path(tokens["check"]).write_text("<svg")
+    ThemeAssets(tmp_path).write(LIGHT_PALETTE)
+    assert ET.parse(tokens["check"]).getroot().tag.endswith("svg")
+    assert not [p for p in tmp_path.iterdir() if p.suffix != ".svg"]
+
+
+def _combo_pixels(widget_dir: Path, palette, qapp) -> bytes:
+    arrow = ThemeAssets(widget_dir).write(palette)["arrow_down"]
+    combo = QComboBox()
+    combo.setFixedSize(120, 32)
+    combo.setStyleSheet(
+        "QComboBox { border: 1px solid #888; background: #808080; }"
+        "QComboBox::drop-down { width: 24px; border: none; }"
+        f'QComboBox::down-arrow {{ image: url("{arrow}"); width: 12px; height: 12px; }}'
+    )
+    combo.show()
+    qapp.processEvents()
+    image = combo.grab().toImage()
+    combo.close()
+    ptr = image.copy(90, 0, 30, 32)
+    return bytes(ptr.constBits())
+
+
+def test_qss_url_renders_arrow_for_spaced_non_ascii_directory(tmp_path, qapp):
+    d = tmp_path / "Ænglisc Toolkit" / "theme cache"
+    dark = _combo_pixels(d, DARK_PALETTE, qapp)
+    light = _combo_pixels(d, LIGHT_PALETTE, qapp)
+    dark_again = _combo_pixels(d, DARK_PALETTE, qapp)
+    assert dark != light
+    assert dark_again == dark

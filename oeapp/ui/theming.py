@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
+import tempfile
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, Final, Literal
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
@@ -12,7 +15,6 @@ from shiboken6 import isValid
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-    from pathlib import Path
 
     from PySide6.QtCore import QSettings
 
@@ -380,6 +382,119 @@ class QPaletteBuilder:
         accent_role = getattr(role, "Accent", None)
         if accent_role is not None:
             qt.setColor(accent_role, QColor(palette.accent))
+
+
+#: SVG for a downward chevron; ``{color}`` is substituted.
+_CHEVRON_DOWN: Final = (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" '
+    'viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" fill="none" '
+    'stroke="{color}" stroke-width="1.6" stroke-linecap="round" '
+    'stroke-linejoin="round"/></svg>'
+)
+
+#: SVG for an upward chevron; ``{color}`` is substituted.
+_CHEVRON_UP: Final = (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" '
+    'viewBox="0 0 12 12"><path d="M2 8l4-4 4 4" fill="none" '
+    'stroke="{color}" stroke-width="1.6" stroke-linecap="round" '
+    'stroke-linejoin="round"/></svg>'
+)
+
+#: SVG for a checked checkbox indicator.
+_CHECK: Final = (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" '
+    'viewBox="0 0 14 14"><rect width="14" height="14" rx="3" fill="{fill}"/>'
+    '<path d="M3.5 7.3l2.4 2.4 4.6-5" fill="none" stroke="{mark}" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+)
+
+
+class ThemeAssets:
+    """
+    Generates per-theme arrow and indicator SVG files for QSS ``url()``.
+
+    File names embed the palette name because Qt caches QSS images by file
+    name; a shared name would show the previous theme's arrow after a switch.
+    Files are written to a temporary sibling and moved into place, and a file
+    whose content is already identical is left untouched.
+
+    Args:
+        directory: Directory that receives the SVG files; created on demand.
+
+    """
+
+    def __init__(self, directory: Path) -> None:
+        """
+        Remember the target directory.
+
+        Args:
+            directory: Directory that receives the SVG files.
+
+        """
+        #: Directory that receives the SVG files.
+        self.directory: Path = directory
+
+    def write(self, palette: Palette) -> dict[str, str]:
+        """
+        Write the SVG files for ``palette`` and return QSS-ready paths.
+
+        Args:
+            palette: Palette whose colors fill the images.
+
+        Returns:
+            Map of ``arrow_down``, ``check``, ``spin_up`` and ``spin_down`` to
+            POSIX paths without quotes.
+
+        Side Effects:
+            Creates the directory and writes or repairs SVG files in it.
+
+        """
+        self.directory.mkdir(parents=True, exist_ok=True)
+        name = palette.name
+        arrow = _CHEVRON_DOWN.format(color=palette.muted)
+        up = _CHEVRON_UP.format(color=palette.muted)
+        check = _CHECK.format(fill=palette.accent, mark=palette.on_accent)
+        files = {
+            "arrow_down": (f"combo-arrow-{name}.svg", arrow),
+            "check": (f"check-{name}.svg", check),
+            "spin_up": (f"spin-up-{name}.svg", up),
+            "spin_down": (f"spin-down-{name}.svg", arrow),
+        }
+        return {
+            token: self._write_file(file_name, content)
+            for token, (file_name, content) in files.items()
+        }
+
+    def _write_file(self, file_name: str, content: str) -> str:
+        """
+        Write one file atomically unless it already holds ``content``.
+
+        Args:
+            file_name: Name inside the target directory.
+            content: Full SVG text.
+
+        Returns:
+            POSIX path of the file.
+
+        Side Effects:
+            Writes or replaces the file.
+
+        """
+        path = self.directory / file_name
+        try:
+            if path.read_text(encoding="utf-8") == content:
+                return path.as_posix()
+        except (OSError, UnicodeDecodeError):
+            pass
+        fd, tmp = tempfile.mkstemp(dir=self.directory, suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(content)
+            Path(tmp).replace(path)
+        except BaseException:
+            Path(tmp).unlink(missing_ok=True)
+            raise
+        return path.as_posix()
 
 
 class Theme(QObject):
