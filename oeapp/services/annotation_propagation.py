@@ -290,21 +290,13 @@ class AnnotationPropagationService:
             gender_str = annotation.format_gender(annotation)
             context_str = annotation.format_context(annotation)
 
+        script = BaseTokenDetailsSidebar.script_style()
         summary = ""
         if pos_str:
-            summary += (
-                f"<sup style='{BaseTokenDetailsSidebar.script_style()}'>"
-                f"{escape(pos_str)}</sup>"
-            )
+            summary += f"<sup style='{script}'>{escape(pos_str)}</sup>"
         if gender_str:
-            summary += (
-                f"<sub style='{BaseTokenDetailsSidebar.script_style()}'>"
-                f"{escape(gender_str)}</sub>"
-            )
+            summary += f"<sub style='{script}'>{escape(gender_str)}</sub>"
         summary += escape(spelling)
         if context_str:
-            summary += (
-                f"<sub style='{BaseTokenDetailsSidebar.script_style()}'>"
-                f"{escape(context_str)}</sub>"
-            )
+            summary += f"<sub style='{script}'>{escape(context_str)}</sub>"
         return summary

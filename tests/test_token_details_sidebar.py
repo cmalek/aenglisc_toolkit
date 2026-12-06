@@ -2,14 +2,21 @@
 
 import pytest
 from oeapp.models.annotation import Annotation
+from oeapp.ui.theming import (
+    DARK_PALETTE,
+    LIGHT_PALETTE,
+    apply_theme,
+    contrast_ratio,
+)
 from oeapp.ui.token_details_sidebar import (
+    BaseTokenDetailsSidebar,
     FullTranslationSidebar,
     NounRenderer,
     PronounRenderer,
     TokenDetailsSidebar,
     VerbRenderer,
 )
-from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme
+from PySide6.QtCore import QEvent, QPoint
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -547,3 +554,114 @@ def test_muted_label_rerenders_on_theme_switch(sidebar_with_token, qapp):
     apply_theme("light")
     QApplication.processEvents()
     assert _close(_dominant_text_color(label), QColor(LIGHT_PALETTE.muted))
+
+
+@pytest.fixture
+def sup_sidebar(db_session, qtbot):
+    """Sidebar showing a token whose POS superscript is rendered as rich text."""
+    project = create_test_project(db_session, name="Script", text="Se")
+    sentence = project.sentences[0]
+    token = sentence.tokens[0]
+    annotation = token.annotation or Annotation(token_id=token.id)
+    annotation.pos = "N"
+    annotation.save()
+    sidebar = TokenDetailsSidebar()
+    qtbot.addWidget(sidebar)
+    sidebar.render_token(token, sentence)
+    sidebar.show()
+    QApplication.processEvents()
+    return sidebar, token, sentence
+
+
+def _sup_labels(sidebar):
+    return [w for w in sidebar.findChildren(QLabel) if "<sup" in w.text()]
+
+
+def _surface_background(sidebar, label) -> QColor:
+    """Sample the sidebar pixel just right of a token label's text."""
+    spot = label.mapTo(sidebar, QPoint(label.width() - 1, label.height() // 2))
+    return sidebar.grab().toImage().pixelColor(spot)
+
+
+def test_script_style_uses_active_theme_accent():
+    apply_theme("dark")
+    assert f"color: {DARK_PALETTE.accent};" in BaseTokenDetailsSidebar.script_style()
+    apply_theme("light")
+    try:
+        assert (
+            f"color: {LIGHT_PALETTE.accent};" in BaseTokenDetailsSidebar.script_style()
+        )
+    finally:
+        apply_theme("dark")
+
+
+def test_sup_marks_render_with_dark_accent(sup_sidebar):
+    sidebar, _, _ = sup_sidebar
+    apply_theme("dark")
+    labels = _sup_labels(sidebar)
+    assert labels
+    assert all(f"color: {DARK_PALETTE.accent};" in w.text() for w in labels)
+
+
+def _flush_deferred_deletes(qapp) -> None:
+    """Run ``deleteLater`` calls so cleared sidebar labels leave the tree."""
+    qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+    QApplication.processEvents()
+
+
+def test_sup_marks_refresh_on_rerender_after_theme_switch(sup_sidebar, qapp):
+    """Theme switch: re-running the render path picks up the new accent."""
+    sidebar, token, sentence = sup_sidebar
+    apply_theme("dark")
+    apply_theme("light")
+    try:
+        sidebar.render_token(token, sentence)
+        _flush_deferred_deletes(qapp)
+        labels = _sup_labels(sidebar)
+        assert labels
+        assert all(f"color: {LIGHT_PALETTE.accent};" in w.text() for w in labels)
+    finally:
+        apply_theme("dark")
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="Known gap: built rich-text sup/sub labels are not recoloured in place "
+    "on a theme switch; they update only when the token is rendered again.",
+)
+def test_sup_marks_recolour_in_place_on_theme_switch(sup_sidebar):
+    sidebar, _, _ = sup_sidebar
+    apply_theme("light")
+    try:
+        QApplication.processEvents()
+        labels = _sup_labels(sidebar)
+        assert labels
+        assert all(f"color: {LIGHT_PALETTE.accent};" in w.text() for w in labels)
+    finally:
+        apply_theme("dark")
+
+
+# Known sub-AA design pairing: the light accent (#b06a22) on the light sidebar
+# surface (#f6f3ec) measures 3.84:1 for small sup/sub text, below AA 4.5. Flagged
+# to the user; the palette is unchanged and ADR 0029 D4 removes these marks.
+# Pinned at a floor just under the measured value, not hidden.
+_LIGHT_SUP_CONTRAST_FLOOR = 3.8
+
+
+@pytest.mark.parametrize(
+    ("theme", "palette", "floor"),
+    [
+        ("dark", DARK_PALETTE, 4.5),
+        ("light", LIGHT_PALETTE, _LIGHT_SUP_CONTRAST_FLOOR),
+    ],
+)
+def test_sup_accent_contrast_on_rendered_background(sup_sidebar, theme, palette, floor):
+    sidebar, _, _ = sup_sidebar
+    apply_theme(theme)
+    try:
+        QApplication.processEvents()
+        label = _sup_labels(sidebar)[0]
+        bg = _surface_background(sidebar, label)
+        assert contrast_ratio(bg, QColor(palette.accent)) >= floor
+    finally:
+        apply_theme("dark")

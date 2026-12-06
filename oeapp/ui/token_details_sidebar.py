@@ -424,14 +424,15 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
             pos_str = annotation.format_pos(annotation)
             gender_str = annotation.format_gender(annotation)
             context_str = annotation.format_context(annotation)
+        script = self.script_style()
         token_text = ""
         if pos_str:
-            token_text += f"<sup style='{self.script_style()}'>{pos_str}</sup>"
+            token_text += f"<sup style='{script}'>{pos_str}</sup>"
         if gender_str:
-            token_text += f"<sub style='{self.script_style()}'>{gender_str}</sub>"
+            token_text += f"<sub style='{script}'>{gender_str}</sub>"
         token_text += f"{token.surface}"
         if context_str:
-            token_text += f"<sub style='{self.script_style()}'>{context_str}</sub>"
+            token_text += f"<sub style='{script}'>{context_str}</sub>"
         token_label = QLabel(token_text, self.content_widget)
         token_label.setFont(self.TOKEN_FONT)
         token_label.setWordWrap(True)
@@ -728,14 +729,15 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
             gender_str = annotation.format_gender(annotation)
             context_str = annotation.format_context(annotation)
 
+        script = self.script_style()
         text = ""
         if pos_str:
-            text += f"<sup style='{self.script_style()}'>{pos_str}</sup>"
+            text += f"<sup style='{script}'>{pos_str}</sup>"
         if gender_str:
-            text += f"<sub style='{self.script_style()}'>{gender_str}</sub>"
+            text += f"<sub style='{script}'>{gender_str}</sub>"
         text += f"{surface}"
         if context_str:
-            text += f"<sub style='{self.script_style()}'>{context_str}</sub>"
+            text += f"<sub style='{script}'>{context_str}</sub>"
 
         label = QLabel(text, self.content_widget)
         label.setFont(self.TOKEN_FONT)
