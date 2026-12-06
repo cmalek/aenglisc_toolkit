@@ -11,10 +11,15 @@ from oeapp.models.token import Token
 from oeapp.services.annotation_apply import AnnotationApplyService
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 from oeapp.ui.sentence_card import SentenceCard
-from oeapp.ui.theming import DARK_PALETTE
+from oeapp.ui.theming import (
+    DARK_PALETTE,
+    LIGHT_PALETTE,
+    apply_theme,
+    contrast_ratio,
+)
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QColor, QKeyEvent, QUndoStack
-from PySide6.QtWidgets import QComboBox
+from PySide6.QtWidgets import QComboBox, QVBoxLayout, QWidget
 
 from tests.conftest import create_test_project, create_test_sentence
 
@@ -821,30 +826,6 @@ class TestSentenceCard:
         assert structure_changed_ids == [second.id]
         assert sentence_added_ids == []
 
-    def test_flash_added_applies_and_restores_background(
-        self, db_session, qapp, qtbot, mock_main_window
-    ):
-        """flash_added should temporarily style the card background and restore it."""
-        project = create_test_project(db_session, name="Test", text="Se cyning")
-        sentence = project.sentences[0]
-        card = SentenceCard(
-            sentence,
-            undo_stack=QUndoStack(),
-            main_window=mock_main_window,
-            parent=None,
-        )
-        qtbot.addWidget(card)
-        card.show()
-
-        base_style = card.styleSheet()
-        card.flash_added()
-        assert "QWidget#sentence-card" in card.styleSheet()
-
-        # Repeated calls should be safe and still restore cleanly.
-        card.flash_added()
-        qtbot.wait(700)
-        assert card.styleSheet() == base_style
-
 
 class TestOldEnglishTextEditInternal:
     """Internal tests for OldEnglishTextEdit when used within SentenceCard."""
@@ -908,3 +889,98 @@ def test_highlight_search_with_a_mock_controller_paints_no_current_match(
         s.format.background().color() != QColor(255, 150, 50)
         for s in card.translation_edit.extraSelections()
     )
+
+
+def _make_card(
+    db_session, mock_main_window, qtbot, *, verse: bool, host: QWidget | None = None
+) -> SentenceCard:
+    """Build a shown prose or verse card sized for pixel checks."""
+    project = create_test_project(db_session, name=f"Test {verse}", text="Se cyning")
+    sentence = project.sentences[0]
+    if verse:
+        sentence.verse_line_start = 1
+        sentence.verse_line_end = 2
+    card = SentenceCard(
+        sentence,
+        undo_stack=QUndoStack(),
+        main_window=mock_main_window,
+        parent=host,
+    )
+    if host is None:
+        qtbot.addWidget(card)
+        card.resize(400, 200)
+        card.show()
+    return card
+
+
+class TestCardStateProperties:
+    """Verse and flash states are properties styled by the template."""
+
+    def test_flash_added_toggles_property_not_stylesheet(
+        self, db_session, qapp, qtbot, mock_main_window
+    ):
+        """flash_added sets a property and the timer clears it."""
+        card = _make_card(db_session, mock_main_window, qtbot, verse=False)
+        card.flash_added()
+        assert card.property("flash") == "true"
+        assert card.styleSheet() == ""
+        card.flash_added()
+        qtbot.waitUntil(lambda: not card.property("flash"), timeout=2000)
+        assert card.styleSheet() == ""
+
+    def test_verse_card_marked_by_property(
+        self, db_session, qapp, qtbot, mock_main_window
+    ):
+        """A verse card carries verse=true and no inline stylesheet."""
+        card = _make_card(db_session, mock_main_window, qtbot, verse=True)
+        assert card.property("verse") == "true"
+        assert card.styleSheet() == ""
+
+    def test_card_does_not_read_theme_setting(self):
+        """The card follows Theme, never QSettings theme/name."""
+        import inspect
+
+        import oeapp.ui.sentence_card as module
+
+        assert "theme/name" not in inspect.getsource(module)
+
+    def test_flash_and_verse_paint_theme_colors(
+        self, db_session, qapp, qtbot, mock_main_window
+    ):
+        """Verse and flash backgrounds are theme colors that follow a switch."""
+        prose = _make_card(db_session, mock_main_window, qtbot, verse=False)
+        verse = _make_card(db_session, mock_main_window, qtbot, verse=True)
+        try:
+            apply_theme("dark")
+            px = lambda c: c.grab().toImage().pixelColor(40, 4)  # noqa: E731
+            assert px(verse) == QColor(DARK_PALETTE.toolbar)
+            prose.flash_added()
+            assert px(prose) != QColor(DARK_PALETTE.card)
+            assert px(prose) != QColor(DARK_PALETTE.window)
+            apply_theme("light")
+            assert px(verse) == QColor(LIGHT_PALETTE.toolbar)
+        finally:
+            apply_theme("dark")
+
+    @pytest.mark.parametrize("theme", ["dark", "light"])
+    def test_flash_keeps_text_contrast(
+        self, db_session, qapp, qtbot, mock_main_window, theme
+    ):
+        """Body text stays AA-readable on the real rendered flash pixel."""
+        host = QWidget()
+        qtbot.addWidget(host)
+        prose = _make_card(db_session, mock_main_window, qtbot, verse=False, host=host)
+        try:
+            apply_theme(theme)
+            # Whole-window grab: the tint composites over the real base.
+            QVBoxLayout(host).setContentsMargins(0, 0, 0, 0)
+            host.layout().addWidget(prose)
+            host.resize(400, 300)
+            host.show()
+            qtbot.wait(50)  # let the card's deferred initial render run
+            prose.flash_added()
+            bg = host.grab().toImage().pixelColor(40, 4)
+            palette = DARK_PALETTE if theme == "dark" else LIGHT_PALETTE
+            assert contrast_ratio(bg, QColor(palette.text_body)) >= 4.5
+        finally:
+            apply_theme("dark")

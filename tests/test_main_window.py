@@ -1051,7 +1051,7 @@ class TestThemeRefreshReachesStaleSites:
 
         mock_card.set_tokens.assert_called_once()
         mock_card.refresh_theme.assert_called_once()
-        style_spy.assert_called_once()
+        style_spy.assert_not_called()  # separators follow the template
 
 
 def _tol_close(a, b, tol=40):
@@ -1140,3 +1140,38 @@ class TestMainWindowChromeStyling:
         for name, pal in (("dark", DARK_PALETTE), ("light", LIGHT_PALETTE)):
             apply_theme(name)
             assert _tol_close(_pixel(sidebar, 2, 2), QColor(pal.card))
+
+
+class TestParagraphSeparatorTheming:
+    """Paragraph separators are named widgets styled by the template."""
+
+    def test_separator_is_named_and_unstyled(self, main_window, qapp):
+        """Separators carry an object name and no inline stylesheet."""
+        main_window.project_ui._add_paragraph_separator()
+        seps = main_window.project_ui.paragraph_separators
+        assert seps
+        for sep in seps:
+            assert sep.objectName() == "paragraph_separator"
+            assert sep.styleSheet() == ""
+
+    def test_separator_paints_theme_chip_and_follows_switch(self, main_window, qapp):
+        """Background is the chip color, with divider borders, per theme."""
+        main_window.project_ui._add_paragraph_separator()
+        sep = main_window.project_ui.paragraph_separators[0]
+        holder = [sep]  # keep the wrapper alive
+        try:
+            sep.setParent(None)
+            sep.resize(200, 20)
+            sep.show()
+            apply_theme("dark")
+            img = sep.grab().toImage()
+            assert img.pixelColor(100, 10) == QColor(DARK_PALETTE.chip)
+            assert img.pixelColor(100, 0) == QColor(DARK_PALETTE.divider)
+            apply_theme("light")
+            img = sep.grab().toImage()
+            assert img.pixelColor(100, 10) == QColor(LIGHT_PALETTE.chip)
+            assert img.pixelColor(100, 0) == QColor(LIGHT_PALETTE.divider)
+        finally:
+            apply_theme("dark")
+            sep.hide()
+            assert holder

@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
 
-from PySide6.QtCore import QTimer
-from PySide6.QtGui import QColor, QPalette
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QComboBox, QVBoxLayout, QWidget
 
 from oeapp.db import get_runtime_session
@@ -476,39 +475,13 @@ class ProjectUI:
                     widget.deleteLater()
         self.paragraph_separators = []
 
-    def _paragraph_separator_stylesheet(self, separator: QWidget) -> str:
-        """
-        Compute the palette-derived stylesheet for a paragraph separator.
-
-        Args:
-            separator: The separator widget whose current palette should be
-                used to derive the background/border colors.
-
-        Returns:
-            The stylesheet string to apply to the separator.
-
-        """
-        palette = separator.palette()
-        mid = palette.color(QPalette.ColorRole.Mid)
-        h, s, v, a = mid.getHsv()  # type: ignore[misc]
-        v = min(v, 255)  # type: ignore[has-type]
-        v = int((v + 255 + 20) % 255)
-        background = QColor.fromHsv(h, s, v, a)  # type: ignore[has-type]
-        h, s, v, a = mid.getHsv()  # type: ignore[misc]
-        v = min(v, 0)  # type: ignore[has-type]
-        v = int((v + 255 + 20) % 255)
-        border = QColor.fromHsv(h, s, v, a)  # type: ignore[has-type]
-        return (
-            f"background-color: {background.name()}; "
-            f"border-top: 2px solid {border.name()};"
-            f"border-bottom: 2px solid {border.name()};"
-        )
-
     def _add_paragraph_separator(self) -> None:
         """Add a paragraph separator to the layout."""
         separator = QWidget()
+        separator.setObjectName("paragraph_separator")
+        # QSS only paints a plain QWidget's background with this attribute.
+        separator.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)  # noqa: FBT003
         separator.setFixedHeight(20)
-        separator.setStyleSheet(self._paragraph_separator_stylesheet(separator))
         self.content_layout.addWidget(separator)
         self.paragraph_separators.append(separator)
 
@@ -632,19 +605,15 @@ class ProjectUI:
         """
         Recompute colors baked from the palette at construction time.
 
-        Paragraph separators and verse-card backgrounds compute a concrete
-        hex color from the palette once and write it into a stylesheet, so
-        neither updates automatically when the application theme changes.
-        Active per-card highlighting commands (POS/case/number/idiom) have
-        the same problem. This recomputes all three against the current
-        palette.
+        Paragraph separators and verse/flash card backgrounds follow the
+        application stylesheet on their own. Active per-card highlighting
+        commands (POS/case/number/idiom) do not, so this recomputes them
+        against the current palette.
 
         Returns:
             None
 
         """
-        for separator in self.paragraph_separators:
-            separator.setStyleSheet(self._paragraph_separator_stylesheet(separator))
         for card in self.sentence_cards:
             card.refresh_theme()
 

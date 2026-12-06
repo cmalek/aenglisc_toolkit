@@ -224,3 +224,19 @@ QFrame#separator {
     border: none;
     background-color: $divider;
 }
+
+QWidget#sentence-card[verse="true"] {
+    background-color: $toolbar;
+    border-radius: 6px;
+}
+
+QWidget#sentence-card[flash="true"] {
+    background-color: $accent_tint;
+    border-radius: 6px;
+}
+
+QWidget#paragraph_separator {
+    background-color: $chip;
+    border-top: 2px solid $divider;
+    border-bottom: 2px solid $divider;
+}

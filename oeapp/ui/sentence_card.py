@@ -4,14 +4,12 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, cast
 
 from PySide6.QtCore import (
-    QSettings,
     Qt,
     QTimer,
     Signal,
 )
 from PySide6.QtGui import (
     QFont,
-    QPalette,
     QTextCursor,
     QUndoStack,
 )
@@ -38,6 +36,7 @@ from oeapp.ui.notes_panel import NotesPanel
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 from oeapp.ui.search_controller import normalized_oe_query
 from oeapp.ui.sentence_card_controller import HierarchyPosition, SentenceCardController
+from oeapp.ui.theming import set_style_property
 from oeapp.ui.token_table import TokenTable
 from oeapp.ui.translation_undo_filter import TranslationUndoFilter
 from oeapp.ui.typed_run import TypedRun
@@ -47,9 +46,6 @@ if TYPE_CHECKING:
     from oeapp.models.search_result import SearchResult
     from oeapp.models.token import Token
     from oeapp.ui.main_window import MainWindow
-
-#: Theme dark lightness threshold.
-THEME_DARK_LIGHTNESS_THRESHOLD = 128
 
 
 class SentenceCard(AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget):
@@ -122,8 +118,6 @@ class SentenceCard(AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget):
         self.token_table = TokenTable()
         #: The sentence highlighter for this card
         self.sentence_highlighter: WholeSentenceHighlighter = WholeSentenceHighlighter()
-        #: The base stylesheet for the card
-        self._flash_base_stylesheet: str | None = None
         #: The timer for the flash restore after a new sentence is added
         self._flash_restore_timer = QTimer(self)
         self._flash_restore_timer.setSingleShot(True)
@@ -288,34 +282,21 @@ class SentenceCard(AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget):
     def flash_added(self) -> None:
         """
         Briefly flash the card background to indicate a new sentence was added.
-        """
-        if self._flash_base_stylesheet is None:
-            self._flash_base_stylesheet = self.styleSheet()
 
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)  # noqa: FBT003
-        # get settings from QSettings to see what theme is being used
-        settings = QSettings()
-        theme = settings.value("theme/name", "nord")
-        flash_rule = "QWidget#sentence-card { "
-        if theme == "dark":
-            flash_rule += "background-color: rgba(140, 160, 206, 205); "
-        else:
-            flash_rule += "background-color: rgba(255, 244, 185, 150); "
-        flash_rule += "border-radius: 6px; "
-        flash_rule += "}"
-        base = self._flash_base_stylesheet
-        combined = f"{base}\n{flash_rule}" if base else flash_rule
-        self.setStyleSheet(combined)
+        Side Effects:
+            Sets the ``flash`` style property and starts the restore timer.
+        """
+        set_style_property(self, "flash", "true")
         self._flash_restore_timer.start(550)
 
     def _clear_added_flash(self) -> None:
         """
-        Restore card stylesheet after temporary add flash.
+        Clear the flash style property after the temporary add flash.
+
+        Side Effects:
+            Clears the ``flash`` style property.
         """
-        if self._flash_base_stylesheet is None:
-            return
-        self.setStyleSheet(self._flash_base_stylesheet)
-        self._flash_base_stylesheet = None
+        set_style_property(self, "flash", None)
 
     def reapply_search(self) -> int:
         """
@@ -772,6 +753,8 @@ class SentenceCard(AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget):
             Sentence card widget
 
         """
+        # QSS only paints a custom QWidget's background with this attribute.
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)  # noqa: FBT003
         layout = QVBoxLayout(self)
         layout.setSpacing(10)
 
@@ -820,43 +803,28 @@ class SentenceCard(AnnotationLookupsMixin, TokenOccurrenceMixin, QWidget):
 
     def _apply_verse_background_style(self) -> None:
         """
-        Apply theme-relative verse card background for stanza sentences.
+        Mark stanza sentences so the template paints the verse background.
+
+        Side Effects:
+            Sets the ``verse`` style property for verse sentences.
         """
-        if not self.sentence.is_verse:
-            return
-        base = self.palette().color(QPalette.ColorRole.Base)
-        verse_bg = (
-            base.lighter(110)
-            if base.lightness() < THEME_DARK_LIGHTNESS_THRESHOLD
-            else base.darker(110)
-        )
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)  # noqa: FBT003
-        self.setStyleSheet(
-            "QWidget#sentence-card { "
-            f"background-color: {verse_bg.name()}; "
-            "border-radius: 6px; "
-            "}"
-        )
+        if self.sentence.is_verse:
+            set_style_property(self, "verse", "true")
 
     def refresh_theme(self) -> None:
         """
         Recompute theme-derived styling after the application palette changes.
 
-        Two things about this card bake a concrete palette-derived color at
-        build time rather than following the palette automatically: the verse
-        background style (a literal hex color) and any active token
-        highlighting command (POS/case/number/idiom colors computed from the
-        palette). Neither updates on its own when the theme changes, so this
-        must be called explicitly by whatever drives a live theme switch.
-
-        The highlight layers resolve their styles at compose time, so
-        recomposing them is enough.
+        The verse and flash backgrounds follow the application stylesheet on
+        their own. Active token highlighting (POS/case/number/idiom colors
+        computed from the palette) does not, so this must be called by
+        whatever drives a live theme switch. The highlight layers resolve
+        their styles at compose time, so recomposing them is enough.
 
         Returns:
             None
 
         """
-        self._apply_verse_background_style()
         self.sentence_highlighter.highlight()
         # Layer entries hold semantic styles, so recomposing recolours the
         # mode, span and search layers against the new palette.
