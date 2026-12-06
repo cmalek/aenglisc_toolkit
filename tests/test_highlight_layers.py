@@ -11,8 +11,8 @@ from oeapp.ui.highlight_layers import (
     HighlightStyle,
 )
 from oeapp.ui.highlighting import SearchHighlighter
-from oeapp.ui.mixins import AnnotationLookupsMixin, ThemeMixin
-from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme
+from oeapp.ui.mixins import AnnotationLookupsMixin
+from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme, theme
 from PySide6.QtGui import QColor
 from types import SimpleNamespace
 from oeapp.ui.highlighting import POSHighlighterCommand
@@ -541,8 +541,10 @@ class TestSearchBeforeFirstRender:
 
 class TestCurrentMatchStyle:
     @staticmethod
-    def _dark(monkeypatch, dark):
-        monkeypatch.setattr(ThemeMixin, "is_dark_theme", property(lambda self: dark))
+    def _dark(dark):
+        apply_theme("dark" if dark else "light")
+        expected = DARK_PALETTE if dark else LIGHT_PALETTE
+        assert theme().current() is expected
 
     @staticmethod
     def _last_format(edit):
@@ -574,12 +576,12 @@ class TestCurrentMatchStyle:
         assert plain == marked == 2
 
     def test_current_match_format_is_identical_in_dark_and_light(
-        self, card, monkeypatch
+        self, card
     ):
         edit = card.oe_text_edit
         seen = []
         for dark in (True, False):
-            self._dark(monkeypatch, dark)
+            self._dark(dark)
             SearchHighlighter.highlight_token_ids(
                 edit, {edit.tokens[1].id}, current_token_id=edit.tokens[1].id
             )
@@ -595,22 +597,23 @@ class TestCurrentMatchStyle:
         assert seen[0][1] == AnnotationLookupsMixin.SEARCH_TEXT_COLOR
 
     def test_ordinary_match_foreground_is_dark_text_in_dark_theme(
-        self, card, monkeypatch
+        self, card
     ):
         edit = card.oe_text_edit
-        self._dark(monkeypatch, True)
+        self._dark(True)
         SearchHighlighter.highlight_token_ids(edit, {edit.tokens[1].id})
         fmt = self._last_format(edit)
         assert fmt.foreground().color() == AnnotationLookupsMixin.SEARCH_TEXT_COLOR
 
     def test_live_theme_switch_keeps_current_match_orange_and_underlined(
-        self, card, monkeypatch
+        self, card
     ):
         edit = card.oe_text_edit
+        self._dark(False)
         SearchHighlighter.highlight_token_ids(
             edit, {edit.tokens[1].id}, current_token_id=edit.tokens[1].id
         )
-        self._dark(monkeypatch, True)
+        self._dark(True)
         card.refresh_theme()
         fmt = self._last_format(edit)
         assert fmt.fontUnderline()

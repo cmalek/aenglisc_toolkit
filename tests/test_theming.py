@@ -468,3 +468,10 @@ def test_tint_tokens_present(tmp_path, palette):
     assert tokens["danger_tint"] == (
         f"rgba({danger.red()}, {danger.green()}, {danger.blue()}, {danger.alpha()})"
     )
+
+
+def test_theme_guessing_helpers_are_gone():
+    root = Path(__file__).resolve().parent.parent / "oeapp"
+    pattern = r"ThemeMixin|is_dark_theme|\.reddish|theme_base_color|darken_color"
+    hits = [p.name for p in root.rglob("*.py") if re.search(pattern, p.read_text())]
+    assert hits == []

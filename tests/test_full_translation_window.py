@@ -916,7 +916,4 @@ class TestVisualSystemChrome:
 
         import oeapp.ui.full_translation_window as module
 
-        from oeapp.ui.mixins import ThemeMixin
-
-        assert not issubclass(module.FullProjectNoteWidget, ThemeMixin)
         assert "setStyleSheet" not in inspect.getsource(module)

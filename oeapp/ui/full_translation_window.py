@@ -50,7 +50,7 @@ from oeapp.models.text_flow import plain_text_separator, sentence_separator_kind
 from oeapp.services.export_pdf import FullTranslationPDFExporter
 from oeapp.services.pdf_engine import PDFEngineError, tectonic_compile_command
 from oeapp.ui.highlighting import SearchHighlighter
-from oeapp.ui.mixins import AnnotationLookupsMixin, ThemeMixin
+from oeapp.ui.mixins import AnnotationLookupsMixin
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit, OldEnglishTextSelector
 from oeapp.ui.pdf_export_job import PdfExportJob
 from oeapp.ui.theming import set_style_property
@@ -267,7 +267,7 @@ class HeadingStyle:
         return sentence.text_oe if sentence.heading_role else "[...]"
 
 
-class FullProjectOldEnglishTextEdit(ThemeMixin, OldEnglishTextEdit):
+class FullProjectOldEnglishTextEdit(OldEnglishTextEdit):
     """
     OE text edit for the full project view.
 
@@ -729,7 +729,7 @@ class FullProjectOldEnglishTextEdit(ThemeMixin, OldEnglishTextEdit):
         self.setExtraSelections(selections)
 
 
-class FullProjectModernEnglishTextEdit(ThemeMixin, QTextEdit):
+class FullProjectModernEnglishTextEdit(QTextEdit):
     """
     Modern English text edit for the full project view with sentence mapping.
 

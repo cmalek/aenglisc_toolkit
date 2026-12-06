@@ -4,78 +4,10 @@ import contextlib
 import weakref
 from typing import Any, Final, cast
 
-from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QColor
 from shiboken6 import isValid
 
 from oeapp.ui.theming import Palette, theme
-
-
-class ThemeMixin:
-    """Mixin class providing theme-related functionality."""
-
-    def darken_color(self, color: QColor) -> QColor:
-        """
-        Darken a color by 40%.
-
-        Args:
-            color: Color.
-
-        Returns:
-            The computed value.
-
-        """
-        if color == self.theme_base_color:
-            return color
-        h, s, v, a = color.getHsv()  # type: ignore[misc]
-        v = max(v - 40, 0)  # type: ignore[has-type]
-        s = max(s - 40, 0)  # type: ignore[has-type]
-        h = max(h - 40, 0)  # type: ignore[has-type]
-        a = max(a - 40, 0)  # type: ignore[has-type]
-        return QColor.fromHsv(h, s, v, a)  # type: ignore[has-type]
-
-    @property
-    def reddish(self) -> QColor:
-        """
-        Redden a color by 40%.
-
-        Computed live (not cached) from the current palette, since caching
-        would leave it stale after a live theme change.
-
-        Returns:
-            The computed value.
-
-        """
-        if self.is_dark_theme:
-            return QColor.fromString("#73391d")
-        color = self.theme_base_color
-        _h, _s, v, _a = color.getHsv()  # type: ignore[misc]
-        return QColor.fromHsv(0, 40, v, 80)  # type: ignore[has-type]
-
-    @property
-    def theme_base_color(self) -> QColor:
-        """
-        Get the base color for the theme.
-
-        Returns:
-            The computed value.
-
-        """
-        palette = cast("QApplication", QApplication.instance()).palette()
-        return palette.color(QPalette.ColorRole.Base)
-
-    @property
-    def is_dark_theme(self) -> bool:
-        """
-        Check if the theme is dark.
-
-        A lightness value of the base color less than 128 is considered dark.
-
-        Returns:
-            The computed value.
-
-        """
-        return self.theme_base_color.lightness() < 128  # noqa: PLR2004
 
 
 class ThemedWidgetMixin:
@@ -135,7 +67,7 @@ class ThemedWidgetMixin:
         cast("Any", self).update()
 
 
-class AnnotationLookupsMixin(ThemeMixin):
+class AnnotationLookupsMixin:
     """Mixin class providing lookup maps for annotation fields."""
 
     #: A lookup map for part of speech codes to their long form.

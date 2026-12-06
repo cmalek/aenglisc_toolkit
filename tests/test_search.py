@@ -1451,12 +1451,6 @@ def test_invalid_clears_on_match_empty_text_and_clear(window):
     assert window.search_input.styleSheet() == ""
 
 
-def test_search_controller_has_no_theme_mixin():
-    from oeapp.ui.mixins import ThemeMixin  # noqa: PLC0415
-
-    assert not issubclass(SearchController, ThemeMixin)
-
-
 def _window_pixels(window):
     """Grab the whole window and return (image, search input rect in it)."""
     window.show()

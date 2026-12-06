@@ -1018,7 +1018,7 @@ class TestThemeRefreshReachesStaleSites:
     """
     Regression tests for D5's "no visibly stale panel" acceptance criterion.
 
-    ``ThemeMixin.reddish`` is not the only value baked from the palette at
+    The former reddish helper was not the only value baked from the palette at
     construction time: verse card backgrounds, paragraph separators, and
     active per-card highlighting commands all compute a concrete color from
     the palette once and never update on their own. A live theme switch must
