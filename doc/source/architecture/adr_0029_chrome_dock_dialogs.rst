@@ -1,0 +1,188 @@
+.. _adr_0029_chrome_dock_dialogs:
+
+=====================================================================
+ADR 0029: Main window chrome, details dock and dialogs
+=====================================================================
+
+:Status: Accepted
+:Date: 2026-12-06
+
+Context
+=======
+
+The main window has two toolbar rows: a search field, scope combo, match
+counter and Clear button, and a second row with Chapter and Section combos
+each flanked by ``<`` and ``>``. Navigation state lives in
+``project_workspace.py`` (``chapter_combo``, ``section_combo`` with
+``blockSignals``), and the search scope is read as
+``search_scope_combo.currentText()`` in six places; the strings "OE Text",
+"ModE text", "Notes" and "All" are the de facto contract. Section prev and
+next stop at the ends; changing chapter selects its first section. Chapter
+stepping is one click today and has no shortcut; there is no Go menu (menus
+are File, Edit, View, Project, Tools, Window, Help). During Old English edit
+mode ``update_search_ui_state`` disables search, clear and scope.
+
+Search stepping today: Enter in the box focuses the current match, N and
+Shift+N step (global shortcuts, search mode only), Ctrl+G steps, Esc clears.
+Shift+Enter is not bound.
+
+The details sidebar is already a ``QDockWidget`` with a custom
+``DockTitleBar`` (grip, detach/re-attach, close; hover tint painted in
+``paintEvent`` because a stylesheet ``:hover`` does not apply on macOS), reopened from
+the View menu (:ref:`adr_0018_details_dock_widget`). It renders per-POS fields
+through renderers (noun, verb, pronoun, article, preposition, adverb,
+conjunction, interjection, number, none), idioms (``_render_idiom``), the
+sentence reference label and an empty state, with a compact grammatical
+summary in superscript and subscript. It has no chip row and no "Edit
+annotation" button; the annotation modal opens on double-click or Enter on a
+token. ``FullTranslationSidebar`` is a separate subclass with its own
+open/close behavior.
+
+The Annotate dialog is today three ``QGroupBox`` sections (Part of Speech,
+Annotation Fields, Metadata) at a fixed 500 × 600 size. Grammar fields are
+already a ``QFormLayout`` (``pos_form_system.py``). It also has: the 0 to 100
+confidence slider, the TODO checkbox, a "Meaning/Sense in this instance" edit,
+a Root edit, a root-definition one-line edit, an idiom header with clickable
+token buttons, a status summary label, a "Remember Annotation" mode that
+disables confidence, TODO, sense and presets, single-letter POS shortcuts and
+Ctrl+S (``AnnotationModalShortcuts``), and a preset combo filtered by POS with
+an Apply button. "Save as Preset" is disabled until a POS is chosen. Preset
+management is also reachable from Tools > "POS Presets…". The root-definition
+widget is used by ``annotation_form_state.py``, ``annotation_modal.py``
+and about a dozen tests.
+
+The brief collapses the toolbars into one 56 px bar and shows only the search
+field and a Full translation button. The app is used by students on small
+screens (check at ~1280×720).
+
+Decision
+========
+
+D1 — One toolbar
+----------------
+
+A 56 px bar holds a breadcrumb (project / chapter ▾ / section ▾), previous
+and next arrows, the search field, and a Full translation button. Long
+chapter and section titles elide, and the search field has a minimum width,
+verified at 1280 px.
+
+D2 — Navigation keeps every jump
+--------------------------------
+
+Chapter and Section segments are menu buttons listing the same items the
+combos list today. The navigation state machine moves from the two combos to a
+small ``SectionNavigator`` object with the same signals, so the rest of the
+code and the tests keep one entry point; the combos' tests are rewritten
+against it. The arrows step by section and **carry across a chapter
+boundary**: next at the last section lands on the next chapter's first
+section, previous at the first lands on the previous chapter's last section.
+This replaces the stop-at-the-end behavior. A new **Go** menu adds Previous
+and Next Section (⌘[ / ⌘]) and Previous and Next Chapter (⌘⇧[ / ⌘⇧]).
+
+D3 — Search keeps scope, counter, clear and stepping
+----------------------------------------------------
+
+The search field holds an inline scope chip ("OE Text ▾"), the ``n / m``
+counter and a clear control. A ``SearchScope`` enum replaces the strings read
+from the combo. Enter focuses the current match, **Shift+Enter** steps to the
+previous match (new), and N, Shift+N, Ctrl+G and Esc keep their meaning
+(:ref:`adr_0022_reveal_first_search_match`). The new controls join
+``update_search_ui_state``'s edit-mode disabling.
+
+D4 — Details dock
+-----------------
+
+:ref:`adr_0018_details_dock_widget`'s mechanics are unchanged. ``DockTitleBar`` is restyled to the
+brief and adds a "Word details" label; its hover tint stays painted in
+``paintEvent``. The body keeps its **per-POS renderers**, so a verb still
+shows tense, mood, person and the rest; the label/value layout is a shared
+style across renderers, not a noun-shaped fixed list. The brief's word at
+32 px uses DOE, with the part of speech as a plain label. The superscript and
+subscript summary is removed. The idiom view, the reference label and the
+empty state remain. A primary **Edit annotation…** button is added (new; it
+opens the same modal as double-click and Enter, with an idiom variant), and a
+⋯ menu repeats Remember globally, Remember for project, Propagate annotation
+and Force propagate meaning so they do not depend on right-click; the
+right-click menu keeps them in the same order. The full translation dock
+reuses this widget (:ref:`adr_0030_full_translation_table`).
+
+D5 — Annotate dialog
+--------------------
+
+Sections Grammar, Meaning, Review. Grammar is one column in a ``QFormLayout``
+(88 px label column, 8 px row gap). Meaning holds Root, Root definition and
+Sense in this instance. Review holds the confidence slider and a TODO toggle
+bound to the same field, labeled "TODO (needs review)" to match the domain
+term. The idiom header, status summary, single-letter POS shortcuts, Ctrl+S
+and Remember mode (with its disabled fields) are kept. Presets are one
+"Apply preset ▾" menu button listing only the presets for the chosen POS, with
+**Manage presets…** as its last item (a second path beside Tools); Save as
+preset stays disabled until a POS is chosen. Footer: Clear all (danger text),
+Save as preset, Cancel, Apply (primary).
+
+D6 — Root definition is a text area that stays one string
+---------------------------------------------------------
+
+A ``QPlainTextEdit`` of about four lines that wraps visually and auto-grows to
+a cap, recomputed from the layout's ``documentSizeChanged`` and from
+``resizeEvent`` (a width change re-wraps without emitting the signal). ``setTabChangesFocus(True)`` keeps
+keyboard navigation working. Return and keypad Enter do not insert a newline
+and instead trigger the default Apply (as in the other fields); pasted newlines
+collapse to spaces, because the value is shown and exported as one line
+elsewhere. ``summary_text()`` and the other readers move from ``.text()`` to
+``toPlainText()``.
+
+D7 — Sizing
+-----------
+
+No fixed size. The dialog sizes from ``availableGeometry`` through
+``screen_fit.py`` and its body scrolls when it does not fit. The brief's
+820 px is a ceiling, not a target; today's fixed 500 × 600 also goes.
+
+D8 — Open Project
+-----------------
+
+The dialog is restyled, not rebuilt: it keeps the project list model and proxy
+(:ref:`adr_0021_project_list_model_and_proxy`), the sortable columns (name, last
+modified, created) and the search field. Rows get padding and no grid and the
+current row is highlighted with the accent. "New project" stays at the
+footer's left and Cancel and Open sit at its right. Because
+``project_list_panel.py`` is shared with other dialogs, the restyle is done by
+the stylesheet and does not change shared behavior.
+
+D9 — Other dialogs
+------------------
+
+Dialogs not on the canvas follow :ref:`adr_0026_visual_system` D8.
+
+Consequences
+============
+
+- Two rows of chrome become one, without losing scope, counter, clear,
+  stepping or chapter navigation.
+- Chapter and section stepping gain shortcuts and the cross-boundary
+  behavior; the old stop-at-the-end behavior is gone.
+- ``token_details_sidebar.py`` (854 lines, 18 ``setStyleSheet`` calls) is
+  restyled, not rewritten, since the renderers stay.
+- ``annotation_modal.py`` changes a widget type; every reader of the
+  root-definition widget and its tests change.
+- Tests that use ``chapter_combo``, ``section_combo`` and
+  ``search_scope_combo`` (``test_search.py``, ``test_undo_navigation.py``,
+  ``test_highlight_layers.py``) are rewritten.
+- The Open Project dialog stays sortable by every column.
+
+Alternatives considered
+=======================
+
+- **Drop the scope selector.** Rejected: it is current functionality.
+- **A fixed 820 px Annotate dialog.** Rejected: does not fit a 720 px display.
+- **Keep the combos hidden behind the menu buttons.** Rejected: two sources
+  of truth for navigation state.
+
+Related
+=======
+
+- :ref:`adr_0018_details_dock_widget`, :ref:`adr_0019_dialog_list_proxy_models`,
+  :ref:`adr_0021_project_list_model_and_proxy`,
+  :ref:`adr_0022_reveal_first_search_match`.
+- :ref:`adr_0026_visual_system`, :ref:`adr_0027_sentence_card`.

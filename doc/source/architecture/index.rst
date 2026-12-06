@@ -38,3 +38,8 @@ writing instructions.
    adr_0023_transaction_ownership
    adr_0024_test_ownership_and_failure_path_coverage
    adr_0025_current_match_and_aligned_reveal
+   adr_0026_visual_system
+   adr_0027_sentence_card
+   adr_0028_inline_highlighting
+   adr_0029_chrome_dock_dialogs
+   adr_0030_full_translation_table
