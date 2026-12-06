@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 from oeapp.exc import NoAnnotationAvailable
 from oeapp.ui.mixins import AnnotationLookupsMixin
 from oeapp.ui.pos_field_catalog import PosFieldCatalog
+from oeapp.ui.theming import theme
 from oeapp.utils import clear_layout, open_bosworth_toller, render_svg
 
 if TYPE_CHECKING:
@@ -285,12 +286,20 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
     #: Font for label text (e.g. Part of Speech: Noun)
     LABEL_FONT: Final[QFont] = QFont("Helvetica", 12, QFont.Weight.Bold)
 
-    #: Style for superscript text (e.g. N) for the surface form
-    SUP_STYLE: Final[str] = (
-        "color: palette(accent); font-family: Helvetica; font-weight: normal;"
-    )
-    #: Style for subscript text (e.g. M) for the surface form
-    SUB_STYLE: Final[str] = SUP_STYLE
+    @staticmethod
+    def script_style() -> str:
+        """
+        Return the inline style for superscript and subscript annotation text.
+
+        The accent color is read from the active theme at call time.
+
+        Returns:
+            CSS declarations for a ``<sup>`` or ``<sub>`` tag.
+
+        """
+        accent = theme().current().accent
+        return f"color: {accent}; font-family: Helvetica; font-weight: normal;"
+
     #: Style for the token text (e.g. Dog) for the surface form
     TOKEN_STYLE: Final[str] = (
         "color: palette(text); font-family: Helvetica; font-weight: normal;"  # noqa: S105
@@ -417,12 +426,12 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
             context_str = annotation.format_context(annotation)
         token_text = ""
         if pos_str:
-            token_text += f"<sup style='{self.SUP_STYLE}'>{pos_str}</sup>"
+            token_text += f"<sup style='{self.script_style()}'>{pos_str}</sup>"
         if gender_str:
-            token_text += f"<sub style='{self.SUB_STYLE}'>{gender_str}</sub>"
+            token_text += f"<sub style='{self.script_style()}'>{gender_str}</sub>"
         token_text += f"{token.surface}"
         if context_str:
-            token_text += f"<sub style='{self.SUB_STYLE}'>{context_str}</sub>"
+            token_text += f"<sub style='{self.script_style()}'>{context_str}</sub>"
         token_label = QLabel(token_text, self.content_widget)
         token_label.setFont(self.TOKEN_FONT)
         token_label.setWordWrap(True)
@@ -721,12 +730,12 @@ class BaseTokenDetailsSidebar(AnnotationLookupsMixin, QWidget):
 
         text = ""
         if pos_str:
-            text += f"<sup style='{self.SUP_STYLE}'>{pos_str}</sup>"
+            text += f"<sup style='{self.script_style()}'>{pos_str}</sup>"
         if gender_str:
-            text += f"<sub style='{self.SUB_STYLE}'>{gender_str}</sub>"
+            text += f"<sub style='{self.script_style()}'>{gender_str}</sub>"
         text += f"{surface}"
         if context_str:
-            text += f"<sub style='{self.SUB_STYLE}'>{context_str}</sub>"
+            text += f"<sub style='{self.script_style()}'>{context_str}</sub>"
 
         label = QLabel(text, self.content_widget)
         label.setFont(self.TOKEN_FONT)

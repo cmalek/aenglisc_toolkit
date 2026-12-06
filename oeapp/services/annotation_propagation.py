@@ -293,18 +293,18 @@ class AnnotationPropagationService:
         summary = ""
         if pos_str:
             summary += (
-                f"<sup style='{BaseTokenDetailsSidebar.SUP_STYLE}'>"
+                f"<sup style='{BaseTokenDetailsSidebar.script_style()}'>"
                 f"{escape(pos_str)}</sup>"
             )
         if gender_str:
             summary += (
-                f"<sub style='{BaseTokenDetailsSidebar.SUB_STYLE}'>"
+                f"<sub style='{BaseTokenDetailsSidebar.script_style()}'>"
                 f"{escape(gender_str)}</sub>"
             )
         summary += escape(spelling)
         if context_str:
             summary += (
-                f"<sub style='{BaseTokenDetailsSidebar.SUB_STYLE}'>"
+                f"<sub style='{BaseTokenDetailsSidebar.script_style()}'>"
                 f"{escape(context_str)}</sub>"
             )
         return summary
