@@ -148,6 +148,18 @@ def isolated_qsettings():
 
 
 @pytest.fixture(autouse=True)
+def reset_theme_after_test():
+    """Restore the dark palette so theme state never leaks between tests."""
+    yield
+    from oeapp.ui import theming
+
+    if theming._THEME is not None and theming.theme().current() is not (
+        theming.DARK_PALETTE
+    ):
+        theming.apply_theme("dark")
+
+
+@pytest.fixture(autouse=True)
 def disable_autosave_by_default(request, monkeypatch):
     """
     Disable autosave triggers unless a test explicitly opts in.

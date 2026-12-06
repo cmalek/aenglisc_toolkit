@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final, Literal
+from typing import TYPE_CHECKING, ClassVar, Final, Literal
 
-import qt_themes
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QEvent, QObject, Qt, Signal
+from PySide6.QtGui import QColor, QPalette
+from PySide6.QtWidgets import QApplication
+from shiboken6 import isValid
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+    from pathlib import Path
 
     from PySide6.QtCore import QSettings
 
@@ -18,38 +21,6 @@ ThemeName = Literal["light", "dark"]
 
 #: Highlight category kinds that have palette colors.
 CategoryKind = Literal["pos", "case", "number"]
-
-#: Map of user-facing setting values to ``qt_themes`` theme names.
-THEMES: Final[dict[str, str]] = {
-    "dark": "nord",
-    "light": "modern_light",
-}
-
-#: Theme applied when the stored setting value is unrecognized.
-DEFAULT_THEME: Final[str] = "nord"
-
-
-def resolve_theme_name(stored: str) -> str:
-    """
-    Resolve a stored settings value to a ``qt_themes`` theme name.
-
-    Accepts either a user-facing value (``"dark"``/``"light"``) or an
-    already-resolved ``qt_themes`` name, so callers need not know which form
-    was persisted.
-
-    Args:
-        stored: Value read from ``QSettings`` under ``theme/name``.
-
-    Returns:
-        A ``qt_themes`` theme name.
-
-    """
-    if stored in THEMES:
-        return THEMES[stored]
-    if stored in THEMES.values():
-        return stored
-    return DEFAULT_THEME
-
 
 #: ``QSettings`` key holding the user's theme choice.
 THEME_KEY: Final = "theme/name"
@@ -349,20 +320,275 @@ PALETTES: Final[Mapping[ThemeName, Palette]] = {
 }
 
 
-def apply_theme(stored: str) -> str:
-    """
-    Apply a theme to the running application.
+class QPaletteBuilder:
+    """Translate a :class:`Palette` into an application ``QPalette``."""
 
-    Safe to call after startup: ``qt_themes.set_theme`` sets the application
-    palette, which Qt propagates to existing widgets.
+    def build(self, palette: Palette) -> QPalette:
+        """
+        Build the ``QPalette`` for a theme palette.
+
+        Args:
+            palette: Source semantic palette.
+
+        Returns:
+            A palette for ``QApplication.setPalette``.
+
+        """
+        qt = QPalette()
+        role = QPalette.ColorRole
+        roles = {
+            role.Window: palette.window,
+            role.WindowText: palette.text_body,
+            role.Base: palette.input,
+            role.AlternateBase: palette.toolbar,
+            role.Text: palette.text_body,
+            role.Button: palette.button,
+            role.ButtonText: palette.text_body,
+            role.Highlight: palette.accent,
+            role.HighlightedText: palette.on_accent,
+            role.ToolTipBase: palette.dialog,
+            role.ToolTipText: palette.text_body,
+            role.PlaceholderText: palette.faint,
+        }
+        for key, value in roles.items():
+            qt.setColor(key, QColor(value))
+        disabled = QPalette.ColorGroup.Disabled
+        for key in (role.WindowText, role.Text, role.ButtonText):
+            qt.setColor(disabled, key, QColor(palette.muted))
+        return qt
+
+
+class Theme(QObject):
+    """
+    Owns the application style, palette and color scheme.
 
     Args:
-        stored: Value read from ``QSettings`` under ``theme/name``.
+        parent: Optional QObject parent.
 
-    Returns:
-        The ``qt_themes`` theme name that was applied.
+    Keyword Args:
+        assets_dir: Directory of themed assets (used by later tasks).
 
     """
-    resolved = resolve_theme_name(stored)
-    qt_themes.set_theme(resolved)
-    return resolved
+
+    #: Emitted with the new :class:`Palette` when the effective palette changes.
+    changed = Signal(object)
+
+    #: Event types treated as an OS appearance change.
+    _SCHEME_EVENTS: ClassVar[tuple[QEvent.Type, ...]] = (QEvent.Type.ThemeChange,)
+
+    def __init__(
+        self, parent: QObject | None = None, *, assets_dir: Path | None = None
+    ) -> None:
+        """
+        Create the theme and hook scheme-change notifications.
+
+        Args:
+            parent: Optional QObject parent.
+
+        Keyword Args:
+            assets_dir: Directory of themed assets.
+
+        Side Effects:
+            Connects ``colorSchemeChanged`` and installs an application
+            event filter.
+
+        """
+        super().__init__(parent)
+        #: Directory of themed assets.
+        self._assets_dir = assets_dir
+        #: Palette currently applied.
+        self._palette: Palette = DARK_PALETTE
+        #: Normalized setting last applied (``None`` before the first apply).
+        self._setting: SettingValue | None = None
+        #: Whether ``apply`` is running (suppresses scheme re-entrancy).
+        self._applying = False
+        #: Builder for ``QPalette`` instances.
+        self._builder = QPaletteBuilder()
+        app = QApplication.instance()
+        if isinstance(app, QApplication):
+            app.styleHints().colorSchemeChanged.connect(self._on_scheme_changed)
+            app.installEventFilter(self)
+
+    def current(self) -> Palette:
+        """
+        Return the palette currently applied.
+
+        Returns:
+            The active :class:`Palette`.
+
+        """
+        return self._palette
+
+    def system_scheme(self) -> Qt.ColorScheme:
+        """
+        Return the operating system color scheme (overridable seam).
+
+        Returns:
+            The scheme reported by Qt; ``Unknown`` is reported as is.
+
+        """
+        app = QApplication.instance()
+        if not isinstance(app, QApplication):
+            return Qt.ColorScheme.Unknown
+        return app.styleHints().colorScheme()
+
+    def _set_color_scheme(self, scheme: Qt.ColorScheme) -> None:
+        """
+        Ask Qt to use a color scheme (the only ``setColorScheme`` caller).
+
+        Args:
+            scheme: Requested scheme; ``Unknown`` follows the system.
+
+        Side Effects:
+            Changes the ``QStyleHints`` color scheme.
+
+        """
+        app = QApplication.instance()
+        if isinstance(app, QApplication):
+            app.styleHints().setColorScheme(scheme)
+
+    def apply(self, stored: str) -> ThemeName:
+        """
+        Apply a stored theme setting to the running application.
+
+        Args:
+            stored: Raw stored setting value.
+
+        Returns:
+            ``"light"`` or ``"dark"``, the palette that was applied.
+
+        Side Effects:
+            Sets Fusion, the application palette and color scheme; emits
+            :attr:`changed` when the setting or palette changed.
+
+        """
+        setting = normalize_theme_setting(stored)
+        self._applying = True
+        try:
+            self._set_color_scheme(_SCHEMES[setting])
+            name = self._effective(setting)
+            palette = PALETTES[name]
+            self._install_palette(palette)
+        finally:
+            self._applying = False
+        unchanged = setting == self._setting and palette is self._palette
+        self._setting = setting
+        self._palette = palette
+        if not unchanged:
+            self.changed.emit(palette)
+        return name
+
+    def _effective(self, setting: SettingValue) -> ThemeName:
+        """
+        Resolve a setting to a concrete palette name.
+
+        Args:
+            setting: Normalized setting.
+
+        Returns:
+            ``"light"`` or ``"dark"``; an unknown system scheme is dark.
+
+        """
+        if setting == "light":
+            return "light"
+        if setting == "dark":
+            return "dark"
+        if self.system_scheme() == Qt.ColorScheme.Light:
+            return "light"
+        return "dark"
+
+    def _install_palette(self, palette: Palette) -> None:
+        """
+        Set Fusion (once) and the application palette.
+
+        Args:
+            palette: Palette to install.
+
+        Side Effects:
+            Changes the application style and palette.
+
+        """
+        app = QApplication.instance()
+        if not isinstance(app, QApplication):
+            return
+        if app.style().name().lower() != "fusion":
+            app.setStyle("Fusion")
+        app.setPalette(self._builder.build(palette))
+
+    def _on_scheme_changed(self, *_args: object) -> None:
+        """
+        React to an OS scheme change or ``ThemeChange`` event.
+
+        Args:
+            *_args: Ignored signal arguments.
+
+        Side Effects:
+            Re-applies the palette; for ``system`` also re-resolves and may
+            emit :attr:`changed`.
+
+        """
+        if self._applying or self._setting is None:
+            return
+        if self._setting == "system":
+            self.apply("system")
+            return
+        self._applying = True
+        try:
+            self._install_palette(self._palette)
+        finally:
+            self._applying = False
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
+        """
+        Treat ``ThemeChange`` on the application as a scheme change.
+
+        Args:
+            watched: Object the event was sent to.
+            event: The event.
+
+        Returns:
+            Always ``False``; the event is never consumed.
+
+        """
+        if event.type() in self._SCHEME_EVENTS and watched is QApplication.instance():
+            self._on_scheme_changed()
+        return False
+
+
+#: Color scheme requested for each setting value.
+_SCHEMES: Final[Mapping[SettingValue, Qt.ColorScheme]] = {
+    "system": Qt.ColorScheme.Unknown,
+    "light": Qt.ColorScheme.Light,
+    "dark": Qt.ColorScheme.Dark,
+}
+
+#: Lazily created application theme.
+_THEME: Theme | None = None
+
+
+def theme() -> Theme:
+    """
+    Return the application :class:`Theme`, creating it on first use.
+
+    Returns:
+        The singleton, parented to the ``QApplication``.
+
+    """
+    global _THEME  # noqa: PLW0603
+    if _THEME is None or not isValid(_THEME):
+        _THEME = Theme(QApplication.instance())
+    return _THEME
+
+
+def apply_theme(stored: str) -> str:
+    """
+    Apply a stored theme setting to the running application.
+
+    Args:
+        stored: Raw stored setting value.
+
+    Returns:
+        ``"light"`` or ``"dark"``.
+
+    """
+    return theme().apply(stored)

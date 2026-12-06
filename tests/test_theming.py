@@ -1,13 +1,18 @@
 """Unit tests for the Scriptorium palette."""
 
 import pytest
-from PySide6.QtCore import QSettings
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QEvent, QSettings, Qt
+from PySide6.QtGui import QColor, QPalette
+from PySide6.QtWidgets import QApplication
 
 from oeapp.ui.theming import (
     DARK_PALETTE,
     LIGHT_PALETTE,
     THEME_KEY,
+    QPaletteBuilder,
+    Theme,
+    apply_theme,
+    theme,
     migrate_theme_setting,
     normalize_theme_setting,
 )
@@ -75,3 +80,99 @@ def test_migrate_rewrites_legacy_value(tmp_path):
 def test_migrate_fresh_install_defaults_to_system_without_writing(tmp_path):
     s = QSettings(str(tmp_path / "t.ini"), QSettings.Format.IniFormat)
     assert migrate_theme_setting(s) == "system" and not s.contains(THEME_KEY)
+
+
+def test_apply_sets_fusion_palette_and_requests_scheme(qapp, monkeypatch):
+    asked = []
+    monkeypatch.setattr(Theme, "_set_color_scheme", lambda self, s: asked.append(s))
+    assert apply_theme("dark") == "dark"
+    assert qapp.style().name().lower() == "fusion"
+    assert qapp.palette().color(QPalette.ColorRole.Window) == QColor("#14161b")
+    assert qapp.palette().color(QPalette.ColorRole.Highlight) == QColor("#e0a458")
+    assert asked[-1] == Qt.ColorScheme.Dark
+    apply_theme("light")
+    assert asked[-1] == Qt.ColorScheme.Light
+    monkeypatch.setattr(Theme, "system_scheme", lambda self: Qt.ColorScheme.Light)
+    apply_theme("system")
+    assert asked[-1] == Qt.ColorScheme.Unknown
+
+
+def test_palette_builder_maps_roles_and_disabled_group():
+    pal = QPaletteBuilder().build(LIGHT_PALETTE)
+    assert pal.color(QPalette.ColorRole.Base) == QColor(LIGHT_PALETTE.input)
+    assert pal.color(QPalette.ColorRole.AlternateBase) == QColor(LIGHT_PALETTE.toolbar)
+    assert pal.color(QPalette.ColorRole.HighlightedText) == QColor(LIGHT_PALETTE.on_accent)
+    assert pal.color(QPalette.ColorRole.PlaceholderText) == QColor(LIGHT_PALETTE.faint)
+    disabled = pal.color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text)
+    assert disabled == QColor(LIGHT_PALETTE.muted)
+
+
+def test_apply_light_then_changed_signal_carries_palette(qapp, qtbot):
+    apply_theme("dark")
+    with qtbot.waitSignal(theme().changed) as sig:
+        apply_theme("light")
+    assert sig.args[0] is LIGHT_PALETTE and theme().current() is LIGHT_PALETTE
+
+
+def test_reapplying_same_theme_does_not_emit(qapp, qtbot):
+    apply_theme("dark")
+    with qtbot.assertNotEmitted(theme().changed):
+        apply_theme("dark")
+
+
+def test_system_follows_scheme_and_unknown_falls_back_to_dark(qapp, monkeypatch):
+    monkeypatch.setattr(Theme, "system_scheme", lambda self: Qt.ColorScheme.Light)
+    assert apply_theme("system") == "light"
+    monkeypatch.setattr(Theme, "system_scheme", lambda self: Qt.ColorScheme.Unknown)
+    assert apply_theme("system") == "dark"
+
+
+def test_explicit_scheme_change_is_ignored_and_does_not_recurse(qapp, qtbot):
+    apply_theme("light")
+    with qtbot.assertNotEmitted(theme().changed):
+        qapp.styleHints().colorSchemeChanged.emit(Qt.ColorScheme.Dark)
+    assert theme().current() is LIGHT_PALETTE
+
+
+def test_system_setting_reapplies_on_scheme_change(qapp, qtbot, monkeypatch):
+    monkeypatch.setattr(Theme, "system_scheme", lambda self: Qt.ColorScheme.Light)
+    apply_theme("system")
+    monkeypatch.setattr(Theme, "system_scheme", lambda self: Qt.ColorScheme.Dark)
+    with qtbot.waitSignal(theme().changed):
+        qapp.styleHints().colorSchemeChanged.emit(Qt.ColorScheme.Dark)
+
+
+def test_theme_change_event_reapplies_for_system(qapp, qtbot, monkeypatch):
+    monkeypatch.setattr(Theme, "system_scheme", lambda self: Qt.ColorScheme.Light)
+    apply_theme("system")
+    monkeypatch.setattr(Theme, "system_scheme", lambda self: Qt.ColorScheme.Dark)
+    with qtbot.waitSignal(theme().changed, timeout=2000):
+        QApplication.sendEvent(qapp, QEvent(QEvent.Type.ThemeChange))
+    assert theme().current() is DARK_PALETTE
+
+
+def test_theme_change_event_for_explicit_setting_resets_palette_silently(
+    qapp, qtbot
+):
+    apply_theme("light")
+    qapp.setPalette(QPalette(QColor("#123456")))  # simulate OS clobbering it
+    with qtbot.assertNotEmitted(theme().changed):
+        QApplication.sendEvent(qapp, QEvent(QEvent.Type.ThemeChange))
+    assert qapp.palette().color(QPalette.ColorRole.Window) == QColor("#f6f3ec")
+    assert theme().current() is LIGHT_PALETTE
+
+
+def test_migrate_theme_setting_is_idempotent_and_rewrites(tmp_path):
+    path = tmp_path / "t.ini"
+    store = QSettings(str(path), QSettings.Format.IniFormat)
+    store.setValue(THEME_KEY, "chartreuse")
+    assert migrate_theme_setting(store) == "system"
+    assert store.value(THEME_KEY) == "system"
+    store.sync()
+    before = (path.read_text(), path.stat().st_mtime_ns)
+    assert migrate_theme_setting(store) == "system"
+    store.sync()
+    assert (path.read_text(), path.stat().st_mtime_ns) == before
+    store.setValue(THEME_KEY, "Dark")
+    assert migrate_theme_setting(store) == "dark"
+    assert store.value(THEME_KEY) == "dark"
