@@ -117,6 +117,25 @@ System resets it to ``Unknown``. A spike on macOS confirms
 System. The three direct reads of ``theme/name`` become a call to the theme
 module.
 
+Spike result (2026-12-06). Measured on PySide6 with the real ``cocoa``
+platform (not offscreen), system appearance Light, after ``setStyle("Fusion")``
+and ``setPalette(QPalette(QColor("#14161b")))``. ``colorScheme()`` read
+``Light`` at start and still ``Light`` after ``setPalette``. The Window role
+read ``#14161b`` after ``setPalette`` and after every later
+``setColorScheme`` call. ``setColorScheme(Light)`` while already Light emitted
+nothing; ``setColorScheme(Dark)`` emitted ``colorSchemeChanged(Dark)``;
+``setColorScheme(Unknown)`` emitted ``colorSchemeChanged(Light)`` (the system
+value), so Unknown does resolve back to the OS scheme. Under
+``QT_QPA_PLATFORM=offscreen``, ``colorScheme()`` stays ``Unknown`` even after
+``setColorScheme(Dark)``, so tests cannot observe the real scheme. NOT
+tested: flipping System Settings > Appearance while the app runs (changing the
+user's system appearance was not authorized for this spike). The user must
+check that on macOS. Until then the signal after an OS-level flip is
+unverified, so the theme module always includes the defensive fallback: the
+``colorSchemeChanged`` handler re-applies the ``QPalette`` (idempotent and
+guarded against recursion), and an ``eventFilter`` on ``QApplication`` treats
+``QEvent.Type.ThemeChange`` as a scheme change too.
+
 D5 — Fonts and sizes
 --------------------
 
