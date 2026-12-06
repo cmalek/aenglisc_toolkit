@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import os
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
+from string import Template
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, Final, Literal
 
@@ -12,6 +13,8 @@ from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPalette, QWindow
 from PySide6.QtWidgets import QApplication, QWidget
 from shiboken6 import isValid
+
+from oeapp.utils import get_resource_path
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -497,6 +500,96 @@ class ThemeAssets:
         return path.as_posix()
 
 
+class StyleSheetRenderer:
+    """
+    Fills the ``string.Template`` QSS file from a palette.
+
+    Args:
+        template: Path of the QSS template.
+        assets: Writer of the themed SVG files referenced by ``url()``.
+
+    """
+
+    def __init__(self, template: Path, assets: ThemeAssets) -> None:
+        """
+        Remember the template and the asset writer.
+
+        Args:
+            template: Path of the QSS template.
+            assets: Writer of the themed SVG files.
+
+        """
+        #: Path of the QSS template.
+        self._template = template
+        #: Writer of the themed SVG files.
+        self._assets = assets
+
+    def tokens(self, palette: Palette) -> dict[str, str]:
+        """
+        Return every token a template may reference for ``palette``.
+
+        Args:
+            palette: Palette to read.
+
+        Returns:
+            Scalar palette fields, asset paths and derived tokens, all as
+            strings.
+
+        Side Effects:
+            Writes the themed SVG files.
+
+        """
+        result = {
+            f.name: str(getattr(palette, f.name))
+            for f in fields(palette)
+            if isinstance(getattr(palette, f.name), (str, int))
+        }
+        result.update(self._assets.write(palette))
+        tint = palette.tint(QColor(palette.accent))
+        result["accent_tint"] = (
+            f"rgba({tint.red()}, {tint.green()}, {tint.blue()}, {tint.alpha()})"
+        )
+        return result
+
+    def render(self, palette: Palette) -> str:
+        """
+        Render the template for ``palette``.
+
+        Args:
+            palette: Palette to render.
+
+        Returns:
+            The finished stylesheet text.
+
+        Raises:
+            KeyError: If the template references an unknown token.
+
+        """
+        text = self._template.read_text(encoding="utf-8")
+        return Template(text).substitute(self.tokens(palette))
+
+
+def set_style_property(widget: QWidget, name: str, value: str | None) -> None:
+    """
+    Set a dynamic property and re-evaluate the widget's QSS rules.
+
+    Args:
+        widget: Widget to restyle.
+        name: Dynamic property name (for example ``"variant"``).
+        value: Property value; the string ``"true"`` for flags or ``None``
+            to clear it.
+
+    Side Effects:
+        Sets the property, re-polishes the widget and schedules a repaint.
+
+    """
+    widget.setProperty(name, value)
+    style = widget.style()
+    style.unpolish(widget)
+    style.polish(widget)
+    widget.update()
+
+
 class Theme(QObject):
     """
     Owns the application style, palette and color scheme.
@@ -505,7 +598,7 @@ class Theme(QObject):
         parent: Optional QObject parent.
 
     Keyword Args:
-        assets_dir: Directory of themed assets (used by later tasks).
+        assets_dir: Directory that receives the themed SVG files.
 
     """
 
@@ -525,7 +618,7 @@ class Theme(QObject):
             parent: Optional QObject parent.
 
         Keyword Args:
-            assets_dir: Directory of themed assets.
+            assets_dir: Directory that receives the themed SVG files.
 
         Side Effects:
             Connects ``colorSchemeChanged`` and installs an application
@@ -533,8 +626,6 @@ class Theme(QObject):
 
         """
         super().__init__(parent)
-        #: Directory of themed assets.
-        self._assets_dir = assets_dir
         #: Palette currently applied.
         self._palette: Palette = DARK_PALETTE
         #: Normalized setting last applied (``None`` before the first apply).
@@ -543,6 +634,15 @@ class Theme(QObject):
         self._applying = False
         #: Builder for ``QPalette`` instances.
         self._builder = QPaletteBuilder()
+        #: Whether Fusion was installed by this theme.
+        self._fusion_set = False
+        #: Renderer of the application stylesheet.
+        self._renderer = StyleSheetRenderer(
+            get_resource_path("oeapp/themes/default.qss"),
+            ThemeAssets(
+                assets_dir or Path(tempfile.gettempdir()) / "aenglisc-toolkit-theme"
+            ),
+        )
         #: Application the filter is installed on.
         self._app = QApplication.instance()
         #: Whether a coalesced scheme re-apply is already queued.
@@ -641,21 +741,28 @@ class Theme(QObject):
 
     def _install_palette(self, palette: Palette) -> None:
         """
-        Set Fusion (once) and the application palette.
+        Set Fusion (once), the application palette and the stylesheet.
 
         Args:
             palette: Palette to install.
 
         Side Effects:
-            Changes the application style and palette.
+            Changes the application style, palette and stylesheet.
 
         """
         app = QApplication.instance()
         if not isinstance(app, QApplication):
             return
-        if app.style().name().lower() != "fusion":
+        # With a stylesheet installed ``style().name()`` is empty (the
+        # QStyleSheetStyle proxy), so only a non-empty foreign name counts.
+        current = app.style().name().lower()
+        if current != "fusion" and (current or not self._fusion_set):
             app.setStyle("Fusion")
+        self._fusion_set = True
         app.setPalette(self._builder.build(palette))
+        css = self._renderer.render(palette)
+        if app.styleSheet() != css:
+            app.setStyleSheet(css)
 
     def _on_scheme_changed(self, *_args: object) -> None:
         """

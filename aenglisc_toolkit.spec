@@ -18,6 +18,7 @@ a = Analysis(
         ('oeapp/help/assets', 'oeapp/help/assets'),
         *helpbook_datas,
         ('oeapp/etc', 'oeapp/etc'),
+        ('oeapp/themes', 'oeapp/themes'),
         ('oeapp/models/alembic', 'oeapp/models/alembic'),
         ('assets/logo.icns', 'assets'),
         ('assets/tectonic', 'assets/tectonic'),

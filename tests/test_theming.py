@@ -1,7 +1,9 @@
 """Unit tests for the Scriptorium palette."""
 
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from string import Template
 
 import pytest
 from oeapp.ui.theming import (
@@ -9,16 +11,18 @@ from oeapp.ui.theming import (
     LIGHT_PALETTE,
     THEME_KEY,
     QPaletteBuilder,
+    StyleSheetRenderer,
     Theme,
     ThemeAssets,
     apply_theme,
     migrate_theme_setting,
     normalize_theme_setting,
+    set_style_property,
     theme,
 )
-from PySide6.QtCore import QEvent, QSettings, Qt
+from PySide6.QtCore import QEvent, QSettings, Qt, qInstallMessageHandler
 from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QApplication, QComboBox, QWidget
+from PySide6.QtWidgets import QApplication, QComboBox, QPushButton, QWidget
 
 CORE = {  # field: (dark, light)
     "window": ("#14161b", "#f6f3ec"), "title_bar": ("#0f1115", "#e9e5dc"),
@@ -89,6 +93,9 @@ def test_apply_sets_fusion_palette_and_requests_scheme(qapp, monkeypatch):
     asked = []
     monkeypatch.setattr(Theme, "_set_color_scheme", lambda self, s: asked.append(s))
     assert apply_theme("dark") == "dark"
+    # With the app-wide sheet installed style().name() is the proxy's ""; drop
+    # the sheet to see the base style.
+    qapp.setStyleSheet("")
     assert qapp.style().name().lower() == "fusion"
     assert qapp.palette().color(QPalette.ColorRole.Window) == QColor("#14161b")
     assert qapp.palette().color(QPalette.ColorRole.Highlight) == QColor("#e0a458")
@@ -279,3 +286,80 @@ def test_qss_url_renders_arrow_for_spaced_non_ascii_directory(tmp_path, qapp):
     dark_again = _combo_pixels(d, DARK_PALETTE, qapp)
     assert dark != light
     assert dark_again == dark
+
+
+TEMPLATE = Path("oeapp/themes/default.qss")
+
+
+def test_every_placeholder_is_supplied(tmp_path):
+    ids = set(Template(TEMPLATE.read_text()).get_identifiers())
+    renderer = StyleSheetRenderer(TEMPLATE, ThemeAssets(tmp_path))
+    for palette in (DARK_PALETTE, LIGHT_PALETTE):
+        assert ids <= set(renderer.tokens(palette)), ids - set(renderer.tokens(palette))
+
+
+def test_template_has_no_font_rules():
+    assert not re.search(r"\bfont(-[a-z]+)?\s*:", TEMPLATE.read_text())
+
+
+def test_render_fills_palette_and_variants(tmp_path):
+    css = StyleSheetRenderer(TEMPLATE, ThemeAssets(tmp_path)).render(DARK_PALETTE)
+    assert "$" not in css and DARK_PALETTE.dialog in css
+    for v in ("primary", "secondary", "danger-text"):
+        assert f'QPushButton[variant="{v}"]' in css
+
+
+def test_unknown_token_raises(tmp_path):
+    bad = tmp_path / "bad.qss"
+    bad.write_text("QDialog { background: $nope; }")
+    with pytest.raises(KeyError):
+        StyleSheetRenderer(bad, ThemeAssets(tmp_path / "a")).render(DARK_PALETTE)
+
+
+@pytest.mark.parametrize("palette", [DARK_PALETTE, LIGHT_PALETTE])
+def test_rendered_sheet_parses(qapp, tmp_path, palette):
+    css = StyleSheetRenderer(TEMPLATE, ThemeAssets(tmp_path)).render(palette)
+    messages: list[str] = []
+    previous = qInstallMessageHandler(lambda _t, _c, msg: messages.append(msg))
+    try:
+        widget = QWidget()
+        widget.setStyleSheet(css)
+        widget.ensurePolished()
+        old = qapp.styleSheet()
+        qapp.setStyleSheet(css)
+        qapp.setStyleSheet(old)
+    finally:
+        qInstallMessageHandler(previous)
+    assert not [m for m in messages if "parse" in m.lower()], messages
+
+
+def test_apply_sets_one_application_stylesheet(qapp):
+    apply_theme("light")
+    assert LIGHT_PALETTE.dialog in qapp.styleSheet()
+    apply_theme("dark")
+    assert DARK_PALETTE.dialog in qapp.styleSheet()
+    assert LIGHT_PALETTE.dialog not in qapp.styleSheet()
+    apply_theme("light")
+    assert LIGHT_PALETTE.dialog in qapp.styleSheet()
+
+
+def test_apply_same_theme_does_not_reset_stylesheet(qapp, monkeypatch):
+    apply_theme("dark")
+    calls = []
+    monkeypatch.setattr(qapp, "setStyleSheet", lambda css: calls.append(css))
+    apply_theme("dark")
+    assert calls == []
+
+
+def test_variant_property_change_repaints(qapp, qtbot):
+    apply_theme("dark")
+    b = QPushButton("OK")
+    qtbot.addWidget(b)
+    b.show()
+
+    def px():
+        return b.grab().toImage().pixelColor(b.width() // 2, 3)
+
+    before = px()
+    set_style_property(b, "variant", "primary")
+    assert px() != before
