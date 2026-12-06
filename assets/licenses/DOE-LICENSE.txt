@@ -1,0 +1,13 @@
+DOE.ttf (assets/DOE.ttf)
+
+Copyright (c) 2010 by Dictionary of Old English. All rights reserved.
+DOE is a trademark of Dictionary of Old English.
+Source: http://www.doe.utoronto.ca
+
+The DOE TrueType font is based on Professor Peter Baker's Junicode, with added
+characters used by the Dictionary of Old English.
+
+Licence terms, as embedded in the font file's name table:
+"This font is free software; you are free to use it as you like, modify it, and
+redistribute it under the terms of the GNU Public License."
+http://www.gnu.org/licenses/gpl.txt

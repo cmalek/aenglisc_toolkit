@@ -23,6 +23,7 @@ a = Analysis(
         ('assets/logo.icns', 'assets'),
         ('assets/tectonic', 'assets/tectonic'),
         ('assets/*.ttf', 'assets'),
+        ('assets/licenses', 'assets/licenses'),
         *collect_data_files('qt_themes'),
     ],
     hiddenimports=[],

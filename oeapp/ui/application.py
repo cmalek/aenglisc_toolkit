@@ -16,11 +16,37 @@ from .theming import apply_theme
 
 #: Fonts.
 FONTS = [
+    "assets/DOE.ttf",
+    "assets/Inter-Regular.ttf",
+    "assets/Inter-SemiBold.ttf",
     "assets/Maranatha.ttf",
     "assets/Anvers-Bold.ttf",
     "assets/Anvers-Regular.ttf",
-    "assets/Anvers-SemiBold.ttf",
+    "assets/Anvers-Semibold.ttf",
 ]
+
+
+def register_fonts() -> dict[str, list[str]]:
+    """
+    Register the bundled application fonts with Qt.
+
+    Side Effects:
+        Adds each existing font file in :data:`FONTS` to the application font
+        database.
+
+    Returns:
+        A mapping of each registered font path to the families it provides.
+
+    """
+    registered: dict[str, list[str]] = {}
+    for font in FONTS:
+        font_path = get_resource_path(font)
+        if not font_path.exists():
+            continue
+        font_id = QFontDatabase.addApplicationFont(str(font_path))
+        if font_id != -1:
+            registered[font] = QFontDatabase.applicationFontFamilies(font_id)
+    return registered
 
 
 #: The instance guard, kept for the life of the process so its lock is held and
@@ -108,15 +134,7 @@ def create_application() -> QApplication:
     if logo_path.exists():
         app.setWindowIcon(QIcon(str(logo_path)))
 
-    # Load Maranatha font
-    for font in FONTS:
-        font_path = get_resource_path(font)
-        if font_path.exists():
-            font_id = QFontDatabase.addApplicationFont(str(font_path))
-            if font_id != -1:
-                # Font loaded successfully
-                # Query the font families to get the exact names of the loaded fonts
-                families = QFontDatabase.applicationFontFamilies(font_id)  # noqa: F841
+    register_fonts()
 
     window = MainWindow()
     window.show()
