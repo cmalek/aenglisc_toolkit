@@ -120,6 +120,8 @@ class SentenceCardHeader(QWidget):
         self._applied: dict[tuple[int, str], str | None] = {}
         #: True once tab order was applied inside the card's window.
         self._tab_order_applied = False
+        #: Chain last passed to ``setTabOrder`` (skips redundant reorders).
+        self._tab_chain_applied: list[QWidget] = []
         self._build()
         self._reserve_height()
 
@@ -239,7 +241,8 @@ class SentenceCardHeader(QWidget):
             table_open: Whether the token table is open.
 
         Side Effects:
-            Changes visibility, enabled state, text and tooltips of controls.
+            Changes visibility, enabled state, text and tooltips of controls,
+            and reapplies tab order once the header has been shown.
 
         """
         self.pill_button.setVisible(pill_label is not None)
@@ -257,6 +260,8 @@ class SentenceCardHeader(QWidget):
         self.add_note_button.setToolTip(
             ADD_NOTE_ENABLED_TIP if add_note_enabled else ADD_NOTE_DISABLED_TIP
         )
+        if self._tab_order_applied:
+            self._apply_tab_order()
 
     def mount_highlight(self, widget: QWidget) -> None:
         """
@@ -299,20 +304,68 @@ class SentenceCardHeader(QWidget):
             self._tab_order_applied = True
             self._apply_tab_order()
 
-    def _apply_tab_order(self) -> None:
-        """Chain tab order: pill, highlight controls, actions, overflow."""
-        chain: list[QWidget] = [self.pill_button]
-        chain += [
-            w
-            for w in self.highlight_slot.findChildren(QWidget)
-            if w.focusPolicy() != Qt.FocusPolicy.NoFocus and w.window() is self.window()
-        ]
-        chain += [
+    def _slot_widgets(self) -> list[QWidget]:
+        """
+        Return the widgets mounted directly in the highlight slot.
+
+        Returns:
+            Slot widgets in layout order.
+
+        """
+        widgets = []
+        for i in range(self._slot_layout.count()):
+            item = self._slot_layout.itemAt(i)
+            if item is not None and (w := item.widget()) is not None:
+                widgets.append(w)
+        return widgets
+
+    def _all_stops(self) -> list[QWidget]:
+        """
+        Return every possible tab stop in walk order, visible or not.
+
+        Returns:
+            Pill, slot widgets, Edit/Add Note, Save/Cancel, overflow.
+
+        """
+        return [
+            self.pill_button,
+            *self._slot_widgets(),
             self.edit_oe_button,
             self.add_note_button,
             self.save_oe_button,
             self.cancel_edit_button,
             self.more_button,
         ]
-        for first, second in itertools.pairwise(chain):
+
+    def tab_chain(self) -> list[QWidget]:
+        """
+        Return the header widgets Tab can reach, in walk order.
+
+        Returns:
+            Visible, enabled, tab-focusable widgets: pill, highlight slot
+            contents, Edit/Add Note or Save/Cancel, then the overflow button.
+
+        """
+        return [
+            w
+            for w in self._all_stops()
+            if w.isVisibleTo(self)
+            and w.isEnabled()
+            and w.focusPolicy() & Qt.FocusPolicy.TabFocus
+        ]
+
+    def _apply_tab_order(self) -> None:
+        """
+        Chain tab order over the reachable controls, then the hidden rest.
+
+        Side Effects:
+            Calls ``QWidget.setTabOrder`` and records the applied chain.
+
+        """
+        chain = self.tab_chain()
+        if chain == self._tab_chain_applied:
+            return
+        self._tab_chain_applied = chain
+        rest = [w for w in self._all_stops() if w not in chain]
+        for first, second in itertools.pairwise([*chain, *rest]):
             QWidget.setTabOrder(first, second)

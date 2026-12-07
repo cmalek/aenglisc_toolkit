@@ -123,6 +123,12 @@ Tab order walks the selected card's header left to right. A plan task
 verifies on macOS which controls Tab actually reaches today, since that
 depends on the system keyboard-navigation setting.
 
+Verified on macOS: Qt's Fusion style gives ``QPushButton`` the default focus
+policy ``StrongFocus`` (``11``, Tab and click), so header buttons keep the
+default and are not forced. The System Settings "Keyboard navigation" toggle
+was not exercised in this session; it governs only native-style controls and
+must be confirmed by hand on a Mac before release.
+
 D7 — Modern English and notes
 -----------------------------
 
