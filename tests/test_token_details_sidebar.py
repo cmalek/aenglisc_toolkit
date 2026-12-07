@@ -685,3 +685,23 @@ def test_theme_switch_with_deleted_token_falls_back_to_empty(
     assert sidebar._current_token is None
     assert "Word details" in _label_texts(sidebar.content_layout)
     assert emitted == []
+
+
+def test_theme_switch_with_detached_token_falls_back_to_empty(
+    sidebar_with_token, monkeypatch
+):
+    """A detached token must not raise out of the theme slot."""
+    from sqlalchemy.orm.exc import DetachedInstanceError
+
+    sidebar = sidebar_with_token
+
+    def boom(*_args, **_kwargs):
+        raise DetachedInstanceError
+
+    monkeypatch.setattr(sidebar, "_render_token", boom)
+    try:
+        apply_theme("light")
+    finally:
+        apply_theme("dark")
+    assert sidebar._current_token is None
+    assert "Word details" in _label_texts(sidebar.content_layout)

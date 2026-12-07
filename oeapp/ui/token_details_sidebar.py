@@ -17,8 +17,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from sqlalchemy.exc import InvalidRequestError
+from sqlalchemy.orm.exc import DetachedInstanceError
 
 from oeapp.exc import NoAnnotationAvailable
+from oeapp.services.logs import get_logger
 from oeapp.ui.mixins import AnnotationLookupsMixin, ThemedWidgetMixin
 from oeapp.ui.pos_field_catalog import PosFieldCatalog
 from oeapp.ui.theming import Palette, theme, ui_font
@@ -29,6 +31,10 @@ if TYPE_CHECKING:
     from oeapp.models.idiom import Idiom
     from oeapp.models.sentence import Sentence
     from oeapp.models.token import Token
+
+
+#: Module logger.
+logger = get_logger(__name__)
 
 
 def _font(
@@ -348,7 +354,8 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
                 self._render_token(self._current_token, self._current_sentence)
             elif self._current_idiom is not None:
                 self._render_idiom(self._current_idiom, self._current_sentence)
-        except InvalidRequestError:
+        except (InvalidRequestError, DetachedInstanceError):
+            logger.warning("Shown token or idiom is gone; clearing word details")
             self.show_empty()
 
     def build(self) -> None:

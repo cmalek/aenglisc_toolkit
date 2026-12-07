@@ -101,7 +101,6 @@ def test_apply_sets_fusion_palette_and_requests_scheme(qapp, monkeypatch):
     # proxy's "". Never clear the sheet here: that leaves widgets polished under
     # the old proxy and crashes the next app-wide setStyleSheet.
     assert qapp.styleSheet()
-    assert qapp.style().name().lower() in {"", "fusion"}
     assert theme()._fusion_set
     assert qapp.palette().color(QPalette.ColorRole.Window) == QColor("#14161b")
     assert qapp.palette().color(QPalette.ColorRole.Highlight) == QColor("#e0a458")
@@ -111,6 +110,22 @@ def test_apply_sets_fusion_palette_and_requests_scheme(qapp, monkeypatch):
     monkeypatch.setattr(Theme, "system_scheme", lambda self: Qt.ColorScheme.Light)
     apply_theme("system")
     assert asked[-1] == Qt.ColorScheme.Unknown
+
+
+def test_apply_installs_fusion_exactly_once(qapp, monkeypatch):
+    """Fusion is requested when not yet set, and not again on later applies."""
+    monkeypatch.setattr(Theme, "_set_color_scheme", lambda self, s: None)
+    calls = []
+    real = QApplication.setStyle
+    monkeypatch.setattr(
+        QApplication, "setStyle", staticmethod(lambda s: (calls.append(s), real(s))[1])
+    )
+    monkeypatch.setattr(theme(), "_fusion_set", False)
+    apply_theme("dark")
+    assert calls == ["Fusion"]
+    apply_theme("light")
+    apply_theme("dark")
+    assert calls == ["Fusion"]
 
 
 def test_palette_builder_maps_roles_and_disabled_group():
