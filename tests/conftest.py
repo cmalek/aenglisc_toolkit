@@ -717,3 +717,26 @@ def make_card(db_session, mock_main_window, qtbot):
         return card
 
     return _make
+
+
+@pytest.fixture
+def make_card_with_notes(make_card, db_session):
+    """Return a factory building a SentenceCard whose sentence has two notes."""
+    from oeapp.models.note import Note
+
+    def _make(text="Se cyning cōm. Hē wæs gōd."):
+        card = make_card(text=text)
+        sentence = card.sentence
+        token = sentence.tokens[0]
+        for body in ("First note", "Second note"):
+            Note(
+                sentence_id=sentence.id,
+                start_token=token.id,
+                end_token=token.id,
+                note_text_md=body,
+            ).save()
+        get_runtime_session().commit()  # setup: models flush, the test commits
+        card.notes_panel.update_notes()
+        return card
+
+    return _make

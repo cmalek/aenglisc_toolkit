@@ -322,3 +322,7 @@ QPushButton[variant="ghost"]:hover {
 QLabel[role="mark"] {
     color: $accent;
 }
+
+QLabel[role="footnote"] {
+    color: $muted;
+}

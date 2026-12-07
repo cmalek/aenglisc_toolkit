@@ -356,20 +356,44 @@ class TestNotesPanelCurrentMark:
         assert len(panel.note_labels) == 1
         assert panel.note_labels[0].text().count(self.ORANGE) == 1
 
-
-def test_empty_state_label_uses_muted_role_without_stylesheet(
-    db_session, qapp, mock_main_window
-):
-    """The empty-state label is styled by role, with italic set in code."""
-    project = create_test_project(db_session, name="T", text="Se cyning")
-    card = SentenceCard(
-        sentence=project.sentences[0],
-        undo_stack=QUndoStack(),
-        main_window=mock_main_window,
-        parent=None,
-    )
-    label = card.notes_panel.empty_state()
-    assert label.styleSheet() == ""
-    assert label.property("role") == "muted"
-    assert label.font().italic()
     assert not hasattr(NotesPanel, "NOTE_STYLE")
+
+
+def test_build_note_is_a_footnote_with_body_as_suffix(make_card_with_notes):
+    panel = make_card_with_notes().notes_panel
+    note = panel.sentence.sorted_notes[0]
+    text = panel.build_note(1, note)
+    assert text.startswith("<sup>1</sup> ")
+    assert text.endswith(note.note_text_md)
+
+
+def test_empty_panel_is_hidden_and_no_empty_state_text(make_card):
+    from PySide6.QtWidgets import QLabel
+
+    card = make_card()
+    card.show()
+    assert card.notes_panel.isHidden()
+    assert not [
+        w
+        for w in card.findChildren(QLabel)
+        if w.text() in ("(No notes yet)", "Notes:")
+    ]
+
+
+def test_footnote_labels_use_the_variant_and_no_inline_style(make_card_with_notes):
+    card = make_card_with_notes()
+    card.show()
+    assert not card.notes_panel.isHidden()
+    assert card.notes_panel.note_labels
+    for label in card.notes_panel.note_labels:
+        assert label.property("role") == "footnote"
+        assert label.styleSheet() == ""
+
+
+def test_search_highlight_leaves_the_sup_tags_alone(make_card_with_notes):
+    panel = make_card_with_notes().notes_panel
+    assert panel.highlight_search("sup") == 0
+    assert "<sup>1</sup>" in panel.note_labels[0].text()
+    body_word = panel.sentence.sorted_notes[0].note_text_md.split()[0]
+    assert panel.highlight_search(body_word) >= 1
+    assert "<sup>1</sup>" in panel.note_labels[0].text()

@@ -8,14 +8,12 @@ from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import (
     QLabel,
     QLayout,
-    QSizePolicy,
-    QSpacerItem,
     QVBoxLayout,
     QWidget,
 )
 
 from oeapp.ui.dialogs.note_dialog import NoteDialog
-from oeapp.ui.theming import ui_font
+from oeapp.ui.theming import set_style_property, ui_font
 from oeapp.utils import clear_layout
 
 if TYPE_CHECKING:
@@ -103,7 +101,7 @@ class NotesPanel(QWidget):
     # -------------------------------------------------------------------------
 
     #: Font size in points for note labels.
-    FONT_SIZE_IN_POINTS: Final[int] = 12
+    FONT_SIZE_IN_POINTS: Final[int] = 11
 
     def __init__(
         self,
@@ -140,22 +138,6 @@ class NotesPanel(QWidget):
         # Will be populated by update_notes()
         self.note_labels: list[ClickableNoteLabel] = []
 
-    def empty_state(self) -> QLabel:
-        """
-        Show empty state for the notes panel.
-
-        Returns:
-            The computed value.
-
-        """
-        empty_label = QLabel("(No notes yet)")
-        empty_label.setProperty("role", "muted")
-        empty_font = empty_label.font()
-        empty_font.setPointSize(10)
-        empty_font.setItalic(True)
-        empty_label.setFont(empty_font)
-        return empty_label
-
     def note_line(self, note_index: int, note: "Note") -> ClickableNoteLabel:
         """
         Show a single note.
@@ -173,6 +155,7 @@ class NotesPanel(QWidget):
         note_label.setText(note_text)
         note_label.setFont(ui_font(self.FONT_SIZE_IN_POINTS))
         note_label.setWordWrap(True)
+        set_style_property(note_label, "role", "footnote")
         note_label.clicked.connect(self.note_clicked.emit)
         note_label.double_clicked.connect(self.note_double_clicked.emit)
         note_label.clicked.connect(self._on_note_clicked)
@@ -215,15 +198,11 @@ class NotesPanel(QWidget):
             return
         self.clear_layout()
 
-        if not self.sentence:
-            # Show empty state
-            layout.addWidget(self.empty_state())
-            return
-
-        notes_list = list(self.sentence.notes) if self.sentence.notes else []
+        notes_list = (
+            list(self.sentence.notes) if self.sentence and self.sentence.notes else []
+        )
+        self.setVisible(bool(notes_list))
         if not notes_list:
-            # Show empty state
-            layout.addWidget(self.empty_state())
             return
 
         # Display each note with dynamic numbering (1-based index)
@@ -231,12 +210,6 @@ class NotesPanel(QWidget):
             note_label = self.note_line(note_idx, note)
             layout.addWidget(note_label)
             self.note_labels.append(note_label)
-
-        # Add spacer at the end
-        spacer = QSpacerItem(
-            20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding
-        )
-        layout.addItem(spacer)
 
         # If there is an active search, re-apply it
         if (
@@ -371,7 +344,7 @@ class NotesPanel(QWidget):
 
             .. code-block:: text
 
-                <note number>. "<quoted tokens (italics)>" - <note text>
+                <sup><note number></sup> <i>"<quoted tokens>"</i> - <note text>
 
         Args:
             note_number: Note number (1-based)
@@ -385,8 +358,10 @@ class NotesPanel(QWidget):
         token_text = self.sentence.get_token_surfaces(note.start_token, note.end_token)
 
         if token_text:
-            return f'{note_number}. <i>"{token_text}"</i> - {note.note_text_md}'
-        return f"{note_number}. {note.note_text_md}"
+            return (
+                f'<sup>{note_number}</sup> <i>"{token_text}"</i> - {note.note_text_md}'
+            )
+        return f"<sup>{note_number}</sup> {note.note_text_md}"
 
     # ========================================================================
     # Event handlers
