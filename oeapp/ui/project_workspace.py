@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QComboBox, QVBoxLayout, QWidget
 from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
 from oeapp.ui.sentence_card import SentenceCard
+from oeapp.ui.sentence_selection import SentenceSelection
 
 if TYPE_CHECKING:
     from oeapp.models.annotation import Annotation
@@ -55,8 +56,8 @@ class ProjectUI:
         #: section, kept so their palette-derived colors can be recomputed
         #: when the theme changes.
         self.paragraph_separators: list[QWidget] = []
-        #: Sentence card currently selected for token/idiom details in this workspace.
-        self.selected_sentence_card: SentenceCard | None = None
+        #: Which sentence cards are selected or pinned in this workspace.
+        self.selection = SentenceSelection(parent=main_window)
         #: Layout hosting sentence cards in the main scroll area.
         self.content_layout: QVBoxLayout = cast(
             "QVBoxLayout", self.main_window.content_layout
@@ -354,7 +355,7 @@ class ProjectUI:
         if not section:
             return
 
-        self.clear_selected_sentence_card()
+        self.selection.reset()
         self._clear_content()
         self.sentence_cards = []
         self.main_window.sentence_cards = []
@@ -396,24 +397,10 @@ class ProjectUI:
         Get the workspace-local selected sentence card.
 
         Returns:
-            Selected sentence card, or ``None`` when no card is selected.
+            Current sentence card, or ``None`` when no card is selected.
 
         """
-        return self.selected_sentence_card
-
-    def set_selected_sentence_card(self, sentence_card: SentenceCard) -> None:
-        """
-        Store the workspace-local selected sentence card.
-
-        Args:
-            sentence_card: Sentence card selected for token or idiom details.
-
-        """
-        self.selected_sentence_card = sentence_card
-
-    def clear_selected_sentence_card(self) -> None:
-        """Clear the workspace-local selected sentence card."""
-        self.selected_sentence_card = None
+        return self.selection.current
 
     def _set_combo_to_data(self, combo: QComboBox, target_id: int) -> bool:
         """
@@ -739,13 +726,12 @@ class ProjectUI:
         if sentence_card.oe_text_edit.current_token_index() is None:
             # Clear sidebar
             self.token_details_sidebar.clear_sidebar()
-            self.clear_selected_sentence_card()
         else:
             # Update sidebar with token details
             self.token_details_sidebar.render_token(token, sentence)
 
             # Store reference to currently selected sentence card
-            self.set_selected_sentence_card(sentence_card)
+            self.selection.select(sentence_card)
 
     def _on_idiom_selected_for_details(
         self, idiom: Idiom, sentence: Sentence, sentence_card: SentenceCard
@@ -772,7 +758,7 @@ class ProjectUI:
         self.token_details_sidebar.render_idiom(idiom, sentence)
 
         # Store reference to currently selected sentence card
-        self.set_selected_sentence_card(sentence_card)
+        self.selection.select(sentence_card)
 
     def _on_annotation_applied(self, annotation: Annotation) -> None:
         """

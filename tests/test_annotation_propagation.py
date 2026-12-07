@@ -35,7 +35,7 @@ def _select_card(
         main_window=mock_main_window,
     )
     card.oe_text_edit.set_selected_token_index(token_index)
-    mock_main_window.project_ui.set_selected_sentence_card(card)
+    mock_main_window.project_ui.selection.select(card)
     return card
 
 

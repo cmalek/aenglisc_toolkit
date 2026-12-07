@@ -381,7 +381,7 @@ class TestMainWindowActions:
         mock_card.oe_text_edit.current_token_index.return_value = 0
         mock_card.oe_text_edit.get_token.return_value = mock_token
 
-        main_window.project_ui.set_selected_sentence_card(mock_card)
+        main_window.project_ui.selection.select(mock_card)
 
         assert actions.copy_annotation() is True
         assert main_window.app_context.copied_annotation is not None
@@ -409,7 +409,7 @@ class TestMainWindowActions:
         mock_card.oe_text_edit.get_token.return_value = mock_token
         mock_card.sentence = MagicMock()
 
-        main_window.project_ui.set_selected_sentence_card(mock_card)
+        main_window.project_ui.selection.select(mock_card)
         main_window.app_context.session = MagicMock()
 
         with patch.object(main_window.token_details_sidebar, "render_token"):
@@ -580,12 +580,12 @@ class TestMainWindowActions:
         project_ui = main_window.project_ui
         mock_card = MagicMock()
 
-        project_ui.set_selected_sentence_card(mock_card)
+        project_ui.selection.select(mock_card)
 
         assert project_ui.get_selected_sentence_card() is mock_card
         assert main_window.action_service._selected_sentence_card() is mock_card
 
-        project_ui.clear_selected_sentence_card()
+        project_ui.selection.clear()
 
         assert project_ui.get_selected_sentence_card() is None
 

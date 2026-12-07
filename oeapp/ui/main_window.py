@@ -549,6 +549,7 @@ class MainWindow(QMainWindow):
             card.oe_text_edit.unhighlight()
 
         self.token_details_sidebar.clear_sidebar()
+        self.project_ui.selection.clear()
 
     def scroll_to_start(self) -> None:
         """

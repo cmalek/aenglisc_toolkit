@@ -76,3 +76,22 @@ def test_destroyed_card_is_dropped(sel):
     shiboken6.delete(w)
     assert sel.current is None
     sel.select(QWidget())  # must not raise RuntimeError
+
+
+def test_changed_emits_on_pin_unpin_and_reset(sel, cards, qtbot):
+    a, b = cards
+    with qtbot.waitSignal(sel.changed, timeout=100):
+        sel.pin(a)
+    sel.select(b)
+    with qtbot.waitSignal(sel.changed, timeout=100):
+        sel.unpin(a)  # current moves from the pin back to the selection
+    sel.pin(a)
+    with qtbot.waitSignal(sel.changed, timeout=100):
+        sel.reset()
+
+
+def test_changed_silent_on_noop_clear_and_unknown_unpin(sel, cards, qtbot):
+    a, _ = cards
+    with qtbot.assertNotEmitted(sel.changed):
+        sel.clear()
+        sel.unpin(a)

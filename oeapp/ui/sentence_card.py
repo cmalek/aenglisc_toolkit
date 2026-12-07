@@ -211,25 +211,11 @@ class SentenceCard(
             ]
         )
 
-    def focus(self) -> None:
-        """
-        Focus this sentence card.
-        """
-        self.token_table.table.setFocus()
-        self.token_table.select_token(0)
-
     def focus_translation(self) -> None:
         """
         Focus translation field.
         """
         self.translation_edit.setFocus()
-
-    def unfocus(self) -> None:
-        """
-        Unfocus this sentence card.
-        """
-        self.token_table.table.clearFocus()
-        self.token_table.select_token(0)
 
     def clear_token_selection(self) -> None:
         """

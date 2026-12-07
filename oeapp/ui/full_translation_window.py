@@ -1542,7 +1542,8 @@ class FullTranslationWindow(ThemedWidgetMixin, QMainWindow):
         for card in self.main_window.sentence_cards:
             if card.sentence.id == sentence_id:
                 self.main_window.ensure_visible(card)
-                card.focus()
+                self.main_window.project_ui.selection.select(card)
+                card.focus_token_by_id(None)
                 break
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802

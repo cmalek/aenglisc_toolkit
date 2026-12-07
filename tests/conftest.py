@@ -20,7 +20,7 @@ if "QT_QPA_PLATFORM" not in os.environ:
 import tempfile
 from pathlib import Path
 from typing import Final
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 # Set a temporary database path for tests before any other imports
 # This prevents oeapp.db from trying to create a directory in the user's home
@@ -55,6 +55,7 @@ import pytest
 from oeapp.db import clear_runtime_session, get_runtime_session, set_runtime_session
 from oeapp.models import *
 from oeapp.state import AppContext
+from oeapp.ui.sentence_selection import SentenceSelection
 from PySide6.QtGui import QUndoStack
 from PySide6.QtWidgets import QDockWidget, QMenuBar, QWidget
 
@@ -393,38 +394,48 @@ class _MockProjectUI:
     """Minimal workspace selection holder for tests."""
 
     def __init__(self) -> None:
-        self._selected_sentence_card = None
+        self.selection = SentenceSelection()
 
     def get_selected_sentence_card(self):
         """Return selected sentence card for action tests."""
-        return self._selected_sentence_card
-
-    def set_selected_sentence_card(self, card) -> None:
-        """Store selected sentence card for action tests."""
-        self._selected_sentence_card = card
-
-    def clear_selected_sentence_card(self) -> None:
-        """Clear the selected sentence card."""
-        self._selected_sentence_card = None
+        return self.selection.current
 
 
-class _MockProjectUI:
-    """Minimal workspace selection holder for tests."""
+@pytest.fixture
+def mock_services():
+    """Mock MigrationService and BackupService."""
+    with (
+        patch("oeapp.ui.main_window.MigrationService") as mock_mig,
+        patch("oeapp.ui.main_window.BackupService") as mock_back,
+    ):
+        mock_mig.return_value.migrate.return_value = MagicMock(
+            migration_version="abc", app_version="1.0.0"
+        )
+        yield mock_mig, mock_back
 
-    def __init__(self) -> None:
-        self._selected_sentence_card = None
 
-    def get_selected_sentence_card(self):
-        """Return selected sentence card for action tests."""
-        return self._selected_sentence_card
+@pytest.fixture
+def loaded_window(qapp, db_session, mock_services):
+    """Show a MainWindow with a three-sentence project loaded."""
+    from oeapp.ui.main_window import MainWindow  # noqa: PLC0415
 
-    def set_selected_sentence_card(self, card) -> None:
-        """Store selected sentence card for action tests."""
-        self._selected_sentence_card = card
-
-    def clear_selected_sentence_card(self) -> None:
-        """Clear the selected sentence card."""
-        self._selected_sentence_card = None
+    session = get_runtime_session()
+    project = Project.create(
+        text="Se cyning cōm. Hē wæs gōd. Þā ēode hē.",
+        name=f"Loaded Window {id(db_session)}",
+        session=session,
+    )
+    session.commit()
+    window = MainWindow(app_context=AppContext(session=db_session))
+    window.app_context.current_project_id = project.id
+    window.load_project(project)
+    window.show()
+    window.activateWindow()
+    qapp.processEvents()
+    yield window
+    window.close()
+    window.deleteLater()
+    qapp.processEvents()
 
 
 # Test helper functions (not fixtures, but available for import)
