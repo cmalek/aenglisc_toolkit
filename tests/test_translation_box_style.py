@@ -53,3 +53,34 @@ def test_selecting_paints_a_border_and_keeps_the_caret_position(make_card, qapp)
 
 def test_no_inline_stylesheet_on_the_editor(make_card):
     assert make_card().translation_edit.styleSheet() == ""
+
+
+@pytest.mark.parametrize("name", ["dark", "light"])
+@pytest.mark.parametrize("selected", [False, True])
+def test_focus_border_differs_from_unfocused(make_card, qapp, name, selected):
+    apply_theme(name)
+    card = make_card()
+    card.resize(700, 500)
+    card.show()
+    if selected:
+        card.selection.select(card)
+    edit = card.translation_edit
+    card.setFocus()
+    edit.clearFocus()
+    unfocused = edit.grab().toImage().pixelColor(0, edit.height() // 2)
+    edit.setFocus()
+    qapp.processEvents()
+    if not edit.hasFocus():
+        pytest.skip("offscreen platform did not grant focus")
+    focused = edit.grab().toImage().pixelColor(0, edit.height() // 2)
+    assert focused != unfocused
+
+
+@pytest.mark.parametrize("name", ["dark", "light"])
+def test_focus_and_hover_rules_exist_for_both_states(qapp, name):
+    apply_theme(name)
+    qss = qapp.styleSheet()
+    for sel in ("", '[selected="true"]'):
+        assert "$" not in qss
+        assert _rules(qss, f"QTextEdit#translation-edit{sel}:focus")
+        assert _rules(qss, f"QTextEdit#translation-edit{sel}:hover")

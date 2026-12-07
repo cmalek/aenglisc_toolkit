@@ -42,11 +42,27 @@ QTextEdit#translation-edit {
     padding: 4px 8px;
 }
 
+QTextEdit#translation-edit:hover {
+    border: 1px solid $hover_border;
+}
+
+QTextEdit#translation-edit:focus {
+    border: 1px solid $accent;
+}
+
 QTextEdit#translation-edit[selected="true"] {
     background-color: $input;
     border: 1px solid $divider;
     border-radius: 6px;
     padding: 4px 8px;
+}
+
+QTextEdit#translation-edit[selected="true"]:hover {
+    border: 1px solid $hover_border;
+}
+
+QTextEdit#translation-edit[selected="true"]:focus {
+    border: 1px solid $accent;
 }
 
 QComboBox {
