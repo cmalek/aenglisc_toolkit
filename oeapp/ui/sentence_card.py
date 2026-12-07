@@ -160,9 +160,6 @@ class SentenceCard(
         self.build()
         #: Controller for command execution and annotation modal routing.
         self.controller = SentenceCardController(self)
-        self.edit_oe_button.clicked.connect(
-            self.sentence_highlighter._on_edit_oe_clicked
-        )
         self.edit_mode_finished.connect(self.reapply_search)
         self.edit_mode_started.connect(self.actions_changed)
         self.edit_mode_finished.connect(self.actions_changed)
@@ -1241,10 +1238,12 @@ class SentenceCard(
         Handle Edit OE button click - enter edit mode.
 
         Side Effects:
-            Ends the open Typed Run.
+            Ends the open Typed Run and clears highlights and the filter
+            dialog.
 
         """
         self.end_typed_run()
+        self.sentence_highlighter._on_edit_oe_clicked()
         self.controller.on_edit_oe_clicked()
 
     def _on_save_oe_clicked(self) -> None:

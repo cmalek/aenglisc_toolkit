@@ -62,3 +62,27 @@ def test_private_selection_when_none_given(make_card):
     card = make_card()
     card.selection.select(card)
     assert card.selection.is_selected(card)
+
+
+def _spy_highlighter_reset(card, monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        card.sentence_highlighter,
+        "_on_edit_oe_clicked",
+        lambda: calls.append(1),
+    )
+    return calls
+
+
+def test_perform_edit_oe_resets_highlighter(make_card, monkeypatch):
+    card = make_card()
+    calls = _spy_highlighter_reset(card, monkeypatch)
+    card.perform_action(A.EDIT_OE)
+    assert calls == [1]
+
+
+def test_edit_button_resets_highlighter_once(make_card, monkeypatch):
+    card = make_card()
+    calls = _spy_highlighter_reset(card, monkeypatch)
+    card.edit_oe_button.click()
+    assert calls == [1]
