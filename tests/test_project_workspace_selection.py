@@ -1,10 +1,12 @@
 """Workspace-owned sentence selection (ADR 0027)."""
 
 import types
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from oeapp.ui.full_translation_window import FullTranslationWindow
 from oeapp.ui.sentence_card import SentenceCard
+from PySide6.QtCore import QEvent
+from PySide6.QtWidgets import QApplication
 
 
 def _token_event(card):
@@ -37,10 +39,10 @@ def test_copy_with_card_selected_but_no_token_falls_through(loaded_window):
 
 def test_idiom_select_selects_card(loaded_window):
     card = loaded_window.sentence_cards[1]
-    loaded_window.token_details_sidebar.render_idiom = MagicMock()
-    loaded_window.project_ui._on_idiom_selected_for_details(
-        MagicMock(), card.sentence, card
-    )
+    with patch.object(loaded_window.token_details_sidebar, "render_idiom"):
+        loaded_window.project_ui._on_idiom_selected_for_details(
+            MagicMock(), card.sentence, card
+        )
     assert loaded_window.project_ui.selection.current is card
 
 
@@ -53,9 +55,23 @@ def test_get_selected_sentence_card_reads_selection(loaded_window):
 
 def test_load_section_resets_selection_and_pins(loaded_window):
     ui = loaded_window.project_ui
-    ui.selection.pin(loaded_window.sentence_cards[0])
+    old = loaded_window.sentence_cards[0]
+    ui.selection.pin(old)
+    ui.selection.select(loaded_window.sentence_cards[1])
     ui.load_section(loaded_window.app_context.current_section_id)
     assert ui.selection.current is None
+    assert not ui.selection.is_selected(old)
+
+
+def test_dead_card_does_not_break_selection(loaded_window):
+    ui = loaded_window.project_ui
+    dead, other = loaded_window.sentence_cards[0], loaded_window.sentence_cards[1]
+    ui.selection.pin(dead)
+    dead.deleteLater()
+    QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    QApplication.processEvents()
+    ui.selection.select(other)
+    assert ui.selection.current is other
 
 
 def test_escape_clears_selection(loaded_window):

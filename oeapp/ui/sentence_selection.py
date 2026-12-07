@@ -4,13 +4,20 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QEvent, QObject, Qt, Signal
+from PySide6.QtGui import QFocusEvent, QMouseEvent
+from PySide6.QtWidgets import QApplication, QWidget
 from shiboken6 import isValid
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from oeapp.ui.sentence_card import SentenceCard
+
+#: Focus reasons that never select a card (popups, window activation).
+_IGNORED_FOCUS_REASONS = frozenset(
+    {Qt.FocusReason.PopupFocusReason, Qt.FocusReason.ActiveWindowFocusReason}
+)
 
 
 class SentenceSelection(QObject):
@@ -186,3 +193,101 @@ class SentenceSelection(QObject):
             self._pinned = []
 
         self._mutate(apply)
+
+
+class SelectionTracker(QObject):
+    """
+    Select a sentence card on a left click or focus-in anywhere inside it.
+
+    Installed as an application-wide event filter; it observes events and
+    never consumes them. Widgets outside the main window (dialogs, popup
+    menus) never select. Selection is never cleared from focus changes.
+
+    Args:
+        selection: The selection to update.
+        main_window: The window whose cards are tracked; also the parent.
+
+    """
+
+    def __init__(self, selection: SentenceSelection, main_window: QWidget) -> None:
+        """
+        Create the tracker.
+
+        Args:
+            selection: The selection to update.
+            main_window: The window whose cards are tracked; also the parent.
+
+        """
+        super().__init__(main_window)
+        #: The selection updated on clicks and focus-ins.
+        self._selection = selection
+        #: Only widgets whose window is this one can select a card.
+        self._main_window = main_window
+
+    def install(self) -> None:
+        """
+        Install this tracker as an application-wide event filter.
+
+        Side Effects:
+            Registers the filter on the running ``QApplication``.
+        """
+        app = QApplication.instance()
+        if app is not None:
+            app.installEventFilter(self)
+
+    def owning_card(self, widget: QWidget) -> SentenceCard | None:
+        """
+        Find the sentence card containing a widget.
+
+        Args:
+            widget: The widget to look up.
+
+        Returns:
+            The first ``SentenceCard`` in the parent chain, or None when there
+            is none or the widget lives in another window.
+
+        """
+        from oeapp.ui.sentence_card import SentenceCard  # noqa: PLC0415
+
+        if widget.window() is not self._main_window:
+            return None
+        node: QWidget | None = widget
+        while node is not None:
+            if isinstance(node, SentenceCard):
+                return node
+            node = node.parentWidget()
+        return None
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
+        """
+        Select the owning card for qualifying clicks and focus-ins.
+
+        Args:
+            watched: The object receiving the event.
+            event: The event.
+
+        Returns:
+            Always False so the event is never consumed.
+
+        """
+        kind = event.type()
+        if not isinstance(watched, QWidget):
+            return False
+        if kind == QEvent.Type.MouseButtonPress:
+            if (
+                not isinstance(event, QMouseEvent)
+                or event.button() != Qt.MouseButton.LeftButton
+            ):
+                return False
+        elif kind == QEvent.Type.FocusIn:
+            if (
+                not isinstance(event, QFocusEvent)
+                or event.reason() in _IGNORED_FOCUS_REASONS
+            ):
+                return False
+        else:
+            return False
+        card = self.owning_card(watched)
+        if card is not None:
+            self._selection.select(card)
+        return False

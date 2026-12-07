@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QComboBox, QVBoxLayout, QWidget
 from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
 from oeapp.ui.sentence_card import SentenceCard
-from oeapp.ui.sentence_selection import SentenceSelection
+from oeapp.ui.sentence_selection import SelectionTracker, SentenceSelection
 
 if TYPE_CHECKING:
     from oeapp.models.annotation import Annotation
@@ -58,6 +58,9 @@ class ProjectUI:
         self.paragraph_separators: list[QWidget] = []
         #: Which sentence cards are selected or pinned in this workspace.
         self.selection = SentenceSelection(parent=main_window)
+        #: Selects a card when anything inside it is clicked or focused.
+        self.selection_tracker = SelectionTracker(self.selection, main_window)
+        self.selection_tracker.install()
         #: Layout hosting sentence cards in the main scroll area.
         self.content_layout: QVBoxLayout = cast(
             "QVBoxLayout", self.main_window.content_layout
