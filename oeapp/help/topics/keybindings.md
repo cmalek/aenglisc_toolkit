@@ -34,6 +34,27 @@
 
 **Note:** If copying an annotation shows "Cannot copy annotation: invalid data", nothing was copied and your previous copy is kept. The details are recorded in the application log (open it from **Window > View Logs**); please include the log when you report the problem.
 
+## Sentence
+
+These shortcuts act on the **selected sentence** (the card with the full header). They are also in the **Sentence** menu in the menu bar, which shows the same choices in this order: Edit Old English, Save OE, Cancel Edit, Add Note, Add Sentence After, Add Sentence Before, Merge with Next, Toggle Token Table, Mark as..., Delete Sentence. A choice that cannot be used right now is greyed out.
+
+| Action | Shortcut |
+|--------|----------|
+| Edit Old English | **Cmd+E** / **Ctrl+E** |
+| Save OE (while editing) | **Cmd+Enter** / **Ctrl+Enter** |
+| Cancel Edit (while editing) | **Escape** |
+| Add Note (after selecting words) | **Cmd+Shift+N** / **Ctrl+Shift+N** |
+| Add Sentence After | **Cmd+Shift+A** / **Ctrl+Shift+A** |
+| Add Sentence Before | **Cmd+Option+A** / **Ctrl+Alt+A** |
+| Merge with Next | **Cmd+Shift+M** / **Ctrl+Shift+M** |
+| Toggle Token Table | **Cmd+T** / **Ctrl+T** |
+| Mark as... (opens the structure pill menu) | **Cmd+Shift+P** / **Ctrl+Shift+P** |
+| Delete Sentence | none (use the **...** menu or the Sentence menu) |
+
+**Note:** **Escape** does one thing at a time. If you are editing Old English it cancels the edit. Otherwise it clears the selected sentence. (If the search box has text, **Escape** clears the search first.)
+
+**Note:** Cancel Edit and Delete have no shortcut of their own, so a stray key press cannot discard an edit or delete a sentence.
+
 ## View
 
 | Action | Shortcut |

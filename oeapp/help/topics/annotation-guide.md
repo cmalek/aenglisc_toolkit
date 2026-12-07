@@ -24,6 +24,10 @@ For multi-token phrase annotation, see [Idioms Guide](idioms-guide.html).
    - **E** - Preposition
    - **I** - Interjection
 
+## Highlighting by Annotation
+
+On the selected sentence, the highlight choice in the header colours the words in the Old English text: **None**, **Part of Speech**, **Case** or **Number**. Choosing **Part of Speech**, **Case** or **Number** also lets you filter to particular values. Choosing a highlight does not change your annotations, and it does not interrupt the translation you are typing. Idioms are not a highlight choice, because they always show in italics.
+
 ## Multi-token Idioms
 
 When a phrase should be treated as one unit, annotate it as an idiom instead of only as separate token annotations. For the full idiom workflow, see [Idioms Guide](idioms-guide.html).

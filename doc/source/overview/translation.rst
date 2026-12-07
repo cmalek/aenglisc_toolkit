@@ -13,10 +13,8 @@ Editing the Old English text
 
 Occasionally, the source text itself needs a correction.  When this happens, you can edit the Old English text directly in the sentence card.
 
-To do this, click the sentence's **Edit OE** button. This hides the **Edit
-OE**/**Add Note** buttons and shows
-**Save OE**/**Cancel Edit** in their place. Make your change, then click *Save
-*OE** to commit it (undoable) or **Cancel Edit** to discard it —
+To do this, select the sentence and click **Edit** in its header (or press **Ctrl+E**; **Cmd+E** on macOS). This hides the **Edit**/**Add Note** buttons and shows
+**Save**/**Cancel** in their place. Make your change, then click **Save** to commit it (undoable) or **Cancel** (or **Esc**) to discard it —
 either way the original buttons return. Editing re-tokenizes the sentence, so
 annotations on unaffected tokens are kept and note/idiom spans are adjusted
 automatically — a note or idiom whose range is entirely deleted is removed with
@@ -42,7 +40,7 @@ Attach explanatory commentary to any span of words:
 
 1. Click the first word of the span, then **Shift+Click** the last word
    (Shift-click the same word twice for a one-word note).
-2. Click **Add Note** (to the left of **Edit OE**).
+2. Click **Add Note** in the header of the selected sentence, or press **Ctrl+Shift+N**.
 3. Type the note text and click **Save**.
 
 Note references in the Old English text appear as superscript numbers after the
@@ -92,7 +90,7 @@ There are three exports, each for a different purpose:
      - Where
      - Use it for
    * - DOCX
-     - File → DOCX Export... (**Ctrl+E**)
+     - File → DOCX Export... (**Ctrl+Shift+E**)
      - A formatted Word document — annotations as superscripts/subscripts
        on the Old English text, translation below.  This is meant for exporting to a word processor for further editing.
    * - PDF

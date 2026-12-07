@@ -15,7 +15,7 @@ work through the text.
    :alt: The "Mark as ..." dropdown on a sentence card, showing Paragraph
          Start, Section Start, and Chapter Start options.
 
-Each sentence card has a **Mark as ...** dropdown with one of the following options:
+Select a sentence card and click the structure pill in its header (it reads **Mark as**, or names the sentence's role, such as **Section start**) to open the **Mark as ...** menu, or press **Ctrl+Shift+P**. The menu offers the following options:
 
 - **Paragraph Start** / **Not Paragraph Start**
 - **Section Start** / **Not Section Start**

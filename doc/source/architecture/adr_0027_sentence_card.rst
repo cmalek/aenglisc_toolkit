@@ -96,8 +96,8 @@ D5 — The ⋯ menu
 
 In order: Add Sentence ▸ (Before, After); Merge with next; Token table (a
 checkable action; the card shows a small "table open" mark while it is
-on, because the toggle button is no longer visible); a divider; Delete (danger
-color, last). Enabled and hidden states follow the current button logic and
+on, because the toggle button is no longer visible); a divider; Delete (last;
+danger color was planned and is not met, see Implementation notes). Enabled and hidden states follow the current button logic and
 any confirmation Delete has today is kept.
 
 D6 — Keyboard reachability
@@ -107,21 +107,20 @@ Every card action is also a menu-bar command acting on the current
 selection, in a new **Sentence** menu, with enabled states mirroring the
 header. New shortcuts (proposed; the plan confirms they do not collide):
 
-==========================  ==========================
-Edit Old English            ⌘E (File > DOCX Export moves to ⌘⇧E)
-Save OE / Cancel Edit       ⌘↩ / Esc (routed through the existing global Esc handler)
-Add Note                    ⌘⇧N
-Add Sentence After / Before ⌘⇧A / ⌘⌥A
-Merge with Next             ⌘⇧M
-Toggle Token Table          ⌘T
-Mark as…                    opens the pill menu, ⌘⇧P
-==========================  ==========================
+- Edit Old English: ⌘E (File > DOCX Export moves to ⌘⇧E).
+- Save OE / Cancel Edit: ⌘↩ / Esc (routed through the existing global Esc
+  handler).
+- Add Note: ⌘⇧N.
+- Add Sentence After / Before: ⌘⇧A / ⌘⌥A.
+- Merge with Next: ⌘⇧M.
+- Toggle Token Table: ⌘T.
+- Mark as…: opens the pill menu, ⌘⇧P.
 
 Cancel Edit's Esc is routed through the global Escape handler.
 
-Tab order walks the selected card's header left to right. A plan task
-verifies on macOS which controls Tab actually reaches today, since that
-depends on the system keyboard-navigation setting.
+Tab order walks the selected card's header left to right. Which controls
+Tab reaches natively on macOS depends on the system keyboard-navigation
+setting; see the verification paragraph below.
 
 Verified on macOS: Qt's Fusion style gives ``QPushButton`` the default focus
 policy ``StrongFocus`` (``11``, Tab and click), so header buttons keep the
@@ -152,7 +151,8 @@ D9 — Verse and typography
 Verse cards use the same header. The verse card background is a theme color
 (replacing the baked color in ``_apply_verse_background_style``). Old English
 line height follows :ref:`adr_0026_visual_system` D5 (prose fixed 30 px at
-23 px; verse DOE's natural 27 px). The full translation window uses 29 px
+23 px; verse fixed 27 px at 21 px; the first draft said "natural 27 px", which
+was a measurement error, see Implementation notes). The full translation window uses 29 px
 because the brief specifies it for the two-column reading layout; the
 difference is intentional.
 
@@ -163,6 +163,102 @@ D10 — Structure of the code
 ``SentenceCardHeader`` widget (reference label, pill, action buttons), the
 ``SentenceSelection`` state, and the ⋯ and Mark-as menu builders as
 collaborators, each with methods of at most 60 lines.
+
+Implementation notes
+====================
+
+Written after the plan was carried out. Where the build departs from the
+Decision above, the departure is stated here; the Decision text is left as it
+was agreed, with pointers.
+
+Shortcuts and menus
+-------------------
+
+- Edit Old English is ``Ctrl+E`` (⌘E on macOS). DOCX Export moved to
+  ``Ctrl+Shift+E`` (⌘⇧E). ``SENTENCE_SHORTCUTS`` in
+  ``oeapp/ui/sentence_actions.py`` is the single table; the Sentence menu
+  (``oeapp/ui/sentence_menu.py``) lists Edit Old English, Save OE, Cancel
+  Edit, Add Note, Add Sentence After, Add Sentence Before, Merge with Next,
+  Toggle Token Table, Mark as…, Delete Sentence, in that order.
+- Cancel Edit and Delete have no shortcut of their own. Delete is unbound on
+  purpose; Cancel Edit is reached through Esc.
+- Escape stays owned by ``GlobalShortcuts``. ``MainWindow.on_escape_pressed``
+  routes it: search handling comes first, then Esc cancels an Old English edit
+  on the selected card, and only when no edit is open does it clear the
+  sentence selection.
+- Merge with Next and Delete still end a Typed Run (pinned by
+  ``test_sentence_actions_end_run``), as do Edit OE, Add Note, Add Sentence
+  and Mark as. Highlighting, the token table and menus with no choice keep
+  it.
+
+Delete in the ⋯ menu (deviation from D5)
+----------------------------------------
+
+D5 asked for Delete in the danger color. That is **not met**. Delete is a
+plain, uncolored ``QAction``. The first implementation used a
+``QWidgetAction`` hosting a danger-text button, and it passed its own tests.
+Measured afterwards, a ``QWidgetAction`` per card crashes PySide 6.12.0 with a
+segmentation fault when about 100 cards are built or reloaded
+(``tests/test_search.py``): eager build with a lambda connection crashed in 2
+of 3 runs, eager build with a direct connection in 3 of 4, and a plain
+``QAction`` passed 3 of 3. A shipped crash outweighs a color. Revisiting it
+needs a PySide release that no longer crashes with many ``QWidgetAction``
+instances, or a way to color one menu item that does not create a widget per
+card (for example a single shared menu populated when it is shown, and a
+styled item through a ``QProxyStyle``). The regression test
+``test_reloading_many_cards_does_not_crash`` is probabilistic and guards the
+reload path.
+
+Highlighting
+------------
+
+The Idiom highlight mode and ``IdiomHighlighterCommand`` are removed, as D8
+says. The remaining modes are None, Part of Speech, Case and Number. The
+legacy highlighting combo box is still mounted, without its label, in the
+header's ``highlight_slot`` and exposed as ``SentenceCard.highlight_widget``.
+It stays there until ADR 0028 (inline highlighting) replaces it. Idioms are
+still created with Cmd/Ctrl-click and shown in italics.
+
+Card details
+------------
+
+- Reference labels: prose ``5 · ¶3 S5``; verse ``1 · Lines 1–5`` with an en
+  dash, and ``1 · Line 3`` when a stanza spans one line.
+- The ``Old English:``, ``Modern English Translation:`` and ``Notes:`` field
+  labels and the ``Highlighting:`` label are removed. The editors keep their
+  placeholder text and carry accessible names (``Old English text``,
+  ``Modern English translation``).
+- The pill, ⋯ menu, Add Note, Edit and Save/Cancel are in
+  ``SentenceCardHeader``; the pill and ⋯ menu are filled by builders in
+  ``oeapp/ui/sentence_card_menus.py``. The ⋯ menu lists Add Sentence (Before,
+  After), Merge with Next, Token Table and Delete.
+- The selected card's Modern English sits in an inset box. Notes render as
+  footnotes under the card, each with a superscript marker that matches the
+  marker in the Old English text.
+- The verse background is painted by the application stylesheet through a
+  ``verse`` dynamic property on the card, not by a ``Palette`` read in
+  Python code. Flash on add uses the ``flash`` property the same way. Tests
+  pin both.
+
+Line height correction
+----------------------
+
+ADR 0026 D5 and the first text of D9 above said DOE's natural line pitch at
+21 px is 27 px, so verse needed no explicit line height. Measured in the
+Task 15 spike, the natural pitch is 26 px at 21 px (and 29 px at 23 px). The
+card therefore uses explicit **fixed** line heights: 30 px for prose at 23 px
+and 27 px for verse at 21 px, set through ``QTextBlockFormat.setLineHeight``
+with ``FixedHeight`` and with the document margin set to 0. The tallest glyph
+box (þ at 23 px, 24 px) fits both. Applying the format does not add an undo
+step or emit ``textChanged``. The full translation window keeps 29 px.
+
+Keyboard navigation on macOS
+----------------------------
+
+The Tab-order work is covered in the D6 paragraph above. What remains
+unverified is the System Settings "Keyboard navigation" toggle. No agent
+exercised it. A person must confirm by hand on a Mac, with the toggle on and
+off, which header controls Tab reaches before release.
 
 Consequences
 ============

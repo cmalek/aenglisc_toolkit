@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Notes system allows you to attach explanatory notes to ranges of words in your Old English text. Notes are displayed with superscript numbers in the text and listed in the Notes section of each sentence card.
+The Notes system allows you to attach explanatory notes to ranges of words in your Old English text. Notes are footnotes. Each one shows a superscript number in the Old English text, and the note itself is listed under the sentence card, like a footnote at the bottom of a page.
 
 ## Adding a Note
 
@@ -14,7 +14,7 @@ The Notes system allows you to attach explanatory notes to ranges of words in yo
 
 ### Creating the Note
 
-1. After selecting your word range, click the **Add Note** button (located to the left of the "Edit OE" button)
+1. After selecting your word range, click the **Add Note** button in the header of the selected sentence (next to **Edit**), or press **Cmd+Shift+N** / **Ctrl+Shift+N**. The button stays greyed out until you have selected a word range; its tooltip says "Shift-click a token range first". The header buttons only show on the selected sentence, so click the sentence first if you do not see them.
 2. A note dialog opens with:
 
    - The selected words (shown in italics and quoted)
@@ -38,30 +38,29 @@ The Notes system allows you to attach explanatory notes to ranges of words in yo
 - Example: `Hwæt<sup>1</sup> we<sup>2</sup> Gar-Dena`
 - Superscripts are only visible when not in edit mode
 
-### In the Notes Section
+### In the Footnotes Under the Card
 
-- All notes for a sentence are displayed in the Notes section below the translation field
-- Each note is prefixed with its number
+- All notes for a sentence are displayed as footnotes under the card, below the Modern English translation
+- Each footnote starts with its superscript marker, the same number that appears in the Old English text
 - The highlighted words appear in italics and quoted at the start of the note
 - Example: `1. "Hwæt" - This is an interjection meaning "Lo!" or "Listen!"`
-- Notes are displayed in 10 point Helvetica font
 
 ## Editing Notes
 
-1. **Double-click** on a note in the Notes section
+1. **Double-click** on a footnote under the card
 2. The note dialog will open with the current note text
 3. Modify the text as needed
 4. Click **Save** to update the note, or **Cancel** to discard changes
 
 ## Deleting Notes
 
-1. **Double-click** on a note in the Notes section
+1. **Double-click** on a footnote under the card
 2. In the note dialog, click the **Delete** button
 3. The note will be removed and remaining notes will be automatically renumbered
 
 ## Highlighting Word Ranges
 
-- **Click** on a note in the Notes section to highlight its associated words in the Old English text area
+- **Click** on a footnote under the card to highlight its associated words in the Old English text area
 - This helps you quickly locate which words a note refers to
 
 ## Editing Mode Behavior
@@ -92,9 +91,9 @@ The system automatically handles note associations when words change:
 | Action | Shortcut |
 |--------|----------|
 | Select words range | Click first words, then **Shift+Click** last words |
-| Add note | Click **Add Note** button (after selecting words) |
-| Edit note | **Double-click** note in Notes section |
-| Highlight note words | **Click** note in Notes section |
+| Add note | Click **Add Note** in the header (after selecting words), or **Cmd+Shift+N** / **Ctrl+Shift+N** |
+| Edit note | **Double-click** the footnote under the card |
+| Highlight note words | **Click** the footnote under the card |
 
 ## Workflow Tips
 
@@ -108,7 +107,7 @@ The system automatically handles note associations when words change:
    - Ambiguous interpretations
    - Cross-references to other parts of the text
 
-4. Click on notes while reading to quickly see which words they refer to
+4. Click on footnotes while reading to quickly see which words they refer to
 5. Notes persist across sessions and are included in project exports
 
 ## Undo Support

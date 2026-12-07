@@ -5,7 +5,7 @@
 In Ænglisc Toolkit, an idiom is a multi-word span that you treat as one annotation unit.
 
 - The idiom keeps its own annotation record (separate from single-word annotations).
-- Idiom word are visually grouped in the Old English text.
+- Idiom words are shown in italics in the Old English text, so you can see where the phrase begins and ends.
 - Idioms are useful when meaning or grammatical function is carried by the phrase as a whole, not by one word alone.
 
 ## How to Make Idioms
@@ -18,6 +18,7 @@ In Ænglisc Toolkit, an idiom is a multi-word span that you treat as one annotat
 
 Notes:
 
+- Idioms are made only this way, with **Cmd/Ctrl+Click**. The highlight choices on a selected sentence (**None**, **Part of Speech**, **Case** and **Number**) colour words by their annotation. They have no separate idiom choice, because idioms always show in italics.
 - If the selected range already matches an existing idiom, pressing **A** opens that idiom for editing.
 - Clicking a word that belongs to a saved idiom selects the whole idiom span.
 

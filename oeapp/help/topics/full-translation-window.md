@@ -42,7 +42,7 @@ Chapter, section, and subsection headings are sentences in that flow. They are n
 
 ### Navigate Back to Main Editor Context
 
-- Double-clicking OE text can navigate to the corresponding sentence in the main window.
+- Double-clicking OE text scrolls the main window to the corresponding sentence and selects its card, so the header buttons and the Sentence menu act on it straight away.
 
 ## Exporting PDF from Full Translation Window
 

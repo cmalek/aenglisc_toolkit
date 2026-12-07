@@ -34,13 +34,29 @@ Think of it as an efficiency scaffold for the translator: it provides structure,
 
 ## Main Interface Areas
 
-- **Sentence cards**: Work area for OE text, Modern English translation, note actions, and sentence-level structure actions.
+- **Sentence cards**: Work area for OE text, Modern English translation, notes, and sentence-level structure actions. See **Working With a Sentence Card** below.
 - **Token table**: Row-by-row token view for annotation details.
 - **Details sidebar**: Focused view of selected token or idiom annotation data. It is a dock you can detach and reattach: drag its title bar off the window (or double-click the title bar) to detach it as a floating panel you can move to another monitor; drag it back to the left or right edge of the window, or double-click its title bar again, to reattach it. Hide or show it from **View > Word Details** (**Ctrl+Shift+D**). **View > Reset Layout** always reattaches it on the right.
 - **Chapter/Section toolbar**: Navigate project hierarchy at the top of the main window.
 - **Menus**: Project lifecycle, import/export, presets, backups, and Help Center.
 
 The main window reopens at the size, position, and details panel position and size you last used, and it always fits the screen it opens on. If the layout ever looks wrong, choose **View > Reset Layout** to restore the default size and layout.
+
+## Working With a Sentence Card
+
+Only one sentence is **selected** at a time. Click anywhere on a card (its header, Old English text, Modern English translation or notes), or select a word on it, to select it. A card you are not working on stays quiet: it shows its reference (for example `5 · ¶3 S5`) and a structure pill only if the sentence starts a chapter, section or paragraph, or is a heading.
+
+The selected card shows the full header:
+
+- **Structure pill**: names the sentence's role (**Chapter start**, **Section heading** and so on, or **Mark as**) and opens the menu for changing it. See [Headings](headings.html).
+- **Highlight choice**: **None**, **Part of Speech**, **Case** or **Number**. It colours the words by their annotation. Idioms have no highlight choice; they always show in italics.
+- **Edit**: edits the Old English text. While you edit, **Save** and **Cancel** replace **Edit** and **Add Note**. **Escape** also cancels the edit.
+- **Add Note**: adds a footnote to the words you selected (greyed out until you select a word range). See [Notes Guide](notes-guide.html).
+- **... (more actions)**: Add Sentence (Before or After), Merge with Next, Token Table (a small table mark appears on the card while it is open), and, last, Delete.
+
+The Modern English translation is plain text on a card you are not working on, and sits in a framed box on the selected card. Your first click on another card's translation selects that card and puts the cursor in the box in one step.
+
+**Escape** cancels an Old English edit if you are in one. Otherwise it clears the selection. Every card action is also in the **Sentence** menu, with shortcuts listed in [Keyboard Shortcuts](keybindings.html).
 
 ## Data Safety Model
 

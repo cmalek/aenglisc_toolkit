@@ -1,10 +1,14 @@
 # Headings
 
-A heading is a sentence you mark from **Mark as ...**. Full Translation, the PDF, the DOCX export, and the plain-text exports print that sentence once. They do not print the chapter or section name again on a line of its own.
+A heading is a sentence you mark from the **structure pill** in the sentence header. Select the sentence, then click the pill (it reads **Mark as**, or names the sentence's current role, such as **Chapter start** or **Section heading**), or press **Cmd+Shift+P** / **Ctrl+Shift+P**. Full Translation, the PDF, the DOCX export, and the plain-text exports print that sentence once. They do not print the chapter or section name again on a line of its own.
 
 The Old English side uses the sentence's Old English. The Modern English side uses the translation. If you have not translated the heading yet, the Full Translation window, the PDF, and the DOCX show the Old English on the Modern English side too, so the heading is still visible. Other empty translations still show `[...]`.
 
 The sentence card always shows the text in the case you imported or typed.
+
+## The Structure Pill
+
+The pill sits right after the reference (for example `5 · ¶3 S5`) in the sentence header. It shows one role for the sentence. A heading role wins if the sentence has one. Otherwise it shows **Chapter start**, then **Section start**, then **Paragraph start**. A sentence with none of these shows **Mark as** on the selected sentence and no pill on a sentence that is not selected. The pill menu always lists every choice that applies to the sentence, not only the role shown on the pill.
 
 ## Where Each Heading Goes
 
@@ -44,7 +48,7 @@ Deleting a chapter or section heading removes the sentence and resets that divis
 
 The app refuses a change that would leave a heading in the wrong slot. That includes **Add Sentence → Before** on a heading, merging a heading with the sentence before or after it, and **Not Chapter Start** or **Not Section Start** when the heading would no longer be first in its division. Clear the heading, then make the change.
 
-Heading marks undo with **Ctrl+Z**, like the other **Mark as ...** actions.
+Heading marks undo with **Ctrl+Z**, like the other actions in the pill menu.
 
 ## Import
 

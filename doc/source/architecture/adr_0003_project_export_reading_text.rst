@@ -35,7 +35,7 @@ English...**, **Translation...**.
 
 Parent label is ``&Export`` (no ellipsis). Children: ``&Project file...``,
 ``&Old English...``, ``&Translation...``. No new keyboard shortcut;
-``Ctrl+E`` stays on File-menu DOCX. Items stay enabled at rest unless the
+``Ctrl+E`` stayed on File-menu DOCX when this was written; ADR 0027 moved DOCX to ``Ctrl+Shift+E`` and gave ``Ctrl+E`` to Edit Old English. Items stay enabled at rest unless the
 empty-project / empty-translation rules below disable them. No-project is
 still the existing warning after invoke, matching JSON/DOCX.
 

@@ -149,8 +149,9 @@ case is fixed. Sizes use ``QFont.setPixelSize`` with the brief's pixel
 values, so no per-platform point conversion is needed. Line height is
 ``QTextBlockFormat.setLineHeight(round(1.3 * px), FixedHeight)``; proportional
 130% is not used (it is a percentage of the font's natural pitch and gives
-~1.6 em with DOE). DOE's natural pitch at 21 px is already 27 px, so the verse
-card needs no explicit line height.
+~1.6 em with DOE). (Corrected by ADR 0027: DOE's natural pitch at 21 px
+measures 26 px, not 27 px, so the card sets a fixed 27 px line for verse; see
+:ref:`adr_0027_sentence_card`, Implementation notes.)
 
 D6 — Widgets repaint on theme change
 ------------------------------------
