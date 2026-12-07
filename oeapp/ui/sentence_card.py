@@ -51,6 +51,15 @@ if TYPE_CHECKING:
     from oeapp.models.token import Token
     from oeapp.ui.main_window import MainWindow
 
+#: Old English prose pixel size on the card (ADR 0026 D5)
+OE_PROSE_PX: Final = 23
+#: Old English prose fixed line height: ``round(1.3 * 23)``
+OE_PROSE_LINE_PX: Final = round(1.3 * OE_PROSE_PX)
+#: Old English verse pixel size on the card
+OE_VERSE_PX: Final = 21
+#: Old English verse fixed line height (27 px pitch, Ruling 10)
+OE_VERSE_LINE_PX: Final = 27
+
 #: Handler method name per action, looked up at call time.
 _ACTION_HANDLERS: Final[dict[SentenceAction, str]] = {
     SentenceAction.EDIT_OE: "_on_edit_oe_clicked",
@@ -645,6 +654,10 @@ class SentenceCard(
         oe_text_edit = OldEnglishTextEdit()
         oe_text_edit.setPlainText(self.sentence.text_oe)
         oe_text_edit.setFont(QFont("DOE", 18))
+        if self.sentence.is_verse:
+            oe_text_edit.set_typography(OE_VERSE_PX, line_height_px=OE_VERSE_LINE_PX)
+        else:
+            oe_text_edit.set_typography(OE_PROSE_PX, line_height_px=OE_PROSE_LINE_PX)
         oe_text_edit.setPlaceholderText("Enter Old English text...")
         oe_text_edit.setAccessibleName("Old English text")
         return oe_text_edit

@@ -720,6 +720,26 @@ def make_card(db_session, mock_main_window, qtbot):
 
 
 @pytest.fixture
+def make_verse_card(db_session, mock_main_window, qtbot):
+    """Return a factory building a SentenceCard for a five-line verse sentence."""
+    from oeapp.ui.sentence_card import SentenceCard
+
+    def _make(text="l1\nl2\nl3\nl4\nl5"):
+        project = create_test_project(db_session, text="Se cyning cōm.")
+        sentence = project.sentences[0]
+        sentence.text_oe = text
+        sentence.verse_line_start = 1
+        sentence.verse_line_end = 5
+        card = SentenceCard(
+            sentence, undo_stack=QUndoStack(), main_window=mock_main_window
+        )
+        qtbot.addWidget(card)
+        return card
+
+    return _make
+
+
+@pytest.fixture
 def make_card_with_notes(make_card, db_session):
     """Return a factory building a SentenceCard whose sentence has two notes."""
     from oeapp.models.note import Note

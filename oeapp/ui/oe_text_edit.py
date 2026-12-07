@@ -6,6 +6,7 @@ from PySide6.QtGui import (
     QKeyEvent,
     QKeySequence,
     QMouseEvent,
+    QTextBlockFormat,
     QTextCharFormat,
     QTextCursor,
 )
@@ -522,6 +523,8 @@ class OldEnglishTextEdit(QTextEdit):
 
         #: Original Old English text
         self._original_oe_text: str | None = None
+        #: Fixed line height in px for every block, or None for natural height
+        self._line_height_px: int | None = None
 
         #: The span highlighter for the QTextEdit
         self.span_highlighter: SingleInstanceHighlighter | None = None
@@ -906,6 +909,45 @@ class OldEnglishTextEdit(QTextEdit):
             self.render_readonly_text()
             self._original_oe_text = None
 
+    def set_typography(self, px: int, *, line_height_px: int | None) -> None:
+        """
+        Set the Old English font pixel size and line height.
+
+        Args:
+            px: Font pixel size.
+
+        Keyword Args:
+            line_height_px: Fixed line height in px, or None for natural height.
+
+        Side Effects:
+            Changes the font, stores the line height and re-applies it.
+
+        """
+        font = self.font()
+        font.setPixelSize(px)
+        self.setFont(font)
+        self._line_height_px = line_height_px
+        self._apply_line_height()
+
+    def _apply_line_height(self) -> None:
+        """
+        Merge the fixed line height into every block of the document.
+
+        ``clear()`` and ``setPlainText`` reset block formats, so this runs
+        after every render.  The default 4 px document margin is kept so top
+        diacritics are not clipped.
+        """
+        if self._line_height_px is None:
+            return
+        fmt = QTextBlockFormat()
+        fmt.setLineHeight(
+            self._line_height_px,
+            QTextBlockFormat.LineHeightTypes.FixedHeight.value,
+        )
+        cursor = QTextCursor(self.document())
+        cursor.select(QTextCursor.SelectionType.Document)
+        cursor.mergeBlockFormat(fmt)
+
     def resize_to_fit_text(self) -> None:
         """
         Resize the text edit to fit the text and its superscripts with a 20% margin.
@@ -929,6 +971,7 @@ class OldEnglishTextEdit(QTextEdit):
 
         """
         self.setPlainText(text)
+        self._apply_line_height()
 
     def render_readonly_text(self) -> None:
         """
@@ -991,6 +1034,7 @@ class OldEnglishTextEdit(QTextEdit):
         self.highlight_layers.invalidate_search_cache()
         self.recompose_highlights()
 
+        self._apply_line_height()
         self.resize_to_fit_text()
 
     def render_token(  # noqa: PLR0913, PLR0917
