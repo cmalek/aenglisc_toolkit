@@ -342,8 +342,8 @@ class MigrationService(ProjectFoldersMixin):
         self.logger = get_logger(__name__)
         #: Engine.
         self.engine = engine if engine is not None else create_engine_with_path()
-        #: Database file the engine points at; backup, upgrade and restore all use it.
         database = self.engine.url.database
+        #: Database file the engine points at; backup, upgrade and restore all use it.
         self.db_path = Path(database) if database else get_project_db_path()
         #: Allow dependency injection for testing, but create defaults for normal use
         self.backup_service = (

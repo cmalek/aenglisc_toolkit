@@ -15,11 +15,16 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
+#: Revision identifier.
 revision: str = "7cd945e38aff"
+#: Revision this one follows.
 down_revision: Union[str, Sequence[str], None] = "f38623b35077"
+#: Alembic branch labels.
 branch_labels: Union[str, Sequence[str], None] = None
+#: Revisions this one depends on.
 depends_on: Union[str, Sequence[str], None] = None
 
+#: Module logger.
 logger = logging.getLogger(__name__)
 
 #: Tables repaired by this revision.
@@ -91,10 +96,20 @@ _SUFFIX = re.compile(r"\(([^()]+)\)\s*$")
 
 
 def _normalise(text: str) -> str:
-    """Collapse whitespace and case-fold ``text``."""
+    """
+    Collapse whitespace and case-fold ``text``.
+
+    Args:
+        text: The stored label.
+
+    Returns:
+        The normalised text.
+
+    """
     return " ".join(text.split()).casefold()
 
 
+#: Per-column map of normalised label to code.
 _LABEL_LOOKUP = {
     column: {_normalise(label): code for label, code in labels.items()}
     for column, labels in _LABELS.items()
@@ -107,6 +122,14 @@ def _repair(column: str, value: str) -> str | None:
 
     Tiers, first match wins: already a code; trailing ``(code)``; normalised
     label. There is deliberately no fuzzy matching.
+
+    Args:
+        column: Column name, a key of ``_VALID_CODES``.
+        value: The stored value.
+
+    Returns:
+        The code, ``None`` for a blank value, or ``value`` when unresolved.
+
     """
     codes = _VALID_CODES[column]
     if value in codes:
@@ -120,20 +143,59 @@ def _repair(column: str, value: str) -> str | None:
 
 
 def _inspector() -> sa.Inspector:
+    """
+    Build an inspector for the migration connection.
+
+    Returns:
+        An inspector bound to the current connection.
+
+    """
     return sa.inspect(op.get_bind())
 
 
 def _table_exists(table: str) -> bool:
+    """
+    Return whether ``table`` exists.
+
+    Args:
+        table: Table name.
+
+    Returns:
+        ``True`` if the table exists.
+
+    """
     return table in _inspector().get_table_names()
 
 
 def _column_exists(table: str, column: str) -> bool:
+    """
+    Return whether ``column`` exists on ``table``.
+
+    Args:
+        table: Table name.
+        column: Column name.
+
+    Returns:
+        ``True`` if the column exists.
+
+    """
     return _table_exists(table) and any(
         c["name"] == column for c in _inspector().get_columns(table)
     )
 
 
 def _check_constraint_exists(table: str, name: str) -> bool:
+    """
+    Return whether ``table`` has the check constraint ``name``.
+
+    Args:
+        table: Table name.
+        name: Constraint name.
+
+    Returns:
+        ``True`` if the constraint exists.
+
+    """
     return _table_exists(table) and any(
         c.get("name") == name for c in _inspector().get_check_constraints(table)
     )
@@ -142,6 +204,10 @@ def _check_constraint_exists(table: str, name: str) -> bool:
 def _repair_column(table: str, column: str) -> bool:
     """
     Repair one column in place.
+
+    Args:
+        table: Table name.
+        column: Column name, a key of ``_VALID_CODES``.
 
     Returns:
         ``True`` if any value remains that no tier could resolve.
@@ -170,11 +236,22 @@ def _repair_column(table: str, column: str) -> bool:
 
 
 def _in_list(column: str) -> str:
+    """
+    Build the ``column IN (...)`` check expression.
+
+    Args:
+        column: Column name, a key of ``_VALID_CODES``.
+
+    Returns:
+        The SQL expression.
+
+    """
     codes = ", ".join(repr(code) for code in sorted(_VALID_CODES[column]))
     return f"{column} IN ({codes})"
 
 
 def _add_preset_checks() -> None:
+    """Add the code check constraints to ``annotation_presets`` if missing."""
     with op.batch_alter_table("annotation_presets", schema=None) as batch_op:
         for column in _VALID_CODES:
             name = f"ck_annotation_presets_{column}"
