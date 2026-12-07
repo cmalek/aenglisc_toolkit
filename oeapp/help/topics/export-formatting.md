@@ -64,7 +64,7 @@ translation.
 
 ## Accessing Export
 
-1. Press **Ctrl+E** or go to File → Export
+1. Press **Ctrl+Shift+E** or go to File → Export
 2. Choose a save location
 3. The document is generated automatically
 

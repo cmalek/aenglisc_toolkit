@@ -48,7 +48,7 @@
 | **Undo** (Edit > Undo) | **Ctrl+Z** or **Alt+Backspace** |
 | **Redo** (Edit > Redo) | **Ctrl+Y** or **Ctrl+Shift+Z** or **Alt+Shift+Backspace** |
 | **Find** (Edit > Find): focus the search box | **Ctrl+F** |
-| Export to DOCX | **Ctrl+E** |
+| Export to DOCX | **Ctrl+Shift+E** |
 
 ## Help
 

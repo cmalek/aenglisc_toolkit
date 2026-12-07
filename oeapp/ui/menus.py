@@ -309,7 +309,7 @@ class FileMenu:
         self.file_menu.addAction(save_action)
 
         export_action = QAction("&DOCX Export...", self.file_menu)
-        export_action.setShortcut(QKeySequence("Ctrl+E"))
+        export_action.setShortcut(QKeySequence("Ctrl+Shift+E"))
         export_action.triggered.connect(
             self.main_window.action_service.export_project_docx
         )

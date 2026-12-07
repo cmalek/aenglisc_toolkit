@@ -117,6 +117,8 @@ Toggle Token Table          ⌘T
 Mark as…                    opens the pill menu, ⌘⇧P
 ==========================  ==========================
 
+Cancel Edit's Esc is routed through the global Escape handler.
+
 Tab order walks the selected card's header left to right. A plan task
 verifies on macOS which controls Tab actually reaches today, since that
 depends on the system keyboard-navigation setting.

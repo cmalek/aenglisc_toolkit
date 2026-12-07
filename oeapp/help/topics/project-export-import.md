@@ -18,7 +18,7 @@ DOCX export, project export, project import, reading-text export, and Backup Now
 
 ### DOCX Export (File Menu)
 
-- **Location**: File → Export... (or **Ctrl+E**)
+- **Location**: File → Export... (or **Ctrl+Shift+E**)
 - **Format**: Microsoft Word document (.docx)
 - **Purpose**: Creating formatted documents for reading, printing, or sharing
 - **Content**: Formatted text with annotations displayed as superscripts/subscripts
