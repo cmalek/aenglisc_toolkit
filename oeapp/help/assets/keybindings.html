@@ -143,6 +143,60 @@
 <p><strong>Note:</strong> When the token table has focus, pressing <strong>A</strong> opens the annotation dialog. Other letter keys (including <strong>N</strong>, <strong>V</strong>, etc.) can be used for incremental search to find tokens starting with that letter.</p>
 <p><strong>Note:</strong> Copy and Paste annotation shortcuts only work when a token is selected. When editing text fields, these shortcuts work normally for text operations.</p>
 <p><strong>Note:</strong> If copying an annotation shows "Cannot copy annotation: invalid data", nothing was copied and your previous copy is kept. The details are recorded in the application log (open it from <strong>Window &gt; View Logs</strong>); please include the log when you report the problem.</p>
+<h2>Sentence</h2>
+<p>These shortcuts act on the <strong>selected sentence</strong> (the card with the full header). They are also in the <strong>Sentence</strong> menu in the menu bar, which shows the same choices in this order: Edit Old English, Save OE, Cancel Edit, Add Note, Add Sentence After, Add Sentence Before, Merge with Next, Toggle Token Table, Mark as..., Delete Sentence. A choice that cannot be used right now is greyed out.</p>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Shortcut</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Edit Old English</td>
+<td><strong>Cmd+E</strong> / <strong>Ctrl+E</strong></td>
+</tr>
+<tr>
+<td>Save OE (while editing)</td>
+<td><strong>Cmd+Enter</strong> / <strong>Ctrl+Enter</strong></td>
+</tr>
+<tr>
+<td>Cancel Edit (while editing)</td>
+<td><strong>Escape</strong></td>
+</tr>
+<tr>
+<td>Add Note (after selecting words)</td>
+<td><strong>Cmd+Shift+N</strong> / <strong>Ctrl+Shift+N</strong></td>
+</tr>
+<tr>
+<td>Add Sentence After</td>
+<td><strong>Cmd+Shift+A</strong> / <strong>Ctrl+Shift+A</strong></td>
+</tr>
+<tr>
+<td>Add Sentence Before</td>
+<td><strong>Cmd+Option+A</strong> / <strong>Ctrl+Alt+A</strong></td>
+</tr>
+<tr>
+<td>Merge with Next</td>
+<td><strong>Cmd+Shift+M</strong> / <strong>Ctrl+Shift+M</strong></td>
+</tr>
+<tr>
+<td>Toggle Token Table</td>
+<td><strong>Cmd+T</strong> / <strong>Ctrl+T</strong></td>
+</tr>
+<tr>
+<td>Mark as... (opens the structure pill menu)</td>
+<td><strong>Cmd+Shift+P</strong> / <strong>Ctrl+Shift+P</strong></td>
+</tr>
+<tr>
+<td>Delete Sentence</td>
+<td>none (use the <strong>...</strong> menu or the Sentence menu)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Note:</strong> <strong>Escape</strong> does one thing at a time. If you are editing Old English it cancels the edit. Otherwise it clears the selected sentence. (If the search box has text, <strong>Escape</strong> clears the search first.)</p>
+<p><strong>Note:</strong> Cancel Edit and Delete have no shortcut of their own, so a stray key press cannot discard an edit or delete a sentence.</p>
 <h2>View</h2>
 <table>
 <thead>
@@ -185,7 +239,7 @@
 </tr>
 <tr>
 <td>Export to DOCX</td>
-<td><strong>Ctrl+E</strong></td>
+<td><strong>Ctrl+Shift+E</strong></td>
 </tr>
 </tbody>
 </table>

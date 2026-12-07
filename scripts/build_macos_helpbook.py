@@ -61,8 +61,40 @@ MACOS_KEYBINDING_REWRITES: tuple[tuple[str, str], ...] = (
         "<strong>Command+S</strong>",
     ),
     (
-        "<strong>Ctrl+E</strong>",
+        "<strong>Cmd+E</strong> / <strong>Ctrl+E</strong>",
         "<strong>Command+E</strong>",
+    ),
+    (
+        "<strong>Cmd+Enter</strong> / <strong>Ctrl+Enter</strong>",
+        "<strong>Command+Enter</strong>",
+    ),
+    (
+        "<strong>Cmd+Shift+N</strong> / <strong>Ctrl+Shift+N</strong>",
+        "<strong>Command+Shift+N</strong>",
+    ),
+    (
+        "<strong>Cmd+Shift+A</strong> / <strong>Ctrl+Shift+A</strong>",
+        "<strong>Command+Shift+A</strong>",
+    ),
+    (
+        "<strong>Cmd+Option+A</strong> / <strong>Ctrl+Alt+A</strong>",
+        "<strong>Command+Option+A</strong>",
+    ),
+    (
+        "<strong>Cmd+Shift+M</strong> / <strong>Ctrl+Shift+M</strong>",
+        "<strong>Command+Shift+M</strong>",
+    ),
+    (
+        "<strong>Cmd+T</strong> / <strong>Ctrl+T</strong>",
+        "<strong>Command+T</strong>",
+    ),
+    (
+        "<strong>Cmd+Shift+P</strong> / <strong>Ctrl+Shift+P</strong>",
+        "<strong>Command+Shift+P</strong>",
+    ),
+    (
+        "<strong>Ctrl+Shift+E</strong>",
+        "<strong>Command+Shift+E</strong>",
     ),
     (
         "<strong>Ctrl+Z</strong> or <strong>Alt+Backspace</strong>",

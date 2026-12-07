@@ -40,7 +40,7 @@ ASSETS_FROZEN = [
 ]
 MACOS_FROZEN = [
     "Command+S",
-    "Command+E",
+    "Command+Shift+E",
     "Command+Z",
     "Command+Shift+Z",
     "Command+F",

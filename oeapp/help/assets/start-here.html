@@ -76,13 +76,25 @@
 </ul>
 <h2>Main Interface Areas</h2>
 <ul>
-<li><strong>Sentence cards</strong>: Work area for OE text, Modern English translation, note actions, and sentence-level structure actions.</li>
+<li><strong>Sentence cards</strong>: Work area for OE text, Modern English translation, notes, and sentence-level structure actions. See <strong>Working With a Sentence Card</strong> below.</li>
 <li><strong>Token table</strong>: Row-by-row token view for annotation details.</li>
 <li><strong>Details sidebar</strong>: Focused view of selected token or idiom annotation data. It is a dock you can detach and reattach: drag its title bar off the window (or double-click the title bar) to detach it as a floating panel you can move to another monitor; drag it back to the left or right edge of the window, or double-click its title bar again, to reattach it. Hide or show it from <strong>View &gt; Word Details</strong> (<strong>Ctrl+Shift+D</strong>). <strong>View &gt; Reset Layout</strong> always reattaches it on the right.</li>
 <li><strong>Chapter/Section toolbar</strong>: Navigate project hierarchy at the top of the main window.</li>
 <li><strong>Menus</strong>: Project lifecycle, import/export, presets, backups, and Help Center.</li>
 </ul>
 <p>The main window reopens at the size, position, and details panel position and size you last used, and it always fits the screen it opens on. If the layout ever looks wrong, choose <strong>View &gt; Reset Layout</strong> to restore the default size and layout.</p>
+<h2>Working With a Sentence Card</h2>
+<p>Only one sentence is <strong>selected</strong> at a time. Click anywhere on a card (its header, Old English text, Modern English translation or notes), or select a word on it, to select it. A card you are not working on stays quiet: it shows its reference (for example <code>5 · ¶3 S5</code>) and a structure pill only if the sentence starts a chapter, section or paragraph, or is a heading.</p>
+<p>The selected card shows the full header:</p>
+<ul>
+<li><strong>Structure pill</strong>: names the sentence's role (<strong>Chapter start</strong>, <strong>Section heading</strong> and so on, or <strong>Mark as</strong>) and opens the menu for changing it. See <a href="headings.html">Headings</a>.</li>
+<li><strong>Highlight choice</strong>: <strong>None</strong>, <strong>Part of Speech</strong>, <strong>Case</strong> or <strong>Number</strong>. It colours the words by their annotation. Idioms have no highlight choice; they always show in italics.</li>
+<li><strong>Edit</strong>: edits the Old English text. While you edit, <strong>Save</strong> and <strong>Cancel</strong> replace <strong>Edit</strong> and <strong>Add Note</strong>. <strong>Escape</strong> also cancels the edit.</li>
+<li><strong>Add Note</strong>: adds a footnote to the words you selected (greyed out until you select a word range). See <a href="notes-guide.html">Notes Guide</a>.</li>
+<li><strong>... (more actions)</strong>: Add Sentence (Before or After), Merge with Next, Token Table (a small table mark appears on the card while it is open), and, last, Delete.</li>
+</ul>
+<p>The Modern English translation is plain text on a card you are not working on, and sits in a framed box on the selected card. Your first click on another card's translation selects that card and puts the cursor in the box in one step.</p>
+<p><strong>Escape</strong> cancels an Old English edit if you are in one. Otherwise it clears the selection. Every card action is also in the <strong>Sentence</strong> menu, with shortcuts listed in <a href="keybindings.html">Keyboard Shortcuts</a>.</p>
 <h2>Data Safety Model</h2>
 <ul>
 <li>Project data is stored locally in SQLite.</li>

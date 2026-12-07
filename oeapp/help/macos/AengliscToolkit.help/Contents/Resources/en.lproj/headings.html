@@ -46,9 +46,11 @@
         </head>
         <body>
           <h1>Headings</h1>
-<p>A heading is a sentence you mark from <strong>Mark as ...</strong>. Full Translation, the PDF, the DOCX export, and the plain-text exports print that sentence once. They do not print the chapter or section name again on a line of its own.</p>
+<p>A heading is a sentence you mark from the <strong>structure pill</strong> in the sentence header. Select the sentence, then click the pill (it reads <strong>Mark as</strong>, or names the sentence's current role, such as <strong>Chapter start</strong> or <strong>Section heading</strong>), or press <strong>Cmd+Shift+P</strong> / <strong>Ctrl+Shift+P</strong>. Full Translation, the PDF, the DOCX export, and the plain-text exports print that sentence once. They do not print the chapter or section name again on a line of its own.</p>
 <p>The Old English side uses the sentence's Old English. The Modern English side uses the translation. If you have not translated the heading yet, the Full Translation window, the PDF, and the DOCX show the Old English on the Modern English side too, so the heading is still visible. Other empty translations still show <code>[...]</code>.</p>
 <p>The sentence card always shows the text in the case you imported or typed.</p>
+<h2>The Structure Pill</h2>
+<p>The pill sits right after the reference (for example <code>5 · ¶3 S5</code>) in the sentence header. It shows one role for the sentence. A heading role wins if the sentence has one. Otherwise it shows <strong>Chapter start</strong>, then <strong>Section start</strong>, then <strong>Paragraph start</strong>. A sentence with none of these shows <strong>Mark as</strong> on the selected sentence and no pill on a sentence that is not selected. The pill menu always lists every choice that applies to the sentence, not only the role shown on the pill.</p>
 <h2>Where Each Heading Goes</h2>
 <p>A sentence has one heading role at most.</p>
 <h3>Chapter Heading</h3>
@@ -68,7 +70,7 @@
 <h2>Deleting and Moving</h2>
 <p>Deleting a chapter or section heading removes the sentence and resets that division's name the same way. Every heading in that same section whose place changed is checked. One that no longer sits in a legal slot is cleared, and the dialog names each of them. Headings in the next chapter stay. Ordinary sentences that slide up are unchanged.</p>
 <p>The app refuses a change that would leave a heading in the wrong slot. That includes <strong>Add Sentence → Before</strong> on a heading, merging a heading with the sentence before or after it, and <strong>Not Chapter Start</strong> or <strong>Not Section Start</strong> when the heading would no longer be first in its division. Clear the heading, then make the change.</p>
-<p>Heading marks undo with <strong>Ctrl+Z</strong>, like the other <strong>Mark as ...</strong> actions.</p>
+<p>Heading marks undo with <strong>Ctrl+Z</strong>, like the other actions in the pill menu.</p>
 <h2>Import</h2>
 <p>An official chapter title is compared character for character with the first sentence's Old English. If they differ, the title is inserted as a new first sentence and marked as the chapter heading. If they are the same, that sentence is marked and nothing is inserted. A generated name, including <code>Chapter N</code> and <code>Lines N-M</code>, is not turned into a sentence. The heading role is saved in the project file. An older file with no role still gets a chapter heading from an official chapter title. Section and subsection headings are kept only when the file records them. Projects you already have are updated once, when the database migrates.</p>
 <p>Plain-text export prints the heading sentence with the other sentences. It does not add a title line, and it does not change case or weight. The Translation export leaves an untranslated heading empty.</p>
