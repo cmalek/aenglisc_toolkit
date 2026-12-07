@@ -15,7 +15,6 @@ from oeapp.ui.highlighting import (
     POSHighlighterCommand,
     CaseHighlighterCommand,
     NumberHighlighterCommand,
-    IdiomHighlighterCommand,
     NoneHighlighterCommand,
 )
 from oeapp.ui.sentence_card import SentenceCard
@@ -171,33 +170,14 @@ class TestHighlighting:
         # "Se" (D) and "cyning" (N) should be highlighted
         assert len(selections) >= 2
 
-    def test_idiom_highlighting(self, card, db_session, highlighter):
-        """Test idiom highlighting logic."""
-        from oeapp.models.idiom import Idiom
+    def test_idiom_is_not_a_highlighting_mode(self):
+        from oeapp.ui import highlighting
 
-        tokens = card.oe_text_edit.tokens
-        db_session.add_all(tokens)
-        db_session.commit()
-
-        idiom = Idiom(
-            sentence_id=card.sentence.id,
-            start_token_id=tokens[0].id,
-            end_token_id=tokens[1].id
-        )
-        idiom.start_token = tokens[0]
-        idiom.end_token = tokens[1]
-        card.idioms = [idiom]
-        highlighter.idioms = [idiom]
-
-        command = IdiomHighlighterCommand(highlighter)
-
-        # Mock set_highlights to see if it gets called with correct number of selections
-        with patch.object(highlighter, 'set_highlights') as mock_set:
-            command.highlight()
-            # Should have called set_highlights with 2 selections (tokens 0 and 1)
-            assert mock_set.called
-            args, _ = mock_set.call_args
-            assert len(args[0]) == 2
+        assert not hasattr(highlighting, "IdiomHighlighterCommand")
+        assert [
+            c.DESCRIPTIVE_NAME
+            for c in highlighting.WholeSentenceHighlighter.HIGHLIGHTERS.values()
+        ] == ["None", "Part of Speech", "Case", "Number"]
 
     def test_clear_highlights(self, highlighter, card):
         """Test clearing highlights."""
@@ -368,6 +348,12 @@ class TestSingleInstanceHighlighter:
         remaining = card.oe_text_edit.extraSelections()
         assert len(remaining) == 1
         assert remaining[0].format.background().color() == SearchHighlighter.SEARCH_COLOR
+
+    def test_selected_idiom_span_still_highlights(self, span_highlighter, card):
+        """The selected-idiom span colour survives the Idiom mode removal."""
+        span_highlighter.highlight(0, color_name="idiom")
+        highlight = card.oe_text_edit.extraSelections()[0]
+        assert highlight.format.background().color() == span_highlighter.COLORS["idiom"]
 
     def test_highlight_different_colors(self, span_highlighter, card):
         """Test highlighting with different defined colors."""

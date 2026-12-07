@@ -572,7 +572,7 @@ class TestSentenceCard:
         assert isinstance(card.highlighting_combo, QComboBox)
 
         # Verify it has the expected items
-        expected_items = ["None", "Part of Speech", "Case", "Number", "Idiom"]
+        expected_items = ["None", "Part of Speech", "Case", "Number"]
         items = [
             card.highlighting_combo.itemText(i)
             for i in range(card.highlighting_combo.count())

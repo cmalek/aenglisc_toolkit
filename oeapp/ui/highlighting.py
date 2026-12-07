@@ -97,7 +97,7 @@ class HighlighterCommandBase(SelectTokensMixin):
     """
     Base class for highlighting tokens in the Old English text edit.  This is
     used as the base class for the various highlighting modes: POS, Case,
-    Number, and Idioms.
+    and Number.
 
     Subclasses of this base class are used by
     :class:`~oeapp.ui.highlighting.WholeSentenceHighlighter` to highlight tokens
@@ -112,7 +112,7 @@ class HighlighterCommandBase(SelectTokensMixin):
     #: highlighting dropdown and filter dialog.
     DESCRIPTIVE_NAME: ClassVar[str] = ""
     #: Palette category kind (``"pos"``, ``"case"``, ``"number"``) of the
-    #: highlighted values, or ``"accent"`` for the idiom command.
+    #: highlighted values.
     KIND: ClassVar[str] = ""
     #: Atrribute db code to human-readable name.  Set this to one of the `*_MAP`
     # attributes : From :class:`~oeapp.mixins.AnnotationLookupsMixin`.
@@ -414,53 +414,6 @@ class NumberHighlighterCommand(HighlighterCommandBase):
         return annotation.number
 
 
-class IdiomHighlighterCommand(HighlighterCommandBase):
-    """
-    Highlighter for idiom highlighting in the Old English text edit.
-
-    An idiom is a multi-token group that is treated as a single unit.  We highlight
-    the tokens in the idiom span with a different color: light magenta.
-    """
-
-    #: Descriptive name.
-    DESCRIPTIVE_NAME: ClassVar[str] = "Idiom"
-    #: Idiom mode tints with the palette accent until ADR 0028 removes it
-    KIND: ClassVar[str] = "accent"
-
-    def highlight(self) -> None:
-        """
-        Highlight the tokens in the sentence based on the active command.
-
-        Note:
-            Because we're highlighting a and specifically looking at idioms, we
-            can't use :meth:`HighlighterCommandBase.highlight` because it only
-            highlights individual tokens.  Thus we completely override the
-            method.
-
-        """
-        self.unhighlight()
-        text = self.highlighter.get_oe_text()
-        if not text or not self.tokens or not self.idioms:
-            return
-
-        style = HighlightStyle(self.KIND)
-        entries: list[HighlightEntry] = []
-        for idiom in self.idioms:
-            # Highlight every token in the idiom
-            for order_idx in range(
-                idiom.start_token.order_index, idiom.end_token.order_index + 1
-            ):
-                token = self.tokens_by_index.get(order_idx)
-                if token and token.id in self.token_positions:
-                    entries.append(
-                        HighlightEntry(
-                            cast("int", token.id), cast("int", token.id), style
-                        )
-                    )
-
-        self.highlighter.set_highlights(entries)
-
-
 class WholeSentenceHighlighter:
     """
     Highlighter for a sentence for the highlighting combo box.
@@ -472,7 +425,6 @@ class WholeSentenceHighlighter:
         1: POSHighlighterCommand,
         2: CaseHighlighterCommand,
         3: NumberHighlighterCommand,
-        4: IdiomHighlighterCommand,
     }
 
     def __init__(self) -> None:

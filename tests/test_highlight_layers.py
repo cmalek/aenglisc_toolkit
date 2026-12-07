@@ -272,7 +272,7 @@ class TestLayerCoexistence:
         combo.setCurrentIndex(1)  # POS: two tokens
         assert len(edit.extraSelections()) == 2
 
-        combo.setCurrentIndex(4)  # Idiom: no idioms in this sentence
+        combo.setCurrentIndex(0)  # None: no mode layer
 
         assert edit.extraSelections() == []
 
@@ -306,25 +306,10 @@ class TestLayerCoexistence:
 
         assert len(edit.extraSelections()) == before
 
-    def test_idiom_mode_and_span_use_distinct_alpha(self, card, db_session):
+    def test_idiom_span_uses_span_alpha(self, card):
         edit = card.oe_text_edit
-        tokens = edit.tokens
-        idiom = Idiom(
-            sentence_id=card.sentence.id,
-            start_token_id=tokens[0].id,
-            end_token_id=tokens[1].id,
-        )
-        idiom.start_token = tokens[0]
-        idiom.end_token = tokens[1]
-        card.sentence_highlighter.idioms = [idiom]
-        card.sentence_highlighter.build_combo_box().setCurrentIndex(4)
-
-        mode_colours = backgrounds(edit)
-        assert len(mode_colours) == 2
-        assert all(c.alpha() == DARK_PALETTE.tint_alpha for c in mode_colours)
-
         edit.span_highlighter.highlight(0, 1, color_name="idiom")
-        span_colours = backgrounds(edit)[2:]
+        span_colours = backgrounds(edit)
         assert [c.alpha() for c in span_colours] == [AnnotationLookupsMixin.SPAN_IDIOM_COLOR.alpha()] * 2
         assert not any(s.format.fontItalic() for s in edit.extraSelections())
 
