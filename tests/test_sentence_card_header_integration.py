@@ -98,7 +98,6 @@ def test_table_open_mark_follows_toggle(make_card):
     card.show()
     card.perform_action(A.TOGGLE_TABLE)
     assert card.header.table_open_mark.isVisibleTo(card)
-    card.header.more_menu.aboutToShow.emit()
     assert card.header.more_button.menu().actions()  # menu intact
     card.perform_action(A.TOGGLE_TABLE)
     assert not card.header.table_open_mark.isVisibleTo(card)
@@ -107,8 +106,39 @@ def test_table_open_mark_follows_toggle(make_card):
 def test_more_menu_toggle_checkmark_follows_table(make_card):
     card = make_card()
     card.perform_action(A.TOGGLE_TABLE)
-    card.header.more_menu.aboutToShow.emit()
     toggle = card._more_builder.actions[A.TOGGLE_TABLE]
     assert toggle.isChecked()
     card.perform_action(A.TOGGLE_TABLE)
     assert not toggle.isChecked()
+
+
+def test_reloading_many_cards_does_not_crash(qapp, db_session, mock_services):
+    """Regression: a QWidgetAction per card segfaulted PySide 6.12 on reload."""
+    from oeapp.db import get_runtime_session
+    from oeapp.models.project import Project
+    from oeapp.state import AppContext
+    from oeapp.ui.main_window import MainWindow
+    from PySide6.QtCore import QEvent
+
+    session = get_runtime_session()
+    project = Project.create(
+        text=" ".join(f"Se cyning cōm {i}." for i in range(100)),
+        name=f"Reload {id(db_session)}",
+        session=session,
+    )
+    session.commit()
+    window = MainWindow(app_context=AppContext(session=db_session))
+    window.app_context.current_project_id = project.id
+    window.load_project(project)
+    window.show()
+    try:
+        for _ in range(4):
+            window.project_ui.load_section(window.section_combo.currentData())
+            QTest.qWait(30)  # let the editors' deferred first render run
+            qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            qapp.processEvents()
+        assert len(window.sentence_cards) >= 100
+    finally:
+        window.close()
+        window.deleteLater()
+        qapp.processEvents()

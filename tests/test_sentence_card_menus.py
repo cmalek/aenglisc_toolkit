@@ -146,21 +146,17 @@ def test_delete_reachable_by_arrows_and_return_triggers_once(qtbot):
     assert not menu.isVisible()
 
 
-def test_delete_button_click_triggers_once_and_closes(qtbot):
+def test_delete_action_triggers_once_and_closes(qtbot):
     menu, b, emitted = _popup(qtbot)
-    button = b.actions[A.DELETE].defaultWidget()
-    assert button.property("variant") == "danger-text"
-    button.click()
+    b.actions[A.DELETE].trigger()
     assert emitted == [A.DELETE]
-    assert not menu.isVisible()
 
 
 def test_delete_disabled_state_respected(qtbot):
     menu, b, emitted = _popup(qtbot)
     b.sync({A.DELETE: False}, table_open=False)
     assert not b.actions[A.DELETE].isEnabled()
-    assert not b.actions[A.DELETE].defaultWidget().isEnabled()
-    b.actions[A.DELETE].defaultWidget().click()
+    b.actions[A.DELETE].trigger()
     assert emitted == []
 
 

@@ -205,5 +205,4 @@ def test_set_reference_and_menus(header):
     assert header.reference_label.text() == "9 · ¶1 S1"
     assert header.pill_button.menu() is header.mark_as_menu
     assert header.more_button.menu() is header.more_menu
-    header.more_menu.aboutToShow.emit()
     assert header.more_menu.actions()

@@ -118,8 +118,6 @@ class SentenceCardHeader(QWidget):
         self._slot_layout: QHBoxLayout
         #: Last applied style property values, to avoid redundant repolish.
         self._applied: dict[tuple[int, str], str | None] = {}
-        #: True once the overflow menu was built (it builds on first show).
-        self._more_filled = False
         #: True once tab order was applied inside the card's window.
         self._tab_order_applied = False
         self._build()
@@ -151,7 +149,7 @@ class SentenceCardHeader(QWidget):
         self.pill_button.setMenu(self.mark_as_menu)
         self.more_button.setMenu(self.more_menu)
         self.mark_as_menu.aboutToShow.connect(self._fill_mark_as)
-        self.more_menu.aboutToShow.connect(self._fill_more)
+        self._more.populate(self.more_menu)
         for button, action in (
             (self.edit_oe_button, SentenceAction.EDIT_OE),
             (self.add_note_button, SentenceAction.ADD_NOTE),
@@ -216,12 +214,6 @@ class SentenceCardHeader(QWidget):
             return
         self._applied[key] = value
         set_style_property(widget, name, value)
-
-    def _fill_more(self) -> None:
-        """Build the overflow menu the first time it is shown."""
-        if not self._more_filled:
-            self._more_filled = True
-            self._more.populate(self.more_menu)
 
     def _fill_mark_as(self) -> None:
         """Rebuild the "Mark as" menu just before it is shown."""

@@ -4,11 +4,10 @@ from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING
 
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QMenu, QPushButton, QWidgetAction
+from PySide6.QtWidgets import QMenu
 
 from oeapp.models.headings import HeadingRole, allowed_role
 from oeapp.ui.sentence_actions import SentenceAction
-from oeapp.ui.theming import set_style_property
 
 if TYPE_CHECKING:
     from oeapp.models.sentence import Sentence
@@ -178,10 +177,8 @@ class MoreMenuBuilder:
     """
     Populate the card header's overflow (more) menu.
 
-    Delete is a ``QWidgetAction`` hosting a flat ``QPushButton`` with
-    ``variant="danger-text"`` (ADR 0027 D5), because QSS cannot color a single
-    ``QAction``. Spike (offscreen): Down arrows reach it, Return triggers it
-    once and closes the menu. Hover parity with neighbours is unverified.
+    Delete is a plain ``QAction``. A danger-colored ``QWidgetAction`` per card
+    segfaulted PySide 6.12 when a workspace reloaded about 100 cards.
 
     Args:
         emit: Called with the ``SentenceAction`` of each triggered item.
@@ -200,10 +197,6 @@ class MoreMenuBuilder:
         self.emit = emit
         #: The built actions keyed by their ``SentenceAction``.
         self.actions: dict[SentenceAction, QAction] = {}
-        #: Last enabled states given to :meth:`sync`, applied on populate.
-        self._enabled: dict[SentenceAction, bool] = {}
-        #: Last table-open state given to :meth:`sync`.
-        self._table_open = False
 
     def populate(self, menu: QMenu) -> None:
         """
@@ -224,7 +217,6 @@ class MoreMenuBuilder:
         toggle.setCheckable(True)
         menu.addSeparator()
         self._add_delete(menu)
-        self._apply()
 
     def _add(self, menu: QMenu, text: str, action: SentenceAction) -> QAction:
         """
@@ -246,31 +238,20 @@ class MoreMenuBuilder:
 
     def _add_delete(self, menu: QMenu) -> None:
         """
-        Add the danger-colored Delete item.
+        Add the Delete item as a plain, uncolored action.
 
         Args:
             menu: The menu to add to.
 
         Side Effects:
-            Adds a ``QWidgetAction`` to ``menu`` and registers it.
+            Adds an action to ``menu`` and registers it.
 
         """
-        item = QWidgetAction(menu)
-        item.setText("Delete")
-        button = QPushButton("Delete")
-        button.setFlat(True)
-        set_style_property(button, "variant", "danger-text")
-        item.setDefaultWidget(button)
-        button.clicked.connect(lambda *_: item.trigger())
-        item.triggered.connect(lambda *_: self.emit(SentenceAction.DELETE))
-        menu.addAction(item)
-        self.actions[SentenceAction.DELETE] = item
+        self._add(menu, "Delete", SentenceAction.DELETE)
 
     def sync(self, enabled: Mapping[SentenceAction, bool], *, table_open: bool) -> None:
         """
-        Remember and apply enabled states and the Token table check mark.
-
-        States given before the menu is populated are applied when it is.
+        Apply enabled states and the Token table check mark.
 
         Args:
             enabled: Enabled state per action; absent actions are unchanged.
@@ -282,31 +263,9 @@ class MoreMenuBuilder:
             Updates the built actions.
 
         """
-        self._enabled.update(enabled)
-        self._table_open = table_open
-        self._apply()
-
-    def _apply(self) -> None:
-        """Apply the remembered enabled states and check mark to built items."""
-        for action, state in self._enabled.items():
+        for action, state in enabled.items():
             if action in self.actions:
-                self._set_enabled(self.actions[action], state)
+                self.actions[action].setEnabled(state)
         toggle = self.actions.get(SentenceAction.TOGGLE_TABLE)
         if toggle is not None:
-            toggle.setChecked(self._table_open)
-
-    @staticmethod
-    def _set_enabled(item: QAction, state: bool) -> None:
-        """
-        Enable or disable an item and its hosted widget.
-
-        Args:
-            item: The action to update.
-            state: The enabled state.
-
-        """
-        item.setEnabled(state)
-        if isinstance(item, QWidgetAction):
-            widget = item.defaultWidget()
-            if widget is not None:
-                widget.setEnabled(state)
+            toggle.setChecked(table_open)
