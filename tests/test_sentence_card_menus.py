@@ -1,6 +1,8 @@
 from types import SimpleNamespace
 
 import pytest
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QMenu
 
 import oeapp.ui.sentence_card_menus as m
@@ -122,3 +124,45 @@ def test_delete_is_last_after_a_divider():
     menu = QMenu()
     m.MoreMenuBuilder(lambda a: None).populate(menu)
     assert menu.actions()[-2].isSeparator()
+
+
+def _popup(qtbot):
+    emitted = []
+    menu = QMenu()
+    qtbot.addWidget(menu)
+    b = m.MoreMenuBuilder(emitted.append)
+    b.populate(menu)
+    menu.popup(QPoint(10, 10))
+    return menu, b, emitted
+
+
+def test_delete_reachable_by_arrows_and_return_triggers_once(qtbot):
+    menu, b, emitted = _popup(qtbot)
+    for _ in range(4):
+        QTest.keyClick(menu, Qt.Key.Key_Down)
+    assert menu.activeAction() is b.actions[A.DELETE]
+    QTest.keyClick(menu, Qt.Key.Key_Return)
+    assert emitted == [A.DELETE]
+    assert not menu.isVisible()
+
+
+def test_delete_button_click_triggers_once_and_closes(qtbot):
+    menu, b, emitted = _popup(qtbot)
+    button = b.actions[A.DELETE].defaultWidget()
+    assert button.property("variant") == "danger-text"
+    button.click()
+    assert emitted == [A.DELETE]
+    assert not menu.isVisible()
+
+
+def test_delete_disabled_state_respected(qtbot):
+    menu, b, emitted = _popup(qtbot)
+    b.sync({A.DELETE: False}, table_open=False)
+    assert not b.actions[A.DELETE].isEnabled()
+    assert not b.actions[A.DELETE].defaultWidget().isEnabled()
+    b.actions[A.DELETE].defaultWidget().click()
+    assert emitted == []
+
+
+def test_sync_before_populate_does_not_raise():
+    m.MoreMenuBuilder(lambda a: None).sync({A.DELETE: True}, table_open=True)
