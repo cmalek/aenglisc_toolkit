@@ -519,6 +519,8 @@ class ProjectUI:
         clear_search: bool,
         message: str | None = None,
         sentence_id: int | None = None,
+        select_id: int | None = None,
+        keep_selection: bool = True,
     ) -> bool:
         """
         Reload project structure after merge/add/delete while preserving undo.
@@ -527,6 +529,14 @@ class ProjectUI:
             clear_search: Whether to clear search state before reload.
             message: Optional status message shown after reload.
             sentence_id: When set, reopen this sentence's section.
+            select_id: Sentence whose rebuilt card is selected afterwards.
+            keep_selection: When ``select_id`` is not given, re-select the
+                sentence that was current before the reload. ``False`` leaves
+                the selection empty (delete, add).
+
+        Side Effects:
+            Rebuilds every card and, on the next event-loop turn, selects the
+            rebuilt card of the acted-on sentence.
 
         Returns:
             ``True`` when reload completed, else ``False``.
@@ -544,13 +554,40 @@ class ProjectUI:
         if project is None:
             return False
 
+        current = self.selection.current
+        prior_id = current.sentence.id if current is not None else None
         self.load(project, clear_search=clear_search, sentence_id=sentence_id)
 
         self.main_window.reload_main_window()
+        target_id = select_id
+        if target_id is None and keep_selection:
+            target_id = prior_id
+        if target_id is not None:
+            self._reselect_later(target_id)
 
         if message:
             self.show_message(message, duration=2000)
         return True
+
+    def _reselect_later(self, sentence_id: int) -> None:
+        """
+        Select the rebuilt card of a sentence once the reload has settled.
+
+        Args:
+            sentence_id: Sentence whose card is selected; a sentence that no
+                longer exists leaves the selection empty.
+
+        Side Effects:
+            Schedules a zero-delay selection; never pins the card.
+
+        """
+
+        def _select() -> None:
+            card = self.find_sentence_card(sentence_id)
+            if card is not None and self.selection.current is None:
+                self.selection.select(cast("SentenceCard", card))
+
+        QTimer.singleShot(0, _select)
 
     def reload(self, sentence_id: int | None = None) -> None:
         """
@@ -617,17 +654,21 @@ class ProjectUI:
             self.show_message("Saving...", duration=500)
             self.autosave_service.trigger()
 
-    def _on_sentence_merged(self) -> None:
+    def _on_sentence_merged(self, sentence_id: int) -> None:
         """
         Handle sentence merge signal.
 
         Reloads the project from the database to refresh all sentence cards
-        after a merge operation.
+        after a merge operation and selects the surviving sentence's card.
+
+        Args:
+            sentence_id: ID of the surviving (current) sentence
 
         """
         self._reload_after_structure_change(
             clear_search=False,
             message="Sentences merged",
+            select_id=sentence_id,
         )
 
     def _on_sentence_added(self, sentence_id: int) -> None:
@@ -641,7 +682,10 @@ class ProjectUI:
             sentence_id: ID of the newly added sentence
 
         """
-        if not self._reload_after_structure_change(clear_search=True):
+        # The new card is pinned for editing; never re-select the old one.
+        if not self._reload_after_structure_change(
+            clear_search=True, keep_selection=False
+        ):
             return
 
         new_card = self.find_sentence_card(sentence_id)
@@ -674,7 +718,7 @@ class ProjectUI:
 
         """
         if not self._reload_after_structure_change(
-            clear_search=True, sentence_id=sentence_id
+            clear_search=True, sentence_id=sentence_id, select_id=sentence_id
         ):
             return
 
@@ -699,9 +743,12 @@ class ProjectUI:
             sentence_id: ID of the deleted sentence
 
         """
+        # Deliberately leave the selection EMPTY: the acted-on sentence is gone
+        # and picking a neighbour would be a guess (controller Ruling 11).
         self._reload_after_structure_change(
             clear_search=False,
             message="Sentence deleted",
+            keep_selection=False,
         )
 
     def _on_token_selected_for_details(

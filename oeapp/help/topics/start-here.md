@@ -44,7 +44,7 @@ The main window reopens at the size, position, and details panel position and si
 
 ## Working With a Sentence Card
 
-Only one sentence is **selected** at a time. Click anywhere on a card (its header, Old English text, Modern English translation or notes), or select a word on it, to select it. A card you are not working on stays quiet: it shows its reference (for example `5 · ¶3 S5`) and a structure pill only if the sentence starts a chapter, section or paragraph, or is a heading.
+One sentence is **selected** at a time, except that a card you are editing stays selected. Click anywhere on a card (its header, Old English text, Modern English translation or notes), or select a word on it, to select it. A card you are not working on stays quiet: it shows its reference (for example `5 · ¶3 S5`) and a structure pill only if the sentence starts a chapter, section or paragraph, or is a heading.
 
 The selected card shows the full header:
 

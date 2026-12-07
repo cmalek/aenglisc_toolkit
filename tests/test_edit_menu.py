@@ -48,6 +48,8 @@ MACOS_FROZEN = [
     "Redo",
     "Find",
 ]
+#: Bindings the macOS help lists under its Sentence heading.
+MACOS_SENTENCE_FROZEN = ["Command+E", "Command+Enter", "Command+Option+A"]
 
 
 class _OkCommand(Command):
@@ -106,6 +108,13 @@ def _window_shortcut_keys(main_window) -> set[str]:
 def _editing_section(path: Path) -> str:
     html = path.read_text(encoding="utf-8")
     match = re.search(r"<h2>Editing</h2>(.*?)<h2>", html, re.DOTALL)
+    assert match is not None
+    return match.group(1)
+
+
+def _sentence_section(path: Path) -> str:
+    html = path.read_text(encoding="utf-8")
+    match = re.search(r"<h2>Sentence</h2>(.*?)<h2>", html, re.DOTALL)
     assert match is not None
     return match.group(1)
 
@@ -218,6 +227,11 @@ def test_keybindings_list_frozen_bindings(path, frozen):
     editing = _editing_section(path)
     for name in frozen:
         assert f"<strong>{name}</strong>" in editing, name
+
+
+@pytest.mark.parametrize("name", MACOS_SENTENCE_FROZEN)
+def test_macos_sentence_section_lists_frozen_bindings(name):
+    assert f"<strong>{name}</strong>" in _sentence_section(MACOS_KEYBINDINGS), name
 
 
 def test_keybindings_list_runtime_bindings(qapp):

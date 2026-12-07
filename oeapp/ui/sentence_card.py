@@ -361,9 +361,16 @@ class SentenceCard(
         Args:
             action: The action to perform.
 
+        Side Effects:
+            ``MARK_AS`` scrolls the card into view before opening the menu.
+
         """
         if action is SentenceAction.MARK_AS:
             if self.action_enabled(action) and not self.header.pill_button.isHidden():
+                # Qt clamps a menu opened at an off-screen pill to the screen
+                # edge, so scroll the card into view first.
+                if self.main_window is not None:
+                    self.main_window.ensure_visible(self)
                 self.header.pill_button.showMenu()
             return
         getattr(self, _ACTION_HANDLERS[action])()

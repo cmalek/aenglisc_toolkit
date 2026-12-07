@@ -85,7 +85,7 @@ The selected card shows, in order: Highlight ▾
 (:ref:`adr_0028_inline_highlighting`), Edit OE (pen), Add Note, and the ⋯
 menu, plus the pill. Add Note is disabled with a tooltip ("Shift-click a
 token range first") until a range is selected. During Old English editing the
-header shows **Save OE** and **Cancel Edit** in place of Edit OE and Add
+header shows **Save** and **Cancel** (the Save OE and Cancel Edit actions) in place of Edit OE and Add
 Note; the pill, Highlight ▾ and ⋯ stay, as today. Header actions that take
 focus away from the Modern English box do not end a Typed Run except where
 the Typed Run rules already say so; the first click that selects a card and
@@ -159,7 +159,8 @@ difference is intentional.
 D10 — Structure of the code
 ---------------------------
 
-``sentence_card.py`` (1285 lines) is not grown. The plan extracts a
+``sentence_card.py`` (1254 lines at the base of this work, 1198 after it) is
+not grown. The plan extracts a
 ``SentenceCardHeader`` widget (reference label, pill, action buttons), the
 ``SentenceSelection`` state, and the ⋯ and Mark-as menu builders as
 collaborators, each with methods of at most 60 lines.
@@ -248,8 +249,10 @@ ADR 0026 D5 and the first text of D9 above said DOE's natural line pitch at
 Task 15 spike, the natural pitch is 26 px at 21 px (and 29 px at 23 px). The
 card therefore uses explicit **fixed** line heights: 30 px for prose at 23 px
 and 27 px for verse at 21 px, set through ``QTextBlockFormat.setLineHeight``
-with ``FixedHeight`` and with the document margin set to 0. The tallest glyph
-box (þ at 23 px, 24 px) fits both. Applying the format does not add an undo
+with ``FixedHeight``. The default 4 px document margin is kept (top and
+bottom) so top diacritics are not clipped; the spike's 54/60 px heights were
+measured with the margin set to 0, so the real document is 8 px taller than
+those figures. The tallest glyph box (þ at 23 px, 24 px) fits both. Applying the format does not add an undo
 step or emit ``textChanged``. The full translation window keeps 29 px.
 
 Keyboard navigation on macOS

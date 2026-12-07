@@ -961,10 +961,11 @@ class OldEnglishTextEdit(QTextEdit):
 
     def resize_to_fit_text(self) -> None:
         """
-        Resize the text edit to fit the text and its superscripts with a 20% margin.
+        Resize the text edit to fit the wrapped text and its superscripts.
 
-        This is used to ensure the text edit is the correct height to fit the
-        text and its superscripts.
+        The height is the laid-out document height (which already includes the
+        document margin and the fixed line pitch) plus the widget's top and
+        bottom contents margins; no extra percentage is added.
         """
         # set the maximum height of the oe_text_edit to just fit the text
         # and its superscripts

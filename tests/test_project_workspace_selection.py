@@ -4,6 +4,7 @@ import types
 from unittest.mock import MagicMock, patch
 
 from oeapp.ui.full_translation_window import FullTranslationWindow
+from oeapp.ui.sentence_actions import SentenceAction
 from oeapp.ui.sentence_card import SentenceCard
 from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication
@@ -91,3 +92,68 @@ def test_full_translation_jump_selects_the_card(loaded_window):
     fake = types.SimpleNamespace(main_window=loaded_window)
     FullTranslationWindow._navigate_to_main_sentence(fake, card.sentence.id)
     assert loaded_window.project_ui.selection.current is card
+
+
+def _settle(qapp):
+    from PySide6.QtTest import QTest
+
+    QTest.qWait(30)
+    qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    qapp.processEvents()
+
+
+def test_mark_paragraph_start_keeps_selection_on_same_sentence(loaded_window, qapp):
+    ui = loaded_window.project_ui
+    card = loaded_window.sentence_cards[1]
+    sid = card.sentence.id
+    ui.selection.select(card)
+    card._on_split_paragraph_clicked()
+    _settle(qapp)
+    new = ui.find_sentence_card(sid)
+    assert new is not None
+    assert ui.selection.current is new
+    assert new.action_enabled(SentenceAction.EDIT_OE)
+    assert ui.selection.current is not None
+    assert not ui.selection._pinned
+
+
+def test_merge_selects_the_surviving_sentence(loaded_window, qapp):
+    ui = loaded_window.project_ui
+    card = loaded_window.sentence_cards[0]
+    sid = card.sentence.id
+    ui.selection.select(card)
+    ui._on_sentence_merged(sid)
+    _settle(qapp)
+    assert ui.selection.current is ui.find_sentence_card(sid)
+    assert ui.selection.current is not None
+
+
+def test_delete_leaves_nothing_selected(loaded_window, qapp):
+    ui = loaded_window.project_ui
+    card = loaded_window.sentence_cards[1]
+    sid = card.sentence.id
+    ui.selection.select(card)
+    ui._on_sentence_deleted(sid)
+    _settle(qapp)
+    assert ui.selection.current is None
+
+
+def test_reload_without_selection_selects_nothing(loaded_window, qapp):
+    ui = loaded_window.project_ui
+    ui.selection.reset()
+    ui.reload()
+    _settle(qapp)
+    assert ui.selection.current is None
+
+
+def test_undo_of_structure_restores_selection(loaded_window, qapp):
+    ui = loaded_window.project_ui
+    card = loaded_window.sentence_cards[1]
+    sid = card.sentence.id
+    ui.selection.select(card)
+    card._on_split_paragraph_clicked()
+    _settle(qapp)
+    loaded_window.app_context.undo_stack.undo()
+    _settle(qapp)
+    assert ui.selection.current is ui.find_sentence_card(sid)
+    assert ui.selection.current is not None

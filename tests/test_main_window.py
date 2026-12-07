@@ -521,7 +521,9 @@ class TestMainWindowActions:
             project_ui._on_structure_changed(42)
 
             reload = project_ui._reload_after_structure_change
-            reload.assert_called_once_with(clear_search=True, sentence_id=42)
+            reload.assert_called_once_with(
+                clear_search=True, sentence_id=42, select_id=42
+            )
             mock_single_shot.assert_called_once()
             scheduled_delay, scheduled_callback = mock_single_shot.call_args.args
             assert scheduled_delay == 0

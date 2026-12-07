@@ -1,5 +1,6 @@
 """Tests for the Sentence menu, Esc routing and the window shortcut audit."""
 
+import pytest
 from oeapp.ui.sentence_actions import SENTENCE_SHORTCUTS
 from oeapp.ui.sentence_actions import SentenceAction as A
 from PySide6.QtCore import Qt
@@ -130,8 +131,33 @@ def test_window_shortcuts_are_unambiguous(loaded_window):
             if not ks.isEmpty():
                 _unique(seen, ks.toString(), qa.text())
     for sc in loaded_window.findChildren(QShortcut):
-        _unique(seen, sc.key().toString(), "QShortcut")
+        if sc.context() == Qt.ShortcutContext.WidgetShortcut:
+            continue  # scoped to one widget (per-card token table "A")
+        _unique(seen, sc.key().toString(), f"QShortcut:{id(sc)}")
 
 
 def _unique(seen, key, who):
     assert seen.setdefault(key, who) == who, (key, who, seen[key])
+
+
+def test_unique_helper_rejects_a_colliding_key():
+    seen: dict[str, str] = {}
+    _unique(seen, "Ctrl+K", f"QShortcut:{1}")
+    with pytest.raises(AssertionError):
+        _unique(seen, "Ctrl+K", f"QShortcut:{2}")
+
+
+def test_mark_as_scrolls_card_into_view_before_opening(loaded_window, monkeypatch):
+    card = loaded_window.sentence_cards[0]
+    loaded_window.project_ui.selection.select(card)
+    if not card.action_enabled(A.MARK_AS):
+        pytest.skip("card has no Mark as menu")
+    order = []
+    monkeypatch.setattr(
+        loaded_window, "ensure_visible", lambda w: order.append(("visible", w))
+    )
+    monkeypatch.setattr(
+        card.header.pill_button, "showMenu", lambda: order.append(("menu", None))
+    )
+    card.perform_action(A.MARK_AS)
+    assert order == [("visible", card), ("menu", None)]
