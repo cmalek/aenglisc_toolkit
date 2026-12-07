@@ -934,8 +934,12 @@ class OldEnglishTextEdit(QTextEdit):
         Merge the fixed line height into every block of the document.
 
         ``clear()`` and ``setPlainText`` reset block formats, so this runs
-        after every render.  The default 4 px document margin is kept so top
-        diacritics are not clipped.
+        after every render, when undo history is empty anyway.  The default
+        4 px document margin is kept so top diacritics are not clipped.
+
+        Side Effects:
+            Edits block formats silently: no undo step, change signals or
+            modified flag, and the undo history is cleared.
         """
         if self._line_height_px is None:
             return
@@ -944,9 +948,16 @@ class OldEnglishTextEdit(QTextEdit):
             self._line_height_px,
             QTextBlockFormat.LineHeightTypes.FixedHeight.value,
         )
-        cursor = QTextCursor(self.document())
+        doc = self.document()
+        was_modified = doc.isModified()
+        was_blocked = doc.blockSignals(True)  # noqa: FBT003
+        doc.setUndoRedoEnabled(False)
+        cursor = QTextCursor(doc)
         cursor.select(QTextCursor.SelectionType.Document)
         cursor.mergeBlockFormat(fmt)
+        doc.setUndoRedoEnabled(True)
+        doc.setModified(was_modified)
+        doc.blockSignals(was_blocked)
 
     def resize_to_fit_text(self) -> None:
         """
