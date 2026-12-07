@@ -17,6 +17,7 @@ from oeapp.ui.dialogs import (
 from oeapp.ui.dialogs.log_viewer import LogViewerDialog
 from oeapp.ui.edit_menu import EditMenu
 from oeapp.ui.full_translation_window import FullTranslationWindow
+from oeapp.ui.sentence_menu import SentenceMenu
 
 # Import AnnotationPresetManagementDialog lazily when needed to avoid import-time issues
 
@@ -84,6 +85,7 @@ class MainMenu:
         self.file_menu_obj = FileMenu(self, self.main_window)
         self.file_menu = self.file_menu_obj.file_menu
         self.edit_menu = EditMenu(self, self.main_window)
+        self.sentence_menu = SentenceMenu(self, self.main_window)
         self.view_menu_obj = ViewMenu(self, self.main_window)
         self.project_menu = ProjectMenu(self, self.main_window)
         self.tools_menu = ToolsMenu(self, self.main_window)

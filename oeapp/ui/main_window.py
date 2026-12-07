@@ -80,6 +80,7 @@ from oeapp.ui.menus import MainMenu
 from oeapp.ui.project_workspace import ProjectUI
 from oeapp.ui.screen_fit import ScreenFit
 from oeapp.ui.search_controller import SearchController
+from oeapp.ui.sentence_actions import SentenceAction
 from oeapp.ui.sentence_card import SentenceCard
 from oeapp.ui.session_task import (
     SessionTaskSignals,
@@ -543,6 +544,11 @@ class MainWindow(QMainWindow):
         """
         if self.search_input.text():
             self._on_clear_search_clicked()
+            return
+
+        current = self.project_ui.selection.current
+        if current is not None and current.oe_text_edit.in_edit_mode:
+            current.perform_action(SentenceAction.CANCEL_EDIT)
             return
 
         for card in self.sentence_cards:

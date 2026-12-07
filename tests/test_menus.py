@@ -381,4 +381,4 @@ class TestViewMenu:
         titles = [
             a.text().replace("&", "") for a in mock_main_window.menuBar().actions()
         ]
-        assert titles[:4] == ["File", "Edit", "View", "Project"]
+        assert titles[:5] == ["File", "Edit", "Sentence", "View", "Project"]

@@ -150,7 +150,8 @@ def test_edit_menu_sits_between_file_and_view(main_window):
         action.text().replace("&", "") for action in main_window.menuBar().actions()
     ]
     assert titles.index("Edit") == titles.index("File") + 1
-    assert titles.index("View") == titles.index("Edit") + 1
+    assert titles.index("Sentence") == titles.index("Edit") + 1
+    assert titles.index("View") == titles.index("Sentence") + 1
 
 
 def test_undo_action_shows_plain_command_name(main_window):

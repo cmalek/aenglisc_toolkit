@@ -354,7 +354,8 @@ class SentenceCard(
 
         """
         if action is SentenceAction.MARK_AS:
-            self.header.pill_button.showMenu()
+            if self.action_enabled(action) and not self.header.pill_button.isHidden():
+                self.header.pill_button.showMenu()
             return
         getattr(self, _ACTION_HANDLERS[action])()
 
