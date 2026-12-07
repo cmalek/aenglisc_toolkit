@@ -1,11 +1,13 @@
 """Menu builders and labels for the sentence card header (ADR 0027 D2)."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING
 
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QMenu
 
 from oeapp.models.headings import HeadingRole, allowed_role
+from oeapp.ui.sentence_actions import SentenceAction
 
 if TYPE_CHECKING:
     from oeapp.models.sentence import Sentence
@@ -53,6 +55,9 @@ class MarkAsMenuBuilder:
         run_action: Runs a controller action that returns whether it changed
             the hierarchy.
         clear_heading: Callback that clears the sentence's heading role.
+
+    The injected ``run_action`` and ``clear_heading`` callbacks are
+    responsible for ending the Typed Run: Mark as ends a run (CONTEXT.md).
 
     """
 
@@ -166,3 +171,86 @@ class MarkAsMenuBuilder:
         if self.sentence.heading_role is not None:
             action = menu.addAction("Not a heading")
             action.triggered.connect(lambda *_: self.clear_heading())
+
+
+class MoreMenuBuilder:
+    """
+    Populate the card header's overflow (more) menu.
+
+    Delete is a plain ``QAction``, not a danger-colored ``QWidgetAction``
+    (deviation from ADR 0027 D5: QSS cannot color a single ``QAction``).
+
+    Args:
+        emit: Called with the ``SentenceAction`` of each triggered item.
+
+    """
+
+    def __init__(self, emit: Callable[[SentenceAction], None]) -> None:
+        """
+        Initialize the builder.
+
+        Args:
+            emit: Called with the action of each triggered item.
+
+        """
+        #: Receives the action of each triggered item.
+        self.emit = emit
+        #: The built actions keyed by their ``SentenceAction``.
+        self.actions: dict[SentenceAction, QAction] = {}
+
+    def populate(self, menu: QMenu) -> None:
+        """
+        Build the menu items.
+
+        Args:
+            menu: The menu to fill.
+
+        Side Effects:
+            Adds actions and a submenu to ``menu`` and fills ``actions``.
+
+        """
+        sub = menu.addMenu("Add Sentence")
+        self._add(sub, "Before", SentenceAction.ADD_BEFORE)
+        self._add(sub, "After", SentenceAction.ADD_AFTER)
+        self._add(menu, "Merge with next", SentenceAction.MERGE_NEXT)
+        toggle = self._add(menu, "Token table", SentenceAction.TOGGLE_TABLE)
+        toggle.setCheckable(True)
+        menu.addSeparator()
+        self._add(menu, "Delete", SentenceAction.DELETE)
+
+    def _add(self, menu: QMenu, text: str, action: SentenceAction) -> QAction:
+        """
+        Add an item that emits ``action`` when triggered.
+
+        Args:
+            menu: The menu to add to.
+            text: The item text.
+            action: The action the item emits.
+
+        Returns:
+            The created ``QAction``.
+
+        """
+        item = menu.addAction(text)
+        item.triggered.connect(lambda *_: self.emit(action))
+        self.actions[action] = item
+        return item
+
+    def sync(self, enabled: Mapping[SentenceAction, bool], *, table_open: bool) -> None:
+        """
+        Apply enabled states and the Token table check mark.
+
+        Args:
+            enabled: Enabled state per action; absent actions are unchanged.
+
+        Keyword Args:
+            table_open: Whether the token table is currently shown.
+
+        Side Effects:
+            Updates the built actions.
+
+        """
+        for action, state in enabled.items():
+            if action in self.actions:
+                self.actions[action].setEnabled(state)
+        self.actions[SentenceAction.TOGGLE_TABLE].setChecked(table_open)

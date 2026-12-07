@@ -4,6 +4,7 @@ import pytest
 from PySide6.QtWidgets import QMenu
 
 import oeapp.ui.sentence_card_menus as m
+from oeapp.ui.sentence_actions import SentenceAction as A
 from oeapp.ui.sentence_card_controller import HierarchyPosition as P
 
 
@@ -82,3 +83,42 @@ def test_trigger_runs_controller_action(monkeypatch):
     _, _, menu, ran, ctrl = _build(monkeypatch, pos=P(False, False, False))
     menu.actions()[0].trigger()
     assert ran == [ctrl.on_split_paragraph_clicked]
+
+
+def test_more_menu_order_and_submenu(qtbot):
+    emitted = []
+    menu = QMenu()
+    b = m.MoreMenuBuilder(emitted.append)
+    b.populate(menu)
+    top = [("-" if a.isSeparator() else a.text()) for a in menu.actions()]
+    assert top == ["Add Sentence", "Merge with next", "Token table", "-", "Delete"]
+    sub = menu.actions()[0].menu()
+    assert [a.text() for a in sub.actions()] == ["Before", "After"]
+
+
+def test_more_menu_triggers_emit_actions():
+    emitted = []
+    menu = QMenu()
+    b = m.MoreMenuBuilder(emitted.append)
+    b.populate(menu)
+    order = (A.ADD_BEFORE, A.ADD_AFTER, A.MERGE_NEXT, A.TOGGLE_TABLE, A.DELETE)
+    for action in order:
+        b.actions[action].trigger()
+    assert emitted == list(order)
+
+
+def test_sync_enabled_and_checkmark():
+    menu = QMenu()
+    b = m.MoreMenuBuilder(lambda a: None)
+    b.populate(menu)
+    b.sync({A.MERGE_NEXT: False, A.DELETE: True}, table_open=True)
+    assert not b.actions[A.MERGE_NEXT].isEnabled()
+    toggle = b.actions[A.TOGGLE_TABLE]
+    assert toggle.isCheckable()
+    assert toggle.isChecked()
+
+
+def test_delete_is_last_after_a_divider():
+    menu = QMenu()
+    m.MoreMenuBuilder(lambda a: None).populate(menu)
+    assert menu.actions()[-2].isSeparator()
