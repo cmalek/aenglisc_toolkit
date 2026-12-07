@@ -1,0 +1,294 @@
+"""The sentence card header: reference, role pill and per-state actions (ADR 0027)."""
+
+from __future__ import annotations
+
+import itertools
+from typing import TYPE_CHECKING
+
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QMenu,
+    QPushButton,
+    QWidget,
+)
+
+from oeapp.ui.sentence_actions import SentenceAction
+from oeapp.ui.theming import set_style_property
+
+if TYPE_CHECKING:
+    from oeapp.models.sentence import Sentence
+    from oeapp.ui.sentence_card_menus import MarkAsMenuBuilder, MoreMenuBuilder
+
+#: Tooltip of the Add Note button when no token range is selected.
+ADD_NOTE_DISABLED_TIP = "Shift-click a token range first"
+#: Tooltip of the Add Note button when a token range is selected.
+ADD_NOTE_ENABLED_TIP = "Add a note to the selected words"
+
+
+def reference_text(sentence: Sentence) -> str:
+    """
+    Build the header reference text for a sentence.
+
+    Args:
+        sentence: The sentence to describe.
+
+    Returns:
+        ``"5 · ¶3 S5"`` for prose, ``"1 · Lines 1-5"`` (en dash) or ``"1 · Line 3"``
+        for verse.
+
+    """
+    if sentence.is_verse:
+        start = sentence.verse_line_start
+        end = sentence.verse_line_end
+        if start == end:
+            return f"{sentence.display_order} · Line {start}"
+        return f"{sentence.display_order} · Lines {start}\u2013{end}"
+    return (
+        f"{sentence.display_order} · ¶{sentence.paragraph.order} "
+        f"S{sentence.sentence_number_in_paragraph}"
+    )
+
+
+class SentenceCardHeader(QWidget):
+    """
+    Dumb view for the card header row, driven by :meth:`apply`.
+
+    Args:
+        sentence: The sentence the header describes.
+        mark_as: Builder that fills the "Mark as" pill menu.
+        more: Builder that fills the overflow menu.
+
+    Keyword Args:
+        parent: Optional parent widget.
+
+    """
+
+    #: Emitted with a ``SentenceAction`` when a header button is clicked.
+    action_requested = Signal(object)
+
+    def __init__(
+        self,
+        sentence: Sentence,
+        mark_as: MarkAsMenuBuilder,
+        more: MoreMenuBuilder,
+        parent: QWidget | None = None,
+    ) -> None:
+        """
+        Initialize the header.
+
+        Args:
+            sentence: The sentence the header describes.
+            mark_as: Builder that fills the "Mark as" pill menu.
+            more: Builder that fills the overflow menu.
+            parent: Optional parent widget.
+
+        """
+        super().__init__(parent)
+        #: Builder that fills the "Mark as" menu.
+        self._mark_as = mark_as
+        #: Builder that fills the overflow menu.
+        self._more = more
+        #: Reference text label.
+        self.reference_label = QLabel(reference_text(sentence))
+        #: Role pill button (opens ``mark_as_menu``).
+        self.pill_button = QPushButton()
+        #: Slot that hosts the card's highlight controls.
+        self.highlight_slot = QWidget()
+        #: Edit Old English button.
+        self.edit_oe_button = QPushButton("✎ Edit")
+        #: Add Note button.
+        self.add_note_button = QPushButton("Add Note")
+        #: Save Old English edit button.
+        self.save_oe_button = QPushButton("Save")
+        #: Cancel Old English edit button.
+        self.cancel_edit_button = QPushButton("Cancel")
+        #: Overflow button (opens ``more_menu``).
+        self.more_button = QPushButton("⋯")
+        #: Marker shown while the token table is open.
+        self.table_open_mark = QLabel("▤")
+        #: The "Mark as" menu.
+        self.mark_as_menu = QMenu(self)
+        #: The overflow menu.
+        self.more_menu = QMenu(self)
+        #: Zero-margin layout of ``highlight_slot``.
+        self._slot_layout: QHBoxLayout
+        #: Last applied style property values, to avoid redundant repolish.
+        self._applied: dict[tuple[int, str], str | None] = {}
+        self._build()
+        self._reserve_height()
+
+    def _build(self) -> None:
+        """Lay out the controls and wire their signals."""
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self._slot_layout = QHBoxLayout(self.highlight_slot)
+        self._slot_layout.setContentsMargins(0, 0, 0, 0)
+        self._style_controls()
+        for widget in (
+            self.reference_label,
+            self.pill_button,
+            self.table_open_mark,
+            self.highlight_slot,
+        ):
+            layout.addWidget(widget)
+        layout.addStretch(1)
+        for widget in (
+            self.edit_oe_button,
+            self.add_note_button,
+            self.save_oe_button,
+            self.cancel_edit_button,
+            self.more_button,
+        ):
+            layout.addWidget(widget)
+        self.pill_button.setMenu(self.mark_as_menu)
+        self.more_button.setMenu(self.more_menu)
+        self.mark_as_menu.aboutToShow.connect(self._fill_mark_as)
+        self._more.populate(self.more_menu)
+        for button, action in (
+            (self.edit_oe_button, SentenceAction.EDIT_OE),
+            (self.add_note_button, SentenceAction.ADD_NOTE),
+            (self.save_oe_button, SentenceAction.SAVE_OE),
+            (self.cancel_edit_button, SentenceAction.CANCEL_EDIT),
+        ):
+            button.clicked.connect(
+                lambda _checked=False, a=action: self.action_requested.emit(a)
+            )
+
+    def _style_controls(self) -> None:
+        """Set variants, roles, accessible names and tooltips."""
+        self._set(self.reference_label, "role", "muted")
+        self._set(self.table_open_mark, "role", "mark")
+        self.table_open_mark.setToolTip("Token table is open")
+        variants = {
+            self.pill_button: "pill",
+            self.edit_oe_button: "ghost",
+            self.add_note_button: "ghost",
+            self.save_oe_button: "primary",
+            self.cancel_edit_button: "secondary",
+            self.more_button: "ghost",
+        }
+        for button, variant in variants.items():
+            self._set(button, "variant", variant)
+        self.edit_oe_button.setAccessibleName("Edit Old English")
+        self.more_button.setAccessibleName("More actions")
+        self.more_button.setToolTip("More actions")
+        self.add_note_button.setToolTip(ADD_NOTE_DISABLED_TIP)
+
+    def _reserve_height(self) -> None:
+        """Reserve the tallest control's height so selection never reflows."""
+        tallest = max(
+            w.sizeHint().height()
+            for w in (
+                self.pill_button,
+                self.edit_oe_button,
+                self.add_note_button,
+                self.save_oe_button,
+                self.cancel_edit_button,
+                self.more_button,
+            )
+        )
+        self.setMinimumHeight(tallest)
+
+    def _set(self, widget: QWidget, name: str, value: str | None) -> None:
+        """
+        Set a style property only when its value changed.
+
+        Args:
+            widget: Widget to restyle.
+            name: Dynamic property name.
+            value: New value, or ``None`` to clear.
+
+        Side Effects:
+            Repolishes the widget when the value changed.
+
+        """
+        key = (id(widget), name)
+        if key in self._applied and self._applied[key] == value:
+            return
+        self._applied[key] = value
+        set_style_property(widget, name, value)
+
+    def _fill_mark_as(self) -> None:
+        """Rebuild the "Mark as" menu just before it is shown."""
+        self._mark_as.populate(self.mark_as_menu)
+
+    def apply(
+        self,
+        *,
+        selected: bool,
+        editing: bool,
+        pill_label: str | None,
+        add_note_enabled: bool,
+        table_open: bool,
+    ) -> None:
+        """
+        Show the controls appropriate to the card state.
+
+        Keyword Args:
+            selected: Whether the card is selected.
+            editing: Whether the Old English text is being edited.
+            pill_label: Role pill label, or ``None`` for no pill.
+            add_note_enabled: Whether Add Note can act on a token range.
+            table_open: Whether the token table is open.
+
+        Side Effects:
+            Changes visibility, enabled state, text and tooltips of controls.
+
+        """
+        self.pill_button.setVisible(pill_label is not None)
+        if pill_label is not None:
+            self.pill_button.setText(f"{pill_label} ▾")
+        self.table_open_mark.setVisible(table_open)
+        self.highlight_slot.setVisible(selected)
+        self.more_button.setVisible(selected)
+        browsing = selected and not editing
+        self.edit_oe_button.setVisible(browsing)
+        self.add_note_button.setVisible(browsing)
+        self.save_oe_button.setVisible(selected and editing)
+        self.cancel_edit_button.setVisible(selected and editing)
+        self.add_note_button.setEnabled(add_note_enabled)
+        self.add_note_button.setToolTip(
+            ADD_NOTE_ENABLED_TIP if add_note_enabled else ADD_NOTE_DISABLED_TIP
+        )
+
+    def mount_highlight(self, widget: QWidget) -> None:
+        """
+        Add a widget to the highlight slot and reapply tab order.
+
+        Args:
+            widget: Widget to mount.
+
+        Side Effects:
+            Adds ``widget`` to ``highlight_slot`` and resets tab order.
+
+        """
+        self._slot_layout.addWidget(widget)
+        self._apply_tab_order()
+
+    def set_reference(self, text: str) -> None:
+        """
+        Set the reference label text.
+
+        Args:
+            text: New reference text.
+
+        """
+        self.reference_label.setText(text)
+
+    def _apply_tab_order(self) -> None:
+        """Chain tab order: pill, highlight controls, actions, overflow."""
+        chain: list[QWidget] = [self.pill_button]
+        chain += [
+            w for w in self.highlight_slot.findChildren(QWidget) if w.focusPolicy() != 0
+        ]
+        chain += [
+            self.edit_oe_button,
+            self.add_note_button,
+            self.save_oe_button,
+            self.cancel_edit_button,
+            self.more_button,
+        ]
+        for first, second in itertools.pairwise(chain):
+            QWidget.setTabOrder(first, second)

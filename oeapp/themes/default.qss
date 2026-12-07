@@ -258,3 +258,29 @@ QLabel[role="status"] {
 QLabel[role="heading"] {
     color: $text_primary;
 }
+
+QPushButton[variant="pill"] {
+    background-color: $chip;
+    color: $text_body;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    padding: 2px 8px;
+}
+
+QPushButton[variant="pill"]:hover {
+    border: 1px solid $hover_border;
+}
+
+QPushButton[variant="ghost"] {
+    background-color: transparent;
+    color: $muted;
+    border: 1px solid transparent;
+}
+
+QPushButton[variant="ghost"]:hover {
+    color: $accent;
+}
+
+QLabel[role="mark"] {
+    color: $accent;
+}
