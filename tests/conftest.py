@@ -698,3 +698,22 @@ def _assert_unit_of_work_closed_at_teardown(request):
             "commit in the test's setup helper"
         )
         raise AssertionError(msg) from exc
+
+
+@pytest.fixture
+def make_card(db_session, mock_main_window, qtbot):
+    """Return a factory building a SentenceCard outside a workspace."""
+    from oeapp.ui.sentence_card import SentenceCard
+
+    def _make(text="Se cyning cōm. Hē wæs gōd.", index=0, selection=None):
+        project = create_test_project(db_session, text=text)
+        card = SentenceCard(
+            project.sentences[index],
+            undo_stack=QUndoStack(),
+            main_window=mock_main_window,
+            selection=selection,
+        )
+        qtbot.addWidget(card)
+        return card
+
+    return _make

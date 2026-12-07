@@ -1,7 +1,7 @@
 """Sentence card UI component."""
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Final, cast
 
 from PySide6.QtCore import (
     Qt,
@@ -35,7 +35,9 @@ from oeapp.ui.mixins import AnnotationLookupsMixin, ThemedWidgetMixin
 from oeapp.ui.notes_panel import NotesPanel
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 from oeapp.ui.search_controller import normalized_oe_query
+from oeapp.ui.sentence_actions import SentenceAction
 from oeapp.ui.sentence_card_controller import HierarchyPosition, SentenceCardController
+from oeapp.ui.sentence_selection import SentenceSelection
 from oeapp.ui.theming import Palette, set_style_property
 from oeapp.ui.token_table import TokenTable
 from oeapp.ui.translation_undo_filter import TranslationUndoFilter
@@ -46,6 +48,19 @@ if TYPE_CHECKING:
     from oeapp.models.search_result import SearchResult
     from oeapp.models.token import Token
     from oeapp.ui.main_window import MainWindow
+
+#: Handler method name per action, looked up at call time.
+_ACTION_HANDLERS: Final[dict[SentenceAction, str]] = {
+    SentenceAction.EDIT_OE: "_on_edit_oe_clicked",
+    SentenceAction.SAVE_OE: "_on_save_oe_clicked",
+    SentenceAction.CANCEL_EDIT: "_on_cancel_edit_clicked",
+    SentenceAction.ADD_NOTE: "_on_add_note_clicked",
+    SentenceAction.ADD_BEFORE: "_on_add_sentence_before_clicked",
+    SentenceAction.ADD_AFTER: "_on_add_sentence_after_clicked",
+    SentenceAction.MERGE_NEXT: "_on_merge_clicked",
+    SentenceAction.TOGGLE_TABLE: "_toggle_token_table",
+    SentenceAction.DELETE: "_on_delete_clicked",
+}
 
 
 class SentenceCard(
@@ -90,6 +105,9 @@ class SentenceCard(
     edit_mode_started = Signal()
     #: Signal emitted when exiting edit mode
     edit_mode_finished = Signal()
+    #: Emitted when the enabled state of any :class:`SentenceAction` may have
+    #: changed (edit mode, selection, token table).
+    actions_changed = Signal()
 
     def __init__(
         self,
@@ -97,6 +115,8 @@ class SentenceCard(
         undo_stack: QUndoStack,
         main_window: "MainWindow | None" = None,
         parent: QWidget | None = None,
+        *,
+        selection: SentenceSelection | None = None,
     ):
         """
         Initialize the instance.
@@ -108,8 +128,16 @@ class SentenceCard(
             main_window: Main window.
             parent: Parent.
 
+        Keyword Args:
+            selection: Workspace selection state; a private one is created
+                when omitted so a card works outside a workspace.
+
         """
         super().__init__(parent)
+        #: Selection and pinning state shared with the workspace.
+        self.selection = selection if selection is not None else SentenceSelection()
+        #: True while a token range is selected and a note may be added.
+        self._note_range_ready = False
         #: The sentence this card represents
         self.sentence = sentence
         #: The project-scoped undo stack this card pushes commands onto
@@ -136,6 +164,8 @@ class SentenceCard(
             self.sentence_highlighter._on_edit_oe_clicked
         )
         self.edit_mode_finished.connect(self.reapply_search)
+        self.edit_mode_started.connect(self.actions_changed)
+        self.edit_mode_finished.connect(self.actions_changed)
         self.set_tokens()
         # We need to do this here because it has to come after
         # :meth:`set_tokens()` is called to set up all the lookups
@@ -247,6 +277,49 @@ class SentenceCard(
         Disable the add note button when we have deselected tokens.
         """
         self.add_note_button.setEnabled(False)
+        self._note_range_ready = False
+        self.actions_changed.emit()
+
+    def action_enabled(self, action: SentenceAction) -> bool:
+        """
+        Report whether an action is currently available.
+
+        Args:
+            action: The action to test.
+
+        Returns:
+            True if the action can be performed now.
+
+        """
+        editing = self.oe_text_edit.in_edit_mode
+        if action is SentenceAction.EDIT_OE:
+            return not editing
+        if action in {SentenceAction.SAVE_OE, SentenceAction.CANCEL_EDIT}:
+            return editing
+        if action is SentenceAction.ADD_NOTE:
+            return (
+                not editing
+                and self._note_range_ready
+                and (
+                    self.oe_text_edit.current_range() is not None
+                    or self.oe_text_edit.current_token_index() is not None
+                )
+            )
+        if action is SentenceAction.MARK_AS:
+            return False
+        return self.sentence.id is not None
+
+    def perform_action(self, action: SentenceAction) -> None:
+        """
+        Run an action through its existing handler.
+
+        Args:
+            action: The action to perform.
+
+        """
+        if action is SentenceAction.MARK_AS:
+            return  # Opens the header pill menu once the header lands (Task 9).
+        getattr(self, _ACTION_HANDLERS[action])()
 
     def enter_edit_mode(self) -> bool:
         """
@@ -909,11 +982,12 @@ class SentenceCard(
 
     def _toggle_token_table(self) -> None:
         """Toggle token table visibility."""
-        is_visible = self.token_table.isVisible()
+        is_visible = not self.token_table.isHidden()
         self.token_table.setVisible(not is_visible)
         self.token_table_toggle_button.setText(
             "Hide Token Table" if not is_visible else "Show Token Table"
         )
+        self.actions_changed.emit()
 
     # -------------------------------------------------------------------------
     # Token table related event handlers
@@ -1129,6 +1203,8 @@ class SentenceCard(
 
         """
         self.add_note_button.setEnabled(False)
+        self._note_range_ready = False
+        self.actions_changed.emit()
 
     def _on_range_selection(self, start_order: int, end_order: int) -> None:  # noqa: ARG002
         """
@@ -1140,6 +1216,8 @@ class SentenceCard(
 
         """
         self.add_note_button.setEnabled(True)
+        self._note_range_ready = True
+        self.actions_changed.emit()
 
     def _on_token_selection(self, token: "Token") -> None:
         """
@@ -1151,6 +1229,8 @@ class SentenceCard(
         """
         self.token_table.select_token_by_id(token.id)
         self.add_note_button.setEnabled(False)
+        self._note_range_ready = False
+        self.actions_changed.emit()
 
     # -------------------------------------------------------------------------
     # Edit mode related event handlers
