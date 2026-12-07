@@ -1,0 +1,84 @@
+from types import SimpleNamespace
+
+import pytest
+from PySide6.QtWidgets import QMenu
+
+import oeapp.ui.sentence_card_menus as m
+from oeapp.ui.sentence_card_controller import HierarchyPosition as P
+
+
+@pytest.mark.parametrize(
+    ("role", "pos", "label"),
+    [
+        ("chapter", P(True, True, True), "Chapter heading"),
+        ("section", P(True, True, False), "Section heading"),
+        ("subsection", P(False, False, False), "Subsection heading"),
+        (None, P(True, True, True), "Chapter start"),
+        (None, P(True, True, False), "Section start"),
+        (None, P(True, False, False), "Paragraph start"),
+        (None, P(False, False, False), None),
+    ],
+)
+def test_pill_label_precedence(role, pos, label):
+    assert m.structure_pill_label(role, pos) == label
+
+
+def _build(monkeypatch, *, pos, order=2, role=None, offered=None, has_paragraph=True):
+    monkeypatch.setattr(m, "allowed_role", lambda s: offered)
+    sentence = SimpleNamespace(
+        paragraph=object() if has_paragraph else None,
+        display_order=order,
+        heading_role=role,
+    )
+    ctrl = SimpleNamespace(
+        get_hierarchy_position=lambda s: pos,
+        on_split_paragraph_clicked=lambda: True,
+    )
+    ran = []
+    menu = QMenu()
+    b = m.MarkAsMenuBuilder(sentence, ctrl, ran.append, lambda: None)
+    return b.populate(menu), [a.text() for a in menu.actions()], menu, ran, ctrl
+
+
+@pytest.mark.parametrize(
+    ("pos", "texts"),
+    [
+        (P(False, False, False), ["Paragraph Start"]),
+        (P(True, False, False), ["Not Paragraph Start", "Section Start"]),
+        (
+            P(True, True, False),
+            ["Not Paragraph Start", "Not Section Start", "Chapter Start"],
+        ),
+        (
+            P(True, True, True),
+            ["Not Paragraph Start", "Not Section Start", "Not Chapter Start"],
+        ),
+    ],
+)
+def test_menu_items_by_position(monkeypatch, pos, texts):
+    ok, got, *_ = _build(monkeypatch, pos=pos)
+    assert ok and got == texts
+
+
+def test_heading_items(monkeypatch):
+    class R:  # stands in for HeadingRole
+        value = "section"
+
+    ok, got, *_ = _build(monkeypatch, pos=P(False, False, False), offered=R)
+    assert got[-1] == "Section heading"
+    _, got, *_ = _build(
+        monkeypatch, pos=P(False, False, False), offered=R, role="section"
+    )
+    assert got[-1] == "Not a heading" and "Section heading" not in got
+
+
+def test_empty_gating(monkeypatch):
+    assert _build(monkeypatch, pos=P(True, True, True), has_paragraph=False)[0] is False
+    ok, got, *_ = _build(monkeypatch, pos=P(True, True, True), order=1)
+    assert ok is False and got == []
+
+
+def test_trigger_runs_controller_action(monkeypatch):
+    _, _, menu, ran, ctrl = _build(monkeypatch, pos=P(False, False, False))
+    menu.actions()[0].trigger()
+    assert ran == [ctrl.on_split_paragraph_clicked]
