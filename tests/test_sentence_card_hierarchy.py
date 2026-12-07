@@ -62,8 +62,9 @@ def test_sentence_card_dropdown_middle_of_paragraph(qtbot, db_session, hierarchy
     qtbot.addWidget(card)
 
     # s2 is in middle of paragraph
-    assert card.toggle_paragraph_button.isVisible()
-    menu = card.paragraph_menu
+    card.selection.select(card)
+    assert card.header.pill_button.isVisibleTo(card)
+    menu = card.header.mark_as_menu
     actions = menu.actions()
     assert len(actions) == 1
     assert actions[0].text() == "Paragraph Start"
@@ -84,7 +85,7 @@ def test_sentence_card_dropdown_paragraph_start(qtbot, db_session, hierarchy_pro
     qtbot.addWidget(card)
 
     # s2 is now paragraph start, but not section start
-    actions = card.paragraph_menu.actions()
+    actions = card.header.mark_as_menu.actions()
     assert any(a.text() == "Not Paragraph Start" for a in actions)
     assert any(a.text() == "Section Start" for a in actions)
     assert not any(a.text() == "Paragraph Start" for a in actions)
@@ -108,7 +109,7 @@ def test_sentence_card_dropdown_section_start(qtbot, db_session, hierarchy_proje
     qtbot.addWidget(card)
 
     # s2 is now section start, but not chapter start
-    actions = card.paragraph_menu.actions()
+    actions = card.header.mark_as_menu.actions()
     assert any(a.text() == "Not Paragraph Start" for a in actions)
     assert any(a.text() == "Not Section Start" for a in actions)
     assert any(a.text() == "Chapter Start" for a in actions)
@@ -134,7 +135,7 @@ def test_sentence_card_dropdown_chapter_start(qtbot, db_session, hierarchy_proje
     qtbot.addWidget(card)
 
     # s2 is now chapter start
-    actions = card.paragraph_menu.actions()
+    actions = card.header.mark_as_menu.actions()
     assert any(a.text() == "Not Paragraph Start" for a in actions)
     assert any(a.text() == "Not Section Start" for a in actions)
     assert any(a.text() == "Not Chapter Start" for a in actions)
@@ -212,7 +213,7 @@ def test_on_merge_paragraph_clicked_failure_leaves_stack_empty(
 
 
 def _action_texts(card):
-    return [a.text() for a in card.paragraph_menu.actions()]
+    return [a.text() for a in card.header.mark_as_menu.actions()]
 
 
 def test_first_sentence_menu_offers_chapter_heading(
@@ -223,7 +224,8 @@ def test_first_sentence_menu_offers_chapter_heading(
     qtbot.addWidget(card)
     card.show()
 
-    assert card.toggle_paragraph_button.isVisible()
+    card.selection.select(card)
+    assert card.header.pill_button.isVisibleTo(card)
     assert _action_texts(card) == ["Chapter heading"]
 
 
@@ -253,7 +255,8 @@ def test_first_sentence_menu_stays_hidden_when_no_heading_is_allowed(
     qtbot.addWidget(card)
     card.show()
 
-    assert not card.toggle_paragraph_button.isVisible()
+    card.selection.select(card)
+    assert not card.header.pill_button.isVisibleTo(card)
 
 
 def test_marked_heading_menu_offers_not_a_heading(
@@ -271,7 +274,7 @@ def test_marked_heading_menu_offers_not_a_heading(
 
     texts = _action_texts(card)
     assert texts == ["Not a heading"]
-    next(a for a in card.paragraph_menu.actions() if a.text() == "Not a heading").trigger()
+    next(a for a in card.header.mark_as_menu.actions() if a.text() == "Not a heading").trigger()
 
     assert undo_stack.count() == 1
     assert isinstance(undo_stack.command(0).command, ClearHeadingCommand)
@@ -298,7 +301,7 @@ def test_choosing_a_heading_pushes_set_heading_command(
     undo_stack = QUndoStack()
     card = SentenceCard(s1, undo_stack=undo_stack, main_window=mock_main_window)
     qtbot.addWidget(card)
-    next(a for a in card.paragraph_menu.actions() if a.text() == "Chapter heading").trigger()
+    next(a for a in card.header.mark_as_menu.actions() if a.text() == "Chapter heading").trigger()
 
     assert isinstance(undo_stack.command(0).command, SetHeadingCommand)
     db_session.refresh(s1)
@@ -319,7 +322,7 @@ def test_not_a_heading_on_chapter_shows_cascade_dialog(
     )
     card = SentenceCard(s1, undo_stack=QUndoStack(), main_window=mock_main_window)
     qtbot.addWidget(card)
-    next(a for a in card.paragraph_menu.actions() if a.text() == "Not a heading").trigger()
+    next(a for a in card.header.mark_as_menu.actions() if a.text() == "Not a heading").trigger()
 
     assert len(shown) == 1
     assert shown[0][-1] == (
@@ -341,6 +344,84 @@ def test_not_a_heading_on_subsection_shows_no_dialog(
     )
     card = SentenceCard(s3, undo_stack=QUndoStack(), main_window=mock_main_window)
     qtbot.addWidget(card)
-    next(a for a in card.paragraph_menu.actions() if a.text() == "Not a heading").trigger()
+    next(a for a in card.header.mark_as_menu.actions() if a.text() == "Not a heading").trigger()
 
     assert shown == []
+
+
+def _trigger(card, text):
+    next(a for a in card.header.mark_as_menu.actions() if a.text() == text).trigger()
+
+
+def test_mark_as_ends_the_typed_run(
+    qtbot, db_session, hierarchy_project, mock_main_window, monkeypatch
+):
+    project, s1, s2, s3 = hierarchy_project
+    card = SentenceCard(s2, undo_stack=QUndoStack(), main_window=mock_main_window)
+    qtbot.addWidget(card)
+    card.controller.on_split_paragraph_clicked = MagicMock(return_value=False)
+    run = MagicMock()
+    monkeypatch.setattr(mock_main_window.app_context, "typed_run", run)
+    _trigger(card, "Paragraph Start")
+    run.end.assert_called_once()
+
+
+def test_mark_as_items_call_their_controller_methods(
+    qtbot, db_session, hierarchy_project, mock_main_window, monkeypatch
+):
+    project, s1, s2, s3 = hierarchy_project
+    s1.heading_role = "chapter"
+    db_session.commit()
+    card = SentenceCard(s1, undo_stack=QUndoStack(), main_window=mock_main_window)
+    qtbot.addWidget(card)
+    run = MagicMock()
+    monkeypatch.setattr(mock_main_window.app_context, "typed_run", run)
+    card.controller.on_clear_heading_clicked = MagicMock(return_value=False)
+    _trigger(card, "Not a heading")
+    card.controller.on_clear_heading_clicked.assert_called_once_with()
+    run.end.assert_called_once()
+
+
+def test_heading_item_passes_its_role(
+    qtbot, db_session, hierarchy_project, mock_main_window
+):
+    project, s1, s2, s3 = hierarchy_project
+    card = SentenceCard(s1, undo_stack=QUndoStack(), main_window=mock_main_window)
+    qtbot.addWidget(card)
+    card.controller.on_set_heading_clicked = MagicMock(return_value=False)
+    _trigger(card, "Chapter heading")
+    card.controller.on_set_heading_clicked.assert_called_once_with("chapter")
+
+
+@pytest.mark.parametrize(
+    ("text", "method"),
+    [
+        ("Paragraph Start", "on_split_paragraph_clicked"),
+    ],
+)
+def test_split_item_calls_controller(
+    qtbot, db_session, hierarchy_project, mock_main_window, text, method
+):
+    project, s1, s2, s3 = hierarchy_project
+    card = SentenceCard(s2, undo_stack=QUndoStack(), main_window=mock_main_window)
+    qtbot.addWidget(card)
+    setattr(card.controller, method, MagicMock(return_value=False))
+    _trigger(card, text)
+    getattr(card.controller, method).assert_called_once_with()
+
+
+def test_merge_item_calls_controller(
+    qtbot, db_session, hierarchy_project, mock_main_window
+):
+    project, s1, s2, s3 = hierarchy_project
+    p2 = Paragraph(section_id=s1.paragraph.section_id, order=2)
+    db_session.add(p2)
+    db_session.flush()
+    s2.paragraph_id = p2.id
+    s3.paragraph_id = p2.id
+    db_session.commit()
+    card = SentenceCard(s2, undo_stack=QUndoStack(), main_window=mock_main_window)
+    qtbot.addWidget(card)
+    card.controller.on_merge_paragraph_clicked = MagicMock(return_value=False)
+    _trigger(card, "Not Paragraph Start")
+    card.controller.on_merge_paragraph_clicked.assert_called_once_with()

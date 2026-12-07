@@ -14,11 +14,7 @@ from PySide6.QtGui import (
     QUndoStack,
 )
 from PySide6.QtWidgets import (
-    QHBoxLayout,
-    QLabel,
-    QMenu,
     QMessageBox,
-    QPushButton,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -27,7 +23,7 @@ from PySide6.QtWidgets import (
 from oeapp.commands import push_command
 from oeapp.mixins import TokenOccurrenceMixin
 from oeapp.models import Annotation
-from oeapp.models.headings import HeadingRole, allowed_role
+from oeapp.models.headings import allowed_role
 from oeapp.models.sentence import Sentence
 from oeapp.ui.dialogs import NoteDialog
 from oeapp.ui.highlighting import SearchHighlighter, WholeSentenceHighlighter
@@ -36,9 +32,15 @@ from oeapp.ui.notes_panel import NotesPanel
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 from oeapp.ui.search_controller import normalized_oe_query
 from oeapp.ui.sentence_actions import SentenceAction
-from oeapp.ui.sentence_card_controller import HierarchyPosition, SentenceCardController
+from oeapp.ui.sentence_card_controller import SentenceCardController
+from oeapp.ui.sentence_card_header import SentenceCardHeader, reference_text
+from oeapp.ui.sentence_card_menus import (
+    MarkAsMenuBuilder,
+    MoreMenuBuilder,
+    structure_pill_label,
+)
 from oeapp.ui.sentence_selection import SentenceSelection
-from oeapp.ui.theming import Palette, set_style_property
+from oeapp.ui.theming import Palette, set_style_property, ui_font
 from oeapp.ui.token_table import TokenTable
 from oeapp.ui.translation_undo_filter import TranslationUndoFilter
 from oeapp.ui.typed_run import TypedRun
@@ -61,6 +63,15 @@ _ACTION_HANDLERS: Final[dict[SentenceAction, str]] = {
     SentenceAction.TOGGLE_TABLE: "_toggle_token_table",
     SentenceAction.DELETE: "_on_delete_clicked",
 }
+
+#: Actions whose enabled state the overflow menu mirrors.
+_MORE_MENU_ACTIONS: Final[tuple[SentenceAction, ...]] = (
+    SentenceAction.ADD_BEFORE,
+    SentenceAction.ADD_AFTER,
+    SentenceAction.MERGE_NEXT,
+    SentenceAction.TOGGLE_TABLE,
+    SentenceAction.DELETE,
+)
 
 
 class SentenceCard(
@@ -123,14 +134,12 @@ class SentenceCard(
 
         Args:
             sentence: Sentence.
-            undo_stack: Project-scoped undo stack. Required — SentenceCard has
-                no ORM-direct fallback for persistence.
+            undo_stack: Project-scoped undo stack (required).
             main_window: Main window.
             parent: Parent.
 
         Keyword Args:
-            selection: Workspace selection state; a private one is created
-                when omitted so a card works outside a workspace.
+            selection: Workspace selection; a private one when omitted.
 
         """
         super().__init__(parent)
@@ -149,25 +158,56 @@ class SentenceCard(
         #: The sentence highlighter for this card
         self.sentence_highlighter: WholeSentenceHighlighter = WholeSentenceHighlighter()
         #: The timer for the flash restore after a new sentence is added
-        self._flash_restore_timer = QTimer(self)
-        self._flash_restore_timer.setSingleShot(True)
-        self._flash_restore_timer.timeout.connect(self._clear_added_flash)
+        self._flash_restore_timer = self._make_flash_timer()
         #: True while :meth:`set_translation_text` writes the editor.
         self._writing_translation = False
         self.setObjectName("sentence-card")
         #: Controller for command execution and annotation modal routing.
         self.controller = SentenceCardController(self)
+        #: Pill text for the sentence's structural role, or ``None``.
+        self._structure_label: str | None = None
+        #: True when the "Mark as" menu has at least one item.
+        self._has_mark_menu = False
+        #: Last state applied to the header, to skip redundant updates.
+        self._header_state: tuple[object, ...] | None = None
         self.build()
-        #: Controller for command execution and annotation modal routing.
-        self.controller = SentenceCardController(self)
         self.edit_mode_finished.connect(self.reapply_search)
         self.edit_mode_started.connect(self.actions_changed)
         self.edit_mode_finished.connect(self.actions_changed)
+        self._connect_header()
         self.set_tokens()
         # We need to do this here because it has to come after
         # :meth:`set_tokens()` is called to set up all the lookups
         # and mappings for the tokens on OldEnglishTextEdit.
         self.sentence_highlighter.sentence_card = self
+
+    def _make_flash_timer(self) -> QTimer:
+        """
+        Create the single-shot timer that clears the add flash.
+
+        Returns:
+            The unstarted timer.
+
+        """
+        timer = QTimer(self)
+        timer.setSingleShot(True)
+        timer.timeout.connect(self._clear_added_flash)
+        return timer
+
+    def _connect_header(self) -> None:
+        """
+        Wire edit-mode pinning and header updates, then show the first state.
+
+        Side Effects:
+            Connects selection and action signals to the header.
+
+        """
+        self.edit_mode_started.connect(lambda: self.selection.pin(self))
+        self.edit_mode_finished.connect(lambda: self.selection.unpin(self))
+        self.header.action_requested.connect(self.perform_action)
+        self.selection.changed.connect(self._sync_header)
+        self.actions_changed.connect(self._sync_header)
+        self._sync_header()
 
     @property
     def typed_run(self) -> TypedRun | None:
@@ -271,9 +311,8 @@ class SentenceCard(
 
     def reset_selected_token(self) -> None:
         """
-        Disable the add note button when we have deselected tokens.
+        Disable Add Note when we have deselected tokens.
         """
-        self.add_note_button.setEnabled(False)
         self._note_range_ready = False
         self.actions_changed.emit()
 
@@ -303,7 +342,7 @@ class SentenceCard(
                 )
             )
         if action is SentenceAction.MARK_AS:
-            return False
+            return self._has_mark_menu
         return self.sentence.id is not None
 
     def perform_action(self, action: SentenceAction) -> None:
@@ -315,7 +354,8 @@ class SentenceCard(
 
         """
         if action is SentenceAction.MARK_AS:
-            return  # Opens the header pill menu once the header lands (Task 9).
+            self.header.pill_button.showMenu()
+            return
         getattr(self, _ACTION_HANDLERS[action])()
 
     def enter_edit_mode(self) -> bool:
@@ -565,120 +605,33 @@ class SentenceCard(
     # Build methods
     # -------------------------------------------------------------------------
 
-    def build_paragraph_header(self) -> QLabel:
+    def _build_header(self) -> SentenceCardHeader:
         """
-        Add the paragraph header to the layout and return the sentence number label.
+        Build the header row and mount the highlight combo in it.
 
-        - Add Display Order
-        - Add Paragraph Number
-        - Add Sentence Number
-
-        Args:
-            layout: Layout to add the paragraph header to
-
+        Side Effects:
+            Sets ``header``, ``highlighting_combo`` and ``highlight_widget``.
 
         Returns:
-            The computed value.
+            The header view.
 
         """
-        self.sentence_number_label = QLabel(self._line_reference_text())
-        self.sentence_number_label.setFont(QFont("Helvetica", 14, QFont.Weight.Bold))
-        return self.sentence_number_label
-
-    def build_sentence_actions(self) -> QHBoxLayout:
-        """
-        Add the sentence actions (menus and buttons) to the layout and return
-        the layout.
-
-        - Add Sentence Button with menu for adding a sentence before or after
-        - Toggle Paragraph Start button with menu for toggling the paragraph start
-        - Merge with next button
-        - Delete button
-
-        Returns:
-            Layout with the sentence actions (menus and buttons)
-
-        """
-        layout = QHBoxLayout()
-        self.add_sentence_button = QPushButton("Add Sentence")
-        # Create menu for Add Sentence button
-        add_sentence_menu = QMenu(self)
-        before_action = add_sentence_menu.addAction("Before")
-        before_action.triggered.connect(self._on_add_sentence_before_clicked)
-        after_action = add_sentence_menu.addAction("After")
-        after_action.triggered.connect(self._on_add_sentence_after_clicked)
-        self.add_sentence_button.setMenu(add_sentence_menu)
-        self.toggle_paragraph_button = QPushButton("Mark as ...")
-        self.paragraph_menu = QMenu(self)
-        self.toggle_paragraph_button.setMenu(self.paragraph_menu)
-        self._update_paragraph_button_state()
-        self.merge_button = QPushButton("Merge with next")
-        self.merge_button.clicked.connect(self._on_merge_clicked)
-        self.delete_button = QPushButton("Delete")
-        self.delete_button.clicked.connect(self._on_delete_clicked)
-        layout.addStretch()
-        layout.addWidget(self.add_sentence_button)
-        layout.addWidget(self.toggle_paragraph_button)
-        layout.addWidget(self.merge_button)
-        layout.addWidget(self.delete_button)
-        return layout
-
-    def build_oe_text_label_line(self) -> QHBoxLayout:
-        """
-        Add the OE text label line to the layout.
-
-        - Add "Old English:" label
-        - Add Add Note button
-        - Add Edit OE button
-        - Add Save OE button
-        - Add Cancel Edit button
-        - Add Dropdown for highlighting options
-
-            - Part of Speech
-            - Case
-            - Number
-            - Idioms
-
-        Returns:
-            Layout with the OE text label line
-
-        """
-        layout = QHBoxLayout()
-        # Add "Old English:" label
-        self.oe_label = QLabel("Old English:")
-        self.oe_label.setFont(QFont("DOE", 18))
-        layout.addWidget(self.oe_label)
-        layout.addStretch()
-
-        # Add Note button
-        self.add_note_button = QPushButton("Add Note")
-        self.add_note_button.clicked.connect(self._on_add_note_clicked)
-        self.add_note_button.setEnabled(False)  # Disabled until tokens are selected
-        layout.addWidget(self.add_note_button)
-
-        # Edit OE button
-        self.edit_oe_button = QPushButton("Edit OE")
-        self.edit_oe_button.clicked.connect(self._on_edit_oe_clicked)
-        layout.addWidget(self.edit_oe_button)
-
-        # Save OE and Cancel Edit buttons (initially hidden)
-        self.save_oe_button = QPushButton("Save OE")
-        self.save_oe_button.clicked.connect(self._on_save_oe_clicked)
-        self.save_oe_button.setVisible(False)
-        layout.addWidget(self.save_oe_button)
-
-        self.cancel_edit_button = QPushButton("Cancel Edit")
-        self.cancel_edit_button.clicked.connect(self._on_cancel_edit_clicked)
-        self.cancel_edit_button.setVisible(False)
-        layout.addWidget(self.cancel_edit_button)
-
-        highlighting_label = QLabel("Highlighting:")
-        layout.addWidget(highlighting_label)
+        self._mark_as_builder = MarkAsMenuBuilder(
+            self.sentence,
+            self.controller,
+            self._run_hierarchy_action,
+            self._on_clear_heading_clicked,
+        )
+        self._more_builder = MoreMenuBuilder(self.perform_action)
+        self.header = SentenceCardHeader(
+            self.sentence, self._mark_as_builder, self._more_builder
+        )
         highlighter = cast("WholeSentenceHighlighter", self.sentence_highlighter)
         self.highlighting_combo = highlighter.build_combo_box()
-        layout.addWidget(self.highlighting_combo)
-
-        return layout
+        #: The widget hosting the highlight controls.
+        self.highlight_widget: QWidget = self.highlighting_combo
+        self.header.mount_highlight(self.highlight_widget)
+        return self.header
 
     def build_oe_text_edit(self) -> OldEnglishTextEdit:
         """
@@ -692,48 +645,35 @@ class SentenceCard(
         oe_text_edit.setPlainText(self.sentence.text_oe)
         oe_text_edit.setFont(QFont("DOE", 18))
         oe_text_edit.setPlaceholderText("Enter Old English text...")
+        oe_text_edit.setAccessibleName("Old English text")
         return oe_text_edit
 
-    def build_token_table(self) -> QPushButton:
+    def build_token_table(self) -> None:
         """
-        Build the token table widget.
+        Wire the token table (hidden by default).
 
-        Returns:
-            Button to toggle the token table
+        Side Effects:
+            Connects table signals, hides the table and loads its tokens.
 
         """
-        # Token annotation grid (hidden by default)
         self.token_table.annotation_requested.connect(self._open_annotation_modal)
         self.token_table.token_selected.connect(self._on_token_table_token_selected)
         self.token_table.setVisible(False)
         self.set_tokens()
-        button = QPushButton("Show Token Table")
-        button.clicked.connect(self._toggle_token_table)
-        return button
 
-    def build_translation_edit(self) -> tuple[QHBoxLayout, QTextEdit]:
+    def build_translation_edit(self) -> QTextEdit:
         """
         Build the translation edit widget.
 
         Returns:
-            Tuple with the layout and the translation edit widget
+            The translation edit widget
 
         """
-        layout = QHBoxLayout()
-        # Label for the translation edit
-        translation_label = QLabel("Modern English Translation:")
-        translation_label.setFont(QFont("Helvetica", 16))
-        layout.addWidget(translation_label)
-        layout.addStretch()
-
-        # Toggle button for token table
-        layout.addWidget(self.token_table_toggle_button)
-
-        # Translation edit
         edit = QTextEdit()
         edit.setPlainText(self.sentence.text_modern or "")
-        edit.setFont(QFont("Helvetica", 16))
+        edit.setFont(ui_font(16))
         edit.setPlaceholderText("Enter Modern English translation...")
+        edit.setAccessibleName("Modern English translation")
         edit.setMaximumHeight(100)
         edit.setUndoRedoEnabled(False)
         edit.installEventFilter(TranslationUndoFilter(edit))
@@ -742,7 +682,7 @@ class SentenceCard(
         sentence_id = self.sentence.id
         if typed_run is not None and sentence_id is not None:
             edit.destroyed.connect(lambda *_: typed_run.end_for(sentence_id))
-        return layout, edit
+        return edit
 
     def set_translation_text(self, text: str) -> None:
         """
@@ -765,98 +705,100 @@ class SentenceCard(
             self._writing_translation = False
         self.translation_edit.moveCursor(QTextCursor.MoveOperation.End)
 
-    def build_notes_panel(self) -> tuple[QLabel, NotesPanel]:
+    def build_notes_panel(self) -> NotesPanel:
         """
-        Build the notes panel widget.  This is the panel below the translation edit
-        that shows the notes for the sentence.
+        Build the notes panel widget below the translation edit.
 
         Returns:
             Notes panel widget
 
         """
-        notes_label = QLabel("Notes:")
-        notes_label.setFont(QFont("Helvetica", 10))
-
         notes_panel = NotesPanel(sentence=self.sentence, parent=self)
-        return notes_label, notes_panel
+        notes_panel.setAccessibleName("Notes")
+        return notes_panel
 
     def build(self) -> None:
         """
         Build the sentence card widget.
 
-        - Paragraph header: [Display Order] ¶:Paragraph Number S:Sentence Number
-        - Sentence actions (menus and buttons):
-
-            - Add Sentence Button with menu for adding a sentence before or after
-            - Toggle Paragraph Start button with menu for toggling the paragraph start
-            - Merge with next button
-            - Delete button
-
-        - The label for the Old English text edit, and related buttons and
-          highlighting options:
-
-            - Old English: label
-            - Add Note button: button to add a note to the sentence
-            - Edit OE button: button to edit the Old English text
-            - Save OE button: button to save the Old English text
-            - Cancel Edit button: button to cancel the edit of the Old English text
-            - Dropdown for highlighting options: Part of Speech, Case, Number, Idioms
-
-        - Old English text edit itself
+        - Header: reference, role pill, highlight combo and per-state actions
+        - Old English text edit
         - Token annotation grid (hidden by default)
-        - Modern English translation edit with toggle button for token table
+        - Modern English translation edit
         - Notes panel
-
-        Returns:
-            Sentence card widget
 
         """
         # QSS only paints a custom QWidget's background with this attribute.
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)  # noqa: FBT003
         layout = QVBoxLayout(self)
         layout.setSpacing(10)
-
-        # Add paragraph header: [Display Order] ¶:Paragraph Number S:Sentence Number
-        layout.addWidget(self.build_paragraph_header())
-        # Action buttons
-        layout.addLayout(self.build_sentence_actions())
-        # Old English text line (editable) its buttons and highlighting dropdown
-        layout.addLayout(self.build_oe_text_label_line())
-        # Old English text edit
+        layout.addWidget(self._build_header())
         self.oe_text_edit = self.build_oe_text_edit()
         self.oe_text_edit.sentence_card = self
         layout.addWidget(self.oe_text_edit)
-        # Token annotation grid (hidden by default)
-        self.token_table_toggle_button = self.build_token_table()
+        self.build_token_table()
         layout.addWidget(self.token_table)
-        # Modern English translation edit
-        translation_label_layout, self.translation_edit = self.build_translation_edit()
-        layout.addLayout(translation_label_layout)
+        self.translation_edit = self.build_translation_edit()
         layout.addWidget(self.translation_edit)
-        # Notes section
-        notes_label, self.notes_panel = self.build_notes_panel()
-        layout.addWidget(notes_label)
+        self.notes_panel = self.build_notes_panel()
         layout.addWidget(self.notes_panel)
-        # Update notes display on initialization
         self.notes_panel.update_notes()
-
         layout.addStretch()
         self._apply_verse_background_style()
+        self._refresh_structure()
 
-    def _line_reference_text(self) -> str:
+    def _refresh_structure(self) -> None:
         """
-        Build the sentence/verse reference label used in card headers.
+        Rebuild the Mark as menu and cache the structure pill state.
 
-        Returns:
-            The formatted reference label.
+        Called from :meth:`build` and after a hierarchy action only: it walks
+        ORM relationships, so selection changes must not call it.
+
+        Side Effects:
+            Rebuilds ``header.mark_as_menu``; sets ``_has_mark_menu`` and
+            ``_structure_label``.
 
         """
-        paragraph_order = (
-            self.sentence.paragraph.order if self.sentence.paragraph else 0
+        self._has_mark_menu = self._mark_as_builder.populate(self.header.mark_as_menu)
+        self._structure_label = None
+        if self._has_mark_menu:
+            position = self.controller.get_hierarchy_position(self.sentence)
+            self._structure_label = structure_pill_label(
+                self.sentence.heading_role, position
+            )
+
+    def _sync_header(self) -> None:
+        """
+        Show the header controls for the card's current state.
+
+        Side Effects:
+            Updates the header and the overflow menu; does nothing when the
+            state is unchanged since the last call.
+
+        """
+        selected = self.selection.is_selected(self)
+        editing = self.oe_text_edit.in_edit_mode
+        pill = self._structure_label
+        if pill is None and selected:
+            pill = "Mark as"
+        if not self._has_mark_menu:
+            pill = None
+        add_note = self.action_enabled(SentenceAction.ADD_NOTE)
+        table_open = not self.token_table.isHidden()
+        state = (selected, editing, pill, add_note, table_open)
+        if state == self._header_state:
+            return
+        self._header_state = state
+        self.header.apply(
+            selected=selected,
+            editing=editing,
+            pill_label=pill,
+            add_note_enabled=add_note,
+            table_open=table_open,
         )
-        return (
-            f"[{self.sentence.display_order}] ¶:{paragraph_order} "
-            f"{self.sentence.reference_label}"
+        self._more_builder.sync(
+            {a: self.action_enabled(a) for a in _MORE_MENU_ACTIONS},
+            table_open=table_open,
         )
 
     def _apply_verse_background_style(self) -> None:
@@ -981,9 +923,6 @@ class SentenceCard(
         """Toggle token table visibility."""
         is_visible = not self.token_table.isHidden()
         self.token_table.setVisible(not is_visible)
-        self.token_table_toggle_button.setText(
-            "Hide Token Table" if not is_visible else "Show Token Table"
-        )
         self.actions_changed.emit()
 
     # -------------------------------------------------------------------------
@@ -1010,83 +949,6 @@ class SentenceCard(
     # ========================================================================
     # Paragraph related methods
     # ========================================================================
-
-    def _update_paragraph_button_state(self) -> None:
-        """
-        Update the toggle paragraph button text and visibility based on current state.
-        """
-        if not self.sentence.paragraph:
-            self.toggle_paragraph_button.setVisible(False)
-            return
-
-        offered = allowed_role(self.sentence)
-        is_first = self.sentence.display_order == 1
-        if is_first and offered is None and self.sentence.heading_role is None:
-            self.toggle_paragraph_button.setVisible(False)
-            return
-
-        self.paragraph_menu.clear()
-        position = self.controller.get_hierarchy_position(self.sentence)
-        self.toggle_paragraph_button.setVisible(True)
-        if not is_first:
-            self._build_paragraph_menu(position)
-        self._build_heading_actions(offered)
-
-    def _build_paragraph_menu(self, position: HierarchyPosition) -> None:
-        """
-        Populate the paragraph dropdown menu for a given hierarchy position.
-
-        Args:
-            position: Hierarchy position of the current sentence.
-
-        """
-        if not position.is_paragraph_start:
-            # Case A: Middle of paragraph
-            action = self.paragraph_menu.addAction("Paragraph Start")
-            action.triggered.connect(self._on_split_paragraph_clicked)
-        elif not position.is_section_start:
-            # Case B: Paragraph start, but not section start
-            action_not_p = self.paragraph_menu.addAction("Not Paragraph Start")
-            action_not_p.triggered.connect(self._on_merge_paragraph_clicked)
-            action_section = self.paragraph_menu.addAction("Section Start")
-            action_section.triggered.connect(self._on_split_section_clicked)
-        elif not position.is_chapter_start:
-            # Case C: Section start, but not chapter start
-            action_not_p = self.paragraph_menu.addAction("Not Paragraph Start")
-            action_not_p.triggered.connect(self._on_merge_paragraph_clicked)
-            action_not_s = self.paragraph_menu.addAction("Not Section Start")
-            action_not_s.triggered.connect(self._on_merge_section_clicked)
-            action_chapter = self.paragraph_menu.addAction("Chapter Start")
-            action_chapter.triggered.connect(self._on_split_chapter_clicked)
-        else:
-            # Case D: Chapter start
-            action_not_p = self.paragraph_menu.addAction("Not Paragraph Start")
-            action_not_p.triggered.connect(self._on_merge_paragraph_clicked)
-            action_not_s = self.paragraph_menu.addAction("Not Section Start")
-            action_not_s.triggered.connect(self._on_merge_section_clicked)
-            action_not_c = self.paragraph_menu.addAction("Not Chapter Start")
-            action_not_c.triggered.connect(self._on_merge_chapter_clicked)
-
-    def _build_heading_actions(self, offered: HeadingRole | None) -> None:
-        """
-        Add the heading actions to the paragraph dropdown menu.
-
-        Args:
-            offered: The role this sentence's slot allows, or ``None``.
-
-        Side Effects:
-            Adds a ``<Role> heading`` action when ``offered`` is not ``None``
-            and the sentence does not already hold that role, and a
-            ``Not a heading`` action when the sentence has a heading role.
-
-        """
-        if offered is not None and self.sentence.heading_role != offered.value:
-            label = f"{offered.value.capitalize()} heading"
-            action = self.paragraph_menu.addAction(label)
-            action.triggered.connect(self._on_set_heading_clicked)
-        if self.sentence.heading_role is not None:
-            action_clear = self.paragraph_menu.addAction("Not a heading")
-            action_clear.triggered.connect(self._on_clear_heading_clicked)
 
     # -------------------------------------------------------------------------
     # Paragraph related event handlers
@@ -1180,8 +1042,10 @@ class SentenceCard(
 
         """
         if executed:
-            self._update_paragraph_button_state()
-            self.sentence_number_label.setText(self._line_reference_text())
+            self._refresh_structure()
+            self.header.set_reference(reference_text(self.sentence))
+            self._header_state = None
+            self._sync_header()
             if self.sentence.id:
                 self.structure_changed.emit(self.sentence.id)
         else:
@@ -1199,7 +1063,6 @@ class SentenceCard(
             args: Args.
 
         """
-        self.add_note_button.setEnabled(False)
         self._note_range_ready = False
         self.actions_changed.emit()
 
@@ -1212,7 +1075,6 @@ class SentenceCard(
             end_order: End order index of the range
 
         """
-        self.add_note_button.setEnabled(True)
         self._note_range_ready = True
         self.actions_changed.emit()
 
@@ -1225,7 +1087,6 @@ class SentenceCard(
 
         """
         self.token_table.select_token_by_id(token.id)
-        self.add_note_button.setEnabled(False)
         self._note_range_ready = False
         self.actions_changed.emit()
 

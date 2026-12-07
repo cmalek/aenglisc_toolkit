@@ -267,6 +267,12 @@ QPushButton[variant="pill"] {
     padding: 2px 8px;
 }
 
+QPushButton[variant="pill"]::menu-indicator,
+QPushButton[variant="ghost"]::menu-indicator {
+    image: none;
+    width: 0;
+}
+
 QPushButton[variant="pill"]:hover {
     border: 1px solid $hover_border;
 }

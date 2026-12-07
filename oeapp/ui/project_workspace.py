@@ -373,6 +373,7 @@ class ProjectUI:
                     sentence,
                     undo_stack=self.app_context.undo_stack,
                     main_window=self.main_window,
+                    selection=self.selection,
                 )
                 self.sentence_cards.append(card)
                 self.main_window.sentence_cards.append(card)

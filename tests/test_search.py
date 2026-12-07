@@ -227,6 +227,8 @@ def _activate(qtbot, window) -> None:
     """Make ``window`` the active window (call after project fixtures load)."""
     window.activateWindow()
     qtbot.waitUntil(window.isActiveWindow, timeout=2000)
+    # An already-active window skips waitUntil's event loop; settle the layout.
+    qtbot.wait(50)
 
 
 def _type_remote_match(window) -> None:

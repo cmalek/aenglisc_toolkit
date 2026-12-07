@@ -8,9 +8,10 @@ from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
 from oeapp.state import AppContext
 from oeapp.ui.main_window import MainWindow
+from oeapp.ui.sentence_actions import SentenceAction
 from oeapp.ui.typed_run import TypedRun
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QUndoStack
+from PySide6.QtCore import QEvent, QPoint, Qt
+from PySide6.QtGui import QFocusEvent, QUndoStack
 from PySide6.QtTest import QTest
 
 
@@ -227,8 +228,7 @@ def test_destroying_the_open_editor_ends_the_run(card, run, qtbot):
 
 def test_menu_open_and_dismiss_keeps_run(card, qtbot):
     _type(card, "ab", qtbot)
-    for button in (card.add_sentence_button, card.toggle_paragraph_button):
-        menu = button.menu()
+    for menu in (card.header.mark_as_menu, card.header.more_menu):
         menu.aboutToShow.emit()
         menu.aboutToHide.emit()
     _assert_same_step_after(card, qtbot)
@@ -243,7 +243,39 @@ def test_highlighting_change_keeps_run(card, qtbot):
 
 def test_show_token_table_keeps_run(card, qtbot):
     _type(card, "ab", qtbot)
-    card.token_table_toggle_button.click()
+    card.perform_action(SentenceAction.TOGGLE_TABLE)
+    _assert_same_step_after(card, qtbot)
+
+
+def test_save_and_cancel_do_not_end_a_run_they_did_not_start(card, qtbot):
+    _type(card, "ab", qtbot)
+    card.header.save_oe_button.click()
+    card.header.cancel_edit_button.click()
+    _assert_same_step_after(card, qtbot)
+
+
+def test_real_first_click_into_unselected_card_keeps_run(
+    main_window, card, qtbot, qapp
+):
+    other = main_window.sentence_cards[1]
+    _type(card, "ab", qtbot)
+    other.translation_edit.setFocus(Qt.FocusReason.OtherFocusReason)
+    qapp.processEvents()
+    card.selection.select(other)
+    assert not card.selection.is_selected(card)
+    before = card.translation_edit.geometry()
+    QTest.mousePress(
+        card.translation_edit.viewport(), Qt.MouseButton.LeftButton, pos=QPoint(5, 5)
+    )
+    qapp.sendEvent(
+        card.translation_edit,
+        QFocusEvent(QEvent.Type.FocusIn, Qt.FocusReason.MouseFocusReason),
+    )
+    QTest.mouseRelease(
+        card.translation_edit.viewport(), Qt.MouseButton.LeftButton, pos=QPoint(5, 5)
+    )
+    assert card.selection.is_selected(card)
+    assert card.translation_edit.geometry() == before
     _assert_same_step_after(card, qtbot)
 
 

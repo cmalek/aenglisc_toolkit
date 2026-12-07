@@ -468,7 +468,7 @@ def test_failed_old_english_save_puts_the_typed_text_in_the_details(
     monkeypatch.setattr(Token, "update_from_sentence", raiser)
     card.enter_edit_mode()
     card.oe_text_edit.setPlainText("Se cyning fōr.")
-    card.save_oe_button.click()
+    card.header.save_oe_button.click()
     qapp.processEvents()
 
     assert len(boxes.shown) == 1

@@ -200,6 +200,10 @@ class MoreMenuBuilder:
         self.emit = emit
         #: The built actions keyed by their ``SentenceAction``.
         self.actions: dict[SentenceAction, QAction] = {}
+        #: Last enabled states given to :meth:`sync`, applied on populate.
+        self._enabled: dict[SentenceAction, bool] = {}
+        #: Last table-open state given to :meth:`sync`.
+        self._table_open = False
 
     def populate(self, menu: QMenu) -> None:
         """
@@ -220,6 +224,7 @@ class MoreMenuBuilder:
         toggle.setCheckable(True)
         menu.addSeparator()
         self._add_delete(menu)
+        self._apply()
 
     def _add(self, menu: QMenu, text: str, action: SentenceAction) -> QAction:
         """
@@ -256,14 +261,16 @@ class MoreMenuBuilder:
         button.setFlat(True)
         set_style_property(button, "variant", "danger-text")
         item.setDefaultWidget(button)
-        button.clicked.connect(item.trigger)
+        button.clicked.connect(lambda *_: item.trigger())
         item.triggered.connect(lambda *_: self.emit(SentenceAction.DELETE))
         menu.addAction(item)
         self.actions[SentenceAction.DELETE] = item
 
     def sync(self, enabled: Mapping[SentenceAction, bool], *, table_open: bool) -> None:
         """
-        Apply enabled states and the Token table check mark.
+        Remember and apply enabled states and the Token table check mark.
+
+        States given before the menu is populated are applied when it is.
 
         Args:
             enabled: Enabled state per action; absent actions are unchanged.
@@ -275,12 +282,18 @@ class MoreMenuBuilder:
             Updates the built actions.
 
         """
-        for action, state in enabled.items():
+        self._enabled.update(enabled)
+        self._table_open = table_open
+        self._apply()
+
+    def _apply(self) -> None:
+        """Apply the remembered enabled states and check mark to built items."""
+        for action, state in self._enabled.items():
             if action in self.actions:
                 self._set_enabled(self.actions[action], state)
         toggle = self.actions.get(SentenceAction.TOGGLE_TABLE)
         if toggle is not None:
-            toggle.setChecked(table_open)
+            toggle.setChecked(self._table_open)
 
     @staticmethod
     def _set_enabled(item: QAction, state: bool) -> None:

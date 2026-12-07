@@ -5,7 +5,7 @@ from __future__ import annotations
 import itertools
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -18,6 +18,8 @@ from oeapp.ui.sentence_actions import SentenceAction
 from oeapp.ui.theming import set_style_property
 
 if TYPE_CHECKING:
+    from PySide6.QtGui import QShowEvent
+
     from oeapp.models.sentence import Sentence
     from oeapp.ui.sentence_card_menus import MarkAsMenuBuilder, MoreMenuBuilder
 
@@ -116,6 +118,10 @@ class SentenceCardHeader(QWidget):
         self._slot_layout: QHBoxLayout
         #: Last applied style property values, to avoid redundant repolish.
         self._applied: dict[tuple[int, str], str | None] = {}
+        #: True once the overflow menu was built (it builds on first show).
+        self._more_filled = False
+        #: True once tab order was applied inside the card's window.
+        self._tab_order_applied = False
         self._build()
         self._reserve_height()
 
@@ -145,7 +151,7 @@ class SentenceCardHeader(QWidget):
         self.pill_button.setMenu(self.mark_as_menu)
         self.more_button.setMenu(self.more_menu)
         self.mark_as_menu.aboutToShow.connect(self._fill_mark_as)
-        self._more.populate(self.more_menu)
+        self.more_menu.aboutToShow.connect(self._fill_more)
         for button, action in (
             (self.edit_oe_button, SentenceAction.EDIT_OE),
             (self.add_note_button, SentenceAction.ADD_NOTE),
@@ -161,6 +167,7 @@ class SentenceCardHeader(QWidget):
         self._set(self.reference_label, "role", "muted")
         self._set(self.table_open_mark, "role", "mark")
         self.table_open_mark.setToolTip("Token table is open")
+        self.table_open_mark.setAccessibleName("Token table is open")
         variants = {
             self.pill_button: "pill",
             self.edit_oe_button: "ghost",
@@ -210,6 +217,12 @@ class SentenceCardHeader(QWidget):
         self._applied[key] = value
         set_style_property(widget, name, value)
 
+    def _fill_more(self) -> None:
+        """Build the overflow menu the first time it is shown."""
+        if not self._more_filled:
+            self._more_filled = True
+            self._more.populate(self.more_menu)
+
     def _fill_mark_as(self) -> None:
         """Rebuild the "Mark as" menu just before it is shown."""
         self._mark_as.populate(self.mark_as_menu)
@@ -255,7 +268,7 @@ class SentenceCardHeader(QWidget):
 
     def mount_highlight(self, widget: QWidget) -> None:
         """
-        Add a widget to the highlight slot and reapply tab order.
+        Add a widget to the highlight slot, reapplying tab order once shown.
 
         Args:
             widget: Widget to mount.
@@ -265,7 +278,8 @@ class SentenceCardHeader(QWidget):
 
         """
         self._slot_layout.addWidget(widget)
-        self._apply_tab_order()
+        if self._tab_order_applied:
+            self._apply_tab_order()
 
     def set_reference(self, text: str) -> None:
         """
@@ -277,11 +291,29 @@ class SentenceCardHeader(QWidget):
         """
         self.reference_label.setText(text)
 
+    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802
+        """
+        Apply tab order once the header shares a window with its controls.
+
+        Args:
+            event: The show event.
+
+        Side Effects:
+            Chains tab order on the first show.
+
+        """
+        super().showEvent(event)
+        if not self._tab_order_applied:
+            self._tab_order_applied = True
+            self._apply_tab_order()
+
     def _apply_tab_order(self) -> None:
         """Chain tab order: pill, highlight controls, actions, overflow."""
         chain: list[QWidget] = [self.pill_button]
         chain += [
-            w for w in self.highlight_slot.findChildren(QWidget) if w.focusPolicy() != 0
+            w
+            for w in self.highlight_slot.findChildren(QWidget)
+            if w.focusPolicy() != Qt.FocusPolicy.NoFocus and w.window() is self.window()
         ]
         chain += [
             self.edit_oe_button,

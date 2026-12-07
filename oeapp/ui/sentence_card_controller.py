@@ -142,13 +142,9 @@ class SentenceCardController:
 
     def on_edit_oe_clicked(self) -> None:
         """
-        Enter Old English edit mode and update related button visibility.
+        Enter Old English edit mode; the card's header follows from the signals.
         """
         card = self.card
-        card.edit_oe_button.setVisible(False)
-        card.add_note_button.setVisible(False)
-        card.save_oe_button.setVisible(True)
-        card.cancel_edit_button.setVisible(True)
         card.oe_text_edit.in_edit_mode = True
         card.edit_mode_started.emit()
 
@@ -183,10 +179,6 @@ class SentenceCardController:
                 card.notes_panel.update_notes()
 
         card.oe_text_edit.in_edit_mode = False
-        card.save_oe_button.setVisible(False)
-        card.cancel_edit_button.setVisible(False)
-        card.edit_oe_button.setVisible(True)
-        card.add_note_button.setVisible(True)
         card.edit_mode_finished.emit()
 
     def on_cancel_edit_clicked(self) -> None:
@@ -196,10 +188,6 @@ class SentenceCardController:
         card = self.card
         card.oe_text_edit.restore_original_text()
         card.oe_text_edit.in_edit_mode = False
-        card.save_oe_button.setVisible(False)
-        card.cancel_edit_button.setVisible(False)
-        card.edit_oe_button.setVisible(True)
-        card.add_note_button.setVisible(True)
         card.edit_mode_finished.emit()
 
     def on_translation_changed(self) -> None:

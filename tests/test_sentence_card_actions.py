@@ -84,5 +84,5 @@ def test_perform_edit_oe_resets_highlighter(make_card, monkeypatch):
 def test_edit_button_resets_highlighter_once(make_card, monkeypatch):
     card = make_card()
     calls = _spy_highlighter_reset(card, monkeypatch)
-    card.edit_oe_button.click()
+    card.header.edit_oe_button.click()
     assert calls == [1]
