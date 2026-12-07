@@ -33,6 +33,22 @@ QTextEdit[blink="true"] {
     background-color: $accent_tint;
 }
 
+/* Modern English: plain until its card is selected. Identical padding and a
+   1px border in both states so toggling never moves text or the caret. */
+QTextEdit#translation-edit {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 4px 8px;
+}
+
+QTextEdit#translation-edit[selected="true"] {
+    background-color: $input;
+    border: 1px solid $divider;
+    border-radius: 6px;
+    padding: 4px 8px;
+}
+
 QComboBox {
     padding-right: 24px;
 }

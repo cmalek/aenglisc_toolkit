@@ -674,6 +674,7 @@ class SentenceCard(
         edit.setPlainText(self.sentence.text_modern or "")
         edit.setFont(ui_font(16))
         edit.setPlaceholderText("Enter Modern English translation...")
+        edit.setObjectName("translation-edit")
         edit.setAccessibleName("Modern English translation")
         edit.setMaximumHeight(100)
         edit.setUndoRedoEnabled(False)
@@ -790,6 +791,9 @@ class SentenceCard(
         if state == self._header_state:
             return
         self._header_state = state
+        flag = "true" if selected else None
+        set_style_property(self.translation_edit, "selected", flag)
+        set_style_property(self, "selected", flag)
         self.header.apply(
             selected=selected,
             editing=editing,
