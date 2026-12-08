@@ -84,6 +84,7 @@ from oeapp.models.project import Project
 from oeapp.models.sentence import Sentence
 from oeapp.models.token import Token
 from oeapp.services.migration import MigrationService
+from oeapp.ui.section_navigator import SectionNavigator
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 from tests.support.unit_of_work import (
@@ -353,6 +354,7 @@ class MockMainWindow(QWidget):
 
         self.token_details_sidebar = MagicMock()
         self.breadcrumb = MagicMock()
+        self.navigator = SectionNavigator(self)
         self.sentence_cards = []
         self.clear_selected_tokens = MagicMock()
         self.project_ui = _MockProjectUI()
@@ -645,6 +647,7 @@ UOW_GUARDED_MODULES: Final[frozenset[str]] = frozenset(
         "test_state",
         "test_translation_undo_keys",
         "test_typed_run",
+        "test_go_menu",
         "test_autosave",
         "test_unknown_revision_dialog",
         "test_project_list_panel",

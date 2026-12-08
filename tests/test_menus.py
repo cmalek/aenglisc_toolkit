@@ -408,7 +408,7 @@ class TestViewMenu:
         titles = [
             a.text().replace("&", "") for a in mock_main_window.menuBar().actions()
         ]
-        assert titles[:5] == ["File", "Edit", "Sentence", "View", "Project"]
+        assert titles[:6] == ["File", "Edit", "Sentence", "View", "Go", "Project"]
 
 
 def test_view_menu_clear_highlighting_clears_the_store(loaded_window):

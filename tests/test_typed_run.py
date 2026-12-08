@@ -437,6 +437,28 @@ def test_previous_and_next_end_run(nav_window, qtbot, start, button):
 
 
 @pytest.mark.parametrize(
+    ("start", "action"),
+    [(0, "next_chapter_action"), (1, "previous_chapter_action")],
+)
+def test_go_chapter_actions_end_run(nav_window, qtbot, start, action):
+    nav = nav_window.navigator
+    nav.select_section(nav.sections[0][0])
+    _type(nav_window.sentence_cards[0], "ab", qtbot)
+    run = nav_window.app_context.typed_run
+    assert run.open_command is not None
+    go = nav_window.main_menu.go_menu
+    if start:
+        # Step to the empty chapter first, then type in the cards still shown.
+        with patch.object(ProjectUI, "show_no_section"):
+            nav.select_chapter(nav.chapters[1][0])
+        _type(nav_window.sentence_cards[0], "ab", qtbot)
+        assert run.open_command is not None
+    getattr(go, action).trigger()
+    assert nav.current_chapter_id == nav.chapters[1 - start][0]
+    assert run.open_command is None
+
+
+@pytest.mark.parametrize(
     ("start", "button"),
     [(0, "previous_button"), (1, "next_button")],
 )

@@ -61,6 +61,17 @@ These shortcuts act on the **selected sentence** (the card with the full header)
 |--------|----------|
 | Show or hide Word Details (View > Word Details) | **Ctrl+Shift+D** |
 
+## Go
+
+| Action | Shortcut |
+|--------|----------|
+| Previous Section (Go > Previous Section) | **Cmd+[** / **Ctrl+[** |
+| Next Section (Go > Next Section) | **Cmd+]** / **Ctrl+]** |
+| Previous Chapter (Go > Previous Chapter) | **Cmd+Shift+[** / **Ctrl+Shift+[** |
+| Next Chapter (Go > Next Chapter) | **Cmd+Shift+]** / **Ctrl+Shift+]** |
+
+**Note:** Previous and Next Section move across chapter boundaries. A choice with nowhere to go (for example Next Section on the last section) is greyed out.
+
 ## Editing
 
 | Action | Shortcut |

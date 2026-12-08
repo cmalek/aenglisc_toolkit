@@ -1,4 +1,5 @@
 import sys
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from PySide6.QtGui import QAction, QKeySequence
@@ -87,6 +88,7 @@ class MainMenu:
         self.edit_menu = EditMenu(self, self.main_window)
         self.sentence_menu = SentenceMenu(self, self.main_window)
         self.view_menu_obj = ViewMenu(self, self.main_window)
+        self.go_menu = GoMenu(self, self.main_window)
         self.project_menu = ProjectMenu(self, self.main_window)
         self.tools_menu = ToolsMenu(self, self.main_window)
         self.window_menu_obj = WindowMenu(self, self.main_window)
@@ -158,6 +160,101 @@ class ViewMenu:
         Event handler for Reset Layout: forget the saved window layout.
         """
         self.main_window.window_state.reset()
+
+
+class GoMenu:
+    """
+    A "Go" menu that steps between sections and chapters.
+
+    Each action calls the window's section navigator and is enabled only when
+    the navigator has somewhere to go. The chapter shortcuts also register the
+    unshifted-symbol alternate because Shift+[ produces ``{`` on US keyboards.
+
+    Args:
+        main_menu: Main menu.
+        main_window: Main window.
+
+    """
+
+    def __init__(self, main_menu: MainMenu, main_window: "MainWindow") -> None:
+        """
+        Initialize the instance.
+
+        Args:
+            main_menu: Main menu.
+            main_window: Main window.
+
+        """
+        #: Main window.
+        self.main_window = main_window
+        #: Main menu.
+        self.main_menu = main_menu
+        self.populate()
+
+    def populate(self) -> None:
+        """
+        Populate the go menu with the following actions:
+
+        - Previous Section (Ctrl+[)
+        - Next Section (Ctrl+])
+        - Previous Chapter (Ctrl+Shift+[)
+        - Next Chapter (Ctrl+Shift+])
+
+        Side Effects:
+            Adds the menu to the menu bar and follows the navigator's
+            ``location_changed`` signal to keep the actions enabled correctly.
+        """
+        navigator = self.main_window.navigator
+        #: The Go menu.
+        self.go_menu = self.main_menu.add_menu("&Go")
+        #: Steps to the previous section, crossing chapters.
+        self.previous_section_action = self._add(
+            "Previous Section", ["Ctrl+["], navigator.previous_section
+        )
+        #: Steps to the next section, crossing chapters.
+        self.next_section_action = self._add(
+            "Next Section", ["Ctrl+]"], navigator.next_section
+        )
+        self.go_menu.addSeparator()
+        #: Steps to the previous chapter.
+        self.previous_chapter_action = self._add(
+            "Previous Chapter", ["Ctrl+Shift+[", "Ctrl+{"], navigator.previous_chapter
+        )
+        #: Steps to the next chapter.
+        self.next_chapter_action = self._add(
+            "Next Chapter", ["Ctrl+Shift+]", "Ctrl+}"], navigator.next_chapter
+        )
+        navigator.location_changed.connect(self._sync_enabled)
+        self._sync_enabled()
+
+    def _add(self, text: str, keys: list[str], slot: Callable[[], object]) -> QAction:
+        """
+        Create a menu action bound to a navigator command.
+
+        Args:
+            text: Menu text.
+            keys: Key sequences; the first is the primary shortcut.
+            slot: Navigator command to call when triggered.
+
+        Returns:
+            The new action.
+
+        """
+        action = QAction(text, self.go_menu)
+        action.setShortcuts([QKeySequence(key) for key in keys])
+        action.triggered.connect(lambda _checked=False: slot())
+        self.go_menu.addAction(action)
+        return action
+
+    def _sync_enabled(self) -> None:
+        """
+        Enable each action only when the navigator has a target for it.
+        """
+        navigator = self.main_window.navigator
+        self.previous_section_action.setEnabled(bool(navigator.has_previous_section))
+        self.next_section_action.setEnabled(bool(navigator.has_next_section))
+        self.previous_chapter_action.setEnabled(bool(navigator.has_previous_chapter))
+        self.next_chapter_action.setEnabled(bool(navigator.has_next_chapter))
 
 
 class WindowMenu:
