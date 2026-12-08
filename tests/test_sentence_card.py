@@ -979,3 +979,143 @@ class TestCardStateProperties:
             assert contrast_ratio(bg, QColor(palette.text_body)) >= 4.5
         finally:
             apply_theme("dark")
+
+
+# ---------------------------------------------------------------------------
+# Highlight control and legend on the card (ADR 0028, Task 12)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def workspace_store():
+    """A session :class:`HighlightStore` shared by the cards of a test."""
+    from oeapp.ui.highlight_store import HighlightStore
+
+    return HighlightStore()
+
+
+def _store_card(project, mock_main_window, qtbot, store, selection=None):
+    card = SentenceCard(
+        project.sentences[0],
+        undo_stack=QUndoStack(),
+        main_window=mock_main_window,
+        parent=None,
+        highlight_store=store,
+        selection=selection,
+    )
+    qtbot.addWidget(card)
+    card.oe_text_edit.render_readonly_text()
+    return card
+
+
+@pytest.fixture
+def store_card(db_session, qapp, qtbot, mock_main_window, workspace_store):
+    """A rendered card using ``workspace_store``: Se (0), cyning (1), fēoll (2)."""
+    project = create_test_project(db_session, name="Store", text="Se cyning fēoll.")
+    return _store_card(project, mock_main_window, qtbot, workspace_store)
+
+
+def test_choosing_a_mode_shows_the_legend_and_tints(store_card, annotate_tokens):
+    card = store_card
+    annotate_tokens(card, {1: dict(pos="N")})
+    card.show()
+    card.selection.select(card)  # the legend shows on the selected card
+    card.highlight_control.menu().actions()[1].trigger()  # Part of speech
+    assert not card.highlight_legend.isHidden()
+    assert card.highlight_legend.isVisible()
+    assert len(card.oe_text_edit.extraSelections()) == 1
+
+
+def test_legend_sits_directly_under_the_oe_text(store_card):
+    layout = store_card.layout()
+    index = layout.indexOf(store_card.oe_text_edit)
+    assert layout.itemAt(index + 1).widget() is store_card.highlight_legend
+
+
+def test_unselected_new_card_starts_with_legend_collapsed(store_card):
+    store_card.show()
+    store_card.highlight_control.menu().actions()[1].trigger()
+    assert store_card.highlight_legend.isHidden()
+
+
+def test_deselecting_collapses_legend_but_keeps_decorations(
+    store_card, annotate_tokens
+):
+    card = store_card
+    annotate_tokens(card, {1: dict(pos="N")})
+    card.show()
+    card.selection.select(card)
+    card.highlight_control.menu().actions()[1].trigger()
+    card.selection.clear()  # the real selection path, not apply_selection
+    assert card.highlight_legend.isHidden()
+    assert len(card.oe_text_edit.extraSelections()) == 1
+    assert card.oe_text_edit.decorations.pieces()
+    card.selection.select(card)
+    assert not card.highlight_legend.isHidden()
+    assert card.highlight_legend.isVisible()
+
+
+def test_legend_toggle_hides_a_category_on_the_text(store_card, annotate_tokens):
+    card = store_card
+    card.selection.select(card)
+    annotate_tokens(card, {0: dict(pos="D"), 1: dict(pos="N")})
+    card.highlight_control.menu().actions()[1].trigger()
+    card.highlight_legend.chips["noun"].click()
+    assert len(card.oe_text_edit.extraSelections()) == 1
+    assert card.sentence_highlighter.hidden == frozenset({"noun"})
+
+
+def test_clear_highlighting_resets_loaded_cards(
+    store_card, annotate_tokens, workspace_store
+):
+    card = store_card
+    card.selection.select(card)
+    annotate_tokens(card, {1: dict(pos="N")})
+    card.highlight_control.menu().actions()[1].trigger()
+    workspace_store.clear_all()
+    assert card.sentence_highlighter.mode is HighlightMode.NONE
+    assert card.highlight_legend.isHidden()
+    assert card.oe_text_edit.extraSelections() == []
+    assert card.highlight_control.mode is HighlightMode.NONE
+
+
+def test_rebuilt_card_restores_mode_hidden_and_legend(
+    db_session, qapp, qtbot, mock_main_window, workspace_store, annotate_tokens
+):
+    """A card rebuilt for the same sentence restores the stored state."""
+    project = create_test_project(db_session, name="Rebuilt", text="Se cyning fēoll.")
+    first = _store_card(project, mock_main_window, qtbot, workspace_store)
+    annotate_tokens(first, {0: dict(pos="D"), 1: dict(pos="N")})
+    first.highlight_control.menu().actions()[1].trigger()
+    first.highlight_legend.chips["noun"].click()
+    second = _store_card(project, mock_main_window, qtbot, workspace_store)
+    second.show()
+    second.selection.select(second)
+    assert second.highlight_control.mode is HighlightMode.POS
+    assert second.sentence_highlighter.hidden == frozenset({"noun"})
+    assert second.highlight_legend.isVisible()
+    assert not second.highlight_legend.chips["noun"].isChecked()
+
+
+def test_active_mode_is_redrawn_after_a_theme_change(
+    store_card, annotate_tokens, use_theme
+):
+    from oeapp.ui.highlight_layers import HighlightLayer
+
+    card = store_card
+    annotate_tokens(card, {1: dict(pos="N")})
+    use_theme("dark")
+    card.highlight_control.menu().actions()[1].trigger()
+    dark_selections = card.oe_text_edit.extraSelections()  # hold: Qt frees formats
+    dark = dark_selections[0].format.background().color()
+    dark_swatch = QColor(card.highlight_legend.chips["noun"]._color)
+    try:
+        use_theme("light")
+        assert card.highlight_legend.chips["noun"]._color != dark_swatch
+        layers = card.oe_text_edit.highlight_layers
+        assert layers.match_count(HighlightLayer.MODE) == 1
+        selections = card.oe_text_edit.extraSelections()
+        assert len(selections) == 1
+        assert selections[0].format.background().color() != dark
+    finally:
+        use_theme("dark")

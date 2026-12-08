@@ -336,6 +336,17 @@ class HighlightLegend(QWidget):
         self.updateGeometry()
         self._sync_visibility()
 
+    def refresh(self) -> None:
+        """
+        Rebuild the chips in the current palette, keeping mode and hidden set.
+
+        Side Effects:
+            Replaces the chips when a mode is active.
+
+        """
+        if self._mode is not HighlightMode.NONE:
+            self.show_mode(self._mode, self.hidden_keys())
+
     def set_collapsed(self, collapsed: bool) -> None:
         """
         Collapse or expand the legend.

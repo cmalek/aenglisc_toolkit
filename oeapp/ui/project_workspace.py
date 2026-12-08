@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QComboBox, QVBoxLayout, QWidget
 
 from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
+from oeapp.ui.highlight_store import HighlightStore
 from oeapp.ui.sentence_card import SentenceCard
 from oeapp.ui.sentence_selection import SelectionTracker, SentenceSelection
 
@@ -58,6 +59,9 @@ class ProjectUI:
         self.paragraph_separators: list[QWidget] = []
         #: Which sentence cards are selected or pinned in this workspace.
         self.selection = SentenceSelection(parent=main_window)
+        #: Session memory of each sentence's highlight mode, shared by the
+        #: cards so a section reload keeps it (ADR 0028).
+        self.highlight_store = HighlightStore(parent=main_window)
         #: Selects a card when anything inside it is clicked or focused.
         self.selection_tracker = SelectionTracker(self.selection, main_window)
         self.selection_tracker.install()
@@ -374,11 +378,24 @@ class ProjectUI:
                     undo_stack=self.app_context.undo_stack,
                     main_window=self.main_window,
                     selection=self.selection,
+                    highlight_store=self.highlight_store,
                 )
                 self.sentence_cards.append(card)
                 self.main_window.sentence_cards.append(card)
                 self.content_layout.addWidget(card)
                 self._connect_card_signals(card)
+
+    def clear_highlighting(self) -> None:
+        """
+        Return every sentence to no highlighting (View > Clear Highlighting).
+
+        Does not end the Typed Run.
+
+        Side Effects:
+            Empties :attr:`highlight_store`; loaded cards reset themselves.
+
+        """
+        self.highlight_store.clear_all()
 
     def find_sentence_card(self, sentence_id: int) -> SentenceCard | None:
         """

@@ -127,6 +127,7 @@ class ViewMenu:
         Populate the view menu with the following actions:
 
         - Word Details (the dock's own toggle, Ctrl+Shift+D)
+        - Clear Highlighting
         - Reset Layout
         """
         #: The View menu.
@@ -138,6 +139,14 @@ class ViewMenu:
         self.details_action.setShortcut(QKeySequence("Ctrl+Shift+D"))
         self.view_menu.addAction(self.details_action)
         self.view_menu.addSeparator()
+
+        #: Returns every sentence to no highlighting. Bound lazily: the
+        #: workspace does not exist yet when the menu is built.
+        self.clear_highlighting_action = QAction("Clear &Highlighting", self.view_menu)
+        self.clear_highlighting_action.triggered.connect(
+            lambda: self.main_window.project_ui.clear_highlighting()  # noqa: PLW0108
+        )
+        self.view_menu.addAction(self.clear_highlighting_action)
 
         #: Restores the default window size and dock layout.
         self.reset_layout_action = QAction("&Reset Layout", self.view_menu)

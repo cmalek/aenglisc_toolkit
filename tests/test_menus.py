@@ -325,8 +325,35 @@ class TestViewMenu:
 
         assert _non_separator_action_texts(view_menu.view_menu) == [
             "Word Details",
+            "Clear &Highlighting",
             "&Reset Layout",
         ]
+
+    def test_clear_highlighting_follows_the_separator(
+        self, db_session, mock_main_window, qapp
+    ):
+        """Clear Highlighting sits after the separator, before Reset Layout."""
+        mock_main_window.window_state = MagicMock()
+        view_menu = ViewMenu(MainMenu(mock_main_window), mock_main_window)
+
+        actions = view_menu.view_menu.actions()
+        index = actions.index(view_menu.clear_highlighting_action)
+        assert actions[index - 1].isSeparator()
+        assert actions[index + 1] is view_menu.reset_layout_action
+        assert view_menu.clear_highlighting_action.isEnabled()
+        assert view_menu.clear_highlighting_action.shortcut().isEmpty()
+
+    def test_clear_highlighting_calls_project_ui(
+        self, db_session, mock_main_window, qapp
+    ):
+        """The action is bound lazily: project_ui may appear after the menu."""
+        mock_main_window.window_state = MagicMock()
+        view_menu = ViewMenu(MainMenu(mock_main_window), mock_main_window)
+        mock_main_window.project_ui = MagicMock()
+
+        view_menu.clear_highlighting_action.trigger()
+
+        mock_main_window.project_ui.clear_highlighting.assert_called_once_with()
 
     def test_view_menu_toggle_is_the_docks_action(
         self, db_session, mock_main_window, qapp
@@ -382,3 +409,15 @@ class TestViewMenu:
             a.text().replace("&", "") for a in mock_main_window.menuBar().actions()
         ]
         assert titles[:5] == ["File", "Edit", "Sentence", "View", "Project"]
+
+
+def test_view_menu_clear_highlighting_clears_the_store(loaded_window):
+    from oeapp.ui.highlight_categories import HighlightMode
+
+    action = loaded_window.main_menu.view_menu_obj.clear_highlighting_action
+    assert "Clear" in action.text() and "ighlighting" in action.text()
+    store = loaded_window.project_ui.highlight_store
+    sentence_id = loaded_window.sentence_cards[0].sentence.id
+    store.set_mode(sentence_id, HighlightMode.POS)
+    action.trigger()
+    assert store.mode(sentence_id) is HighlightMode.NONE

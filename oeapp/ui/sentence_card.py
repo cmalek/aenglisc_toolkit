@@ -28,6 +28,7 @@ from oeapp.models.sentence import Sentence
 from oeapp.ui.dialogs import NoteDialog
 from oeapp.ui.highlight_categories import HighlightMode
 from oeapp.ui.highlight_control import HighlightControl
+from oeapp.ui.highlight_legend import HighlightLegend
 from oeapp.ui.highlight_store import HighlightStore
 from oeapp.ui.highlighting import SearchHighlighter, WholeSentenceHighlighter
 from oeapp.ui.mixins import AnnotationLookupsMixin, ThemedWidgetMixin
@@ -190,7 +191,8 @@ class SentenceCard(
         self.edit_mode_finished.connect(self.actions_changed)
         self._connect_header()
         self.set_tokens()
-        self._connect_highlighting()
+        self._connect_highlighting(self.sentence_highlighter.store)
+        self.apply_selection(self.selection.is_selected(self))
 
     def _make_flash_timer(self) -> QTimer:
         """
@@ -205,34 +207,68 @@ class SentenceCard(
         timer.timeout.connect(self._clear_added_flash)
         return timer
 
-    def _connect_highlighting(self) -> None:
+    def _connect_highlighting(self, store: HighlightStore) -> None:
         """
-        Attach the highlighter, wire the Highlight control, show the stored mode.
+        Attach the highlighter, wire control and legend, show the stored mode.
 
-        Must run after :meth:`set_tokens`, which builds the token lookups and
-        mappings on the OldEnglishTextEdit that the highlighter reads.
+        Runs after :meth:`set_tokens` (the highlighter reads its lookups) and
+        after :meth:`build` (reparenting the legend hides it, so its
+        visibility is set here). Qt drops ``store.cleared`` when the card dies.
+
+        Args:
+            store: The session highlight memory; ``cleared`` resets this card.
 
         Side Effects:
-            Sets the highlighter's card (drawing the stored mode), connects
-            ``mode_selected`` and ``edit_mode_started``, and checks the
-            control's action for the sentence's stored mode.
+            Draws the stored mode, connects the control, legend, edit mode
+            and store, and shows the stored mode on the control and legend.
 
         """
         self.sentence_highlighter.sentence_card = self
-        self.highlight_control.mode_selected.connect(self.sentence_highlighter.set_mode)
+        selected = self.highlight_control.mode_selected
+        selected.connect(self.sentence_highlighter.set_mode)
+        selected.connect(lambda _mode: self._show_legend_mode())  # after set_mode
+        self.highlight_legend.toggled.connect(self.sentence_highlighter.set_hidden)
         self.edit_mode_started.connect(self.reset_highlighting)
+        store.cleared.connect(self.reset_highlighting)
         self.highlight_control.set_mode(self.sentence_highlighter.mode)
+        self._show_legend_mode()
+
+    def _show_legend_mode(self) -> None:
+        """
+        Show the highlighter's mode and hidden categories on the legend.
+
+        Side Effects:
+            Rebuilds the legend chips and updates its visibility.
+
+        """
+        highlighter = self.sentence_highlighter
+        self.highlight_legend.show_mode(highlighter.mode, highlighter.hidden)
+
+    def apply_selection(self, selected: bool) -> None:
+        """
+        Expand the legend on the selected card; decorations always stay.
+
+        Args:
+            selected: Whether this card is selected (or pinned for Edit OE).
+
+        Side Effects:
+            Collapses or expands :attr:`highlight_legend`.
+
+        """
+        self.highlight_legend.set_collapsed(not selected)
 
     def reset_highlighting(self) -> None:
         """
         Return this sentence to no highlighting (Edit OE, Clear highlighting).
 
         Side Effects:
-            Resets the sentence highlighter and the Highlight control to NONE.
+            Resets the sentence highlighter and the Highlight control to NONE
+            and hides the legend.
 
         """
         self.sentence_highlighter.reset()
         self.highlight_control.set_mode(HighlightMode.NONE)
+        self._show_legend_mode()
 
     def _connect_header(self) -> None:
         """
@@ -774,8 +810,10 @@ class SentenceCard(
         """
         Build the sentence card widget.
 
-        - Header: reference, role pill, highlight combo and per-state actions
+        - Header: reference, role pill, the Highlight control and per-state
+          actions
         - Old English text edit
+        - Highlight legend (hidden until a mode is active on a selected card)
         - Token annotation grid (hidden by default)
         - Modern English translation edit
         - Notes panel
@@ -789,6 +827,9 @@ class SentenceCard(
         self.oe_text_edit = self.build_oe_text_edit()
         self.oe_text_edit.sentence_card = self
         layout.addWidget(self.oe_text_edit)
+        #: Category chips and confidence key for the active highlight mode.
+        self.highlight_legend = HighlightLegend()
+        layout.addWidget(self.highlight_legend)
         self.build_token_table()
         layout.addWidget(self.token_table)
         self.translation_edit = self.build_translation_edit()
@@ -825,11 +866,13 @@ class SentenceCard(
         Show the header controls for the card's current state.
 
         Side Effects:
-            Updates the header and the overflow menu; does nothing when the
-            state is unchanged since the last call.
+            Collapses or expands the highlight legend, then updates the header
+            and the overflow menu (skipped when the state is unchanged since
+            the last call).
 
         """
         selected = self.selection.is_selected(self)
+        self.apply_selection(selected)
         editing = self.oe_text_edit.in_edit_mode
         pill = self._structure_label
         if pill is None and selected:
@@ -879,11 +922,13 @@ class SentenceCard(
             palette: The newly active palette.
 
         Side Effects:
-            Re-applies the sentence highlighter and recomposes the layers.
+            Re-applies the sentence highlighter, recomposes the layers and
+            rebuilds the legend chips with the new swatch colours.
 
         """
         self.sentence_highlighter.highlight()
         self.oe_text_edit.recompose_highlights()
+        self.highlight_legend.refresh()
 
     # ========================================================================
     # Annotation related methods
