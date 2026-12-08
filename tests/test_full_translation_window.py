@@ -942,3 +942,10 @@ class TestVisualSystemChrome:
         import oeapp.ui.full_translation_window as module
 
         assert "setStyleSheet" not in inspect.getsource(module)
+
+
+def test_full_window_editor_is_inert(full_window):
+    edit = full_window.oe_edit
+    assert edit.uses_highlight_layers is False
+    assert edit.decorations.pieces() == []
+    edit.viewport().repaint()  # must not raise

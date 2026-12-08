@@ -1,16 +1,20 @@
 from typing import TYPE_CHECKING, ClassVar, Final, cast
 
-from PySide6.QtCore import QPoint, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QContextMenuEvent,
+    QHelpEvent,
     QKeyEvent,
     QKeySequence,
     QMouseEvent,
+    QPainter,
+    QPaintEvent,
+    QResizeEvent,
     QTextBlockFormat,
     QTextCharFormat,
     QTextCursor,
 )
-from PySide6.QtWidgets import QTextEdit, QWidget
+from PySide6.QtWidgets import QTextEdit, QToolTip, QWidget
 
 from oeapp.db import get_runtime_session
 from oeapp.models import Idiom
@@ -19,6 +23,8 @@ from oeapp.ui.highlighting import (
     SingleInstanceHighlighter,
     WholeSentenceHighlighter,
 )
+from oeapp.ui.mixins import ThemedWidgetMixin
+from oeapp.ui.theming import Palette
 from oeapp.ui.token_decorations import TokenDecorations
 
 if TYPE_CHECKING:
@@ -437,7 +443,7 @@ class OldEnglishTextSelector:
             self._pending_deselect_token_index = None
 
 
-class OldEnglishTextEdit(QTextEdit):
+class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
     """
     QTextEdit that is tailored editing, navigation, and annotating
     Old English text.
@@ -660,6 +666,8 @@ class OldEnglishTextEdit(QTextEdit):
         """
         assert self.sentence is not None, "Sentence is required"  # noqa: S101
         self._edit_mode = value
+        self.decorations.invalidate()
+        self.viewport().update()
         if value:
             self.setReadOnly(False)
             self.reset_selection()
@@ -871,6 +879,65 @@ class OldEnglishTextEdit(QTextEdit):
         """
         self.highlight_layers.set_search_pattern(pattern)
         self.recompose_highlights()
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
+        """
+        Paint the native text, then the editor-drawn decorations over it.
+
+        Args:
+            event: The paint event.
+
+        """
+        super().paintEvent(event)
+        if self.uses_highlight_layers and not self.in_edit_mode:
+            painter = QPainter(self.viewport())
+            painter.setClipRegion(event.region())
+            self.decorations.paint(painter)
+            painter.end()
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
+        """
+        Invalidate the decoration cache, since wrapping may change.
+
+        Args:
+            event: The resize event.
+
+        """
+        self.decorations.invalidate()
+        super().resizeEvent(event)
+
+    def viewportEvent(self, event: QEvent) -> bool:  # noqa: N802
+        """
+        Show the category label as a tooltip over a decorated token.
+
+        Args:
+            event: The viewport event.
+
+        Returns:
+            Whether the event was handled.
+
+        """
+        if event.type() == QEvent.Type.ToolTip:
+            help_event = cast("QHelpEvent", event)
+            label = self.decorations.label_at(help_event.pos())
+            if label:
+                QToolTip.showText(help_event.globalPos(), label, self.viewport())
+            else:
+                QToolTip.hideText()
+                event.ignore()
+            return True
+        return super().viewportEvent(event)
+
+    def on_theme_changed(self, palette: Palette) -> None:  # noqa: ARG002
+        """
+        Recompose highlights and repaint for the new palette.
+
+        Args:
+            palette: The newly active palette.
+
+        """
+        self.recompose_highlights()
+        self.viewport().update()
 
     def recompose_highlights(self) -> None:
         """

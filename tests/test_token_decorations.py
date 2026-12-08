@@ -95,3 +95,86 @@ def test_label_at_uses_viewport_coordinates(shown):
     rect = shown.decorations.pieces()[0].rect
     assert shown.decorations.label_at(QPoint(int(rect.center().x()), int(rect.center().y()))) == "Noun"
     assert shown.decorations.label_at(QPoint(int(rect.right()) + 40, int(rect.center().y()))) == ""
+
+
+def pixels(edit):
+    return edit.viewport().grab().toImage()
+
+
+def piece_bottom_pixel(edit, piece, dy=1):
+    x = int(piece.rect.center().x() - edit.horizontalScrollBar().value())
+    y = int(piece.rect.bottom() - dy - edit.verticalScrollBar().value())
+    return pixels(edit).pixelColor(x, y)
+
+
+@pytest.mark.parametrize("theme_name", ["dark", "light"])
+def test_tint_underline_is_painted_over_glyph_layer(shown, theme_name, use_theme):
+    from oeapp.ui.theming import theme
+
+    use_theme(theme_name)
+    tint(shown, 1)
+    piece = shown.decorations.pieces()[0]
+    expected = theme().current().category_color("pos", "N")
+    got = piece_bottom_pixel(shown, piece)
+    assert (got.red(), got.green(), got.blue()) == pytest.approx(expected.getRgb()[:3], abs=2)
+
+
+def test_low_confidence_draws_dashes_not_a_solid_line(shown):
+    tint(shown, 1, low_confidence=True)
+    piece = shown.decorations.pieces()[0]
+    img = pixels(shown)
+    y = int(piece.rect.bottom() - 1.5)
+    row = [
+        img.pixelColor(x, y).name()
+        for x in range(int(piece.rect.left()) + 2, int(piece.rect.right()) - 2)
+    ]
+    assert len(set(row)) > 1
+
+
+def test_edit_mode_paints_no_decorations(shown):
+    tint(shown, 1)
+    shown.in_edit_mode = True
+    shown.viewport().repaint()  # must not raise
+    assert shown.decorations.pieces() == []
+
+
+def test_flipping_edit_mode_invalidates_cached_pieces(shown):
+    tint(shown, 1)
+    assert shown.decorations.pieces()
+    shown.in_edit_mode = True
+    assert shown.decorations.pieces() == []
+    shown.in_edit_mode = False
+    tint(shown, 1)
+    assert shown.decorations.pieces()
+    shown.in_edit_mode = True
+    assert shown.decorations.pieces() == []
+
+
+def test_resize_and_theme_change_invalidate_cache(shown):
+    from oeapp.ui.theming import theme
+
+    tint(shown, 1)
+    first = shown.decorations.pieces()
+    shown.resize(shown.width() + 20, shown.height())
+    assert shown.decorations.pieces() is not first
+    second = shown.decorations.pieces()
+    shown.on_theme_changed(theme().current())
+    assert shown.decorations.pieces() is not second
+
+
+def test_hover_tooltip_names_the_category(shown, monkeypatch):
+    from PySide6.QtCore import QEvent
+    from PySide6.QtGui import QHelpEvent
+
+    seen = []
+    monkeypatch.setattr(
+        "oeapp.ui.oe_text_edit.QToolTip.showText",
+        lambda pos, text, widget=None: seen.append(text),
+    )
+    tint(shown, 1)
+    c = shown.decorations.pieces()[0].rect.center().toPoint()
+    shown.viewportEvent(QHelpEvent(QEvent.Type.ToolTip, c, shown.viewport().mapToGlobal(c)))
+    assert seen == ["Noun"]
+    tint(shown, 1, low_confidence=True)
+    shown.viewportEvent(QHelpEvent(QEvent.Type.ToolTip, c, shown.viewport().mapToGlobal(c)))
+    assert seen[-1] == "Noun (low confidence)"

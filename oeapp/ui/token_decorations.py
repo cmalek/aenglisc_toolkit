@@ -3,10 +3,18 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
-from PySide6.QtCore import QPoint, QPointF, QRectF
-from PySide6.QtGui import QTextBlock, QTextDocument, QTextLine
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
+from PySide6.QtGui import (
+    QColor,
+    QPainter,
+    QPen,
+    QTextBlock,
+    QTextDocument,
+    QTextLine,
+)
 
-from oeapp.ui.highlight_layers import DecorationRun
+from oeapp.ui.highlight_layers import DecorationRun, HighlightRole
+from oeapp.ui.theming import CategoryKind, Palette, theme
 
 if TYPE_CHECKING:
     from oeapp.ui.oe_text_edit import OldEnglishTextEdit
@@ -96,7 +104,8 @@ class TokenDecorations:
             pos: Position in viewport coordinates.
 
         Returns:
-            The label, or ``""`` when no labelled piece is under ``pos``.
+            The label (suffixed ``(low confidence)`` when applicable), or
+            ``""`` when no labelled piece is under ``pos``.
 
         """
         point = QPointF(
@@ -105,8 +114,146 @@ class TokenDecorations:
         )
         for piece in self.pieces():
             if piece.run.label and piece.rect.contains(point):
+                if piece.run.low_confidence:
+                    return f"{piece.run.label} (low confidence)"
                 return piece.run.label
         return ""
+
+    def paint(self, painter: QPainter) -> None:
+        """
+        Paint the decorations over the native text layer.
+
+        Args:
+            painter: Painter on the editor's viewport.
+
+        Side Effects:
+            Draws on the viewport; the painter state is saved and restored.
+
+        """
+        pieces = self.pieces()
+        if not pieces:
+            return
+        palette = theme().current()
+        offset = QPointF(
+            self.editor.horizontalScrollBar().value(),
+            self.editor.verticalScrollBar().value(),
+        )
+        clip = painter.clipBoundingRect()
+        painter.save()
+        painter.translate(-offset)
+        clip = clip.translated(offset)
+        for piece in pieces:
+            if not piece.rect.intersects(clip):
+                continue
+            role = piece.run.style.role
+            if role == HighlightRole.RING:
+                self._paint_ring(painter, piece.rect, palette)
+            elif role == HighlightRole.TINT:
+                self._paint_tint(painter, piece, palette)
+        painter.restore()
+
+    @staticmethod
+    def _tint_color(run: DecorationRun, palette: Palette) -> QColor | None:
+        """
+        Return the solid colour of a tint run.
+
+        Args:
+            run: The run to colour.
+            palette: The active palette.
+
+        Returns:
+            The colour, or ``None`` when the style has no solid colour.
+
+        """
+        style = run.style
+        if style.kind == "accent":
+            return QColor(palette.accent)
+        if style.kind in ("pos", "case", "number") and style.name:
+            try:
+                return palette.category_color(
+                    cast("CategoryKind", style.kind), style.name
+                )
+            except KeyError:
+                return None
+        return None
+
+    def _paint_tint(
+        self, painter: QPainter, piece: DecorationPiece, palette: Palette
+    ) -> None:
+        """
+        Paint a tint run's underline, with a dashed outline if low confidence.
+
+        Args:
+            painter: Painter in document coordinates.
+            piece: The piece to paint.
+            palette: The active palette.
+
+        """
+        color = self._tint_color(piece.run, palette)
+        if color is None:
+            return
+        color.setAlpha(255)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, on=False)
+        if piece.run.low_confidence:
+            self._paint_outline(painter, piece.rect, color)
+        self._paint_underline(
+            painter, piece.rect, color, dashed=piece.run.low_confidence
+        )
+
+    @staticmethod
+    def _paint_underline(
+        painter: QPainter, rect: QRectF, color: QColor, *, dashed: bool
+    ) -> None:
+        """
+        Draw the 3 px underline along the bottom of a piece.
+
+        Args:
+            painter: Painter in document coordinates.
+            rect: The piece rectangle.
+            color: Opaque line colour.
+
+        Keyword Args:
+            dashed: Whether to use a dashed rather than a solid line.
+
+        """
+        style = Qt.PenStyle.DashLine if dashed else Qt.PenStyle.SolidLine
+        pen = QPen(color, 3, style)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        y = rect.bottom() - 1.5
+        painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
+
+    @staticmethod
+    def _paint_outline(painter: QPainter, rect: QRectF, color: QColor) -> None:
+        """
+        Draw the dashed outline of a low-confidence piece.
+
+        Args:
+            painter: Painter in document coordinates.
+            rect: The piece rectangle.
+            color: Opaque line colour.
+
+        """
+        painter.setPen(QPen(color, 1.5, Qt.PenStyle.DashLine))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRect(rect.adjusted(0.5, 1, -0.5, -1))
+
+    @staticmethod
+    def _paint_ring(painter: QPainter, rect: QRectF, palette: Palette) -> None:
+        """
+        Draw the selection ring around a piece.
+
+        Args:
+            painter: Painter in document coordinates.
+            rect: The piece rectangle.
+            palette: The active palette.
+
+        """
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, on=True)
+        painter.setPen(QPen(QColor(palette.accent), 2.5, Qt.PenStyle.SolidLine))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 3, 3)
 
     def _compute(self) -> list[DecorationPiece]:
         """
