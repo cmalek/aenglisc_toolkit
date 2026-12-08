@@ -21,6 +21,7 @@ from oeapp.ui.highlighting import (
     NumberHighlighterCommand,
     NoneHighlighterCommand,
 )
+from oeapp.ui.search_scope import SearchScope
 from oeapp.ui.sentence_card import SentenceCard
 from tests.conftest import create_test_project
 
@@ -460,11 +461,11 @@ class TestSearchHighlighterClear:
         qtbot.addWidget(card)
         card.translation_edit.setPlainText("The king fell.")
 
-        card.highlight_search("king", "ModE text")
+        card.highlight_search("king", SearchScope.MODERN_ENGLISH_TEXT)
         assert card.translation_edit.isReadOnly()
         assert card.translation_edit.extraSelections()
 
-        card.highlight_search("king", "OE Text")
+        card.highlight_search("king", SearchScope.OE_TEXT)
 
         assert not card.translation_edit.extraSelections()
 

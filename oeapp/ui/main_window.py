@@ -80,6 +80,7 @@ from oeapp.ui.menus import MainMenu
 from oeapp.ui.project_workspace import ProjectUI
 from oeapp.ui.screen_fit import ScreenFit
 from oeapp.ui.search_controller import SearchController
+from oeapp.ui.search_scope import SearchScope
 from oeapp.ui.sentence_actions import SentenceAction
 from oeapp.ui.sentence_card import SentenceCard
 from oeapp.ui.session_task import (
@@ -471,6 +472,32 @@ class MainWindow(QMainWindow):
 
         return toolbar
 
+    @property
+    def search_scope(self) -> SearchScope:
+        """
+        Return the scope selected in the search bar.
+
+        Returns:
+            The selected search scope.
+
+        """
+        return SearchScope.from_label(self.search_scope_combo.currentText())
+
+    def set_search_scope(self, scope: SearchScope) -> None:
+        """
+        Select a scope in the search bar.
+
+        Args:
+            scope: The scope to select.
+
+        Side Effects:
+            Changes the combo index, which re-runs the search.
+
+        """
+        self.search_scope_combo.setCurrentIndex(
+            self.search_scope_combo.findText(scope.label)
+        )
+
     def _on_search_text_changed(self, text: str) -> None:
         """
         Handle search text change.
@@ -479,9 +506,7 @@ class MainWindow(QMainWindow):
             text: Text.
 
         """
-        self.search_controller.perform_search(
-            text, self.search_scope_combo.currentText()
-        )
+        self.search_controller.perform_search(text, self.search_scope)
         if self.search_controller.search_results:
             self.search_controller.schedule_reveal()
 
@@ -498,7 +523,7 @@ class MainWindow(QMainWindow):
         """
         self.app_context.typed_run.end()
         self.search_controller.perform_search(
-            self.search_input.text(), self.search_scope_combo.currentText()
+            self.search_input.text(), self.search_scope
         )
         if self.search_controller.search_results:
             self.search_controller.schedule_reveal()

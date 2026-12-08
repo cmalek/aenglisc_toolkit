@@ -35,6 +35,7 @@ from oeapp.ui.mixins import AnnotationLookupsMixin, ThemedWidgetMixin
 from oeapp.ui.notes_panel import NotesPanel
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 from oeapp.ui.search_controller import normalized_oe_query
+from oeapp.ui.search_scope import SearchScope
 from oeapp.ui.sentence_actions import SentenceAction
 from oeapp.ui.sentence_card_controller import SentenceCardController
 from oeapp.ui.sentence_card_header import SentenceCardHeader, reference_text
@@ -493,13 +494,12 @@ class SentenceCard(
 
         """
         search_input = getattr(self.main_window, "search_input", None)
-        scope_combo = getattr(self.main_window, "search_scope_combo", None)
-        if search_input is None or scope_combo is None:
+        scope = getattr(self.main_window, "search_scope", None)
+        if search_input is None or scope is None:
             return 0
         pattern = search_input.text()
         if not pattern:
             return 0
-        scope = scope_combo.currentText()
         current, ordinal = self._current_match_from_controller()
         return self.highlight_search(
             pattern, scope, normalized_oe_query(pattern, scope), None, current, ordinal
@@ -529,7 +529,7 @@ class SentenceCard(
     def highlight_search(  # noqa: PLR0913, PLR0917
         self,
         pattern: str,
-        scope: str,
+        scope: SearchScope,
         normalized_oe: str | None = None,
         oe_token_ids: set[int] | None = None,
         current: "SearchResult | None" = None,
@@ -540,7 +540,7 @@ class SentenceCard(
 
         Args:
             pattern: Search pattern
-            scope: Search scope ("OE Text", "ModE text", "Notes", "All")
+            scope: Search scope
             normalized_oe: Normalized OE query for token/root matching.
             oe_token_ids: Optional precomputed token ids to highlight.
             current: The Current Match; painted orange only if it belongs to
@@ -557,7 +557,7 @@ class SentenceCard(
             current = None
 
         # OE Text scope
-        if scope in ["OE Text", "Notes", "All"]:
+        if scope.includes_old_english:
             total_matches += self._highlight_oe_search(
                 pattern, normalized_oe, oe_token_ids, current
             )
@@ -565,7 +565,7 @@ class SentenceCard(
             SearchHighlighter.clear_highlight(self.oe_text_edit)
 
         # ModE text scope
-        if scope in ["ModE text", "All"]:
+        if scope.includes_modern_english:
             total_matches += SearchHighlighter.highlight_text(
                 self.translation_edit, pattern
             )
@@ -575,7 +575,7 @@ class SentenceCard(
             SearchHighlighter.clear_highlight(self.translation_edit)
 
         # Notes scope
-        if scope in ["Notes", "All"]:
+        if scope in (SearchScope.NOTES, SearchScope.ALL):
             ordinal = (
                 current_note_ordinal
                 if current is not None and current.match_kind == "note_text"

@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 from oeapp.models.annotation import Annotation
+from oeapp.ui.search_scope import SearchScope
 from oeapp.ui.full_translation_window import FullProjectOldEnglishTextEdit
 from oeapp.ui.highlight_layers import (
     CURRENT_SEARCH_STYLE,
@@ -23,7 +24,7 @@ from oeapp.ui.sentence_card import SentenceCard
 from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme, theme
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtGui import QColor, QTextCharFormat, QTextFormat, QUndoStack
-from PySide6.QtWidgets import QComboBox, QLineEdit
+from PySide6.QtWidgets import QLineEdit
 from PySide6.QtWidgets import QTextEdit as PlainTextEdit
 
 from tests.conftest import create_test_project
@@ -342,13 +343,12 @@ class TestEditModeAndRerender:
     @pytest.fixture
     def search_ui(self, mock_main_window):
         mock_main_window.search_input = QLineEdit("cyning")
-        mock_main_window.search_scope_combo = QComboBox()
-        mock_main_window.search_scope_combo.addItems(["OE Text", "ModE text", "Notes", "All"])
+        mock_main_window.search_scope = SearchScope.OE_TEXT
         return mock_main_window
 
     def test_normalized_oe_query_depends_on_scope(self):
-        assert normalized_oe_query("Cyning", "OE Text") == "cyning"
-        assert normalized_oe_query("Cyning", "ModE text") is None
+        assert normalized_oe_query("Cyning", SearchScope.OE_TEXT) == "cyning"
+        assert normalized_oe_query("Cyning", SearchScope.MODERN_ENGLISH_TEXT) is None
 
     def test_entering_edit_mode_clears_all_layers(self, card, search_ui):
         edit = card.oe_text_edit
@@ -410,8 +410,8 @@ class TestEditModeAndRerender:
         """Saving a split re-runs the search against the new tokens."""
         edit = card.oe_text_edit
         search_ui.search_input.setText("cyn")
-        search_ui.search_scope_combo.setCurrentText("OE Text")
-        card.highlight_search("cyn", "OE Text", normalized_oe_query("cyn", "OE Text"), None)
+        search_ui.search_scope = SearchScope.OE_TEXT
+        card.highlight_search("cyn", SearchScope.OE_TEXT, normalized_oe_query("cyn", SearchScope.OE_TEXT), None)
         assert selection_ranges(edit.extraSelections()) == [(3, 9)]
 
         card._on_edit_oe_clicked()
@@ -424,8 +424,8 @@ class TestEditModeAndRerender:
 
     def test_cancel_edit_restores_search_at_original_offsets(self, card, search_ui):
         edit = card.oe_text_edit
-        search_ui.search_scope_combo.setCurrentText("OE Text")
-        card.highlight_search("cyning", "OE Text", "cyning", None)
+        search_ui.search_scope = SearchScope.OE_TEXT
+        card.highlight_search("cyning", SearchScope.OE_TEXT, "cyning", None)
         assert selection_ranges(edit.extraSelections()) == [(3, 9)]
 
         card._on_edit_oe_clicked()
@@ -557,8 +557,7 @@ class TestSearchBeforeFirstRender:
 
     def test_first_render_applies_the_active_search(self, fresh_card, mock_main_window):
         mock_main_window.search_input = QLineEdit("cyning")
-        mock_main_window.search_scope_combo = QComboBox()
-        mock_main_window.search_scope_combo.addItems(["OE Text", "ModE text"])
+        mock_main_window.search_scope = SearchScope.OE_TEXT
         edit = fresh_card.oe_text_edit
         edit.token_to_position.clear()
 

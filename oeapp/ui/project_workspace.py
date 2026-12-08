@@ -116,7 +116,7 @@ class ProjectUI:
         else:
             self.main_window.search_controller.perform_search(
                 self.main_window.search_input.text(),
-                self.main_window.search_scope_combo.currentText(),
+                self.main_window.search_scope,
                 keep_current=project.id == self.app_context.current_project_id,
                 project_id=project.id,
             )
@@ -637,7 +637,7 @@ class ProjectUI:
         # Re-apply search highlighting after refresh
         self.main_window.search_controller.perform_search(
             self.main_window.search_input.text(),
-            self.main_window.search_scope_combo.currentText(),
+            self.main_window.search_scope,
             keep_current=True,
         )
 

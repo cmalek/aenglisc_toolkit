@@ -12,6 +12,7 @@ from oeapp.services.annotation_apply import AnnotationApplyService
 from oeapp.ui.highlight_categories import HighlightMode
 from oeapp.ui.highlight_control import HighlightControl
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit
+from oeapp.ui.search_scope import SearchScope
 from oeapp.ui.sentence_card import SentenceCard
 from oeapp.ui.theming import (
     DARK_PALETTE,
@@ -879,7 +880,9 @@ def test_highlight_search_with_a_mock_controller_paints_no_current_match(
     qtbot.addWidget(card)
     card.translation_edit.setPlainText("The cyning")
     mock_current = mock_main_window.search_controller.current_result()
-    card.highlight_search("cyning", "ModE text", None, set(), current=mock_current)
+    card.highlight_search(
+        "cyning", SearchScope.MODERN_ENGLISH_TEXT, None, set(), current=mock_current
+    )
     assert all(
         s.format.background().color() != QColor(255, 150, 50)
         for s in card.translation_edit.extraSelections()

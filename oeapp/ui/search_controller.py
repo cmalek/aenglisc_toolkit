@@ -17,10 +17,11 @@ from oeapp.utils import normalize_old_english
 if TYPE_CHECKING:
     from oeapp.state import AppContext
     from oeapp.ui.main_window import MainWindow
+    from oeapp.ui.search_scope import SearchScope
     from oeapp.ui.sentence_card import SentenceCard
 
 
-def normalized_oe_query(pattern: str, scope: str) -> str | None:
+def normalized_oe_query(pattern: str, scope: SearchScope) -> str | None:
     """
     Return the normalized OE search query for OE-aware scopes.
 
@@ -32,7 +33,7 @@ def normalized_oe_query(pattern: str, scope: str) -> str | None:
         Normalized OE query, or None when the scope disables OE matching.
 
     """
-    if scope not in {"OE Text", "Notes", "All"}:
+    if not scope.includes_old_english:
         return None
     return normalize_old_english(pattern) or None
 
@@ -73,7 +74,7 @@ class SearchController:
         #: Current match index in search_results.
         self.current_match_index: int = -1
         #: Pattern, scope and project id of the previous search, if any.
-        self._last_search_key: tuple[str, str, int | None] | None = None
+        self._last_search_key: tuple[str, SearchScope, int | None] | None = None
         #: Sentence-to-token map for OE normalized matches.
         self._search_token_map: dict[int, set[int]] = {}
         #: Starting location when search mode first becomes active.
@@ -107,7 +108,7 @@ class SearchController:
     def perform_search(
         self,
         pattern: str,
-        scope: str,
+        scope: SearchScope,
         *,
         keep_current: bool = False,
         project_id: int | None = None,
@@ -117,7 +118,7 @@ class SearchController:
 
         Args:
             pattern: Search pattern.
-            scope: Search scope ("OE Text", "ModE text", "Notes", "All").
+            scope: Search scope.
 
         Keyword Args:
             keep_current: Keep the Current Match across a reload; honoured only
@@ -275,7 +276,7 @@ class SearchController:
         self.cancel_reveal()
         self.match_scroller.cancel()
         self._revealed_section_id = None
-        scope = self.main_window.search_scope_combo.currentText()
+        scope = self.main_window.search_scope
         self.main_window.search_input.blockSignals(True)  # noqa: FBT003
         self.main_window.search_input.clear()
         self.main_window.search_input.blockSignals(False)  # noqa: FBT003
@@ -380,7 +381,9 @@ class SearchController:
             return
         self.reveal_current_match()
 
-    def _project_search_matches(self, pattern: str, scope: str) -> ProjectSearchMatches:
+    def _project_search_matches(
+        self, pattern: str, scope: SearchScope
+    ) -> ProjectSearchMatches:
         """
         Load current project matches via fat-ORM search helpers.
 
@@ -399,7 +402,7 @@ class SearchController:
         project = Project.get(project_id, session=session)
         if project is None:
             return ProjectSearchMatches()
-        return project.search_matches(pattern, scope)
+        return project.search_matches(pattern, scope.label)
 
     def _update_search_ui(self) -> None:
         """Update the counter and input style from the current search results."""
@@ -509,7 +512,7 @@ class SearchController:
             return selected
         return self.sentence_cards[0] if self.sentence_cards else None
 
-    def _normalized_oe_query(self, pattern: str, scope: str) -> str | None:
+    def _normalized_oe_query(self, pattern: str, scope: SearchScope) -> str | None:
         """
         Return normalized OE search query for OE-aware scopes.
 
@@ -526,7 +529,7 @@ class SearchController:
     def _apply_visible_highlights(
         self,
         pattern: str,
-        scope: str,
+        scope: SearchScope,
         normalized_oe: str | None,
         token_map: dict[int, set[int]],
     ) -> None:
@@ -574,7 +577,7 @@ class SearchController:
         if card is None:
             return None
         query = self.main_window.search_input.text()
-        scope = self.main_window.search_scope_combo.currentText()
+        scope = self.main_window.search_scope
         normalized_oe = self._normalized_oe_query(query, scope)
         self._apply_visible_highlights(
             query, scope, normalized_oe, self._search_token_map

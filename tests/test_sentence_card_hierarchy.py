@@ -17,6 +17,8 @@ from oeapp.state import AppContext
 def mock_main_window(db_session):
     mock = MagicMock()
     mock.messages = MagicMock()
+    # No active search, so the card does not re-run one on render.
+    mock.search_input.text.return_value = ""
     # A real context so pushes run; failures are recorded, not shown.
     mock.app_context = AppContext(session=db_session)
     mock.app_context.failure_reporter = MagicMock()

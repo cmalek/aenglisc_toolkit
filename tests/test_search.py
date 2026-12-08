@@ -1,6 +1,6 @@
 """Unit tests for project search behavior."""
 
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from oeapp.models.chapter import Chapter
@@ -12,7 +12,8 @@ from oeapp.models.section import Section
 from oeapp.models.sentence import Sentence
 from oeapp.ui.main_window import MainWindow
 from oeapp.ui.mixins import AnnotationLookupsMixin
-from oeapp.ui.search_controller import SearchController
+from oeapp.ui.search_controller import SearchController, normalized_oe_query
+from oeapp.ui.search_scope import SearchScope
 from oeapp.ui.theming import (
     apply_theme,
     contrast_ratio,
@@ -184,7 +185,7 @@ def _card_fully_visible(window, card) -> bool:
 
 
 def test_focus_scrolls_remote_match_into_view(qtbot, window, many_sentence_project):
-    window.search_scope_combo.setCurrentText("ModE text")
+    window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     window.search_input.setText("Needle")
     window.search_controller.focus_first_match()
     qtbot.waitUntil(
@@ -201,7 +202,7 @@ def test_focus_scrolls_remote_match_into_view(qtbot, window, many_sentence_proje
 def test_show_result_scroll_survives_section_reload(
     qtbot, window, many_sentence_project
 ):
-    window.search_scope_combo.setCurrentText("ModE text")
+    window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     window.search_input.setText("Needle")
     result = window.search_controller.search_results[0]
     assert window.search_controller._show_result(result) is not None
@@ -216,7 +217,7 @@ def test_show_result_scroll_survives_section_reload(
 
 
 def test_show_result_does_not_move_focus(qtbot, window, many_sentence_project):
-    window.search_scope_combo.setCurrentText("ModE text")
+    window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     window.search_input.setText("Needle")
     window.search_input.setFocus()
     window.search_controller._show_result(window.search_controller.search_results[0])
@@ -233,7 +234,7 @@ def _activate(qtbot, window) -> None:
 
 def _type_remote_match(window) -> None:
     """Type a query whose first match is in another chapter; require it armed."""
-    window.search_scope_combo.setCurrentText("ModE text")
+    window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     window.search_input.setText("Helm showed")
     assert window.search_controller._reveal_timer.isActive()
 
@@ -262,7 +263,7 @@ def test_typing_reveals_remote_first_match_and_keeps_focus(
     qtbot, window, many_sentence_project
 ):
     _activate(qtbot, window)
-    window.search_scope_combo.setCurrentText("ModE text")
+    window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     window.search_input.setFocus()
     window.search_input.setText("Needle")
     qtbot.waitUntil(
@@ -282,7 +283,7 @@ def test_typing_scrolls_same_section_match_into_view(
     window.chapter_combo.setCurrentIndex(1)
     _activate(qtbot, window)  # a section load deactivates the offscreen window
     window.main_column.verticalScrollBar().setValue(0)
-    window.search_scope_combo.setCurrentText("ModE text")
+    window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     window.search_input.setText("Needle")
     qtbot.waitUntil(
         lambda: _card_fully_visible(window, window.sentence_cards[-1]), timeout=3000
@@ -323,9 +324,9 @@ def test_reveal_current_match_ignores_out_of_range_index(
 
 def test_scope_change_reveals(qtbot, window, search_project):
     _activate(qtbot, window)
-    window.search_scope_combo.setCurrentText("OE Text")
+    window.set_search_scope(SearchScope.OE_TEXT)
     window.search_input.setText("Helm showed")
-    window.search_scope_combo.setCurrentText("ModE text")
+    window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     qtbot.waitUntil(
         lambda: window.chapter_combo.currentData() == search_project.chapters[1].id
     )
@@ -333,7 +334,7 @@ def test_scope_change_reveals(qtbot, window, search_project):
 
 def test_fast_typing_reveals_once(qtbot, window, search_project, show_spy):
     _activate(qtbot, window)
-    window.search_scope_combo.setCurrentText("ModE text")
+    window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     for text in ("H", "He", "Hel", "Helm"):
         window.search_input.setText(text)
     _settle(qtbot)
@@ -390,7 +391,7 @@ def test_close_stops_reveal_timer(qtbot, window, search_project):
 def _reveal_into_chapter_two(qtbot, window, search_project) -> None:
     """Type a ModE query that reveals a match in chapter 2 and wait for it."""
     _activate(qtbot, window)
-    window.search_scope_combo.setCurrentText("ModE text")
+    window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     window.search_input.setFocus()
     window.search_input.setText("Helm showed")
     qtbot.waitUntil(
@@ -419,7 +420,7 @@ def test_next_query_after_restore_captures_real_origin(qtbot, window, search_pro
     qtbot.waitUntil(
         lambda: window.chapter_combo.currentData() == search_project.chapters[0].id
     )
-    window.search_scope_combo.setCurrentText("OE Text")
+    window.set_search_scope(SearchScope.OE_TEXT)
     window.search_input.setText("cyning")
     assert controller._search_origin[0] == search_project.chapters[0].id
 
@@ -428,7 +429,7 @@ def test_emptying_box_does_not_navigate_when_no_reveal_moved_the_view(
     qtbot, window, search_project, monkeypatch
 ):
     _activate(qtbot, window)
-    window.search_scope_combo.setCurrentText("OE Text")
+    window.set_search_scope(SearchScope.OE_TEXT)
     window.search_input.setText("cyning")
     _settle(qtbot)
     calls = []
@@ -447,7 +448,7 @@ def test_manual_section_change_after_reveal_is_not_undone(
     qtbot, window, many_sentence_project
 ):
     _activate(qtbot, window)
-    window.search_scope_combo.setCurrentText("ModE text")
+    window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     window.search_input.setText("Needle")
     qtbot.waitUntil(
         lambda: (
@@ -464,7 +465,7 @@ def test_stale_reveal_state_does_not_undo_a_manual_section_change(
     qtbot, window, many_sentence_project
 ):
     chapters = many_sentence_project.chapters
-    window.search_scope_combo.setCurrentText("ModE text")
+    window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     _activate(qtbot, window)
     window.search_input.setText("Needle")
     qtbot.waitUntil(lambda: window.chapter_combo.currentData() == chapters[1].id)
@@ -530,7 +531,7 @@ def two_long_sections_project(db_session, window):
 def test_leaving_search_scrolls_origin_card_into_view(
     qtbot, window, two_long_sections_project, exit_via
 ):
-    window.search_scope_combo.setCurrentText("ModE text")
+    window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     origin_card = window.sentence_cards[0]
     origin_card.translation_edit.setFocus()
     _activate(qtbot, window)
@@ -565,7 +566,7 @@ def test_clear_button_clears_reveal_state(qtbot, window, search_project):
 
 def test_enter_focuses_current_match(qtbot, window, search_project):
     controller = window.search_controller
-    window.search_scope_combo.setCurrentText("All")
+    window.set_search_scope(SearchScope.ALL)
     window.search_input.setText("helm")
     controller.next_match()
     assert controller.current_match_index == 1
@@ -605,7 +606,7 @@ def test_search_oe_uses_normalized_token_and_root_matching(
     qtbot, window, search_project
 ):
     """OE search should normalize the term and match token/root normalized fields."""
-    window.search_scope_combo.setCurrentText("OE Text")
+    window.set_search_scope(SearchScope.OE_TEXT)
     window.search_input.setText("CY-N")
     qtbot.waitUntil(lambda: window.search_counter_label.text() != "0 / 0")
 
@@ -616,7 +617,7 @@ def test_search_oe_uses_normalized_token_and_root_matching(
 
 def test_mode_scope_only_searches_modern_english(qtbot, window, search_project):
     """ModE scope should not include normalized OE matches."""
-    window.search_scope_combo.setCurrentText("ModE text")
+    window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     window.search_input.setText("cyning")
     qtbot.waitUntil(lambda: window.search_counter_label.text() == "0 / 0")
 
@@ -625,7 +626,7 @@ def test_mode_scope_only_searches_modern_english(qtbot, window, search_project):
 
 def test_notes_scope_combines_notes_and_normalized_oe(qtbot, window, search_project):
     """Notes scope should include note text and normalized OE matches."""
-    window.search_scope_combo.setCurrentText("Notes")
+    window.set_search_scope(SearchScope.NOTES)
     window.search_input.setText("cyn")
     qtbot.waitUntil(lambda: window.search_counter_label.text() != "0 / 0")
 
@@ -638,7 +639,7 @@ def test_notes_scope_combines_notes_and_normalized_oe(qtbot, window, search_proj
 
 def test_all_scope_combines_oe_mode_and_notes(qtbot, window, search_project):
     """All scope should combine all matching channels."""
-    window.search_scope_combo.setCurrentText("All")
+    window.set_search_scope(SearchScope.ALL)
     window.search_input.setText("helm")
     qtbot.waitUntil(lambda: window.search_counter_label.text() != "0 / 0")
 
@@ -653,7 +654,7 @@ def test_search_navigation_loads_other_chapter_and_focuses_mode_field(
     qtbot, window, search_project
 ):
     """Navigating to remote ModE match should load chapter/section and focus ModE field."""
-    window.search_scope_combo.setCurrentText("ModE text")
+    window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     window.search_input.setText("Helm showed")
     qtbot.waitUntil(lambda: window.search_counter_label.text() != "0 / 0")
 
@@ -677,7 +678,7 @@ def test_clear_restores_origin_mode_focus(qtbot, window, search_project):
     origin_card.translation_edit.setFocus()
     qtbot.waitUntil(lambda: window.focusWidget() == origin_card.translation_edit)
 
-    window.search_scope_combo.setCurrentText("ModE text")
+    window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     window.search_input.setText("Helm showed")
     qtbot.waitUntil(lambda: window.search_counter_label.text() != "0 / 0")
     window.search_controller.focus_first_match()
@@ -707,7 +708,7 @@ def test_escape_clears_search_and_restores_origin_mode_focus(
     origin_card.translation_edit.setFocus()
     qtbot.waitUntil(lambda: window.focusWidget() == origin_card.translation_edit)
 
-    window.search_scope_combo.setCurrentText("ModE text")
+    window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     window.search_input.setText("Helm showed")
     qtbot.waitUntil(lambda: window.search_counter_label.text() != "0 / 0")
     window.search_controller.focus_first_match()
@@ -778,7 +779,8 @@ def current_project(db_session, window):
 
 def _search(window, pattern, scope):
     """Run a search and return the controller."""
-    window.search_scope_combo.setCurrentText(scope)
+    scope = SearchScope.from_label(scope)
+    window.set_search_scope(scope)
     window.search_input.setText(pattern)
     window.search_controller.perform_search(pattern, scope)
     return window.search_controller
@@ -788,7 +790,7 @@ def _make_current(window, controller, index):
     """Select result ``index`` and repaint every visible card."""
     controller.current_match_index = index
     pattern = window.search_input.text()
-    scope = window.search_scope_combo.currentText()
+    scope = window.search_scope
     controller._apply_visible_highlights(
         pattern,
         scope,
@@ -947,7 +949,7 @@ def test_stale_oe_current_result_paints_nothing_and_does_not_raise(
         match_kind="oe_surface",
         token_id=-1,
     )
-    card.highlight_search("cyning", "OE Text", None, set(), current=stale)
+    card.highlight_search("cyning", SearchScope.OE_TEXT, None, set(), current=stale)
     assert _orange_oe(card) == []
 
 
@@ -1066,7 +1068,7 @@ def _refresh(window, controller, **kwargs):
     """Re-run the active search the way a workspace reload does."""
     controller.perform_search(
         window.search_input.text(),
-        window.search_scope_combo.currentText(),
+        window.search_scope,
         keep_current=True,
         **kwargs,
     )
@@ -1119,15 +1121,17 @@ def test_typing_a_new_query_or_changing_scope_starts_at_match_one(
     controller = _search(window, "king", "ModE text")
     for _ in range(3):
         controller.next_match()
-    controller.perform_search("king", "ModE text")
+    controller.perform_search("king", SearchScope.MODERN_ENGLISH_TEXT)
     assert controller.current_match_index == 0
     for _ in range(3):
         controller.next_match()
-    controller.perform_search("a king", "ModE text", keep_current=True)
+    controller.perform_search(
+        "a king", SearchScope.MODERN_ENGLISH_TEXT, keep_current=True
+    )
     assert controller.current_match_index == 0
     for _ in range(3):
         controller.next_match()
-    controller.perform_search("a king", "All", keep_current=True)
+    controller.perform_search("a king", SearchScope.ALL, keep_current=True)
     assert controller.current_match_index == 0
 
 
@@ -1283,7 +1287,7 @@ def test_next_match_across_short_section_ends_with_match_in_viewport(
     _activate(qtbot, window)
     controller = window.search_controller
     scroller = controller.match_scroller
-    window.search_scope_combo.setCurrentText(scope)
+    window.set_search_scope(SearchScope.from_label(scope))
     window.search_input.setText(pattern)
     assert len(controller.search_results) == 88
     controller.current_match_index = start
@@ -1317,7 +1321,7 @@ def test_typing_reveal_enter_ctrl_g_and_n_all_use_the_scroller(
     qtbot, window, search_project, scroll_spies
 ):
     controller = window.search_controller
-    window.search_scope_combo.setCurrentText("All")
+    window.set_search_scope(SearchScope.ALL)
     window.search_input.setText("helm")
     expected = []
     for action in (
@@ -1379,7 +1383,7 @@ def test_leaving_search_returns_the_origin_sentence_to_view(
         origin.mapTo(content, QPoint(0, 0)).y() - 40
     )
     QTest.qWait(100)
-    window.search_scope_combo.setCurrentText("ModE text")
+    window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     window.search_input.setText("king")
     # Cross into another chapter, so the section is reloaded.
     controller.current_match_index = 60
@@ -1403,7 +1407,7 @@ def test_leaving_search_returns_the_origin_sentence_to_view(
 
 def test_failed_navigation_cancels_the_pending_reveal(qtbot, window, search_project):
     controller = window.search_controller
-    window.search_scope_combo.setCurrentText("All")
+    window.set_search_scope(SearchScope.ALL)
     window.search_input.setText("helm")
     controller.focus_current_match()
     assert controller.match_scroller.pending
@@ -1507,3 +1511,21 @@ def test_invalid_background_follows_theme_switch(window):
     apply_theme("light")
     light = _invalid_background(window).getRgb()
     assert dark != light
+
+
+def test_search_scope_property_follows_the_widget(window):
+    window.set_search_scope(SearchScope.NOTES)
+    assert window.search_scope is SearchScope.NOTES
+
+
+def test_models_still_receive_label_strings(window, search_project):
+    with patch.object(
+        Project, "search_matches", autospec=True, side_effect=Project.search_matches
+    ) as spy:
+        _search(window, "cyn", "All")
+    assert spy.call_args.args[-1] == "All"
+
+
+def test_normalized_oe_query_by_enum():
+    assert normalized_oe_query("Cyning", SearchScope.OE_TEXT) == "cyning"
+    assert normalized_oe_query("Cyning", SearchScope.MODERN_ENGLISH_TEXT) is None
