@@ -7,7 +7,10 @@ from oeapp.models.idiom import Idiom
 from oeapp.ui.dialogs.sentence_filters import SentenceFilterDialog
 from oeapp.ui.full_translation_window import FullProjectOldEnglishTextEdit
 from oeapp.ui.highlight_layers import (
+    CURRENT_SEARCH_STYLE,
     SEARCH_STYLE,
+    SELECTION_STYLE,
+    SPAN_STYLE,
     HighlightEntry,
     HighlightLayer,
     HighlightLayers,
@@ -30,21 +33,6 @@ from tests.conftest import create_test_project
 def selection_ranges(selections):
     """Return ``(start, end)`` for each ExtraSelection."""
     return [(s.cursor.selectionStart(), s.cursor.selectionEnd()) for s in selections]
-
-
-@pytest.fixture
-def card(db_session, qapp, qtbot, mock_main_window):
-    """A rendered sentence card: Se (0-2), cyning (3-9), fēoll (10-15)."""
-    project = create_test_project(db_session, name="Layers", text="Se cyning fēoll.")
-    card = SentenceCard(
-        project.sentences[0],
-        undo_stack=QUndoStack(),
-        main_window=mock_main_window,
-        parent=None,
-    )
-    qtbot.addWidget(card)
-    card.oe_text_edit.render_readonly_text()
-    return card
 
 
 @pytest.fixture
@@ -728,3 +716,63 @@ def test_removed_constants_are_gone():
 def test_number_codes_p_and_pl_both_resolve():
     for key in ("s", "d", "pl", "p"):
         assert DARK_PALETTE.category_color("number", key).isValid()
+
+
+@pytest.mark.parametrize("theme_name", ["dark", "light"])
+def test_tint_uses_palette_alpha_and_default_text(highlight_card, theme_name, use_theme):
+    use_theme(theme_name)
+    palette = theme().current()
+    edit = highlight_card.oe_text_edit
+    ids = [t.id for t in edit.tokens]
+    edit.set_layer(
+        HighlightLayer.MODE, [HighlightEntry(ids[1], ids[1], HighlightStyle("pos", "N"))]
+    )
+    (selection,) = edit.extraSelections()
+    assert selection.format.background().color() == palette.tint(
+        palette.category_color("pos", "N")
+    )
+    assert selection.format.background().color().alpha() == palette.tint_alpha
+    assert not selection.format.hasProperty(QTextFormat.Property.ForegroundBrush)
+
+
+def test_low_confidence_and_ring_entries_have_no_fill(highlight_card):
+    edit = highlight_card.oe_text_edit
+    a, b, _ = [t.id for t in edit.tokens]
+    edit.set_layer(
+        HighlightLayer.MODE,
+        [HighlightEntry(a, a, HighlightStyle("pos", "N"), low_confidence=True)],
+    )
+    edit.set_layer(HighlightLayer.SPAN, [HighlightEntry(b, b, SELECTION_STYLE)])
+    assert edit.extraSelections() == []
+
+
+def test_span_role_fills_with_accent_tint(highlight_card, use_theme):
+    use_theme("light")
+    palette = theme().current()
+    edit = highlight_card.oe_text_edit
+    a = edit.tokens[0].id
+    edit.set_layer(HighlightLayer.SPAN, [HighlightEntry(a, a, SPAN_STYLE)])
+    assert edit.extraSelections()[0].format.background().color() == palette.tint(
+        QColor(palette.accent)
+    )
+
+
+def test_decoration_runs_exclude_search_and_flag_current_match(highlight_card):
+    layers = highlight_card.oe_text_edit.highlight_layers
+    a, b, c = [t.id for t in highlight_card.oe_text_edit.tokens]
+    layers.set_layer(
+        HighlightLayer.MODE,
+        [HighlightEntry(a, a, HighlightStyle("pos", "N"), low_confidence=True)],
+    )
+    layers.set_layer(HighlightLayer.SPAN, [HighlightEntry(b, b, SELECTION_STYLE)])
+    layers.set_layer(
+        HighlightLayer.SEARCH,
+        [
+            HighlightEntry(b, b, CURRENT_SEARCH_STYLE),
+            HighlightEntry(c, c, SEARCH_STYLE),
+        ],
+    )
+    runs = layers.decoration_runs()
+    assert [
+        (r.start, r.end, r.low_confidence, r.over_current_match, r.label) for r in runs
+    ] == [(0, 2, True, False, "Noun"), (3, 9, False, True, "")]

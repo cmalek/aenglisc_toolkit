@@ -1,10 +1,11 @@
 from dataclasses import dataclass, field
-from enum import IntEnum
-from typing import TYPE_CHECKING, cast
+from enum import IntEnum, StrEnum
+from typing import TYPE_CHECKING, Final, cast
 
 from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QTextEdit
 
+from oeapp.ui.highlight_categories import HighlightCategories
 from oeapp.ui.mixins import AnnotationLookupsMixin
 from oeapp.ui.theming import CategoryKind, theme
 
@@ -27,6 +28,19 @@ class HighlightLayer(IntEnum):
     SEARCH = 2
 
 
+class HighlightRole(StrEnum):
+    """
+    How a highlight style paints its run.
+    """
+
+    #: A translucent category tint behind the text
+    TINT = "tint"
+    #: A ring around the run, drawn by the editor rather than a text fill
+    RING = "ring"
+    #: A native accent fill for an idiom or note span
+    SPAN = "span"
+
+
 @dataclass(frozen=True)
 class HighlightStyle:
     """
@@ -47,6 +61,7 @@ class HighlightStyle:
         foreground: Name of an :class:`~oeapp.ui.mixins.AnnotationLookupsMixin`
             colour constant for the text, or ``None`` for the default text
             colour.
+        role: How the run is painted (tint, ring or span fill).
 
     """
 
@@ -58,6 +73,8 @@ class HighlightStyle:
     underline: bool = field(default=False, kw_only=True)
     #: Name of the text colour constant, or ``None`` for the default
     foreground: str | None = field(default=None, kw_only=True)
+    #: How the run is painted
+    role: HighlightRole = field(default=HighlightRole.TINT, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -70,6 +87,8 @@ class HighlightEntry:
         last_token_id: Id of the last token in the run (same as the first for
             a single token).
         style: How to colour the run.
+        low_confidence: Whether the annotation is low-confidence; a low
+            confidence tint run gets no fill (the editor decorates it).
 
     """
 
@@ -79,6 +98,37 @@ class HighlightEntry:
     last_token_id: int
     #: How to colour the run
     style: HighlightStyle
+    #: Whether the annotation is low-confidence
+    low_confidence: bool = False
+
+
+@dataclass(frozen=True)
+class DecorationRun:
+    """
+    A resolved MODE or SPAN run, for editor-drawn decorations.
+
+    Args:
+        start: Start offset in the document.
+        end: End offset in the document.
+        style: The run's style.
+        low_confidence: Whether the annotation is low-confidence.
+        over_current_match: Whether the run overlaps the current search match.
+        label: Category display name, or ``""`` for ring and span styles.
+
+    """
+
+    #: Start offset in the document
+    start: int
+    #: End offset in the document
+    end: int
+    #: The run's style
+    style: HighlightStyle
+    #: Whether the annotation is low-confidence
+    low_confidence: bool
+    #: Whether the run overlaps the current search match
+    over_current_match: bool
+    #: Category display name, or an empty string
+    label: str
 
 
 #: Style for search matches.
@@ -89,6 +139,10 @@ SEARCH_STYLE: HighlightStyle = HighlightStyle(
 CURRENT_SEARCH_STYLE: HighlightStyle = HighlightStyle(
     "constant", "CURRENT_SEARCH_COLOR", underline=True, foreground="SEARCH_TEXT_COLOR"
 )
+#: Style for the single selected token (drawn as a ring).
+SELECTION_STYLE: Final = HighlightStyle("accent", role=HighlightRole.RING)
+#: Style for an idiom or note span (native accent fill).
+SPAN_STYLE: Final = HighlightStyle("accent", role=HighlightRole.SPAN)
 
 
 class HighlightLayers:
@@ -182,6 +236,46 @@ class HighlightLayers:
         """
         return len(self._resolve(layer))
 
+    def decoration_runs(self) -> list[DecorationRun]:
+        """
+        Resolve the MODE and SPAN layers to runs for editor decorations.
+
+        Returns:
+            The runs (MODE then SPAN, never SEARCH); empty while the editor is
+            editable.
+
+        """
+        if self.editor.in_edit_mode:
+            return []
+        current = [
+            (start, end)
+            for start, end, entry in self._resolve_entries(HighlightLayer.SEARCH)
+            if entry.style == CURRENT_SEARCH_STYLE
+        ]
+        runs: list[DecorationRun] = []
+        for layer in (HighlightLayer.MODE, HighlightLayer.SPAN):
+            for start, end, entry in self._resolve_entries(layer):
+                style = entry.style
+                category = (
+                    HighlightCategories.find(style.kind, style.name)
+                    if style.role is HighlightRole.TINT
+                    else None
+                )
+                runs.append(
+                    DecorationRun(
+                        start,
+                        end,
+                        style,
+                        entry.low_confidence,
+                        any(
+                            start < c_end and c_start < end
+                            for c_start, c_end in current
+                        ),
+                        category.name if category else "",
+                    )
+                )
+        return runs
+
     def compose(self) -> list[QTextEdit.ExtraSelection]:
         """
         Compose all layers into one ExtraSelection list in paint order.
@@ -196,10 +290,27 @@ class HighlightLayers:
         selections: list[QTextEdit.ExtraSelection] = []
         for layer in HighlightLayer:
             selections.extend(
-                self._selection(start, end, style)
-                for start, end, style in self._resolve(layer)
+                self._selection(start, end, entry.style)
+                for start, end, entry in self._resolve_entries(layer)
+                if self._paints_fill(entry)
             )
         return selections
+
+    @staticmethod
+    def _paints_fill(entry: HighlightEntry) -> bool:
+        """
+        Decide whether an entry paints a text fill.
+
+        Args:
+            entry: Entry to test.
+
+        Returns:
+            ``False`` for ring styles and low-confidence tints.
+
+        """
+        if entry.style.role is HighlightRole.RING:
+            return False
+        return not (entry.style.role is HighlightRole.TINT and entry.low_confidence)
 
     def _resolve(self, layer: HighlightLayer) -> list[tuple[int, int, HighlightStyle]]:
         """
@@ -213,17 +324,37 @@ class HighlightLayers:
             ``token_to_position`` map are skipped.
 
         """
+        return [
+            (start, end, entry.style)
+            for start, end, entry in self._resolve_entries(layer)
+        ]
+
+    def _resolve_entries(
+        self, layer: HighlightLayer
+    ) -> list[tuple[int, int, HighlightEntry]]:
+        """
+        Resolve a layer to ``(start, end, entry)`` document runs.
+
+        Args:
+            layer: Layer to resolve.
+
+        Returns:
+            The runs; stale token ids are skipped. A text search pattern
+            yields synthetic entries styled ``SEARCH_STYLE``.
+
+        """
         positions = self.editor.token_to_position
-        runs: list[tuple[int, int, HighlightStyle]] = []
+        runs: list[tuple[int, int, HighlightEntry]] = []
         for entry in self._entries[layer]:
             first = positions.get(entry.first_token_id)
             last = positions.get(entry.last_token_id)
             if first is None or last is None:
                 continue
-            runs.append((first[0], last[1], entry.style))
+            runs.append((first[0], last[1], entry))
         if layer is HighlightLayer.SEARCH:
             runs.extend(
-                (start, end, SEARCH_STYLE) for start, end in self._pattern_ranges()
+                (start, end, HighlightEntry(0, 0, SEARCH_STYLE))
+                for start, end in self._pattern_ranges()
             )
         return runs
 

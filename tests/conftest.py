@@ -760,3 +760,55 @@ def make_card_with_notes(make_card, db_session):
         return card
 
     return _make
+
+
+@pytest.fixture
+def highlight_card(db_session, qapp, qtbot, mock_main_window):
+    """A rendered sentence card: Se (0-2), cyning (3-9), fēoll (10-15)."""
+    from oeapp.ui.sentence_card import SentenceCard
+
+    project = create_test_project(db_session, name="Layers", text="Se cyning fēoll.")
+    card = SentenceCard(
+        project.sentences[0],
+        undo_stack=QUndoStack(),
+        main_window=mock_main_window,
+        parent=None,
+    )
+    qtbot.addWidget(card)
+    card.oe_text_edit.render_readonly_text()
+    return card
+
+
+@pytest.fixture
+def card(highlight_card):
+    """Alias of :func:`highlight_card`."""
+    return highlight_card
+
+
+@pytest.fixture
+def annotate_tokens(db_session):
+    """Return a helper creating annotations: ``(card, {index: {field: value}})``."""
+    from oeapp.models.annotation import Annotation
+
+    def _annotate(card, fields_by_index):
+        tokens = card.oe_text_edit.tokens
+        for index, fields in fields_by_index.items():
+            token = tokens[index]
+            token.annotation = Annotation(token_id=token.id, **fields)
+        db_session.commit()
+        annotations = {t.id: t.annotation for t in tokens if t.id}
+        card.oe_text_edit.annotations = annotations
+        card.sentence_highlighter.annotations = annotations
+
+    return _annotate
+
+
+@pytest.fixture
+def use_theme():
+    """Return a function switching the app theme (the only test-side switch)."""
+    from oeapp.ui.theming import apply_theme
+
+    def _use(name):
+        apply_theme(name)
+
+    return _use
