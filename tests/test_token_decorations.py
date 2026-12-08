@@ -50,9 +50,16 @@ def test_block_origin_is_right_inside_a_table_cell(qapp):
     assert block_origin(doc, block).x() > 0
 
 
+# The viewport is 36px narrower than the widget (margins/padding), so 45 left a
+# 9px viewport that cannot hold one glyph. 80 gives a 44px viewport: "cyning"
+# wraps into exactly two pieces, each narrower than the viewport.
+WRAP_WIDTH = 80
+WRAP_TEXT_WIDTH = WRAP_WIDTH + 1
+
+
 def test_wrapped_token_draws_two_clipped_pieces(shown, qtbot):
-    shown.setFixedWidth(45)
-    qtbot.waitUntil(lambda: shown.document().textWidth() <= 46)
+    shown.setFixedWidth(WRAP_WIDTH)
+    qtbot.waitUntil(lambda: shown.document().textWidth() <= WRAP_TEXT_WIDTH)
     tint(shown, 1)
     pieces = shown.decorations.pieces()
     assert len(pieces) >= 2
@@ -61,8 +68,8 @@ def test_wrapped_token_draws_two_clipped_pieces(shown, qtbot):
 
 
 def test_token_ending_at_line_end_has_no_empty_piece(shown, qtbot):
-    shown.setFixedWidth(45)
-    qtbot.waitUntil(lambda: shown.document().textWidth() <= 46)
+    shown.setFixedWidth(WRAP_WIDTH)
+    qtbot.waitUntil(lambda: shown.document().textWidth() <= WRAP_TEXT_WIDTH)
     tint(shown, 0)
     assert all(p.rect.width() > 0 for p in shown.decorations.pieces())
 
