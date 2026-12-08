@@ -19,6 +19,7 @@ from oeapp.ui.highlighting import (
     SingleInstanceHighlighter,
     WholeSentenceHighlighter,
 )
+from oeapp.ui.token_decorations import TokenDecorations
 
 if TYPE_CHECKING:
     from oeapp.models.note import Note
@@ -520,6 +521,11 @@ class OldEnglishTextEdit(QTextEdit):
         self.token_to_position: dict[int, tuple[int, int]] = {}
         #: Layered highlight state; composed into this editor's ExtraSelections
         self.highlight_layers = HighlightLayers(self)
+        #: Painted decoration layer
+        self.decorations = TokenDecorations(self)
+        self.document().documentLayout().documentSizeChanged.connect(
+            lambda _size: self.decorations.invalidate()
+        )
 
         #: Original Old English text
         self._original_oe_text: str | None = None
@@ -870,6 +876,7 @@ class OldEnglishTextEdit(QTextEdit):
         """
         Write the composed layers as this editor's ExtraSelections.
         """
+        self.decorations.invalidate()
         self.setExtraSelections(self.highlight_layers.compose())
 
     def highlight_sentence(self) -> None:

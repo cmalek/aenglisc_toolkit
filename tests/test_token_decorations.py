@@ -1,0 +1,90 @@
+import pytest
+from PySide6.QtCore import QPoint
+
+from oeapp.ui.highlight_layers import HighlightEntry, HighlightLayer, HighlightStyle
+
+
+def tint(edit, index, **kw):
+    token = edit.tokens[index].id
+    edit.set_layer(HighlightLayer.MODE, [HighlightEntry(token, token, HighlightStyle("pos", "N"), **kw)])
+
+
+@pytest.fixture
+def shown(highlight_card, qtbot):
+    highlight_card.show()
+    qtbot.waitExposed(highlight_card)
+    return highlight_card.oe_text_edit
+
+
+def test_single_line_token_has_one_piece_on_its_line(shown):
+    tint(shown, 1)
+    (piece,) = shown.decorations.pieces()
+    block = shown.document().firstBlock()
+    line = block.layout().lineAt(0)
+    origin = shown.document().documentLayout().blockBoundingRect(block).topLeft()
+    assert piece.rect.width() > 0
+    assert piece.rect.top() == pytest.approx(origin.y() + line.y())
+    assert piece.rect.height() == pytest.approx(line.height())
+
+
+def test_piece_x_tracks_the_character_offset(shown):
+    tint(shown, 1)
+    block = shown.document().firstBlock()
+    origin = shown.document().documentLayout().blockBoundingRect(block).topLeft()
+    expected = origin.x() + block.layout().lineAt(0).cursorToX(3)[0]
+    assert shown.decorations.pieces()[0].rect.left() == pytest.approx(expected)
+
+
+def test_block_origin_is_right_inside_a_table_cell(qapp):
+    from PySide6.QtGui import QTextCursor, QTextDocument
+
+    from oeapp.ui.token_decorations import block_origin
+
+    doc = QTextDocument()
+    doc.setTextWidth(300)  # a document without a page size lays nothing out
+    table = QTextCursor(doc).insertTable(3, 2)
+    table.cellAt(2, 1).firstCursorPosition().insertText("cell text")
+    block = table.cellAt(2, 1).firstCursorPosition().block()
+    assert block.layout().position().x() == 0  # the trap: relative to the cell
+    assert block_origin(doc, block) == doc.documentLayout().blockBoundingRect(block).topLeft()
+    assert block_origin(doc, block).x() > 0
+
+
+def test_wrapped_token_draws_two_clipped_pieces(shown, qtbot):
+    shown.setFixedWidth(45)
+    qtbot.waitUntil(lambda: shown.document().textWidth() <= 46)
+    tint(shown, 1)
+    pieces = shown.decorations.pieces()
+    assert len(pieces) >= 2
+    assert len({round(p.rect.top()) for p in pieces}) == len(pieces)
+    assert all(p.rect.right() <= shown.viewport().width() + 1 for p in pieces)
+
+
+def test_token_ending_at_line_end_has_no_empty_piece(shown, qtbot):
+    shown.setFixedWidth(45)
+    qtbot.waitUntil(lambda: shown.document().textWidth() <= 46)
+    tint(shown, 0)
+    assert all(p.rect.width() > 0 for p in shown.decorations.pieces())
+
+
+def test_pieces_are_cached_until_invalidated(shown):
+    tint(shown, 1)
+    first = shown.decorations.pieces()
+    assert shown.decorations.pieces() is first
+    shown.decorations.invalidate()
+    assert shown.decorations.pieces() is not first
+
+
+def test_stale_ids_and_edit_mode_yield_no_pieces(shown):
+    shown.set_layer(HighlightLayer.MODE, [HighlightEntry(10**9, 10**9, HighlightStyle("pos", "N"))])
+    assert shown.decorations.pieces() == []
+    tint(shown, 1)
+    shown.in_edit_mode = True
+    assert shown.decorations.pieces() == []
+
+
+def test_label_at_uses_viewport_coordinates(shown):
+    tint(shown, 1)
+    rect = shown.decorations.pieces()[0].rect
+    assert shown.decorations.label_at(QPoint(int(rect.center().x()), int(rect.center().y()))) == "Noun"
+    assert shown.decorations.label_at(QPoint(int(rect.right()) + 40, int(rect.center().y()))) == ""
