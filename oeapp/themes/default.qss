@@ -326,3 +326,35 @@ QLabel[role="mark"] {
 QLabel[role="footnote"] {
     color: $muted;
 }
+
+/* Breadcrumb bar: project / chapter / section with step arrows. */
+#breadcrumb_bar {
+    background-color: $toolbar;
+    border-bottom: 1px solid $divider;
+}
+
+#breadcrumb_bar QLabel {
+    color: $text_secondary;
+    background: transparent;
+}
+
+QToolButton#breadcrumb_segment {
+    background: transparent;
+    color: $text_primary;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 2px 8px;
+}
+
+QToolButton#breadcrumb_segment::menu-indicator {
+    image: none;
+}
+
+QToolButton#breadcrumb_segment:hover {
+    background-color: $hover_border;
+    border: 1px solid $hover_border;
+}
+
+QToolButton#breadcrumb_segment:disabled {
+    color: $faint;
+}
