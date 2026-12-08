@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QComboBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
@@ -45,7 +45,7 @@ class ProjectUI:
             main_window: Main window hosting project widgets.
 
         """
-        #: Main window hosting navigation combos and sentence cards.
+        #: Main window hosting the navigator and sentence cards.
         self.main_window = main_window
         #: Shared app context for current ids and the undo stack.
         self.app_context = main_window.app_context
@@ -109,6 +109,11 @@ class ProjectUI:
             sentence_id: When set, open this sentence's section instead of the
                 first section of the first chapter.
 
+        Side Effects:
+            Rebuilds the navigator and breadcrumb from the project and opens
+            the sentence's section, or the first section, without moving
+            focus.
+
         """
         # Clear or re-apply search
         if clear_search:
@@ -126,68 +131,21 @@ class ProjectUI:
 
         self.app_context.current_project_id = project.id
 
-        # Update chapter dropdown
-        self.main_window.chapter_combo.blockSignals(True)  # noqa: FBT003
-        self.main_window.chapter_combo.clear()
-        for chapter in project.chapters:
-            self.main_window.chapter_combo.addItem(chapter.display_title, chapter.id)
-        self.main_window.chapter_combo.blockSignals(False)  # noqa: FBT003
-
+        self.main_window.navigator.set_project(project.chapters)
+        self.main_window.breadcrumb.set_project_name(project.name)
         location = (
             self._chapter_and_section_ids(sentence_id)
             if sentence_id is not None
             else None
         )
-        if location is not None and self._open_at(*location):
+        if location is not None and self._show_section(*location):
             return
-        self._open_first_section(project)
-
-    def _open_first_section(self, project: Project) -> None:
-        """
-        Show the first section of the first chapter.
-
-        Args:
-            project: Project whose chapters were just listed in the combo.
-
-        Side Effects:
-            Selecting the chapter runs the chapter-change handler, which loads
-            the first section and focuses its first sentence.
-
-        """
         if project.chapters:
-            self.main_window.chapter_combo.setCurrentIndex(0)
-            chapter_id = project.chapters[0].id
-            self.app_context.current_chapter_id = chapter_id
-            self.update_sections_for_chapter(chapter_id)
+            self._show_first_section(project.chapters[0])
             return
-        self.main_window.section_combo.clear()
-        self._clear_content()
-
-    def _open_at(self, chapter_id: int, section_id: int) -> bool:
-        """
-        Show one section without focusing its first sentence.
-
-        Args:
-            chapter_id: Chapter to select.
-            section_id: Section to load.
-
-        Side Effects:
-            Moves the chapter combo with its signal blocked, so the
-            chapter-change handler does not load the first section.
-
-        Returns:
-            ``False`` when ``chapter_id`` is not in the chapter combo.
-
-        """
-        combo = self.main_window.chapter_combo
-        combo.blockSignals(True)  # noqa: FBT003
-        found = self._set_combo_to_data(combo, chapter_id)
-        combo.blockSignals(False)  # noqa: FBT003
-        if not found:
-            return False
-        self.app_context.current_chapter_id = chapter_id
-        self.update_sections_for_chapter(chapter_id, section_id=section_id)
-        return True
+        self.app_context.current_chapter_id = None
+        self.app_context.current_section_id = None
+        self.show_no_section()
 
     def _chapter_and_section_ids(self, sentence_id: int) -> tuple[int, int] | None:
         """
@@ -217,90 +175,18 @@ class ProjectUI:
             return None
         return chapter.id, section.id
 
-    def update_sections_for_chapter(
-        self, chapter_id: int, section_id: int | None = None
-    ) -> None:
-        """
-        Update section dropdown for the given chapter.
-
-        Args:
-            chapter_id: Chapter whose sections should populate the combo.
-            section_id: Section to show. The first section is shown when this
-                is omitted or not in the chapter.
-
-        """
-        session = get_runtime_session()
-        # Import here to avoid circular import
-        from oeapp.models.chapter import Chapter  # noqa: PLC0415
-
-        chapter = Chapter.get(chapter_id, session=session)
-        if not chapter:
-            return
-
-        self._fill_section_combo(chapter)
-
-        if section_id is not None and self._open_section(section_id):
-            return
-        if chapter.sections:
-            self.main_window.section_combo.setCurrentIndex(0)
-            first_id = chapter.sections[0].id
-            self.app_context.current_section_id = first_id
-            self.load_section(first_id)
-        else:
-            self._clear_content()
-
-    def _open_section(self, section_id: int) -> bool:
-        """
-        Load a section that is already listed in the section combo.
-
-        Args:
-            section_id: Section to show.
-
-        Side Effects:
-            Moves the section combo with its signal blocked, so the
-            section-change handler does not focus the first sentence.
-
-        Returns:
-            ``False`` when ``section_id`` is not in the combo.
-
-        """
-        combo = self.main_window.section_combo
-        combo.blockSignals(True)  # noqa: FBT003
-        found = self._set_combo_to_data(combo, section_id)
-        combo.blockSignals(False)  # noqa: FBT003
-        if not found:
-            return False
-        self.app_context.current_section_id = section_id
-        self.load_section(section_id)
-        return True
-
-    def _fill_section_combo(self, chapter: Chapter) -> None:
-        """
-        List a chapter's sections in the section combo without loading one.
-
-        Args:
-            chapter: Chapter whose sections should populate the combo.
-
-        """
-        self.main_window.section_combo.blockSignals(True)  # noqa: FBT003
-        self.main_window.section_combo.clear()
-        for section in chapter.sections:
-            self.main_window.section_combo.addItem(section.display_title, section.id)
-        self.main_window.section_combo.blockSignals(False)  # noqa: FBT003
-
     def show_section_of(self, sentence: Sentence) -> SentenceCard | None:
         """
         Load the section that contains a sentence and return its card.
 
-        The chapter and section combos are moved to that section with their
-        signals blocked, so the change neither ends a Typed Run nor moves
-        focus the way a user's chapter or section change does.
+        The navigator is moved silently, so the change neither ends a Typed
+        Run nor moves focus the way a user's chapter or section change does.
 
         Args:
             sentence: Sentence whose section should be shown.
 
         Side Effects:
-            Sets the current chapter and section ids, updates both combos, and
+            Sets the current chapter and section ids, moves the navigator, and
             replaces the loaded sentence cards.
 
         Returns:
@@ -308,43 +194,63 @@ class ProjectUI:
 
         """
         section = sentence.paragraph.section if sentence.paragraph else None
-        if section is None or not self._show_section(section.chapter, section.id):
+        if section is None or not self._show_section(section.chapter_id, section.id):
             return None
         return self.find_sentence_card(cast("int", sentence.id))
 
-    def _show_section(self, chapter: Chapter, section_id: int) -> bool:
+    def _show_section(self, chapter_id: int, section_id: int) -> bool:
         """
-        Load a section without going through the combo change handlers.
+        Load a section without going through the navigator's change signals.
 
         Args:
-            chapter: Chapter that contains the section.
+            chapter_id: Chapter that contains the section.
             section_id: Section to load.
 
         Side Effects:
-            Moves both combos with their signals blocked, sets the current
-            chapter and section ids, and replaces the loaded sentence cards.
+            Moves the navigator silently, sets the current chapter and section
+            ids, and replaces the loaded sentence cards.
 
         Returns:
-            ``False`` when the chapter or section is not in its combo.
+            ``False`` when the navigator does not hold that section in that
+            chapter.
 
         """
-        combo = self.main_window.chapter_combo
-        combo.blockSignals(True)  # noqa: FBT003
-        found = self._set_combo_to_data(combo, chapter.id)
-        combo.blockSignals(False)  # noqa: FBT003
-        if not found:
+        if not self.main_window.navigator.show(chapter_id, section_id):
             return False
-        self._fill_section_combo(chapter)
-        combo = self.main_window.section_combo
-        combo.blockSignals(True)  # noqa: FBT003
-        found = self._set_combo_to_data(combo, section_id)
-        combo.blockSignals(False)  # noqa: FBT003
-        if not found:
-            return False
-        self.app_context.current_chapter_id = chapter.id
+        self.app_context.current_chapter_id = chapter_id
         self.app_context.current_section_id = section_id
         self.load_section(section_id)
         return True
+
+    def _show_first_section(self, chapter: Chapter) -> None:
+        """
+        Show a chapter's first section silently, as a (re)load does.
+
+        Args:
+            chapter: Chapter to open.
+
+        Side Effects:
+            Moves the navigator without ending the Typed Run or moving focus
+            and loads the section. A chapter with no sections is selected
+            through the navigator, which clears the shown cards.
+
+        """
+        if chapter.sections and self._show_section(chapter.id, chapter.sections[0].id):
+            return
+        self.main_window.navigator.select_chapter(chapter.id)
+
+    def show_no_section(self) -> None:
+        """
+        Show no sentence cards, for an empty chapter or project.
+
+        Side Effects:
+            Clears the selection and removes every loaded sentence card.
+
+        """
+        self.selection.reset()
+        self._clear_content()
+        self.sentence_cards = []
+        self.main_window.sentence_cards = []
 
     def load_section(self, section_id: int) -> None:
         """
@@ -423,24 +329,6 @@ class ProjectUI:
         """
         return self.selection.current
 
-    def _set_combo_to_data(self, combo: QComboBox, target_id: int) -> bool:
-        """
-        Set combo current index by item data id.
-
-        Args:
-            combo: Combo box to update.
-            target_id: Item data id to activate.
-
-        Returns:
-            ``True`` when target exists in combo, else ``False``.
-
-        """
-        for index in range(combo.count()):
-            if combo.itemData(index) == target_id:
-                combo.setCurrentIndex(index)
-                return True
-        return False
-
     def navigate_to_sentence(
         self, chapter_id: int, section_id: int, sentence_id: int
     ) -> SentenceCard | None:
@@ -460,16 +348,9 @@ class ProjectUI:
             Loaded sentence card when found, else ``None``.
 
         """
-        session = get_runtime_session()
-        # Import here to avoid circular import
-        from oeapp.models.chapter import Chapter  # noqa: PLC0415
-
-        if self.main_window.section_combo.currentData() != section_id:
-            chapter = Chapter.get(chapter_id, session=session)
-            if chapter is None:
-                return None
+        if self.main_window.navigator.current_section_id != section_id:
             self.app_context.typed_run.end()
-            if not self._show_section(chapter, section_id):
+            if not self._show_section(chapter_id, section_id):
                 return None
         return self.find_sentence_card(sentence_id)
 

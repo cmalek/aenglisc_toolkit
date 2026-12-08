@@ -190,7 +190,7 @@ def test_focus_scrolls_remote_match_into_view(qtbot, window, many_sentence_proje
     window.search_controller.focus_first_match()
     qtbot.waitUntil(
         lambda: (
-            window.chapter_combo.currentData() == many_sentence_project.chapters[1].id
+            window.navigator.current_chapter_id == many_sentence_project.chapters[1].id
         )
     )
     qtbot.waitUntil(
@@ -206,7 +206,7 @@ def test_show_result_scroll_survives_section_reload(
     window.search_input.setText("Needle")
     result = window.search_controller.search_results[0]
     assert window.search_controller._show_result(result) is not None
-    window.project_ui.load_section(window.section_combo.currentData())
+    window.project_ui.load_section(window.navigator.current_section_id)
     qtbot.waitUntil(
         lambda: _card_fully_visible(
             window, window.project_ui.find_sentence_card(result.sentence_id)
@@ -268,7 +268,7 @@ def test_typing_reveals_remote_first_match_and_keeps_focus(
     window.search_input.setText("Needle")
     qtbot.waitUntil(
         lambda: (
-            window.chapter_combo.currentData() == many_sentence_project.chapters[1].id
+            window.navigator.current_chapter_id == many_sentence_project.chapters[1].id
         )
     )
     qtbot.waitUntil(
@@ -280,7 +280,7 @@ def test_typing_reveals_remote_first_match_and_keeps_focus(
 def test_typing_scrolls_same_section_match_into_view(
     qtbot, window, many_sentence_project
 ):
-    window.chapter_combo.setCurrentIndex(1)
+    window.navigator.select_chapter(window.navigator.chapters[1][0])
     _activate(qtbot, window)  # a section load deactivates the offscreen window
     window.main_column.verticalScrollBar().setValue(0)
     window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
@@ -328,7 +328,7 @@ def test_scope_change_reveals(qtbot, window, search_project):
     window.search_input.setText("Helm showed")
     window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     qtbot.waitUntil(
-        lambda: window.chapter_combo.currentData() == search_project.chapters[1].id
+        lambda: window.navigator.current_chapter_id == search_project.chapters[1].id
     )
 
 
@@ -358,7 +358,7 @@ def test_explicit_focus_cancels_pending_reveal(qtbot, window, search_project, sh
 def test_section_change_cancels_reveal(qtbot, window, search_project, show_spy):
     _activate(qtbot, window)
     _type_remote_match(window)
-    window.chapter_combo.setCurrentIndex(1)
+    window.navigator.select_chapter(window.navigator.chapters[1][0])
     _activate(qtbot, window)  # keep the active guard out of the way
     _settle(qtbot)
     assert len(show_spy) == 0
@@ -395,7 +395,7 @@ def _reveal_into_chapter_two(qtbot, window, search_project) -> None:
     window.search_input.setFocus()
     window.search_input.setText("Helm showed")
     qtbot.waitUntil(
-        lambda: window.chapter_combo.currentData() == search_project.chapters[1].id
+        lambda: window.navigator.current_chapter_id == search_project.chapters[1].id
     )
 
 
@@ -404,10 +404,10 @@ def test_emptying_box_returns_view_without_taking_focus(qtbot, window, search_pr
     _reveal_into_chapter_two(qtbot, window, search_project)
     window.search_input.setText("")
     qtbot.waitUntil(
-        lambda: window.chapter_combo.currentData() == search_project.chapters[0].id
+        lambda: window.navigator.current_chapter_id == search_project.chapters[0].id
     )
     assert (
-        window.section_combo.currentData() == search_project.chapters[0].sections[0].id
+        window.navigator.current_section_id == search_project.chapters[0].sections[0].id
     )
     assert window.focusWidget() is window.search_input
     assert controller._search_origin is None
@@ -418,7 +418,7 @@ def test_next_query_after_restore_captures_real_origin(qtbot, window, search_pro
     _reveal_into_chapter_two(qtbot, window, search_project)
     window.search_input.setText("")
     qtbot.waitUntil(
-        lambda: window.chapter_combo.currentData() == search_project.chapters[0].id
+        lambda: window.navigator.current_chapter_id == search_project.chapters[0].id
     )
     window.set_search_scope(SearchScope.OE_TEXT)
     window.search_input.setText("cyning")
@@ -452,13 +452,13 @@ def test_manual_section_change_after_reveal_is_not_undone(
     window.search_input.setText("Needle")
     qtbot.waitUntil(
         lambda: (
-            window.chapter_combo.currentData() == many_sentence_project.chapters[1].id
+            window.navigator.current_chapter_id == many_sentence_project.chapters[1].id
         )
     )
-    window.chapter_combo.setCurrentIndex(2)
+    window.navigator.select_chapter(window.navigator.chapters[2][0])
     window.search_input.setText("")
     _settle(qtbot)
-    assert window.chapter_combo.currentData() == many_sentence_project.chapters[2].id
+    assert window.navigator.current_chapter_id == many_sentence_project.chapters[2].id
 
 
 def test_stale_reveal_state_does_not_undo_a_manual_section_change(
@@ -468,17 +468,17 @@ def test_stale_reveal_state_does_not_undo_a_manual_section_change(
     window.set_search_scope(SearchScope.MODERN_ENGLISH_TEXT)
     _activate(qtbot, window)
     window.search_input.setText("Needle")
-    qtbot.waitUntil(lambda: window.chapter_combo.currentData() == chapters[1].id)
+    qtbot.waitUntil(lambda: window.navigator.current_chapter_id == chapters[1].id)
     _activate(qtbot, window)
     window.search_input.setText("king")
-    qtbot.waitUntil(lambda: window.chapter_combo.currentData() == chapters[0].id)
+    qtbot.waitUntil(lambda: window.navigator.current_chapter_id == chapters[0].id)
     window.search_input.setText("")
     window.search_input.setText("king")
     _settle(qtbot)
-    window.chapter_combo.setCurrentIndex(1)
+    window.navigator.select_chapter(window.navigator.chapters[1][0])
     window.search_input.setText("")
     _settle(qtbot)
-    assert window.chapter_combo.currentData() == chapters[1].id
+    assert window.navigator.current_chapter_id == chapters[1].id
 
 
 def test_enter_after_reveal_is_not_undone_by_emptying_the_box(
@@ -488,7 +488,7 @@ def test_enter_after_reveal_is_not_undone_by_emptying_the_box(
     qtbot.keyClick(window.search_input, Qt.Key.Key_Return)
     window.search_input.setText("")
     _settle(qtbot)
-    assert window.chapter_combo.currentData() == search_project.chapters[1].id
+    assert window.navigator.current_chapter_id == search_project.chapters[1].id
 
 
 @pytest.fixture
@@ -538,7 +538,7 @@ def test_leaving_search_scrolls_origin_card_into_view(
     window.search_input.setFocus()
     window.search_input.setText("Needle")
     sections = two_long_sections_project.chapters[0].sections
-    qtbot.waitUntil(lambda: window.section_combo.currentData() == sections[1].id)
+    qtbot.waitUntil(lambda: window.navigator.current_section_id == sections[1].id)
     qtbot.waitUntil(
         lambda: window.main_column.verticalScrollBar().value() > 0, timeout=3000
     )
@@ -548,7 +548,7 @@ def test_leaving_search_scrolls_origin_card_into_view(
         qtbot.mouseClick(window.search_clear_button, Qt.MouseButton.LeftButton)
     else:
         window.search_input.setText("")
-    qtbot.waitUntil(lambda: window.section_combo.currentData() == sections[0].id)
+    qtbot.waitUntil(lambda: window.navigator.current_section_id == sections[0].id)
     qtbot.waitUntil(
         lambda: _card_fully_visible(window, window.sentence_cards[0]), timeout=3000
     )
@@ -559,7 +559,7 @@ def test_clear_button_clears_reveal_state(qtbot, window, search_project):
     _reveal_into_chapter_two(qtbot, window, search_project)
     qtbot.mouseClick(window.search_clear_button, Qt.MouseButton.LeftButton)
     qtbot.waitUntil(
-        lambda: window.chapter_combo.currentData() == search_project.chapters[0].id
+        lambda: window.navigator.current_chapter_id == search_project.chapters[0].id
     )
     assert controller._revealed_section_id is None
 
@@ -660,12 +660,12 @@ def test_search_navigation_loads_other_chapter_and_focuses_mode_field(
 
     window.search_controller.focus_first_match()
     qtbot.waitUntil(
-        lambda: window.chapter_combo.currentData() == search_project.chapters[1].id
+        lambda: window.navigator.current_chapter_id == search_project.chapters[1].id
     )
 
-    assert window.chapter_combo.currentData() == search_project.chapters[1].id
+    assert window.navigator.current_chapter_id == search_project.chapters[1].id
     assert (
-        window.section_combo.currentData() == search_project.chapters[1].sections[0].id
+        window.navigator.current_section_id == search_project.chapters[1].sections[0].id
     )
     target_card = window.sentence_cards[0]
     assert target_card.sentence.display_order == 3
@@ -683,17 +683,17 @@ def test_clear_restores_origin_mode_focus(qtbot, window, search_project):
     qtbot.waitUntil(lambda: window.search_counter_label.text() != "0 / 0")
     window.search_controller.focus_first_match()
     qtbot.waitUntil(
-        lambda: window.chapter_combo.currentData() == search_project.chapters[1].id
+        lambda: window.navigator.current_chapter_id == search_project.chapters[1].id
     )
 
     qtbot.mouseClick(window.search_clear_button, Qt.MouseButton.LeftButton)
     qtbot.waitUntil(
-        lambda: window.chapter_combo.currentData() == search_project.chapters[0].id
+        lambda: window.navigator.current_chapter_id == search_project.chapters[0].id
     )
 
-    assert window.chapter_combo.currentData() == search_project.chapters[0].id
+    assert window.navigator.current_chapter_id == search_project.chapters[0].id
     assert (
-        window.section_combo.currentData() == search_project.chapters[0].sections[0].id
+        window.navigator.current_section_id == search_project.chapters[0].sections[0].id
     )
     restored_card = window.sentence_cards[0]
     assert restored_card.sentence.display_order == 1
@@ -713,18 +713,18 @@ def test_escape_clears_search_and_restores_origin_mode_focus(
     qtbot.waitUntil(lambda: window.search_counter_label.text() != "0 / 0")
     window.search_controller.focus_first_match()
     qtbot.waitUntil(
-        lambda: window.chapter_combo.currentData() == search_project.chapters[1].id
+        lambda: window.navigator.current_chapter_id == search_project.chapters[1].id
     )
 
     window.search_input.setFocus()
     qtbot.keyClick(window.search_input, Qt.Key.Key_Escape)
     qtbot.waitUntil(
-        lambda: window.chapter_combo.currentData() == search_project.chapters[0].id
+        lambda: window.navigator.current_chapter_id == search_project.chapters[0].id
     )
 
-    assert window.chapter_combo.currentData() == search_project.chapters[0].id
+    assert window.navigator.current_chapter_id == search_project.chapters[0].id
     assert (
-        window.section_combo.currentData() == search_project.chapters[0].sections[0].id
+        window.navigator.current_section_id == search_project.chapters[0].sections[0].id
     )
     restored_card = window.sentence_cards[0]
     assert restored_card.sentence.display_order == 1

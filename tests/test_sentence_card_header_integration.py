@@ -133,7 +133,7 @@ def test_reloading_many_cards_does_not_crash(qapp, db_session, mock_services):
     window.show()
     try:
         for _ in range(4):
-            window.project_ui.load_section(window.section_combo.currentData())
+            window.project_ui.load_section(window.navigator.current_section_id)
             QTest.qWait(30)  # let the editors' deferred first render run
             qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             qapp.processEvents()

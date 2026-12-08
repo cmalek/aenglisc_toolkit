@@ -114,7 +114,7 @@ class EditProjectDialog:
         - Check if the title already exists
         - Commit any other pending edits, so they are safe whatever happens next
         - Update the project with the new title, source, translator, and notes
-        - Set the window title to the new project name
+        - Set the window title and breadcrumb to the new project name
         - Show a success message
         - If saving fails, roll the session back and report it; the dialog
           stays open with the user's text
@@ -155,6 +155,7 @@ class EditProjectDialog:
             )
         else:
             self.main_window.setWindowTitle(f"Ænglisc Toolkit - {self.project.name}")
+            self.main_window.breadcrumb.set_project_name(self.project.name)
             self.app_context.show_message("Project updated")
             self.dialog.accept()
 

@@ -122,6 +122,7 @@ class BreadcrumbBar(QWidget):
         button.setObjectName("breadcrumb_segment")
         button.setText(text)
         button.setToolTip(tooltip)
+        button.setAccessibleName(tooltip)
         return button
 
     def _separator(self) -> QLabel:

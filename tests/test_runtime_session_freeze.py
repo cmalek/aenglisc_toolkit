@@ -458,8 +458,6 @@ ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
         "ProjectUI._on_annotation_applied": {"app_context.session": 1},
         "ProjectUI._reload_after_structure_change": {"get_runtime_session": 1},
         "ProjectUI.load_section": {"get_runtime_session": 1},
-        "ProjectUI.navigate_to_sentence": {"get_runtime_session": 1},
-        "ProjectUI.update_sections_for_chapter": {"get_runtime_session": 1},
     },
     "oeapp/ui/search_controller.py": {
         "SearchController._project_search_matches": {"get_runtime_session": 1}

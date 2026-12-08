@@ -96,6 +96,33 @@ def test_steps_stop_at_project_ends_without_signals_or_wrap(nav, signals):
     assert signals == []
 
 
+def test_leading_and_trailing_empty_chapters_and_stepping_out_of_one(qapp, signals):
+    n = SectionNavigator()
+    n.set_project(
+        [_chapter(1, "C1", []), _chapter(2, "C2", [21]), _chapter(3, "C3", [])]
+    )
+    n.chapter_changed.connect(lambda c: signals.append(("chapter", c)))
+    n.section_changed.connect(lambda s: signals.append(("section", s)))
+    n.select_section(21)
+    assert not n.has_previous_section
+    assert not n.has_next_section
+    assert n.has_previous_chapter
+    assert n.has_next_chapter
+    n.select_chapter(1)
+    assert n.current_section_id is None
+    assert n.has_next_section
+    assert not n.has_previous_section
+    signals.clear()
+    assert n.next_section() is True
+    assert (n.current_chapter_id, n.current_section_id) == (2, 21)
+    assert signals == [("chapter", 2), ("section", 21)]
+    n.select_chapter(3)
+    assert n.has_previous_section
+    assert not n.has_next_section
+    assert n.previous_section() is True
+    assert (n.current_chapter_id, n.current_section_id) == (2, 21)
+
+
 def test_one_section_project_has_no_steps_either_way(qapp, signals):
     n = SectionNavigator()
     n.set_project([_chapter(1, "C1", [11])])

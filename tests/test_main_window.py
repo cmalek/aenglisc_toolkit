@@ -538,6 +538,7 @@ class TestMainWindowActions:
         project_ui = main_window.project_ui
         project = MagicMock()
         project.id = 3
+        project.name = "Project"
         chapter = MagicMock()
         chapter.id = 1
         chapter.display_title = "Chapter 1"
@@ -545,14 +546,14 @@ class TestMainWindowActions:
 
         with (
             patch.object(project_ui, "_chapter_and_section_ids", return_value=(4, 9)),
-            patch.object(project_ui, "_open_at", return_value=True) as open_at,
-            patch.object(project_ui, "_open_first_section") as open_first,
+            patch.object(project_ui, "_show_section", return_value=True) as show,
+            patch.object(main_window.navigator, "select_chapter") as select_chapter,
             patch.object(main_window, "_clear_search_without_focus_restore"),
         ):
             project_ui.load(project, sentence_id=15)
 
-        open_at.assert_called_once_with(4, 9)
-        open_first.assert_not_called()
+        show.assert_called_once_with(4, 9)
+        select_chapter.assert_not_called()
         assert main_window.app_context.current_project_id == 3
 
     def test_reload_after_structure_change_preserves_undo_history(self, main_window):
@@ -720,14 +721,12 @@ class TestNavigationButtonAffordances:
     def test_navigation_buttons_have_tooltips_and_accessible_names(self, main_window):
         """Every glyph-only nav button exposes a tooltip and an accessible name."""
         expected = {
-            "chapter_prev_button": "Previous chapter",
-            "chapter_next_button": "Next chapter",
-            "section_prev_button": "Previous section",
-            "section_next_button": "Next section",
+            "previous_button": "Previous section",
+            "next_button": "Next section",
         }
 
         for attribute, label in expected.items():
-            button = getattr(main_window, attribute)
+            button = getattr(main_window.breadcrumb, attribute)
             assert button.toolTip() == label
             assert button.accessibleName() == label
 

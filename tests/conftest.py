@@ -352,6 +352,7 @@ class MockMainWindow(QWidget):
         self.menuBar.return_value = QMenuBar()
 
         self.token_details_sidebar = MagicMock()
+        self.breadcrumb = MagicMock()
         self.sentence_cards = []
         self.clear_selected_tokens = MagicMock()
         self.project_ui = _MockProjectUI()
@@ -665,6 +666,7 @@ UOW_GUARDED_MODULES: Final[frozenset[str]] = frozenset(
         "test_change_failure",
         "test_save_truthfulness",
         "test_dialog_theme_inheritance",
+        "test_undo_navigation",
     }
 )
 

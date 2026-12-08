@@ -5,9 +5,14 @@ from unittest.mock import MagicMock, patch
 import pytest
 from oeapp.commands import EditSentenceCommand, UndoCommand, push_command
 from oeapp.db import get_runtime_session
+from oeapp.models.chapter import Chapter
+from oeapp.models.paragraph import Paragraph
 from oeapp.models.project import Project
+from oeapp.models.section import Section
+from oeapp.models.sentence import Sentence
 from oeapp.state import AppContext
 from oeapp.ui.main_window import MainWindow
+from oeapp.ui.project_workspace import ProjectUI
 from oeapp.ui.sentence_actions import SentenceAction
 from oeapp.ui.typed_run import TypedRun
 from PySide6.QtCore import QEvent, QPoint, Qt
@@ -381,33 +386,68 @@ def test_search_scope_change_ends_run(main_window, card, qtbot):
     _assert_new_step_after(card, qtbot)
 
 
-@pytest.mark.parametrize(
-    ("slot", "loader"),
-    [
-        ("_on_chapter_changed", "update_sections_for_chapter"),
-        ("_on_section_changed", "load_section"),
-    ],
-)
-def test_chapter_or_section_choice_ends_run(main_window, card, qtbot, slot, loader):
-    _type(card, "ab", qtbot)
-    with patch.object(main_window.project_ui, loader):
-        getattr(main_window, slot)(0)
-    _assert_new_step_after(card, qtbot)
+@pytest.fixture
+def nav_window(main_window):
+    """Give the project a second section and an empty second chapter."""
+    session = get_runtime_session()
+    project = Project.get(main_window.app_context.current_project_id, session=session)
+    chapter_id = project.chapters[0].id
+    section = Section.create(chapter_id=chapter_id, number=2, session=session)
+    paragraph = Paragraph.create(section_id=section.id, order=1, session=session)
+    Sentence.create(
+        project_id=project.id,
+        display_order=100,
+        text_oe="Þā fōr hē.",
+        paragraph_id=paragraph.id,
+        session=session,
+    )
+    Chapter.create(project_id=project.id, number=2, session=session)
+    session.commit()
+    main_window.reload_project()
+    return main_window
+
+
+@pytest.mark.parametrize("target", ["chapter", "section"])
+def test_chapter_or_section_choice_ends_run(nav_window, qtbot, target):
+    nav = nav_window.navigator
+    _type(nav_window.sentence_cards[0], "ab", qtbot)
+    run = nav_window.app_context.typed_run
+    assert run.open_command is not None
+    with patch.object(ProjectUI, "load_section"):
+        if target == "chapter":
+            assert nav.select_chapter(nav.chapters[1][0])
+        else:
+            assert nav.select_section(nav.sections[1][0])
+    assert run.open_command is None
 
 
 @pytest.mark.parametrize(
-    "slot",
-    [
-        "_on_prev_chapter_clicked",
-        "_on_next_chapter_clicked",
-        "_on_prev_section_clicked",
-        "_on_next_section_clicked",
-    ],
+    ("start", "button"),
+    [(1, "previous_button"), (0, "next_button")],
 )
-def test_previous_and_next_end_run(main_window, card, qtbot, slot):
+def test_previous_and_next_end_run(nav_window, qtbot, start, button):
+    nav = nav_window.navigator
+    nav.select_section(nav.sections[start][0])
+    _type(nav_window.sentence_cards[0], "ab", qtbot)
+    run = nav_window.app_context.typed_run
+    assert run.open_command is not None
+    getattr(nav_window.breadcrumb, button).click()
+    assert nav.current_section_id == nav.sections[1 - start][0]
+    assert run.open_command is None
+
+
+@pytest.mark.parametrize(
+    ("start", "button"),
+    [(0, "previous_button"), (1, "next_button")],
+)
+def test_disabled_arrow_at_the_end_keeps_run_open(nav_window, qtbot, start, button):
+    nav = nav_window.navigator
+    nav.select_section(nav.sections[start][0])
+    card = nav_window.sentence_cards[0]
     _type(card, "ab", qtbot)
-    getattr(main_window, slot)()
-    _assert_new_step_after(card, qtbot)
+    getattr(nav_window.breadcrumb, button).click()
+    assert nav.current_section_id == nav.sections[start][0]
+    _assert_same_step_after(card, qtbot)
 
 
 def test_token_on_different_sentence_ends_run(main_window, card, qtbot):

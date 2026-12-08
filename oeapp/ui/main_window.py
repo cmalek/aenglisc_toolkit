@@ -56,6 +56,7 @@ from oeapp.services.backup import LAST_APP_VERSION_KEY
 from oeapp.services.logs import get_logger
 from oeapp.services.remembered_annotation_service import RememberedAnnotationService
 from oeapp.state import AppContext
+from oeapp.ui.breadcrumb_bar import BreadcrumbBar
 from oeapp.ui.change_failure import (
     SAVE_FAILED_TEXT,
     confirm_quit_with_unsaved,
@@ -81,6 +82,7 @@ from oeapp.ui.project_workspace import ProjectUI
 from oeapp.ui.screen_fit import ScreenFit
 from oeapp.ui.search_controller import SearchController
 from oeapp.ui.search_scope import SearchScope
+from oeapp.ui.section_navigator import SectionNavigator
 from oeapp.ui.sentence_actions import SentenceAction
 from oeapp.ui.sentence_card import SentenceCard
 from oeapp.ui.session_task import (
@@ -311,6 +313,11 @@ class MainWindow(QMainWindow):
         # Build top toolbar
         self.toolbar = self.build_toolbar()
         self.main_content_layout.addWidget(self.toolbar)
+
+        #: Current chapter and section, and stepping between them.
+        self.navigator = SectionNavigator(self)
+        self.navigator.chapter_changed.connect(self._on_chapter_changed)
+        self.navigator.section_changed.connect(self._on_section_changed)
 
         # Build navigation toolbar
         self.navigation_toolbar = self.build_navigation_toolbar()
@@ -596,10 +603,10 @@ class MainWindow(QMainWindow):
 
     def build_navigation_toolbar(self) -> QWidget:
         """
-        Build the chapter and section navigation toolbar.
+        Build the row hosting the breadcrumb bar.
 
         Returns:
-            QWidget: The navigation toolbar widget
+            QWidget: The navigation row widget
 
         """
         toolbar = QWidget()
@@ -607,133 +614,37 @@ class MainWindow(QMainWindow):
         layout = QHBoxLayout(toolbar)
         layout.setContentsMargins(10, 5, 10, 5)
         layout.setSpacing(10)
-
-        # Chapter navigation
-        layout.addWidget(QLabel("Chapter:"))
-        self.chapter_prev_button = QPushButton("<")
-        self.chapter_prev_button.setFixedWidth(30)
-        self.chapter_prev_button.setToolTip("Previous chapter")
-        self.chapter_prev_button.setAccessibleName("Previous chapter")
-        self.chapter_prev_button.clicked.connect(self._on_prev_chapter_clicked)
-        layout.addWidget(self.chapter_prev_button)
-
-        self.chapter_combo = QComboBox()
-        self.chapter_combo.setMinimumWidth(150)
-        self.chapter_combo.currentIndexChanged.connect(self._on_chapter_changed)
-        layout.addWidget(self.chapter_combo)
-
-        self.chapter_next_button = QPushButton(">")
-        self.chapter_next_button.setFixedWidth(30)
-        self.chapter_next_button.setToolTip("Next chapter")
-        self.chapter_next_button.setAccessibleName("Next chapter")
-        self.chapter_next_button.clicked.connect(self._on_next_chapter_clicked)
-        layout.addWidget(self.chapter_next_button)
-
-        layout.addSpacing(20)
-
-        # Section navigation
-        layout.addWidget(QLabel("Section:"))
-        self.section_prev_button = QPushButton("<")
-        self.section_prev_button.setFixedWidth(30)
-        self.section_prev_button.setToolTip("Previous section")
-        self.section_prev_button.setAccessibleName("Previous section")
-        self.section_prev_button.clicked.connect(self._on_prev_section_clicked)
-        layout.addWidget(self.section_prev_button)
-
-        self.section_combo = QComboBox()
-        self.section_combo.setMinimumWidth(150)
-        self.section_combo.currentIndexChanged.connect(self._on_section_changed)
-        layout.addWidget(self.section_combo)
-
-        self.section_next_button = QPushButton(">")
-        self.section_next_button.setFixedWidth(30)
-        self.section_next_button.setToolTip("Next section")
-        self.section_next_button.setAccessibleName("Next section")
-        self.section_next_button.clicked.connect(self._on_next_section_clicked)
-        layout.addWidget(self.section_next_button)
-
+        #: Breadcrumb showing and driving the current chapter and section.
+        self.breadcrumb = BreadcrumbBar(self.navigator, toolbar)
+        layout.addWidget(self.breadcrumb)
         layout.addStretch()
-
         return toolbar
 
-    def _on_prev_chapter_clicked(self) -> None:
+    def _on_chapter_changed(self, chapter_id: int) -> None:
         """
-        Handle previous chapter button click.
-
-        Side Effects:
-            Ends the open Typed Run.
-
-        """
-        self.app_context.typed_run.end()
-        idx = self.chapter_combo.currentIndex()
-        if idx > 0:
-            self.chapter_combo.setCurrentIndex(idx - 1)
-
-    def _on_next_chapter_clicked(self) -> None:
-        """
-        Handle next chapter button click.
-
-        Side Effects:
-            Ends the open Typed Run.
-
-        """
-        self.app_context.typed_run.end()
-        idx = self.chapter_combo.currentIndex()
-        if idx < self.chapter_combo.count() - 1:
-            self.chapter_combo.setCurrentIndex(idx + 1)
-
-    def _on_chapter_changed(self, index: int) -> None:
-        """
-        Handle chapter selection change.
+        Handle the user moving to another chapter.
 
         Args:
-            index: Index.
+            chapter_id: The chapter now current in the navigator.
 
         Side Effects:
-            Ends the open Typed Run, shows the chapter's first section, and
-            focuses its first Old English editor.
+            Ends the open Typed Run and sets the current chapter id. When the
+            chapter has no sections, clears the current section id and the
+            shown sentence cards.
 
         """
         self.app_context.typed_run.end()
-        if index < 0:
-            return
-        chapter_id = self.chapter_combo.itemData(index)
         self.app_context.current_chapter_id = chapter_id
-        self.project_ui.update_sections_for_chapter(chapter_id)
-        self.focus_section_start()
+        if self.navigator.current_section_id is None:
+            self.app_context.current_section_id = None
+            self.project_ui.show_no_section()
 
-    def _on_prev_section_clicked(self) -> None:
+    def _on_section_changed(self, section_id: int) -> None:
         """
-        Handle previous section button click.
-
-        Side Effects:
-            Ends the open Typed Run.
-
-        """
-        self.app_context.typed_run.end()
-        idx = self.section_combo.currentIndex()
-        if idx > 0:
-            self.section_combo.setCurrentIndex(idx - 1)
-
-    def _on_next_section_clicked(self) -> None:
-        """
-        Handle next section button click.
-
-        Side Effects:
-            Ends the open Typed Run.
-
-        """
-        self.app_context.typed_run.end()
-        idx = self.section_combo.currentIndex()
-        if idx < self.section_combo.count() - 1:
-            self.section_combo.setCurrentIndex(idx + 1)
-
-    def _on_section_changed(self, index: int) -> None:
-        """
-        Handle section selection change.
+        Handle the user moving to another section.
 
         Args:
-            index: Index.
+            section_id: The section now current in the navigator.
 
         Side Effects:
             Ends the open Typed Run, shows the section, and focuses its first
@@ -741,9 +652,6 @@ class MainWindow(QMainWindow):
 
         """
         self.app_context.typed_run.end()
-        if index < 0:
-            return
-        section_id = self.section_combo.itemData(index)
         self.app_context.current_section_id = section_id
         self.project_ui.load_section(section_id)
         self.focus_section_start()
