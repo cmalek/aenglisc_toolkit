@@ -1,7 +1,7 @@
 """Annotation model."""
 
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from sqlalchemy import (
     Boolean,
@@ -32,6 +32,8 @@ class Annotation(AnnotationTextualMixin, SaveDeleteMixin, Base):
 
     #: Tablename  .
     __tablename__ = "annotations"
+    #: Confidence values below this are "low confidence" (ADR 0028).
+    LOW_CONFIDENCE_BELOW: ClassVar[int] = 50
     #: Table args  .
     __table_args__ = (
         CheckConstraint(
@@ -375,6 +377,20 @@ class Annotation(AnnotationTextualMixin, SaveDeleteMixin, Base):
             "root": self.root,
             "root_normalized": self.root_normalized,
         }
+
+    @property
+    def is_low_confidence(self) -> bool:
+        """
+        Whether the annotator marked this annotation as low confidence.
+
+        Returns:
+            True when :attr:`confidence` is set and below
+            :attr:`LOW_CONFIDENCE_BELOW`; an unset confidence is not low.
+
+        """
+        return (
+            self.confidence is not None and self.confidence < self.LOW_CONFIDENCE_BELOW
+        )
 
     def is_effectively_empty(self) -> bool:
         """

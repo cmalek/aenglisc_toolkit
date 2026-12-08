@@ -1,13 +1,10 @@
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, ClassVar, cast
 
 from PySide6.QtGui import QColor, QTextCursor, QTextDocument
-from PySide6.QtWidgets import QComboBox, QTextEdit
+from PySide6.QtWidgets import QTextEdit
 
-from oeapp.ui.dialogs import (
-    CaseFilterDialog,
-    NumberFilterDialog,
-    PartOfSpeechFilterDialog,
-)
+from oeapp.ui.highlight_categories import HighlightCategories, HighlightMode
 from oeapp.ui.highlight_layers import (
     CURRENT_SEARCH_STYLE,
     SEARCH_STYLE,
@@ -17,15 +14,14 @@ from oeapp.ui.highlight_layers import (
     HighlightLayer,
     HighlightStyle,
 )
+from oeapp.ui.highlight_store import HighlightStore
 
 from .mixins import AnnotationLookupsMixin
-from .theming import CategoryKind, theme
 
 if TYPE_CHECKING:
     from oeapp.models.annotation import Annotation
     from oeapp.models.idiom import Idiom
     from oeapp.models.token import Token
-    from oeapp.ui.dialogs import SentenceFilterDialog
     from oeapp.ui.main_window import MainWindow
     from oeapp.ui.oe_text_edit import OldEnglishTextEdit
     from oeapp.ui.sentence_card import SentenceCard
@@ -102,25 +98,18 @@ class HighlighterCommandBase(SelectTokensMixin):
     and Number.
 
     Subclasses of this base class are used by
-    :class:`~oeapp.ui.highlighting.WholeSentenceHighlighter` to highlight tokens
-    based on annotation data in the sentence based on the active command.
+    :class:`~oeapp.ui.highlighting.WholeSentenceHighlighter` to fill the mode
+    layer from the sentence's annotations.  Each annotated token whose value
+    belongs to a known, visible category of :attr:`MODE` gets one entry,
+    marked low confidence when its annotation is.
 
     Args:
-        card: :class:`~oeapp.ui.sentence_card.SentenceCard` instance
+        highlighter: The sentence highlighter this command draws for.
 
     """
 
-    #: Descriptive name of the highlighting mode.  This will be used in the
-    #: highlighting dropdown and filter dialog.
-    DESCRIPTIVE_NAME: ClassVar[str] = ""
-    #: Palette category kind (``"pos"``, ``"case"``, ``"number"``) of the
-    #: highlighted values.
-    KIND: ClassVar[str] = ""
-    #: Atrribute db code to human-readable name.  Set this to one of the `*_MAP`
-    # attributes : From :class:`~oeapp.mixins.AnnotationLookupsMixin`.
-    CODE_TO_NAME_MAPPING: ClassVar[dict[str | None, str] | None] = None
-    #: Dialog class for filtering tokens (if any)
-    FILTER_DIALOG_CLASS: ClassVar[type["SentenceFilterDialog"] | None] = None
+    #: The highlight mode this command draws; ``MODE.value`` is the style kind.
+    MODE: ClassVar[HighlightMode] = HighlightMode.NONE
 
     def __init__(self, highlighter: "WholeSentenceHighlighter"):
         """
@@ -137,8 +126,6 @@ class HighlighterCommandBase(SelectTokensMixin):
         self.idioms: list[Idiom] = highlighter.idioms
         #: The annotations for the tokens
         self.annotations: dict[int, Annotation | None] = highlighter.annotations
-        #: The dialog instance for filtering tokens
-        self.dialog: SentenceFilterDialog | None = None
 
     def refresh_command_views(self) -> None:
         """
@@ -148,68 +135,21 @@ class HighlighterCommandBase(SelectTokensMixin):
         self.idioms = self.highlighter.idioms
         self.annotations = self.highlighter.annotations
 
-    @property
-    def filter_selection(self) -> set[str]:
-        """
-        Get the filter selection.
-
-        Returns:
-            The computed value.
-
-        """
-        return self.dialog.filter_selection if self.dialog else set()
-
-    @filter_selection.setter
-    def filter_selection(self, selection: set[str]) -> None:
-        """
-        Set the filter selection.
-
-        Args:
-            selection: Selection.
-
-        """
-        if self.dialog:
-            self.dialog.filter_selection = selection
-
-    def show_filter_dialog(self) -> None:
-        """
-        Show the filter dialog (if any) for the command.
-
-        """
-        if not self.FILTER_DIALOG_CLASS:
-            # There is no filter dialog for this command
-            return
-        if not self.dialog:
-            self.dialog = self.FILTER_DIALOG_CLASS(parent=self.card)
-            self.dialog.command = self
-            # Restore selection if we have one saved
-            if self.highlighter.active_index in self.highlighter.item_selections:
-                self.dialog.set_selected_items(
-                    self.highlighter.item_selections[self.highlighter.active_index]
-                )
-            self.dialog.selection_changed.connect(self._on_filter_changed)
-            self.dialog.dialog_closed.connect(self._on_filter_dialog_closed)
-            self.dialog.dialog_closed.connect(self.highlighter._on_filter_dialog_closed)
-        self.dialog.show()
-
-    def hide_filter_dialog(self) -> None:
-        """
-        Hide the filter dialog for the command.
-        """
-        if self.dialog:
-            self.dialog.hide()
-
     def highlight(self) -> None:
         """
-        Apply the highlighting for the command.
+        Fill the mode layer with one entry per visible annotated token.
+
+        Tokens without an annotation, without a value for this mode, with a
+        value outside the mode's categories, or in a hidden category are
+        skipped.  Entries are token-anchored, so this works before the first
+        render.
+
+        Side Effects:
+            Replaces the card editor's mode layer.
+
         """
         self.refresh_command_views()
-        palette = theme().current()
-        self.unhighlight()
-        text = self.highlighter.get_oe_text()
-        if not text or not self.tokens:
-            return
-
+        hidden = self.highlighter.hidden
         entries: list[HighlightEntry] = []
         for token in self.tokens:
             if not token.id:
@@ -218,19 +158,17 @@ class HighlighterCommandBase(SelectTokensMixin):
             if not annotation:
                 continue
             value = self.get_value(annotation)
-            if not value:
-                # Don't highlight if there is no value for the annotation
+            key = HighlightCategories.key_for_code(self.MODE, value)
+            if key is None or key in hidden:
                 continue
-            if not self.dialog or value in self.filter_selection:
-                try:
-                    palette.category_color(cast("CategoryKind", self.KIND), value)
-                except KeyError:
-                    # Don't highlight a value the palette has no color for
-                    continue
-                entries.append(
-                    HighlightEntry(token.id, token.id, HighlightStyle(self.KIND, value))
+            entries.append(
+                HighlightEntry(
+                    token.id,
+                    token.id,
+                    HighlightStyle(self.MODE.value, value),
+                    low_confidence=annotation.is_low_confidence,
                 )
-
+            )
         self.highlighter.set_highlights(entries)
 
     def get_value(self, annotation: "Annotation") -> str | None:
@@ -253,31 +191,13 @@ class HighlighterCommandBase(SelectTokensMixin):
 
     def unhighlight(self) -> None:
         """
-        Unhighlight the tokens for the command.
-        """
-        self.highlighter.unhighlight()
+        Clear the card editor's mode layer.
 
-    # Event handlers
-
-    def _on_filter_changed(self, _: set[str]) -> None:
-        """
-        Handle filter selection changes.
-
-        Args:
-            selection: Set of selected codes
+        Side Effects:
+            Clears and recomposes the mode layer.
 
         """
-        self.highlight()
-
-    def _on_filter_dialog_closed(self) -> None:
-        """
-        Handle filter dialog close event.
-        """
-        self.unhighlight()
-        # Set the active command to None
-        self.highlighter.active_command = NoneHighlighterCommand(self.highlighter)
-        # Set the active index to 0
-        self.highlighter.active_index = 0
+        self.oe_text_edit.clear_layer(HighlightLayer.MODE)
 
 
 class NoneHighlighterCommand(HighlighterCommandBase):
@@ -285,12 +205,16 @@ class NoneHighlighterCommand(HighlighterCommandBase):
     Highlighter for no highlighting.  This is the default highlighting mode.
     """
 
-    #: Descriptive name.
-    DESCRIPTIVE_NAME: ClassVar[str] = "None"
+    #: The mode drawn: nothing.
+    MODE: ClassVar[HighlightMode] = HighlightMode.NONE
 
     def highlight(self) -> None:
         """
-        Clear all highlights.
+        Clear the mode layer; nothing is drawn, not even low confidence.
+
+        Side Effects:
+            Clears and recomposes the mode layer.
+
         """
         self.unhighlight()
 
@@ -300,16 +224,8 @@ class POSHighlighterCommand(HighlighterCommandBase):
     Highlighter command for POS highlighting.
     """
 
-    #: Descriptive name.
-    DESCRIPTIVE_NAME: ClassVar[str] = "Part of Speech"
-    #: Colors.
-    KIND: ClassVar[str] = "pos"
-    #: Code to name mapping.
-    CODE_TO_NAME_MAPPING: ClassVar[dict[str | None, str] | None] = (
-        AnnotationLookupsMixin.PART_OF_SPEECH_MAP
-    )
-    #: Filter dialog class.
-    FILTER_DIALOG_CLASS = PartOfSpeechFilterDialog
+    #: The mode drawn: part of speech.
+    MODE: ClassVar[HighlightMode] = HighlightMode.POS
 
     def get_value(self, annotation: "Annotation") -> str | None:
         """
@@ -331,16 +247,8 @@ class CaseHighlighterCommand(HighlighterCommandBase):
     Highlighter for highlighting cases in the Old English text edit.
     """
 
-    #: Descriptive name.
-    DESCRIPTIVE_NAME: ClassVar[str] = "Case"
-    #: Colors.
-    KIND: ClassVar[str] = "case"
-    #: Code to name mapping.
-    CODE_TO_NAME_MAPPING: ClassVar[dict[str | None, str] | None] = (
-        AnnotationLookupsMixin.CASE_MAP
-    )
-    #: Filter dialog class.
-    FILTER_DIALOG_CLASS = CaseFilterDialog
+    #: The mode drawn: case.
+    MODE: ClassVar[HighlightMode] = HighlightMode.CASE
 
     def get_value(self, annotation: "Annotation") -> str | None:
         """
@@ -377,16 +285,8 @@ class NumberHighlighterCommand(HighlighterCommandBase):
     singular, dual, and plural.
     """
 
-    #: Descriptive name.
-    DESCRIPTIVE_NAME: ClassVar[str] = "Number"
-    #: Colors.
-    KIND: ClassVar[str] = "number"
-    #: Code to name mapping.
-    CODE_TO_NAME_MAPPING: ClassVar[dict[str | None, str] | None] = (
-        AnnotationLookupsMixin.NUMBER_MAP
-    )
-    #: Filter dialog class.
-    FILTER_DIALOG_CLASS = NumberFilterDialog
+    #: The mode drawn: number.
+    MODE: ClassVar[HighlightMode] = HighlightMode.NUMBER
 
     def get_value(self, annotation: "Annotation") -> str | None:
         """
@@ -418,21 +318,34 @@ class NumberHighlighterCommand(HighlighterCommandBase):
 
 class WholeSentenceHighlighter:
     """
-    Highlighter for a sentence for the highlighting combo box.
+    Draw one sentence's highlight mode, remembering it in a :class:`HighlightStore`.
+
+    The mode and hidden categories live in the store keyed by sentence id, so a
+    rebuilt card for the same sentence restores them.
+
+    Args:
+        store: Session highlight memory; a private store when ``None``.
+
     """
 
-    #: Mapping of highlighting combo box index to highlighter command class
-    HIGHLIGHTERS: ClassVar[dict[int, type[HighlighterCommandBase]]] = {
-        0: NoneHighlighterCommand,
-        1: POSHighlighterCommand,
-        2: CaseHighlighterCommand,
-        3: NumberHighlighterCommand,
+    #: Command class drawing each highlight mode, in menu order.
+    COMMANDS: ClassVar[dict[HighlightMode, type[HighlighterCommandBase]]] = {
+        HighlightMode.NONE: NoneHighlighterCommand,
+        HighlightMode.POS: POSHighlighterCommand,
+        HighlightMode.CASE: CaseHighlighterCommand,
+        HighlightMode.NUMBER: NumberHighlighterCommand,
     }
 
-    def __init__(self) -> None:
+    def __init__(self, store: HighlightStore | None = None) -> None:
         """
         Initialize the instance.
+
+        Args:
+            store: Session highlight memory; a private store when ``None``.
+
         """
+        #: Session memory of each sentence's mode and hidden categories
+        self.store: HighlightStore = store if store is not None else HighlightStore()
         #: The sentence card
         self.card: SentenceCard | None = None
         #: The tokens in the sentence
@@ -441,23 +354,13 @@ class WholeSentenceHighlighter:
         self.idioms: list[Idiom] = []
         #: The annotations for the tokens
         self.annotations: dict[int, Annotation | None] = {}
-        #: The active command
+        #: The command drawing the current mode
         self.active_command: HighlighterCommandBase | None = None
-        #: The index of the active command
-        self.active_index: int = 0
-        #: The highlighter combo box
-        self.highlighting_combo: QComboBox | None = None
-        #: Initial filter selections for command filter dialogs
-        self.item_selections: dict[int, set[str]] = {
-            idx: cmd.FILTER_DIALOG_CLASS.full_filter_selection()
-            for idx, cmd in self.HIGHLIGHTERS.items()
-            if cmd.FILTER_DIALOG_CLASS is not None
-        }
 
     @property
     def sentence_card(self) -> "SentenceCard | None":
         """
-        Get the Old English text edit for the sentence card.
+        Get the sentence card this highlighter draws for.
 
         Returns:
             The computed value.
@@ -468,14 +371,124 @@ class WholeSentenceHighlighter:
     @sentence_card.setter
     def sentence_card(self, value: "SentenceCard") -> None:
         """
-        Set the sentence card for the sentence highlighter.
+        Set the sentence card and restore its stored mode.
+
+        A stored ``NONE`` leaves no active command, so nothing is drawn or
+        cleared until a mode is chosen.
 
         Args:
             value: Value.
 
+        Side Effects:
+            Refreshes token views and draws the stored mode.
+
         """
         self.card = value
         self.refresh_token_views()
+        if self.mode is not HighlightMode.NONE:
+            self._activate(self.mode)
+
+    @property
+    def _sentence_id(self) -> int | None:
+        """
+        Return the id of the card's sentence.
+
+        Returns:
+            The sentence id, or ``None`` without a card or saved sentence.
+
+        """
+        if self.card is None:
+            return None
+        return self.card.sentence.id
+
+    @property
+    def mode(self) -> HighlightMode:
+        """
+        Return the stored mode of this card's sentence.
+
+        Returns:
+            The mode, or ``HighlightMode.NONE`` without a card.
+
+        """
+        sentence_id = self._sentence_id
+        if sentence_id is None:
+            return HighlightMode.NONE
+        return self.store.mode(sentence_id)
+
+    @property
+    def hidden(self) -> frozenset[str]:
+        """
+        Return the hidden categories of the current mode.
+
+        Returns:
+            The hidden category keys, empty without a card.
+
+        """
+        sentence_id = self._sentence_id
+        if sentence_id is None:
+            return frozenset()
+        return self.store.hidden(sentence_id, self.mode)
+
+    def set_mode(self, mode: HighlightMode) -> None:
+        """
+        Store and draw a highlight mode for this sentence.
+
+        Args:
+            mode: The mode to draw.
+
+        Side Effects:
+            Updates the store, rebuilds :attr:`active_command` and redraws the
+            mode layer.
+
+        """
+        sentence_id = self._sentence_id
+        if sentence_id is not None:
+            self.store.set_mode(sentence_id, mode)
+        self._activate(mode)
+
+    def set_hidden(self, hidden: Iterable[str]) -> None:
+        """
+        Store the hidden categories of the current mode and redraw.
+
+        Args:
+            hidden: Category keys to hide.
+
+        Side Effects:
+            Updates the store and redraws the mode layer.
+
+        """
+        sentence_id = self._sentence_id
+        if sentence_id is not None:
+            self.store.set_hidden(sentence_id, self.mode, hidden)
+        self.highlight()
+
+    def reset(self) -> None:
+        """
+        Return this sentence to no highlighting (Edit OE, Clear highlighting).
+
+        Side Effects:
+            Stores ``HighlightMode.NONE`` and clears the mode layer.
+
+        """
+        sentence_id = self._sentence_id
+        if sentence_id is not None:
+            self.store.set_mode(sentence_id, HighlightMode.NONE)
+        self.active_command = NoneHighlighterCommand(self)
+        self.unhighlight()
+
+    def _activate(self, mode: HighlightMode) -> None:
+        """
+        Make the command for ``mode`` active and draw it.
+
+        Args:
+            mode: The mode to draw.
+
+        Side Effects:
+            Replaces :attr:`active_command` and redraws the mode layer.
+
+        """
+        self.active_command = self.COMMANDS[mode](self)
+        self.active_command.highlight()
 
     def refresh_token_views(self) -> None:
         """
@@ -488,37 +501,6 @@ class WholeSentenceHighlighter:
         self.annotations = self.card.oe_text_edit.annotations
         if self.active_command:
             self.active_command.refresh_command_views()
-
-    def hide_filter_dialog(self) -> None:
-        """
-        Hide the filter dialog for the active command, if any.
-        """
-        if self.active_command:
-            self.active_command.hide_filter_dialog()
-
-    def show_filter_dialog(self) -> None:
-        """
-        Show the filter dialog for the active command, if any.
-        """
-        if self.active_command:
-            self.active_command.show_filter_dialog()
-
-    def build_combo_box(self) -> QComboBox:
-        """
-        Build the highlighting combo box for :attr:`card`.
-
-        Returns:
-            Highlighting combo box
-
-        """
-        self.highlighting_combo = QComboBox()
-        self.highlighting_combo.addItems(
-            [cmd.DESCRIPTIVE_NAME for cmd in self.HIGHLIGHTERS.values()]
-        )
-        self.highlighting_combo.currentIndexChanged.connect(
-            self._on_highlighting_changed
-        )
-        return self.highlighting_combo
 
     def get_oe_text(self) -> str:
         """
@@ -533,29 +515,12 @@ class WholeSentenceHighlighter:
 
     def unhighlight(self) -> None:
         """
-        Clear the mode layer of our associated sentence card's OE text edit.
+        Clear the mode layer of our sentence card's OE text edit.
+
+        Internal to :meth:`reset`; the stored mode is left unchanged.
         """
         assert self.card, "Sentence card is required"  # noqa: S101
-        assert self.highlighting_combo, (  # noqa: S101
-            "You must build the highlighting combo box before calling clear_highlights"
-        )
-        # Block signals temporarily to avoid triggering change signal
-        self.highlighting_combo.blockSignals(True)  # noqa: FBT003
         self.card.oe_text_edit.clear_layer(HighlightLayer.MODE)
-        self.highlighting_combo.blockSignals(False)  # noqa: FBT003
-
-    def clear_active_command(self) -> None:
-        """
-        Clear the active command.
-        """
-        assert self.highlighting_combo, (  # noqa: S101
-            "You must build the highlighting combo box before calling "
-            "clear_active_command"
-        )
-        self.highlighting_combo.blockSignals(True)  # noqa: FBT003
-        self.highlighting_combo.setCurrentIndex(0)
-        self.highlighting_combo.blockSignals(False)  # noqa: FBT003
-        self.active_command = NoneHighlighterCommand(self)
 
     def set_highlights(self, entries: list[HighlightEntry]) -> None:
         """
@@ -577,81 +542,6 @@ class WholeSentenceHighlighter:
         if not self.active_command:
             return
         self.active_command.highlight()
-
-    # -------------------------------------------------------------------------
-    # Event handlers
-    # -------------------------------------------------------------------------
-
-    def _on_highlighting_changed(self, index: int) -> None:
-        """
-        Handle highlighting dropdown selection change.
-
-        What this does:
-
-        - Set the highlighting combo box to the selected index
-        - Save the index as :attr:`active_index`
-        - If there is an active command, hide the filter dialog (if any), and
-          save the filter selection for the active command so we can restore it
-          when the command is active again.
-        - Set the active command to the one for the selected combo box index
-        - Highlight the tokens in the sentence based on the new active command
-          when the command is active again.
-        - Show the filter dialog for the new active command, if any.
-
-        Args:
-            index: Selected index from the highlighting combo box
-
-        """
-        assert self.highlighting_combo, (  # noqa: S101
-            "You must call build_combo_box before calling _on_highlighting_changed"
-        )
-        # Block signals to prevent recursive calls when updating dropdown
-        self.highlighting_combo.blockSignals(True)  # noqa: FBT003
-        self.highlighting_combo.setCurrentIndex(index)
-        # If there is an active command, hide the filter dialog (if any) and set
-        # the active command to None
-        if self.active_command:
-            if self.active_index in self.item_selections:
-                # Save the filter selection for the active command so we can
-                # restore it when the command is active again.
-                self.item_selections[self.active_index] = (
-                    self.active_command.filter_selection
-                )
-            self.active_command.hide_filter_dialog()
-        # Set the active command and show the filter dialog (if any)
-        self.active_index = index
-        self.active_command = cast(
-            "HighlighterCommandBase", self.HIGHLIGHTERS[index](self)
-        )
-        if self.active_command:
-            self.active_command.highlight()
-            self.active_command.show_filter_dialog()
-
-    def _on_filter_dialog_closed(self) -> None:
-        """
-        Handle dialog close event by resetting the highlighting combo box to the
-        first item, which is "No highlighting".
-
-        Note:
-            We don't need to reset the active command because it will be reset
-            to None when the highlighting combo box is set to the first item.
-
-            And we don't need to unhighlight the tokens because it will be done
-            by the active command's own _on_filter_dialog_closed method.
-
-        """
-        assert self.highlighting_combo, (  # noqa: S101
-            "You must call build_combo_box before calling _on_filter_dialog_closed"
-        )
-        self.clear_active_command()
-
-    def _on_edit_oe_clicked(self) -> None:
-        """
-        Handle Edit OE button click.
-        """
-        self.unhighlight()
-        self.hide_filter_dialog()
-        self.clear_active_command()
 
 
 class SingleInstanceHighlighter(SelectTokensMixin):

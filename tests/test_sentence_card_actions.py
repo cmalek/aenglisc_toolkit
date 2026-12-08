@@ -1,4 +1,5 @@
 import pytest
+from oeapp.ui.highlight_categories import HighlightMode
 from oeapp.ui.sentence_actions import SentenceAction as A
 
 HANDLERS = {
@@ -65,12 +66,15 @@ def test_private_selection_when_none_given(make_card):
 
 
 def _spy_highlighter_reset(card, monkeypatch):
+    """Record each card highlighting reset (the control is set back to NONE)."""
     calls = []
+    original = card.highlight_control.set_mode
     monkeypatch.setattr(
-        card.sentence_highlighter,
-        "_on_edit_oe_clicked",
-        lambda: calls.append(1),
+        card.highlight_control,
+        "set_mode",
+        lambda mode: (calls.append(mode), original(mode)),
     )
+    card.sentence_highlighter.set_mode(HighlightMode.POS)
     return calls
 
 
@@ -78,11 +82,13 @@ def test_perform_edit_oe_resets_highlighter(make_card, monkeypatch):
     card = make_card()
     calls = _spy_highlighter_reset(card, monkeypatch)
     card.perform_action(A.EDIT_OE)
-    assert calls == [1]
+    assert calls == [HighlightMode.NONE]
+    assert card.sentence_highlighter.mode is HighlightMode.NONE
 
 
 def test_edit_button_resets_highlighter_once(make_card, monkeypatch):
     card = make_card()
     calls = _spy_highlighter_reset(card, monkeypatch)
     card.header.edit_oe_button.click()
-    assert calls == [1]
+    assert calls == [HighlightMode.NONE]
+    assert card.sentence_highlighter.mode is HighlightMode.NONE

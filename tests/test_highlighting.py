@@ -1,3 +1,4 @@
+import importlib
 from pathlib import Path
 
 import oeapp.ui.highlighting as highlighting_module
@@ -5,12 +6,14 @@ import pytest
 from oeapp.ui.theming import Theme, apply_theme
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QTextCursor
-from PySide6.QtWidgets import QComboBox, QTextEdit
+from PySide6.QtWidgets import QTextEdit
 from unittest.mock import patch
 
 from PySide6.QtGui import QUndoStack
 from oeapp.models.annotation import Annotation
+from oeapp.ui.highlight_categories import HighlightCategories, HighlightMode
 from oeapp.ui.highlight_layers import HighlightLayer
+from oeapp.ui.highlight_store import HighlightStore
 from oeapp.ui.highlighting import (
     SearchHighlighter,
     POSHighlighterCommand,
@@ -19,7 +22,6 @@ from oeapp.ui.highlighting import (
     NoneHighlighterCommand,
 )
 from oeapp.ui.sentence_card import SentenceCard
-from oeapp.ui.dialogs.sentence_filters import SentenceFilterDialog
 from tests.conftest import create_test_project
 
 
@@ -30,12 +32,27 @@ def _span_tint():
     return palette.tint(QColor(palette.accent))
 
 
-class TestHighlighting:
-    @pytest.fixture(autouse=True)
-    def patch_dialog_exec(self, monkeypatch):
-        """Patch SentenceFilterDialog.exec to show() so it doesn't block tests."""
-        monkeypatch.setattr(SentenceFilterDialog, "exec", lambda self: self.show())
+def mode_entries(card):
+    return card.oe_text_edit.highlight_layers._entries[HighlightLayer.MODE]
 
+
+def build_card(db_session, mock_main_window, qtbot, *, store, sentence=None):
+    """Build a ``SentenceCard`` sharing ``store`` (new project when no sentence)."""
+    if sentence is None:
+        project = create_test_project(db_session, name="Store", text="Se cyning fēoll.")
+        sentence = project.sentences[0]
+    card = SentenceCard(
+        sentence,
+        undo_stack=QUndoStack(),
+        main_window=mock_main_window,
+        parent=None,
+        highlight_store=store,
+    )
+    qtbot.addWidget(card)
+    return card
+
+
+class TestHighlighting:
     @pytest.fixture
     def card(self, db_session, qapp, qtbot, mock_main_window):
         project = create_test_project(db_session, name="Test Highlighting", text="Se cyning fēoll.")
@@ -53,43 +70,38 @@ class TestHighlighting:
     def highlighter(self, card):
         return card.sentence_highlighter
 
+    def _annotate(self, card, db_session, fields_by_index):
+        tokens = card.oe_text_edit.tokens
+        db_session.add_all(tokens)
+        db_session.commit()
+        for index, fields in fields_by_index.items():
+            tokens[index].annotation = Annotation(token_id=tokens[index].id, **fields)
+        db_session.commit()
+        card.sentence_highlighter.annotations = {t.id: t.annotation for t in tokens if t.id}
+
     def test_highlighter_initialization(self, highlighter, card):
-        """Test that SentenceHighlighter initializes correctly."""
+        """A new card's highlighter starts in NONE with nothing hidden."""
         assert highlighter.card == card
         assert len(highlighter.tokens) == 3
+        assert highlighter.mode is HighlightMode.NONE
+        assert highlighter.hidden == frozenset()
         assert highlighter.active_command is None
-        assert isinstance(highlighter.item_selections, dict)
-        # Should have selections for POS, Case, Number (those with FILTER_DIALOG_CLASS)
-        assert len(highlighter.item_selections) == 3
 
-    def test_build_combo_box(self, highlighter):
-        """Test that build_combo_box creates a valid QComboBox."""
-        combo = highlighter.build_combo_box()
-        assert isinstance(combo, QComboBox)
-        assert combo.count() == len(highlighter.HIGHLIGHTERS)
-        assert combo.itemText(0) == "None"
-        assert combo.itemText(1) == "Part of Speech"
+    def test_commands_cover_every_mode(self, highlighter):
+        """One command per mode, in menu order (was: the combo's items)."""
+        assert list(highlighter.COMMANDS) == list(HighlightMode)
+        assert [m.label for m in highlighter.COMMANDS] == [
+            "None", "Part of speech", "Case", "Number"
+        ]
 
-    def test_on_highlighting_changed(self, highlighter, qtbot):
-        """Test switching highlighting modes via combo box."""
-        combo = highlighter.build_combo_box()
-
-        # Switch to POS
-        with qtbot.waitSignal(combo.currentIndexChanged):
-            combo.setCurrentIndex(1)
-
+    def test_set_mode_switches_command(self, highlighter, card):
+        """Switching modes swaps the active command and clears on NONE."""
+        highlighter.set_mode(HighlightMode.POS)
         assert isinstance(highlighter.active_command, POSHighlighterCommand)
-        pos_dialog = highlighter.active_command.dialog
-        assert pos_dialog is not None
-        assert pos_dialog.isVisible()
 
-        # Switch to None
-        with qtbot.waitSignal(combo.currentIndexChanged):
-            combo.setCurrentIndex(0)
-
+        highlighter.set_mode(HighlightMode.NONE)
         assert isinstance(highlighter.active_command, NoneHighlighterCommand)
-        # Previous dialog should be hidden
-        assert not pos_dialog.isVisible()
+        assert mode_entries(card) == []
 
     def test_pos_highlighter_get_value(self, highlighter):
         """Test POSHighlighterCommand value extraction."""
@@ -132,151 +144,165 @@ class TestHighlighting:
         annotation = Annotation(pos="E", number="s")
         assert command.get_value(annotation) is None
 
-    def test_filter_selection_persistence(self, highlighter, qtbot):
-        """Test that filter selections are saved when switching modes."""
-        combo = highlighter.build_combo_box()
+    def test_hidden_selection_persistence(self, highlighter):
+        """Hidden categories are remembered per mode across switches."""
+        highlighter.set_mode(HighlightMode.POS)
+        highlighter.set_hidden({"verb", "adjective"})
 
-        # 1. Switch to POS
-        combo.setCurrentIndex(1)
-        pos_command = highlighter.active_command
+        highlighter.set_mode(HighlightMode.CASE)
+        assert highlighter.hidden == frozenset()
 
-        # Modify POS filter: deselect some items
-        new_selection = {"V", "A"}
-        pos_command.dialog.set_selected_items(new_selection)
-
-        # 2. Switch to Case
-        combo.setCurrentIndex(2)
-        # Check that POS selection was saved in item_selections
-        assert highlighter.item_selections[1] == new_selection
-
-        # 3. Switch back to POS
-        combo.setCurrentIndex(1)
-        # Check that it was restored to the command
-        assert highlighter.active_command.filter_selection == new_selection
+        highlighter.set_mode(HighlightMode.POS)
+        assert highlighter.hidden == {"verb", "adjective"}
 
     def test_highlight_application(self, highlighter, card, db_session):
-        """Test that highlight() actually applies extra selections to the text edit."""
-        # Setup tokens with annotations
-        tokens = card.oe_text_edit.tokens
-        # Token ids are assigned when saved
-        db_session.add_all(tokens)
-        db_session.commit()
+        """set_mode applies extra selections to the text edit."""
+        self._annotate(
+            card,
+            db_session,
+            {0: dict(pos="D", case="n", number="s"), 1: dict(pos="N", case="n", number="s")},
+        )
 
-        tokens[0].annotation = Annotation(token_id=tokens[0].id, pos="D", case="n", number="s")
-        tokens[1].annotation = Annotation(token_id=tokens[1].id, pos="N", case="n", number="s")
-        db_session.commit()
+        highlighter.set_mode(HighlightMode.POS)
 
-        # Update highlighter's reference to annotations
-        highlighter.annotations = {t.id: t.annotation for t in tokens if t.id}
-
-        # Switch to POS highlighting
-        combo = highlighter.build_combo_box()
-        combo.setCurrentIndex(1) # POS
-
-        # Check if extra selections are set on the text edit
-        selections = card.oe_text_edit.extraSelections()
         # "Se" (D) and "cyning" (N) should be highlighted
-        assert len(selections) >= 2
+        assert len(card.oe_text_edit.extraSelections()) >= 2
 
     def test_idiom_is_not_a_highlighting_mode(self):
         from oeapp.ui import highlighting
 
         assert not hasattr(highlighting, "IdiomHighlighterCommand")
-        assert [
-            c.DESCRIPTIVE_NAME
-            for c in highlighting.WholeSentenceHighlighter.HIGHLIGHTERS.values()
-        ] == ["None", "Part of Speech", "Case", "Number"]
+        assert list(highlighting.WholeSentenceHighlighter.COMMANDS) == [
+            HighlightMode.NONE,
+            HighlightMode.POS,
+            HighlightMode.CASE,
+            HighlightMode.NUMBER,
+        ]
 
     def test_clear_highlights(self, highlighter, card):
-        """Test clearing highlights."""
-        highlighter.build_combo_box()
-
-        # Mock card._clear_all_highlights
+        """unhighlight() recomposes the editor without needing a combo."""
         with patch.object(card.oe_text_edit, 'setExtraSelections') as mock_clear:
             highlighter.unhighlight()
             assert mock_clear.called
 
-    def test_show_hide_filter_dialog(self, highlighter, qtbot):
-        """Test showing and hiding filter dialog from highlighter."""
-        highlighter.build_combo_box()
-        highlighter.highlighting_combo.setCurrentIndex(1) # POS
-
-        active_cmd = highlighter.active_command
-        assert active_cmd.dialog.isVisible()
-
-        highlighter.hide_filter_dialog()
-        assert not active_cmd.dialog.isVisible()
-
-        highlighter.show_filter_dialog()
-        assert active_cmd.dialog.isVisible()
-
-    def test_filter_dialog_interaction(self, highlighter, card, db_session, qtbot):
-        """Test that toggling a checkbox in the filter dialog updates highlights."""
-        # Setup tokens with annotations
-        tokens = card.oe_text_edit.tokens
-        db_session.add_all(tokens)
-        db_session.commit()
-
-        tokens[0].annotation = Annotation(token_id=tokens[0].id, pos="D", case="n", number="s")
-        tokens[1].annotation = Annotation(token_id=tokens[1].id, pos="N", case="n", number="s")
-        db_session.commit()
-        highlighter.annotations = {t.id: t.annotation for t in tokens if t.id}
-
-        # 1. Switch to POS highlighting
-        combo = highlighter.build_combo_box()
-        combo.setCurrentIndex(1) # POS
-
-        # Initially 2 highlights
+    def test_hiding_a_category_updates_highlights(self, highlighter, card, db_session):
+        """Hiding a category removes its tokens; showing it again restores them."""
+        self._annotate(
+            card,
+            db_session,
+            {0: dict(pos="D", case="n", number="s"), 1: dict(pos="N", case="n", number="s")},
+        )
+        highlighter.set_mode(HighlightMode.POS)
         assert len(card.oe_text_edit.extraSelections()) >= 2
 
-        # 2. Deselect Nouns (N) in the dialog
-        pos_dialog = highlighter.active_command.dialog
-        noun_checkbox = pos_dialog.checkboxes["N"]
+        highlighter.set_hidden({"noun"})
+        assert len(card.oe_text_edit.extraSelections()) == 1
 
-        # Clicking checkbox should trigger highlight update
-        noun_checkbox.setChecked(False)
-
-        # Now only 1 highlight (D) should remain
-        # Note: Depending on how markers/other highlights are handled, it might be exactly 1 or more
-        # But it should definitely be less than before.
-        selections = card.oe_text_edit.extraSelections()
-        assert len(selections) == 1
-        # The remaining selection should be for "Se" (D)
-        # We can't easily check the text of the selection without more complex inspection,
-        # but the count change is a good indicator.
-
-        # 3. Reselect Nouns
-        noun_checkbox.setChecked(True)
+        highlighter.set_hidden(set())
         assert len(card.oe_text_edit.extraSelections()) == 2
 
     def test_number_highlighting_plural_verb(self, highlighter, card, db_session):
-        """Test that plural verbs are correctly highlighted (handling p/pl discrepancy)."""
-        # Setup token with plural verb
-        tokens = card.oe_text_edit.tokens
-        db_session.add_all(tokens)
-        db_session.commit()
+        """Plural verbs are highlighted (handling the p/pl discrepancy)."""
+        self._annotate(card, db_session, {2: dict(pos="V", number="p")})
 
-        # "fēoll" is singular, but let's make it plural for testing
-        tokens[2].annotation = Annotation(token_id=tokens[2].id, pos="V", number="p")
-        db_session.commit()
-        highlighter.annotations = {t.id: t.annotation for t in tokens if t.id}
+        highlighter.set_mode(HighlightMode.NUMBER)
 
-        # Switch to Number highlighting
-        combo = highlighter.build_combo_box()
-        combo.setCurrentIndex(3) # Number
+        assert len(card.oe_text_edit.extraSelections()) > 0, "Plural verb 'p' should be highlighted"
 
-        # Check if the plural verb is highlighted
-        # If there's a bug, it won't be highlighted because 'p' is not in the dialog's 's', 'd', 'pl'
-        selections = card.oe_text_edit.extraSelections()
 
-        # We also need to account for D and N which are also highlighted for number
-        # tokens[0] (D) and tokens[1] (N) might not have annotations yet in this test
-        # Let's ensure they don't or do.
+@pytest.mark.parametrize("mode", [HighlightMode.POS, HighlightMode.CASE, HighlightMode.NUMBER])
+def test_low_confidence_applies_in_every_mode(card, annotate_tokens, mode):
+    annotate_tokens(card, {1: dict(pos="N", case="n", number="s", confidence=10)})
+    card.sentence_highlighter.set_mode(mode)
+    (entry,) = mode_entries(card)
+    assert entry.low_confidence and entry.style.kind == mode.value
 
-        # The previous tests might have left annotations? No, new fixture per test.
 
-        # Currently only tokens[2] has a number annotation.
-        assert len(selections) > 0, "Plural verb 'p' should be highlighted"
+def test_none_mode_draws_nothing_even_for_low_confidence(card, annotate_tokens):
+    annotate_tokens(card, {1: dict(pos="N", confidence=0)})
+    card.sentence_highlighter.set_mode(HighlightMode.NONE)
+    assert mode_entries(card) == [] and card.oe_text_edit.decorations.pieces() == []
+
+
+def test_hidden_category_draws_no_dashes(card, annotate_tokens):
+    annotate_tokens(card, {0: dict(pos="D", confidence=5), 1: dict(pos="N", confidence=5)})
+    h = card.sentence_highlighter
+    h.set_mode(HighlightMode.POS)
+    h.set_hidden({"noun"})
+    assert [e.style.name for e in mode_entries(card)] == ["D"]
+
+
+def test_number_mode_plural_codes_share_one_category(card, annotate_tokens):
+    annotate_tokens(card, {0: dict(pos="N", number="p"), 1: dict(pos="R", pronoun_number="pl")})
+    card.sentence_highlighter.set_mode(HighlightMode.NUMBER)
+    assert {e.style.name for e in mode_entries(card)} == {"p", "pl"}  # stored codes, one colour
+    assert {HighlightCategories.find("number", e.style.name).key for e in mode_entries(card)} == {"plural"}
+    card.sentence_highlighter.set_hidden({"plural"})
+    assert mode_entries(card) == []
+
+
+def test_unannotated_and_valueless_tokens_are_not_drawn(card, annotate_tokens):
+    annotate_tokens(card, {1: dict(pos="V")})  # token 0 and 2 have no annotation
+    card.sentence_highlighter.set_mode(HighlightMode.CASE)  # V has no case
+    assert mode_entries(card) == []
+
+
+def test_rebuilt_card_restores_mode_and_hidden(db_session, mock_main_window, qtbot, annotate_tokens):
+    store = HighlightStore()
+    first = build_card(db_session, mock_main_window, qtbot, store=store)
+    annotate_tokens(first, {0: dict(pos="D"), 1: dict(pos="N")})
+    first.sentence_highlighter.set_mode(HighlightMode.POS)
+    first.sentence_highlighter.set_hidden({"noun"})
+    second = build_card(db_session, mock_main_window, qtbot, store=store, sentence=first.sentence)
+    assert second.sentence_highlighter.mode is HighlightMode.POS
+    assert second.highlight_control.mode is HighlightMode.POS
+    second.oe_text_edit.render_readonly_text()
+    assert [e.style.name for e in mode_entries(second)] == ["D"]
+
+
+def test_escape_path_keeps_the_mode_layer(card, annotate_tokens):
+    annotate_tokens(card, {1: dict(pos="N")})
+    card.sentence_highlighter.set_mode(HighlightMode.POS)
+    card.oe_text_edit.unhighlight()  # what on_escape_pressed calls on every card
+    assert len(mode_entries(card)) == 1
+    assert card.sentence_highlighter.mode is HighlightMode.POS
+
+
+def test_control_selection_drives_the_highlighter_and_edit_resets_it(card, annotate_tokens):
+    from oeapp.ui.sentence_actions import SentenceAction
+
+    annotate_tokens(card, {1: dict(pos="N")})
+    card.highlight_control.menu().actions()[1].trigger()  # Part of speech
+    assert card.sentence_highlighter.mode is HighlightMode.POS and len(mode_entries(card)) == 1
+    card.perform_action(SentenceAction.EDIT_OE)  # Plan 2 action API
+    assert card.sentence_highlighter.mode is HighlightMode.NONE
+    assert card.highlight_control.mode is HighlightMode.NONE
+
+
+def test_toggles_survive_switching_modes(card):
+    h = card.sentence_highlighter
+    h.set_mode(HighlightMode.CASE)
+    h.set_hidden({"dative"})
+    h.set_mode(HighlightMode.NUMBER)
+    assert h.hidden == frozenset()
+    h.set_mode(HighlightMode.CASE)
+    assert h.hidden == {"dative"}
+
+
+def test_edit_oe_resets_the_sentence_to_none(card, annotate_tokens):
+    annotate_tokens(card, {1: dict(pos="N")})
+    card.sentence_highlighter.set_mode(HighlightMode.POS)
+    card.sentence_highlighter.reset()
+    assert card.sentence_highlighter.mode is HighlightMode.NONE and mode_entries(card) == []
+
+
+def test_filter_dialog_code_is_gone():
+    import oeapp.ui.dialogs as dialogs
+
+    assert not hasattr(dialogs, "SentenceFilterDialog")
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("oeapp.ui.dialogs.sentence_filters")
+
 
 class TestSingleInstanceHighlighter:
     @pytest.fixture

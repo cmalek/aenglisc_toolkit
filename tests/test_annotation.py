@@ -889,3 +889,12 @@ def test_get_by_token_reads_the_session_it_is_given(db_session) -> None:
         assert fresh.pos == "N"  # noqa: S101
     finally:
         other.close()
+
+
+@pytest.mark.parametrize(
+    ("confidence", "low"), [(0, True), (49, True), (50, False), (100, False), (None, False)]
+)
+def test_low_confidence_boundaries(confidence, low):
+    """Below 50 is low confidence; no confidence is not low (ADR 0028)."""
+    assert Annotation.LOW_CONFIDENCE_BELOW == 50
+    assert Annotation(confidence=confidence).is_low_confidence is low

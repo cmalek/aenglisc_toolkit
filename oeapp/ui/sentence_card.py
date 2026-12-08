@@ -1,7 +1,7 @@
 """Sentence card UI component."""
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Final, cast
+from typing import TYPE_CHECKING, Final
 
 from PySide6.QtCore import (
     Qt,
@@ -26,6 +26,9 @@ from oeapp.models import Annotation
 from oeapp.models.headings import allowed_role
 from oeapp.models.sentence import Sentence
 from oeapp.ui.dialogs import NoteDialog
+from oeapp.ui.highlight_categories import HighlightMode
+from oeapp.ui.highlight_control import HighlightControl
+from oeapp.ui.highlight_store import HighlightStore
 from oeapp.ui.highlighting import SearchHighlighter, WholeSentenceHighlighter
 from oeapp.ui.mixins import AnnotationLookupsMixin, ThemedWidgetMixin
 from oeapp.ui.notes_panel import NotesPanel
@@ -129,7 +132,7 @@ class SentenceCard(
     #: changed (edit mode, selection, token table).
     actions_changed = Signal()
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         sentence: Sentence,
         undo_stack: QUndoStack,
@@ -137,6 +140,7 @@ class SentenceCard(
         parent: QWidget | None = None,
         *,
         selection: SentenceSelection | None = None,
+        highlight_store: HighlightStore | None = None,
     ):
         """
         Initialize the instance.
@@ -149,6 +153,7 @@ class SentenceCard(
 
         Keyword Args:
             selection: Workspace selection; a private one when omitted.
+            highlight_store: Session highlight memory; a private one when omitted.
 
         """
         super().__init__(parent)
@@ -165,7 +170,7 @@ class SentenceCard(
         #: The token table for this card
         self.token_table = TokenTable()
         #: The sentence highlighter for this card
-        self.sentence_highlighter: WholeSentenceHighlighter = WholeSentenceHighlighter()
+        self.sentence_highlighter = WholeSentenceHighlighter(highlight_store)
         #: The timer for the flash restore after a new sentence is added
         self._flash_restore_timer = self._make_flash_timer()
         #: True while :meth:`set_translation_text` writes the editor.
@@ -185,10 +190,7 @@ class SentenceCard(
         self.edit_mode_finished.connect(self.actions_changed)
         self._connect_header()
         self.set_tokens()
-        # We need to do this here because it has to come after
-        # :meth:`set_tokens()` is called to set up all the lookups
-        # and mappings for the tokens on OldEnglishTextEdit.
-        self.sentence_highlighter.sentence_card = self
+        self._connect_highlighting()
 
     def _make_flash_timer(self) -> QTimer:
         """
@@ -202,6 +204,35 @@ class SentenceCard(
         timer.setSingleShot(True)
         timer.timeout.connect(self._clear_added_flash)
         return timer
+
+    def _connect_highlighting(self) -> None:
+        """
+        Attach the highlighter, wire the Highlight control, show the stored mode.
+
+        Must run after :meth:`set_tokens`, which builds the token lookups and
+        mappings on the OldEnglishTextEdit that the highlighter reads.
+
+        Side Effects:
+            Sets the highlighter's card (drawing the stored mode), connects
+            ``mode_selected`` and ``edit_mode_started``, and checks the
+            control's action for the sentence's stored mode.
+
+        """
+        self.sentence_highlighter.sentence_card = self
+        self.highlight_control.mode_selected.connect(self.sentence_highlighter.set_mode)
+        self.edit_mode_started.connect(self.reset_highlighting)
+        self.highlight_control.set_mode(self.sentence_highlighter.mode)
+
+    def reset_highlighting(self) -> None:
+        """
+        Return this sentence to no highlighting (Edit OE, Clear highlighting).
+
+        Side Effects:
+            Resets the sentence highlighter and the Highlight control to NONE.
+
+        """
+        self.sentence_highlighter.reset()
+        self.highlight_control.set_mode(HighlightMode.NONE)
 
     def _connect_header(self) -> None:
         """
@@ -624,10 +655,10 @@ class SentenceCard(
 
     def _build_header(self) -> SentenceCardHeader:
         """
-        Build the header row and mount the highlight combo in it.
+        Build the header row and mount the Highlight control in it.
 
         Side Effects:
-            Sets ``header``, ``highlighting_combo`` and ``highlight_widget``.
+            Sets ``header``, ``highlight_control`` and ``highlight_widget``.
 
         Returns:
             The header view.
@@ -643,10 +674,10 @@ class SentenceCard(
         self.header = SentenceCardHeader(
             self.sentence, self._mark_as_builder, self._more_builder
         )
-        highlighter = cast("WholeSentenceHighlighter", self.sentence_highlighter)
-        self.highlighting_combo = highlighter.build_combo_box()
+        #: The "Highlight" menu button choosing the sentence's mode.
+        self.highlight_control = HighlightControl()
         #: The widget hosting the highlight controls.
-        self.highlight_widget: QWidget = self.highlighting_combo
+        self.highlight_widget: QWidget = self.highlight_control
         self.header.mount_highlight(self.highlight_widget)
         return self.header
 
@@ -1124,12 +1155,11 @@ class SentenceCard(
         Handle Edit OE button click - enter edit mode.
 
         Side Effects:
-            Ends the open Typed Run and clears highlights and the filter
-            dialog.
+            Ends the open Typed Run; entering edit mode resets highlighting
+            through ``edit_mode_started``.
 
         """
         self.end_typed_run()
-        self.sentence_highlighter._on_edit_oe_clicked()
         self.controller.on_edit_oe_clicked()
 
     def _on_save_oe_clicked(self) -> None:

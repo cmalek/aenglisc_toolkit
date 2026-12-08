@@ -673,7 +673,7 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
             self.reset_selection()
             self._original_oe_text = self.sentence_text
             cast("SingleInstanceHighlighter", self.span_highlighter).unhighlight()
-            cast("WholeSentenceHighlighter", self.sentence_highlighter).unhighlight()
+            cast("WholeSentenceHighlighter", self.sentence_highlighter).reset()
             self.clear_layer(HighlightLayer.SEARCH)
             self.render_editable_text(self._original_oe_text)
         else:
@@ -948,22 +948,19 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
 
     def highlight_sentence(self) -> None:
         """
-        Highlight the sentence.
-
-        - Highlight the sentence
-        - Show the filter dialog (if any)
+        Redraw the sentence's highlight mode.
         """
         if self.sentence_highlighter:
             self.sentence_highlighter.highlight()
-            self.sentence_highlighter.show_filter_dialog()
 
     def unhighlight(self) -> None:
         """
-        Unhighlight the text edit.
+        Drop the token and span selection (Esc).
+
+        The highlight mode layer stays: only Clear highlighting or Edit OE
+        resets a mode (ADR 0028 D3).
         """
         self.reset_selection()
-        if self.sentence_highlighter:
-            self.sentence_highlighter.unhighlight()
 
     # -------------------------------------------------------------------------
     # Text rendering methods

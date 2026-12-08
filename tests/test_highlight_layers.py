@@ -4,7 +4,6 @@ from types import SimpleNamespace
 import pytest
 from oeapp.models.annotation import Annotation
 from oeapp.models.idiom import Idiom
-from oeapp.ui.dialogs.sentence_filters import SentenceFilterDialog
 from oeapp.ui.full_translation_window import FullProjectOldEnglishTextEdit
 from oeapp.ui.highlight_layers import (
     CURRENT_SEARCH_STYLE,
@@ -16,6 +15,7 @@ from oeapp.ui.highlight_layers import (
     HighlightLayers,
     HighlightStyle,
 )
+from oeapp.ui.highlight_categories import HighlightMode
 from oeapp.ui.highlighting import POSHighlighterCommand, SearchHighlighter
 from oeapp.ui.mixins import AnnotationLookupsMixin
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit
@@ -210,19 +210,15 @@ def backgrounds(edit):
 
 
 class TestLayerCoexistence:
-    @pytest.fixture(autouse=True)
-    def patch_dialog_exec(self, monkeypatch):
-        monkeypatch.setattr(SentenceFilterDialog, "exec", lambda self: self.show())
-
     @pytest.fixture
-    def combo(self, card, db_session):
+    def highlighter(self, card, db_session):
         annotate_pos(card, db_session, {0: "D", 1: "N"})
-        return card.sentence_highlighter.build_combo_box()
+        return card.sentence_highlighter
 
-    def test_search_and_mode_coexist(self, card, combo):
+    def test_search_and_mode_coexist(self, card, highlighter):
         """The card's required test: search plus mode."""
         edit = card.oe_text_edit
-        combo.setCurrentIndex(1)  # Part of Speech
+        highlighter.set_mode(HighlightMode.POS)
         assert len(edit.extraSelections()) == 2
 
         SearchHighlighter.highlight_text(edit, "fēoll")
@@ -231,7 +227,7 @@ class TestLayerCoexistence:
         assert len(edit.extraSelections()) == 3
         assert backgrounds(edit)[-1] == AnnotationLookupsMixin.SEARCH_COLOR
 
-        combo.setCurrentIndex(0)  # None
+        highlighter.set_mode(HighlightMode.NONE)
         assert selection_ranges(edit.extraSelections()) == [(10, 15)]
 
     def test_search_and_span_coexist(self, card):
@@ -244,10 +240,10 @@ class TestLayerCoexistence:
 
         assert selection_ranges(edit.extraSelections()) == [(10, 15)]
 
-    def test_mode_unhighlight_keeps_search_and_span(self, card, combo):
+    def test_mode_unhighlight_keeps_search_and_span(self, card, highlighter):
         """Regression for the setExtraSelections([]) wipe in unhighlight."""
         edit = card.oe_text_edit
-        combo.setCurrentIndex(1)
+        highlighter.set_mode(HighlightMode.POS)
         edit.span_highlighter.highlight(0, 1)
         SearchHighlighter.highlight_text(edit, "fēoll")
 
@@ -255,26 +251,26 @@ class TestLayerCoexistence:
 
         assert selection_ranges(edit.extraSelections()) == [(0, 2), (3, 9), (10, 15)]
 
-    def test_switching_mode_replaces_mode_layer(self, card, combo):
+    def test_switching_mode_replaces_mode_layer(self, card, highlighter):
         edit = card.oe_text_edit
-        combo.setCurrentIndex(1)  # POS: two tokens
+        highlighter.set_mode(HighlightMode.POS)  # two tokens
         assert len(edit.extraSelections()) == 2
 
-        combo.setCurrentIndex(0)  # None: no mode layer
+        highlighter.set_mode(HighlightMode.NONE)  # no mode layer
 
         assert edit.extraSelections() == []
 
-    def test_mode_change_preserves_selected_span(self, card, combo):
+    def test_mode_change_preserves_selected_span(self, card, highlighter):
         edit = card.oe_text_edit
         edit.span_highlighter.highlight(1, 2)
 
-        combo.setCurrentIndex(1)
+        highlighter.set_mode(HighlightMode.POS)
 
         assert (10, 15) in selection_ranges(edit.extraSelections())
 
-    def test_stacking_order_mode_span_search(self, card, combo):
+    def test_stacking_order_mode_span_search(self, card, highlighter):
         edit = card.oe_text_edit
-        combo.setCurrentIndex(1)
+        highlighter.set_mode(HighlightMode.POS)
         edit.span_highlighter.highlight(1, 2)
         SearchHighlighter.highlight_text(edit, "ing")
 
@@ -284,10 +280,10 @@ class TestLayerCoexistence:
         assert colours[-2] == palette.tint(QColor(palette.accent))
         assert colours[-1] == AnnotationLookupsMixin.SEARCH_COLOR
 
-    def test_repeated_mode_highlight_does_not_accumulate(self, card, combo):
+    def test_repeated_mode_highlight_does_not_accumulate(self, card, highlighter):
         """Review focus 3."""
         edit = card.oe_text_edit
-        combo.setCurrentIndex(1)
+        highlighter.set_mode(HighlightMode.POS)
         before = len(edit.extraSelections())
 
         card.sentence_highlighter.highlight()
@@ -344,10 +340,6 @@ class TestSearchLayerEntryPoints:
 
 
 class TestEditModeAndRerender:
-    @pytest.fixture(autouse=True)
-    def patch_dialog_exec(self, monkeypatch):
-        monkeypatch.setattr(SentenceFilterDialog, "exec", lambda self: self.show())
-
     @pytest.fixture
     def search_ui(self, mock_main_window):
         mock_main_window.search_input = QLineEdit("cyning")
@@ -361,7 +353,6 @@ class TestEditModeAndRerender:
 
     def test_entering_edit_mode_clears_all_layers(self, card, search_ui):
         edit = card.oe_text_edit
-        card.sentence_highlighter.build_combo_box()  # unhighlight() needs the combo
         edit.span_highlighter.highlight(0)
         SearchHighlighter.highlight_text(edit, "cyning")
         assert edit.extraSelections()
@@ -376,7 +367,6 @@ class TestEditModeAndRerender:
 
     def test_leaving_edit_mode_reapplies_search(self, card, search_ui):
         edit = card.oe_text_edit
-        card.sentence_highlighter.build_combo_box()
         edit.in_edit_mode = True
         edit.in_edit_mode = False
 
@@ -422,7 +412,6 @@ class TestEditModeAndRerender:
         edit = card.oe_text_edit
         search_ui.search_input.setText("cyn")
         search_ui.search_scope_combo.setCurrentText("OE Text")
-        card.sentence_highlighter.build_combo_box()
         card.highlight_search("cyn", "OE Text", normalized_oe_query("cyn", "OE Text"), None)
         assert selection_ranges(edit.extraSelections()) == [(3, 9)]
 
@@ -437,7 +426,6 @@ class TestEditModeAndRerender:
     def test_cancel_edit_restores_search_at_original_offsets(self, card, search_ui):
         edit = card.oe_text_edit
         search_ui.search_scope_combo.setCurrentText("OE Text")
-        card.sentence_highlighter.build_combo_box()
         card.highlight_search("cyning", "OE Text", "cyning", None)
         assert selection_ranges(edit.extraSelections()) == [(3, 9)]
 
@@ -525,7 +513,6 @@ class TestThemeSwitch:
         assert selections[-1].format.foreground().color() == QColor("#111111")
 
     def test_on_theme_changed_without_active_command_does_not_crash(self, card):
-        card.sentence_highlighter.build_combo_box()
         card.on_theme_changed(theme().current())
 
 

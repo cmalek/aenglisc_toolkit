@@ -9,6 +9,8 @@ from oeapp.models import Annotation
 from oeapp.models.idiom import Idiom
 from oeapp.models.token import Token
 from oeapp.services.annotation_apply import AnnotationApplyService
+from oeapp.ui.highlight_categories import HighlightMode
+from oeapp.ui.highlight_control import HighlightControl
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 from oeapp.ui.sentence_card import SentenceCard
 from oeapp.ui.theming import (
@@ -19,7 +21,7 @@ from oeapp.ui.theming import (
 )
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QColor, QKeyEvent, QUndoStack
-from PySide6.QtWidgets import QComboBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from tests.conftest import create_test_project, create_test_sentence
 
@@ -554,10 +556,10 @@ class TestSentenceCard:
         assert card.sentence_highlighter is not None
         assert card.sentence_highlighter.card == card
 
-    def test_sentence_card_highlighter_combo_box_in_layout(
+    def test_sentence_card_highlight_control_in_header(
         self, db_session, qapp, mock_main_window
     ):
-        """Test that the highlighting combo box is present in the layout."""
+        """The Highlight control is the card's mounted highlight widget."""
         project = create_test_project(db_session, name="Test", text="Se cyning")
         sentence = project.sentences[0]
         card = SentenceCard(
@@ -567,17 +569,10 @@ class TestSentenceCard:
             parent=None,
         )
 
-        # Check if highlighting_combo is set
-        assert card.highlighting_combo is not None
-        assert isinstance(card.highlighting_combo, QComboBox)
-
-        # Verify it has the expected items
-        expected_items = ["None", "Part of Speech", "Case", "Number"]
-        items = [
-            card.highlighting_combo.itemText(i)
-            for i in range(card.highlighting_combo.count())
-        ]
-        assert items == expected_items
+        assert isinstance(card.highlight_control, HighlightControl)
+        assert card.highlight_widget is card.highlight_control
+        assert card.highlight_control.parentWidget() is card.header.highlight_slot
+        assert card.highlight_control.mode is HighlightMode.NONE
 
     def test_annotation_applied_updates_existing_token_annotation(
         self, db_session, qapp, mock_main_window

@@ -236,8 +236,7 @@ def test_menu_open_and_dismiss_keeps_run(card, qtbot):
 
 def test_highlighting_change_keeps_run(card, qtbot):
     _type(card, "ab", qtbot)
-    combo = card.highlighting_combo
-    combo.setCurrentIndex((combo.currentIndex() + 1) % combo.count())
+    card.highlight_control.menu().actions()[1].trigger()  # Part of speech
     _assert_same_step_after(card, qtbot)
 
 
