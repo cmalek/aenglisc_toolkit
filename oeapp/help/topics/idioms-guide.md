@@ -18,7 +18,7 @@ In Ænglisc Toolkit, an idiom is a multi-word span that you treat as one annotat
 
 Notes:
 
-- Idioms are made only this way, with **Cmd/Ctrl+Click**. The highlight choices on a selected sentence (**None**, **Part of Speech**, **Case** and **Number**) colour words by their annotation. They have no separate idiom choice, because idioms always show in italics.
+- Idioms are made only this way, with **Cmd/Ctrl+Click**. Idioms always show in italics; **Highlight ▾** has no idiom choice.
 - If the selected range already matches an existing idiom, pressing **A** opens that idiom for editing.
 - Clicking a word that belongs to a saved idiom selects the whole idiom span.
 

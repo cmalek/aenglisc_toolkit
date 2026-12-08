@@ -3,7 +3,6 @@ from types import SimpleNamespace
 
 import pytest
 from oeapp.models.annotation import Annotation
-from oeapp.models.idiom import Idiom
 from oeapp.ui.full_translation_window import FullProjectOldEnglishTextEdit
 from oeapp.ui.highlight_layers import (
     CURRENT_SEARCH_STYLE,

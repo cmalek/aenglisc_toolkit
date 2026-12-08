@@ -49,7 +49,7 @@ One sentence is **selected** at a time, except that a card you are editing stays
 The selected card shows the full header:
 
 - **Structure pill**: names the sentence's role (**Chapter start**, **Section heading** and so on, or **Mark as**) and opens the menu for changing it. See [Headings](headings.html).
-- **Highlight choice**: **None**, **Part of Speech**, **Case** or **Number**. It colours the words by their annotation. Idioms have no highlight choice; they always show in italics.
+- **Highlight ▾**: choose **None**, **Part of speech**, **Case** or **Number** to colour the words by their annotation, with a clickable legend under the Old English. See [Annotation Guide](annotation-guide.html).
 - **Edit**: edits the Old English text. While you edit, **Save** and **Cancel** replace **Edit** and **Add Note**. **Escape** also cancels the edit.
 - **Add Note**: adds a footnote to the words you selected (greyed out until you select a word range). See [Notes Guide](notes-guide.html).
 - **... (more actions)**: Add Sentence (Before or After), Merge with Next, Token Table (a small table mark appears on the card while it is open), and, last, Delete.

@@ -833,9 +833,7 @@ class SearchHighlighter:
         ]
         if current_token_id is not None and current_token_id in token_ids:
             entries.append(
-                HighlightEntry(
-                    current_token_id, current_token_id, CURRENT_SEARCH_STYLE
-                )
+                HighlightEntry(current_token_id, current_token_id, CURRENT_SEARCH_STYLE)
             )
         text_edit.set_layer(HighlightLayer.SEARCH, entries)
         return text_edit.highlight_layers.match_count(HighlightLayer.SEARCH)

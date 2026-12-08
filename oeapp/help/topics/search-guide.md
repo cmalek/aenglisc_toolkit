@@ -41,6 +41,8 @@ When you press Enter, Ctrl+G, N or Shift+N and the match is in another chapter o
 - ModE match: focuses the sentence's ModE textbox
 - Notes match: focuses the sentence card
 
+The amber ring that marks your selected word is separate from the orange Current Match, and both can appear on one word.
+
 ## Exiting Search Mode
 
 You can exit search mode by:

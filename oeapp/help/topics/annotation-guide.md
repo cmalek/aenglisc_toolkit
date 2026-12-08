@@ -24,9 +24,30 @@ For multi-token phrase annotation, see [Idioms Guide](idioms-guide.html).
    - **E** - Preposition
    - **I** - Interjection
 
-## Highlighting by Annotation
+## Highlighting a Sentence
 
-On the selected sentence, the highlight choice in the header colours the words in the Old English text: **None**, **Part of Speech**, **Case** or **Number**. Choosing **Part of Speech**, **Case** or **Number** also lets you filter to particular values. Choosing a highlight does not change your annotations, and it does not interrupt the translation you are typing. Idioms are not a highlight choice, because they always show in italics.
+Select a sentence card, then open **Highlight ▾** in its header and choose **None**, **Part of speech**, **Case** or **Number**. Each word that has the matching annotation gets a coloured tint and a coloured underline. Highlighting does not change your annotations, and it does not interrupt the translation you are typing.
+
+The legend appears under the Old English text while a mode is on. It has one chip for each category that occurs in the sentence:
+
+- Click a chip to hide or show that category. A hollow chip means the category is hidden.
+- Click **All** to show every category, or **None** to hide every category.
+- The legend shows only on the selected card. When you click another card, the legend on the first card collapses, but its tint and underline stay. Select the card again and the legend returns.
+
+A word whose annotation has **Low confidence** (a confidence below 50) is drawn with a dashed outline and a dashed underline in its category colour instead of a solid underline. A word with no confidence set is not low confidence. When a low-confidence word is the selected word, the amber ring (below) replaces its dashed outline.
+
+Other marks you may see on a word:
+
+- **Amber ring**: marks the word you have selected. It is separate from the orange Current Match in search, and both can appear on one word.
+- **Hover**: rest the pointer on a coloured word to see its category, with "(low confidence)" added when that applies.
+
+To end highlighting:
+
+- Choose **None** in **Highlight ▾** to clear the current sentence.
+- Choose **View > Clear Highlighting** to reset every sentence at once.
+- Choosing **Edit** on a sentence also ends the highlight on that sentence.
+
+Your highlight settings (the mode and any hidden categories) are remembered for each sentence until you quit the app. They are not saved in the project. Pressing **Esc** does not clear highlighting. Highlighting is not shown in the Full Translation window.
 
 ## Multi-token Idioms
 

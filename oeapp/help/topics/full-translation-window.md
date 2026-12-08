@@ -29,6 +29,10 @@ Chapter, section, and subsection headings are sentences in that flow. They are n
     - Modern English text
     - Note list
 
+### Highlighting
+
+- The part-of-speech, case and number underlines and the legend appear on sentence cards only, not in this window.
+
 ### Inspect Notes in Context
 
 - Notes are listed under the text panes.

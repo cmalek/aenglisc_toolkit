@@ -104,3 +104,17 @@ def test_settings_topic_describes_system_theme_and_no_restart():
     assert "restart" not in text
     for option in ("system", "light", "dark"):
         assert f"`{option}`" in text
+
+
+def test_annotation_guide_documents_inline_highlighting():
+    """The annotation guide should describe the Highlight control and legend."""
+    text = Path("oeapp/help/topics/annotation-guide.md").read_text()
+    for needle in ("Highlight", "legend", "Low confidence", "Clear Highlighting", "ring"):
+        assert needle in text
+    assert "Highlighting:" not in text
+    assert "filter dialog" not in text.lower()
+
+
+def test_idioms_guide_has_no_idiom_highlight_mode():
+    """The idioms guide should not mention an Idiom highlight mode."""
+    assert "Idiom highlight" not in Path("oeapp/help/topics/idioms-guide.md").read_text()

@@ -154,3 +154,23 @@ Related
 
 - :ref:`adr_0004_highlight_layers`, :ref:`adr_0025_current_match_and_aligned_reveal`.
 - :ref:`adr_0026_visual_system`, :ref:`adr_0027_sentence_card`.
+
+Implementation notes
+====================
+
+Written after the plan was carried out. Where the build departs from the
+Decision above, the departure is stated here; the Decision text is left as it
+was agreed.
+
+- **Tint alpha (D5).** The tint alpha is ``0x70`` in the dark theme and
+  ``0x4D`` in the light theme (``tint_alpha`` on the ``Palette`` in
+  ``oeapp/ui/theming.py``), not ``80`` dark as written in D5.
+- **No Idiom mode (D1).** The Idiom highlight mode and its color were removed
+  by the sentence card work (:ref:`adr_0027_sentence_card`); there is no
+  Idiom choice in Highlight ▾.
+- **Selected low-confidence token (D4).** A low-confidence token that is also
+  the selected word shows the amber ring instead of its dashed outline; the
+  dashed underline in the category color remains.
+- **Session scope (D3).** Edit OE ends the highlight on that sentence, and
+  Esc does not clear highlighting; View > Clear Highlighting and None are the
+  only resets.
