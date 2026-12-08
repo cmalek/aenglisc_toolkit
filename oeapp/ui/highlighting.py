@@ -11,6 +11,8 @@ from oeapp.ui.dialogs import (
 from oeapp.ui.highlight_layers import (
     CURRENT_SEARCH_STYLE,
     SEARCH_STYLE,
+    SELECTION_STYLE,
+    SPAN_STYLE,
     HighlightEntry,
     HighlightLayer,
     HighlightStyle,
@@ -665,15 +667,11 @@ class SingleInstanceHighlighter(SelectTokensMixin):
 
     """
 
-    #: Color for highlighting tokens
-    COLORS: ClassVar[dict[str, QColor]] = {
-        "default": AnnotationLookupsMixin.SPAN_COLOR,
-        "idiom": AnnotationLookupsMixin.SPAN_IDIOM_COLOR,
-    }
-    #: Highlight style for each color name
+    #: Highlight style for each color name (a lone selected token gets
+    #: ``SELECTION_STYLE`` instead; see :meth:`highlight`)
     STYLES: ClassVar[dict[str, HighlightStyle]] = {
-        "default": HighlightStyle("constant", "SPAN_COLOR"),
-        "idiom": HighlightStyle("constant", "SPAN_IDIOM_COLOR"),
+        "default": SPAN_STYLE,
+        "idiom": SPAN_STYLE,
     }
 
     def __init__(self, card: "SentenceCard"):
@@ -742,6 +740,8 @@ class SingleInstanceHighlighter(SelectTokensMixin):
 
         if end_order is None:
             end_order = start_order
+        if color_name == "default" and start_order == end_order:
+            style = SELECTION_STYLE
 
         assert start_order is not None, "Start order must be provided"  # noqa: S101
         assert start_order <= end_order, (  # noqa: S101

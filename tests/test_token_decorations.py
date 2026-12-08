@@ -178,3 +178,33 @@ def test_hover_tooltip_names_the_category(shown, monkeypatch):
     tint(shown, 1, low_confidence=True)
     shown.viewportEvent(QHelpEvent(QEvent.Type.ToolTip, c, shown.viewport().mapToGlobal(c)))
     assert seen[-1] == "Noun (low confidence)"
+
+
+def piece_band_has(edit, piece, wanted):
+    """Whether a pixel of the 3 px band at the piece's left edge (mid height) is wanted."""
+    image = pixels(edit)
+    y = int(piece.rect.center().y() - edit.verticalScrollBar().value())
+    x0 = int(piece.rect.left() - edit.horizontalScrollBar().value())
+    return any(image.pixelColor(x, y).rgb() in wanted for x in range(x0 - 1, x0 + 3))
+
+
+@pytest.mark.parametrize("theme_name", ["dark", "light"])
+def test_ring_and_current_match_are_both_drawn_and_distinguishable(shown, theme_name, use_theme):
+    from oeapp.ui.highlight_layers import CURRENT_SEARCH_STYLE, SELECTION_STYLE, HighlightRole
+    from oeapp.ui.mixins import AnnotationLookupsMixin
+    from oeapp.ui.theming import contrast_ratio, theme
+
+    use_theme(theme_name)
+    token = shown.tokens[1].id
+    shown.set_layer(HighlightLayer.SPAN, [HighlightEntry(token, token, SELECTION_STYLE)])
+    shown.set_layer(HighlightLayer.SEARCH, [HighlightEntry(token, token, CURRENT_SEARCH_STYLE)])
+    selection = shown.extraSelections()[-1]
+    assert selection.format.fontUnderline()
+    assert selection.format.background().color().rgb() == AnnotationLookupsMixin.CURRENT_SEARCH_COLOR.rgb()
+    (piece,) = [p for p in shown.decorations.pieces() if p.run.style.role is HighlightRole.RING]
+    assert piece.run.over_current_match
+    ring, halo = shown.decorations.ring_colors(theme().current())
+    assert piece_band_has(shown, piece, {halo.rgb(), ring.rgb()})
+    orange = AnnotationLookupsMixin.CURRENT_SEARCH_COLOR
+    assert contrast_ratio(halo, orange) >= 4.5
+    assert contrast_ratio(ring, halo) >= 3.0

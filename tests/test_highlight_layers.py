@@ -236,9 +236,9 @@ class TestLayerCoexistence:
 
     def test_search_and_span_coexist(self, card):
         edit = card.oe_text_edit
-        edit.span_highlighter.highlight(1)
+        edit.span_highlighter.highlight(0, 1)  # a range: native fill, no ring
         SearchHighlighter.highlight_text(edit, "fēoll")
-        assert len(edit.extraSelections()) == 2
+        assert len(edit.extraSelections()) == 3
 
         edit.span_highlighter.unhighlight()
 
@@ -248,12 +248,12 @@ class TestLayerCoexistence:
         """Regression for the setExtraSelections([]) wipe in unhighlight."""
         edit = card.oe_text_edit
         combo.setCurrentIndex(1)
-        edit.span_highlighter.highlight(0)
+        edit.span_highlighter.highlight(0, 1)
         SearchHighlighter.highlight_text(edit, "fēoll")
 
         card.sentence_highlighter.unhighlight()
 
-        assert selection_ranges(edit.extraSelections()) == [(0, 2), (10, 15)]
+        assert selection_ranges(edit.extraSelections()) == [(0, 2), (3, 9), (10, 15)]
 
     def test_switching_mode_replaces_mode_layer(self, card, combo):
         edit = card.oe_text_edit
@@ -266,7 +266,7 @@ class TestLayerCoexistence:
 
     def test_mode_change_preserves_selected_span(self, card, combo):
         edit = card.oe_text_edit
-        edit.span_highlighter.highlight(2)
+        edit.span_highlighter.highlight(1, 2)
 
         combo.setCurrentIndex(1)
 
@@ -275,12 +275,13 @@ class TestLayerCoexistence:
     def test_stacking_order_mode_span_search(self, card, combo):
         edit = card.oe_text_edit
         combo.setCurrentIndex(1)
-        edit.span_highlighter.highlight(1)
+        edit.span_highlighter.highlight(1, 2)
         SearchHighlighter.highlight_text(edit, "ing")
 
         colours = backgrounds(edit)
 
-        assert colours[-2] == AnnotationLookupsMixin.SPAN_COLOR
+        palette = theme().current()
+        assert colours[-2] == palette.tint(QColor(palette.accent))
         assert colours[-1] == AnnotationLookupsMixin.SEARCH_COLOR
 
     def test_repeated_mode_highlight_does_not_accumulate(self, card, combo):
@@ -298,7 +299,7 @@ class TestLayerCoexistence:
         edit = card.oe_text_edit
         edit.span_highlighter.highlight(0, 1, color_name="idiom")
         span_colours = backgrounds(edit)
-        assert [c.alpha() for c in span_colours] == [AnnotationLookupsMixin.SPAN_IDIOM_COLOR.alpha()] * 2
+        assert [c.alpha() for c in span_colours] == [theme().current().tint(QColor(theme().current().accent)).alpha()] * 2
         assert not any(s.format.fontItalic() for s in edit.extraSelections())
 
 
@@ -395,12 +396,12 @@ class TestEditModeAndRerender:
 
     def test_rerender_keeps_span_and_search_layers(self, card, search_ui):
         edit = card.oe_text_edit
-        edit.span_highlighter.highlight(0)
+        edit.span_highlighter.highlight(0, 1)
         SearchHighlighter.highlight_text(edit, "fēoll")
 
         edit.render_readonly_text()
 
-        assert selection_ranges(edit.extraSelections()) == [(0, 2), (10, 15)]
+        assert selection_ranges(edit.extraSelections()) == [(0, 2), (3, 9), (10, 15)]
 
     def test_composing_with_no_token_positions_is_empty(self, card, search_ui):
         """Review focus 5: layers whose tokens are all gone compose to nothing."""
@@ -516,12 +517,12 @@ class TestThemeSwitch:
 
     def test_search_text_is_dark_and_mode_text_is_default(self, card, token_ids):
         edit = card.oe_text_edit
-        edit.span_highlighter.highlight(0)
+        edit.span_highlighter.highlight(0, 1)
         SearchHighlighter.highlight_text(edit, "fēoll")
         selections = edit.extraSelections()
         has_foreground = QTextFormat.Property.ForegroundBrush
         assert not selections[0].format.hasProperty(has_foreground)
-        assert selections[1].format.foreground().color() == QColor("#111111")
+        assert selections[-1].format.foreground().color() == QColor("#111111")
 
     def test_on_theme_changed_without_active_command_does_not_crash(self, card):
         card.sentence_highlighter.build_combo_box()

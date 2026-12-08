@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from PySide6.QtGui import QUndoStack
 from oeapp.models.annotation import Annotation
+from oeapp.ui.highlight_layers import HighlightLayer
 from oeapp.ui.highlighting import (
     SearchHighlighter,
     POSHighlighterCommand,
@@ -20,6 +21,13 @@ from oeapp.ui.highlighting import (
 from oeapp.ui.sentence_card import SentenceCard
 from oeapp.ui.dialogs.sentence_filters import SentenceFilterDialog
 from tests.conftest import create_test_project
+
+
+def _span_tint():
+    from oeapp.ui.theming import theme
+
+    palette = theme().current()
+    return palette.tint(QColor(palette.accent))
 
 
 class TestHighlighting:
@@ -314,8 +322,9 @@ class TestSingleInstanceHighlighter:
         assert span_highlighter._current_highlight_start == 0
         assert span_highlighter._current_highlight_length == 2
 
-        selections = card.oe_text_edit.extraSelections()
-        assert [(s.cursor.selectionStart(), s.cursor.selectionEnd()) for s in selections] == [(0, 2)]
+        # A lone token is a ring (editor-drawn), so it adds no native selection
+        assert card.oe_text_edit.extraSelections() == []
+        assert [e.first_token_id for e in card.oe_text_edit.highlight_layers._entries[HighlightLayer.SPAN]] == [card.oe_text_edit.tokens[0].id]
 
     def test_highlight_range(self, span_highlighter, card):
         """Test highlighting a range of tokens."""
@@ -341,9 +350,12 @@ class TestSingleInstanceHighlighter:
         """Unhighlighting the span leaves the search layer alone."""
         SearchHighlighter.highlight_text(card.oe_text_edit, "fēoll")
         span_highlighter.highlight(1)  # "cyning"
-        assert len(card.oe_text_edit.extraSelections()) == 2
+        assert len(card.oe_text_edit.extraSelections()) == 1  # the ring is not native
+        assert card.oe_text_edit.highlight_layers._entries[HighlightLayer.SPAN]
 
         span_highlighter.unhighlight()
+
+        assert not card.oe_text_edit.highlight_layers._entries[HighlightLayer.SPAN]
 
         remaining = card.oe_text_edit.extraSelections()
         assert len(remaining) == 1
@@ -353,13 +365,13 @@ class TestSingleInstanceHighlighter:
         """The selected-idiom span colour survives the Idiom mode removal."""
         span_highlighter.highlight(0, color_name="idiom")
         highlight = card.oe_text_edit.extraSelections()[0]
-        assert highlight.format.background().color() == span_highlighter.COLORS["idiom"]
+        assert highlight.format.background().color() == _span_tint()
 
     def test_highlight_different_colors(self, span_highlighter, card):
         """Test highlighting with different defined colors."""
         span_highlighter.highlight(0, color_name="idiom")
         highlight = card.oe_text_edit.extraSelections()[0]
-        assert highlight.format.background().color() == span_highlighter.COLORS["idiom"]
+        assert highlight.format.background().color() == _span_tint()
 
     def test_highlight_invalid_color(self, span_highlighter):
         """Test that invalid color names raise AssertionError."""
@@ -384,8 +396,8 @@ class TestSingleInstanceHighlighter:
         span_highlighter.highlight(1)
         assert span_highlighter._current_highlight_start == 3  # "cyning" starts at 3
 
-        selections = card.oe_text_edit.extraSelections()
-        assert [(s.cursor.selectionStart(), s.cursor.selectionEnd()) for s in selections] == [(3, 9)]
+        entries = card.oe_text_edit.highlight_layers._entries[HighlightLayer.SPAN]
+        assert [e.first_token_id for e in entries] == [card.oe_text_edit.tokens[1].id]
 
 
 class TestSearchHighlighterClear:
@@ -521,3 +533,16 @@ def test_direct_token_range_foreground_is_fixed(
 def test_highlighting_module_does_not_read_theme_setting():
     source = Path(highlighting_module.__file__).read_text()
     assert "theme/name" not in source
+
+
+def test_single_token_selection_is_a_ring_and_a_range_is_a_span(highlight_card):
+    from oeapp.ui.highlight_layers import HighlightLayer, HighlightRole
+
+    edit = highlight_card.oe_text_edit
+    roles = lambda: {e.style.role for e in edit.highlight_layers._entries[HighlightLayer.SPAN]}  # noqa: E731
+    edit.span_highlighter.highlight(1)
+    assert roles() == {HighlightRole.RING}
+    edit.span_highlighter.highlight(0, 1)
+    assert roles() == {HighlightRole.SPAN}
+    edit.span_highlighter.highlight(1, color_name="idiom")
+    assert roles() == {HighlightRole.SPAN}

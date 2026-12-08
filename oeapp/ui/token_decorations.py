@@ -1,7 +1,7 @@
 """Geometry of editor-drawn token decorations (rectangles per laid-out line)."""
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Final, cast
 
 from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import (
@@ -18,6 +18,10 @@ from oeapp.ui.theming import CategoryKind, Palette, theme
 
 if TYPE_CHECKING:
     from oeapp.ui.oe_text_edit import OldEnglishTextEdit
+
+#: Near-black halo drawn outside the ring over the Current Match (ADR 0025's
+#: match text colour), so the ring and the orange fill separate by edge.
+RING_HALO_COLOR: Final[QColor] = QColor("#111111")
 
 
 def block_origin(document: QTextDocument, block: QTextBlock) -> QPointF:
@@ -147,7 +151,12 @@ class TokenDecorations:
                 continue
             role = piece.run.style.role
             if role == HighlightRole.RING:
-                self._paint_ring(painter, piece.rect, palette)
+                self._paint_ring(
+                    painter,
+                    piece.rect,
+                    palette,
+                    halo=piece.run.over_current_match,
+                )
             elif role == HighlightRole.TINT:
                 self._paint_tint(painter, piece, palette)
         painter.restore()
@@ -240,7 +249,28 @@ class TokenDecorations:
         painter.drawRect(rect.adjusted(0.5, 1, -0.5, -1))
 
     @staticmethod
-    def _paint_ring(painter: QPainter, rect: QRectF, palette: Palette) -> None:
+    def ring_colors(palette: Palette) -> tuple[QColor, QColor]:
+        """
+        Return the colours of the selection ring and its halo.
+
+        Args:
+            palette: The active palette.
+
+        Returns:
+            ``(accent_ring, halo)``.
+
+        """
+        return QColor(palette.accent), QColor(RING_HALO_COLOR)
+
+    @classmethod
+    def _paint_ring(
+        cls,
+        painter: QPainter,
+        rect: QRectF,
+        palette: Palette,
+        *,
+        halo: bool = False,
+    ) -> None:
         """
         Draw the selection ring around a piece.
 
@@ -249,10 +279,18 @@ class TokenDecorations:
             rect: The piece rectangle.
             palette: The active palette.
 
+        Keyword Args:
+            halo: Whether to stroke a 1 px halo outside the ring (the piece
+                lies over the Current Match).
+
         """
+        ring, halo_color = cls.ring_colors(palette)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, on=True)
-        painter.setPen(QPen(QColor(palette.accent), 2.5, Qt.PenStyle.SolidLine))
         painter.setBrush(Qt.BrushStyle.NoBrush)
+        if halo:
+            painter.setPen(QPen(halo_color, 1, Qt.PenStyle.SolidLine))
+            painter.drawRoundedRect(rect.adjusted(-0.5, -0.5, 0.5, 0.5), 3, 3)
+        painter.setPen(QPen(ring, 2.5, Qt.PenStyle.SolidLine))
         painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 3, 3)
 
     def _compute(self) -> list[DecorationPiece]:
