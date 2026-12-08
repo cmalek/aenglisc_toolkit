@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from PySide6.QtGui import QFontMetrics
 from oeapp.ui.breadcrumb_bar import BreadcrumbBar
 from oeapp.ui.section_navigator import SectionNavigator
 
@@ -98,6 +99,20 @@ def test_long_titles_elide_within_budget_and_keep_full_text_in_tooltip(bar, nav)
     assert bar.chapter_button.width() <= BreadcrumbBar.SEGMENT_MAX_WIDTH + 24
     assert "…" in bar.chapter_button.text()
     assert "X" * 200 in bar.chapter_button.toolTip()
+    metrics = QFontMetrics(bar.chapter_button.font())
+    arrow = " \u25be"
+    shown = bar.chapter_button.text().removesuffix(arrow)
+    budget = BreadcrumbBar.SEGMENT_MAX_WIDTH - metrics.horizontalAdvance(arrow)
+    assert metrics.horizontalAdvance(shown) <= budget
+
+
+def test_long_project_name_elides_within_budget_and_keeps_full_name_in_tooltip(bar):
+    bar.set_project_name("P" * 200)
+    text = bar.project_label.text()
+    metrics = QFontMetrics(bar.project_label.font())
+    assert "\u2026" in text
+    assert metrics.horizontalAdvance(text) <= BreadcrumbBar.PROJECT_MAX_WIDTH
+    assert bar.project_label.toolTip() == "P" * 200
 
 
 def test_updates_on_silent_show(bar, nav):
