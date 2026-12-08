@@ -949,3 +949,19 @@ def test_full_window_editor_is_inert(full_window):
     assert edit.uses_highlight_layers is False
     assert edit.decorations.pieces() == []
     edit.viewport().repaint()  # must not raise
+
+
+def test_theme_switch_keeps_full_window_selections(full_window, use_theme):
+    """The full window manages its own ExtraSelections; a theme switch keeps them."""
+    edit = full_window.oe_edit
+    pattern = full_window.project.sentences[0].text_oe.split()[0][:2]
+    assert SearchHighlighter.highlight_text(edit, pattern) > 0
+    before = len(edit.extraSelections())
+    assert before > 0
+    try:
+        use_theme("light")
+        assert len(edit.extraSelections()) == before
+        use_theme("dark")
+        assert len(edit.extraSelections()) == before
+    finally:
+        use_theme("dark")

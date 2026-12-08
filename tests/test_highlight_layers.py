@@ -502,6 +502,22 @@ class TestThemeSwitch:
             LIGHT_PALETTE.category_color("pos", "N")
         )
 
+    def test_active_mode_is_redrawn_in_new_palette_after_theme_change(
+        self, card, db_session, use_theme
+    ):
+        annotate_pos(card, db_session, {1: "N"})
+        edit = card.oe_text_edit
+        card.sentence_highlighter.set_mode(HighlightMode.POS)
+        try:
+            use_theme("light")
+            assert edit.highlight_layers.match_count(HighlightLayer.MODE) == 1
+            selections = edit.extraSelections()  # hold the list: Qt frees formats
+            assert selections[0].format.background().color() == LIGHT_PALETTE.tint(
+                LIGHT_PALETTE.category_color("pos", "N")
+            )
+        finally:
+            use_theme("dark")
+
     def test_search_text_is_dark_and_mode_text_is_default(self, card, token_ids):
         edit = card.oe_text_edit
         edit.span_highlighter.highlight(0, 1)

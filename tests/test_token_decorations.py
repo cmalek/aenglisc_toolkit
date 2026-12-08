@@ -1,7 +1,12 @@
 import pytest
-from PySide6.QtCore import QPoint
+from PySide6.QtCore import QEvent, QObject, QPoint
 
-from oeapp.ui.highlight_layers import HighlightEntry, HighlightLayer, HighlightStyle
+from oeapp.ui.highlight_layers import (
+    SELECTION_STYLE,
+    HighlightEntry,
+    HighlightLayer,
+    HighlightStyle,
+)
 
 
 def tint(edit, index, **kw):
@@ -208,3 +213,53 @@ def test_ring_and_current_match_are_both_drawn_and_distinguishable(shown, theme_
     orange = AnnotationLookupsMixin.CURRENT_SEARCH_COLOR
     assert contrast_ratio(halo, orange) >= 4.5
     assert contrast_ratio(ring, halo) >= 3.0
+
+
+class PaintRecorder(QObject):
+    """Count Paint events reaching a viewport."""
+
+    def __init__(self):
+        super().__init__()
+        self.count = 0
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Type.Paint:
+            self.count += 1
+        return False
+
+
+def paints_after(edit, qtbot, action):
+    """Run action and return how many paint events followed it."""
+    recorder = PaintRecorder()
+    edit.viewport().installEventFilter(recorder)
+    qtbot.wait(100)
+    recorder.count = 0
+    action()
+    qtbot.wait(200)
+    edit.viewport().removeEventFilter(recorder)
+    return recorder.count
+
+
+def test_moving_the_ring_repaints_the_viewport(shown, qtbot):
+    first, third = shown.tokens[0].id, shown.tokens[2].id
+    shown.set_layer(HighlightLayer.SPAN, [HighlightEntry(first, first, SELECTION_STYLE)])
+
+    count = paints_after(
+        shown,
+        qtbot,
+        lambda: shown.set_layer(
+            HighlightLayer.SPAN, [HighlightEntry(third, third, SELECTION_STYLE)]
+        ),
+    )
+
+    assert count > 0
+
+
+def test_clearing_low_confidence_tints_repaints_the_viewport(shown, qtbot):
+    tint(shown, 1, low_confidence=True)
+
+    count = paints_after(
+        shown, qtbot, lambda: shown.set_layer(HighlightLayer.MODE, [])
+    )
+
+    assert count > 0

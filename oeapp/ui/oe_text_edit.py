@@ -932,19 +932,28 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
         """
         Recompose highlights and repaint for the new palette.
 
+        Subclasses that manage their own ExtraSelections
+        (``uses_highlight_layers`` false) are left untouched.
+
         Args:
             palette: The newly active palette.
 
         """
-        self.recompose_highlights()
+        if self.uses_highlight_layers:
+            self.recompose_highlights()
         self.viewport().update()
 
     def recompose_highlights(self) -> None:
         """
         Write the composed layers as this editor's ExtraSelections.
+
+        Side Effects:
+            Repaints the viewport, since ring and low-confidence decorations
+            are painted outside the ExtraSelections.
         """
         self.decorations.invalidate()
         self.setExtraSelections(self.highlight_layers.compose())
+        self.viewport().update()
 
     def highlight_sentence(self) -> None:
         """
