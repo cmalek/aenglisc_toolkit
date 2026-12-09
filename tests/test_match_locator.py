@@ -83,11 +83,13 @@ def test_mode_match_rect_is_the_first_occurrence_line(
 
 
 def test_mode_match_on_a_hidden_line_is_scrolled_into_the_box_first(
-    db_session, qapp, qtbot, mock_main_window
+    db_session, qapp, qtbot, mock_main_window, monkeypatch
 ):
     text = "\n".join(f"line {i}" for i in range(12)) + "\nneedle"
     card, sentence, _ = _card(db_session, mock_main_window, qtbot, mode=text)
     box = card.translation_edit
+    # The box normally fits its text; pin it short to get a clipped box.
+    monkeypatch.setattr(type(box), "_fit", lambda self: None)
     box.setFixedHeight(100)
     qapp.processEvents()
     box.verticalScrollBar().setValue(0)

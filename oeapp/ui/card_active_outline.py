@@ -35,6 +35,10 @@ class CardActiveOutline(QWidget):
     WIDTH: Final[int] = 2
     #: Corner radius, matching the card's stylesheet radius.
     RADIUS: Final[int] = 6
+    #: Card padding as (left, top, right, bottom) in logical pixels, from the
+    #: design. Every side is well over :attr:`WIDTH`, so the frame never
+    #: touches the content.
+    PADDING: Final[tuple[int, int, int, int]] = (20, 16, 20, 18)
 
     def __init__(
         self, card: QWidget, oe_edit: QWidget, translation_edit: QWidget
@@ -48,8 +52,10 @@ class CardActiveOutline(QWidget):
             translation_edit: The card's Modern English box.
 
         Side Effects:
-            Installs event filters on ``card`` and ``translation_edit`` and
-            connects to the editor and theme signals.
+            Installs event filters on ``card`` and ``translation_edit``,
+            connects to the editor and theme signals, and sets the card's
+            layout margins to :attr:`PADDING` (the card must already have
+            its layout).
 
         """
         super().__init__(card)
@@ -62,6 +68,9 @@ class CardActiveOutline(QWidget):
         self._translation_focused = False
         oe_edit.edit_mode_changed.connect(self._on_oe_edit_mode)  # type: ignore[attr-defined]
         theme().changed.connect(self._on_theme_changed)
+        card_layout = card.layout()
+        if card_layout is not None:
+            card_layout.setContentsMargins(*self.PADDING)
         card.installEventFilter(self)
         translation_edit.installEventFilter(self)
         self.hide()

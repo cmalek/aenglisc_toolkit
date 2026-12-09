@@ -123,3 +123,18 @@ def test_card_outline_is_visibly_not_the_text_box_accent_outline(name, pal):
         for a, b in zip(outline.getRgb()[:3], accent.getRgb()[:3], strict=True)
     )
     assert distance >= 60
+
+
+def test_card_padding_is_16_18_20_20_and_clears_the_outline(card):
+    margins = card.layout().contentsMargins()
+    assert (margins.left(), margins.top(), margins.right(), margins.bottom()) == (
+        20,
+        16,
+        20,
+        18,
+    )
+    assert min(20, 16, 18) > CardActiveOutline.WIDTH
+    assert card.header.geometry().top() >= 16
+    assert card.header.geometry().left() >= 20
+    last = card.layout().itemAt(card.layout().count() - 1).geometry()
+    assert last.bottom() <= card.height() - 18
