@@ -1,9 +1,10 @@
 """Annotation modal dialog."""
 
+import math
 from typing import TYPE_CHECKING, ClassVar, Final, cast
 
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QFont, QFontMetrics
+from PySide6.QtGui import QFont, QFontMetricsF
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -318,8 +319,8 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
             Sets a negative left contents margin on ``label``.
 
         """
-        bearing = QFontMetrics(label.font()).leftBearing(label.text()[:1] or " ")
-        label.setContentsMargins(-max(bearing, 0), 0, 0, 0)
+        bearing = QFontMetricsF(label.font()).leftBearing(label.text()[:1] or " ")
+        label.setContentsMargins(-max(math.floor(bearing), 0), 0, 0, 0)
 
     def build_token_header(self, layout: QVBoxLayout) -> None:
         """
