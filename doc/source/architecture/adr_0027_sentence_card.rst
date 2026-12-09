@@ -289,6 +289,18 @@ Alternatives considered
 - **A status field.** Rejected: invented by the mockups, needs a migration,
   and the translator does not want it.
 
+Amendment (2026-12-08): Junicode replaces DOE
+=============================================
+
+DOE's GPL licence does not allow the app to bundle and redistribute it, so
+the Old English face is now Junicode (SIL Open Font License 1.1, family
+"Junicode", ``assets/Junicode-Regular.ttf``, licence in
+``assets/licenses/Junicode-OFL.txt``). Junicode was checked against every Old
+English character in the translator's corpus (ash, eth, thorn, wynn,
+precomposed macron vowels, dotted c and g, combining marks) and covers all of
+them. ``DOE.ttf`` and its licence file are removed. The decisions above are
+kept as written for the record; wherever they say DOE, read Junicode. The 23/30 prose and 21/27 verse fixed pitches are unchanged: Junicode's ascent plus descent is 29 px at 23 px and 27 px at 21 px, and its tallest diacritic stack is 24 px at 23 px. Its natural verse pitch is 27 px, not DOE's 26 px.
+
 Related
 =======
 

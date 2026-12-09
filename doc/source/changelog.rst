@@ -7,6 +7,9 @@ CHANGELOG
 Enhancements
 ^^^^^^^^^^^^
 
+- Old English text now uses the Junicode font (SIL Open Font License) in place
+  of DOE, whose GPL licence does not allow bundling it. All Old English letters
+  and marks in use are covered; line spacing is unchanged.
 - Search now marks the Current Match: the match that **n** and **Shift+n**
   step from is orange with an underline, and the other matches stay yellow.
 - **n** and **Shift+n** bring the match into view, including across chapters

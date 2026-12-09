@@ -817,7 +817,7 @@ def sidebar(qtbot):
 
 
 def test_header_is_doe_32px_with_no_sup_or_sub_markup(sidebar, shown):
-    from oeapp.ui.theming import DOE_FAMILY
+    from oeapp.ui.theming import OE_FAMILY
 
     token, sentence = shown
     sidebar.render_token(token, sentence)
@@ -826,7 +826,7 @@ def test_header_is_doe_32px_with_no_sup_or_sub_markup(sidebar, shown):
     assert label.text() == "cyning"
     assert label.font().pixelSize() == 32
     assert "<sup" not in label.text() and "<sub" not in label.text()
-    assert label.font().family() == DOE_FAMILY
+    assert label.font().family() == OE_FAMILY
     assert label.wordWrap() is True
 
 

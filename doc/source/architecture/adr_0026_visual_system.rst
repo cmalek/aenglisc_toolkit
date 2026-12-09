@@ -46,7 +46,7 @@ sheets as a tool for small local adjustments, not for switching themes. The
 design brief proposes one QSS template filled from the palette. A separate
 System, Light and Dark card touches the same module and is done together.
 
-``assets/DOE.ttf`` (family "DOE", covering every Old English codepoint
+``assets/DOE.ttf`` (since replaced by Junicode, see the Amendment below; family "DOE", covering every Old English codepoint
 probed, including U+2003, U+2005, wynn, macron and dotted letters) is in the
 repository and the PyInstaller spec, but ``application.py``'s ``FONTS`` list
 does not register it and nothing in ``oeapp/`` uses it. The Old English face
@@ -224,6 +224,18 @@ Alternatives considered
   pattern the card is removing.
 - **Gentium Book Plus for Old English.** Rejected by the translator; DOE is
   built for the language and is already in the repository.
+
+Amendment (2026-12-08): Junicode replaces DOE
+=============================================
+
+DOE's GPL licence does not allow the app to bundle and redistribute it, so
+the Old English face is now Junicode (SIL Open Font License 1.1, family
+"Junicode", ``assets/Junicode-Regular.ttf``, licence in
+``assets/licenses/Junicode-OFL.txt``). Junicode was checked against every Old
+English character in the translator's corpus (ash, eth, thorn, wynn,
+precomposed macron vowels, dotted c and g, combining marks) and covers all of
+them. ``DOE.ttf`` and its licence file are removed. The decisions above are
+kept as written for the record; wherever they say DOE, read Junicode. Measured at the fixed line pitches (23 px in 30 px prose, 21 px in 27 px verse) Junicode's diacritics are unclipped with no change to the pitches; its natural verse pitch is 27 px (DOE: 26 px), prose 29 px.
 
 Related
 =======

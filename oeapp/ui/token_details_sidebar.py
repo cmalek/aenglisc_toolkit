@@ -25,7 +25,7 @@ from oeapp.exc import NoAnnotationAvailable
 from oeapp.services.logs import get_logger
 from oeapp.ui.mixins import AnnotationLookupsMixin, ThemedWidgetMixin
 from oeapp.ui.pos_field_catalog import PosFieldCatalog
-from oeapp.ui.theming import DOE_FAMILY, Palette, theme, ui_font
+from oeapp.ui.theming import OE_FAMILY, Palette, theme, ui_font
 from oeapp.utils import clear_layout, open_bosworth_toller, render_svg
 
 if TYPE_CHECKING:
@@ -599,7 +599,7 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
 
     def word_header(self, text: str) -> None:
         """
-        Display the word (or idiom) as plain DOE text at 32 px.
+        Display the word (or idiom) as plain Old English text at 32 px.
 
         The part of speech is shown below it as a plain label by the POS
         renderer; there is no superscript or subscript summary.
@@ -611,7 +611,7 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         label = QLabel(text, self.content_widget)
         label.setObjectName("details_word")
         label.setTextFormat(Qt.TextFormat.PlainText)
-        font = QFont(DOE_FAMILY)
+        font = QFont(OE_FAMILY)
         font.setPixelSize(self.HEADER_PIXEL_SIZE)
         label.setFont(font)
         label.setWordWrap(True)

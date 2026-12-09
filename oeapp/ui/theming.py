@@ -646,8 +646,8 @@ class StyleSheetRenderer:
         return Template(text).substitute(self.tokens(palette))
 
 
-#: Family name of the bundled Old English face (``assets/DOE.ttf`` in FONTS).
-DOE_FAMILY: Final[str] = "DOE"
+#: Family name of the bundled Old English face (``assets/Junicode-Regular.ttf``).
+OE_FAMILY: Final[str] = "Junicode"
 
 
 def ui_font(point_size: int, *, bold: bool = False) -> QFont:

@@ -45,7 +45,7 @@ from oeapp.ui.sentence_card_menus import (
     structure_pill_label,
 )
 from oeapp.ui.sentence_selection import SentenceSelection
-from oeapp.ui.theming import Palette, set_style_property, ui_font
+from oeapp.ui.theming import OE_FAMILY, Palette, set_style_property, ui_font
 from oeapp.ui.token_table import TokenTable
 from oeapp.ui.translation_undo_filter import TranslationUndoFilter
 from oeapp.ui.typed_run import TypedRun
@@ -727,7 +727,7 @@ class SentenceCard(
         """
         oe_text_edit = OldEnglishTextEdit()
         oe_text_edit.setPlainText(self.sentence.text_oe)
-        oe_text_edit.setFont(QFont("DOE", 18))
+        oe_text_edit.setFont(QFont(OE_FAMILY, 18))
         if self.sentence.is_verse:
             oe_text_edit.set_typography(OE_VERSE_PX, line_height_px=OE_VERSE_LINE_PX)
         else:

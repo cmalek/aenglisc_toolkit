@@ -16,7 +16,7 @@ from .theming import apply_theme, migrate_theme_setting
 
 #: Fonts.
 FONTS = [
-    "assets/DOE.ttf",
+    "assets/Junicode-Regular.ttf",
     "assets/Inter-Regular.ttf",
     "assets/Inter-SemiBold.ttf",
 ]

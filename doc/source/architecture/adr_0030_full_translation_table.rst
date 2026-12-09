@@ -151,6 +151,18 @@ Alternatives considered
   thousands of widgets and awkward cross-row selection.
 - **One table for the whole project.** Rejected by the spike numbers above.
 
+Amendment (2026-12-08): Junicode replaces DOE
+=============================================
+
+DOE's GPL licence does not allow the app to bundle and redistribute it, so
+the Old English face is now Junicode (SIL Open Font License 1.1, family
+"Junicode", ``assets/Junicode-Regular.ttf``, licence in
+``assets/licenses/Junicode-OFL.txt``). Junicode was checked against every Old
+English character in the translator's corpus (ash, eth, thorn, wynn,
+precomposed macron vowels, dotted c and g, combining marks) and covers all of
+them. ``DOE.ttf`` and its licence file are removed. The decisions above are
+kept as written for the record; wherever they say DOE, read Junicode. The space-advance figures quoted above were measured with DOE and are not re-measured; the caesura spacing formula does not depend on them.
+
 Related
 =======
 
