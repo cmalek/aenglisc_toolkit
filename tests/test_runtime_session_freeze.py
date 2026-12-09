@@ -373,7 +373,7 @@ ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
         "AppContext.session.setter": {"set_runtime_session": 1},
     },
     "oeapp/ui/dialogs/annotation_modal.py": {
-        "AnnotationModal._on_preset_apply": {"get_runtime_session": 1}
+        "AnnotationModal._apply_preset_id": {"get_runtime_session": 1}
     },
     "oeapp/ui/dialogs/annotation_preset_management.py": {
         "AnnotationPresetManagementDialog.__init__": {"_get_session": 1}

@@ -13,10 +13,12 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QMessageBox,
     QPushButton,
     QScrollArea,
     QSlider,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -103,6 +105,12 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
     SECTION_HEADING: Final[str] = "section_heading"
     #: Space between two sections of the scrolling body.
     SECTION_SPACING: Final[int] = 12
+    #: Part-of-speech codes presets can be saved for (the preset dialog's).
+    PRESET_POS_CODES: Final[tuple[str, ...]] = ("N", "V", "A", "R", "D")
+    #: Text of the button that pops up the preset menu.
+    APPLY_PRESET_TEXT: Final[str] = "Apply preset ▾"
+    #: Text of the preset menu's last entry.
+    MANAGE_PRESETS_TEXT: Final[str] = "Manage presets…"
 
     # -------------------------------------------------------------------------
     # Class-level state
@@ -466,28 +474,36 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
 
     def build_preset_selection(self, form: QFormLayout) -> None:
         """
-        Set up the preset selection row.
+        Set up the Preset row: the "Apply preset" menu button.
 
-        This method adds the preset selection row to the given form, and
-        connects the apply button's clicked signal to the _on_preset_apply method.
+        The button pops up :attr:`preset_menu`, which
+        :meth:`_update_preset_menu` fills with the presets for the chosen part
+        of speech and a "Manage presets…" entry. The button starts disabled:
+        no part of speech is chosen yet.
 
-        This is where :attr:`preset_combo` and :attr:`apply_preset_button` are set up.
+        This is where :attr:`apply_preset_button` and :attr:`preset_menu` are
+        set up.
 
         Args:
-            form: Form to add the preset selection row to
+            form: Form to add the preset row to
 
         """
-        layout = QHBoxLayout()
-        self.preset_combo = QComboBox(self)
-        self.preset_combo.setEnabled(False)
-        layout.addWidget(self.preset_combo, 1)
-        self.apply_preset_button = QPushButton("Apply", self)
+        #: Menu of the presets for the chosen part of speech, then
+        #: "Manage presets…".
+        self.preset_menu = QMenu(self)
+        #: Button that pops up :attr:`preset_menu`.
+        self.apply_preset_button = QToolButton(self)
+        self.apply_preset_button.setObjectName("apply_preset_button")
+        self.apply_preset_button.setText(self.APPLY_PRESET_TEXT)
+        self.apply_preset_button.setPopupMode(
+            QToolButton.ToolButtonPopupMode.InstantPopup
+        )
+        self.apply_preset_button.setMenu(self.preset_menu)
+        self.apply_preset_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.apply_preset_button.setEnabled(False)
-        self.apply_preset_button.clicked.connect(self._on_preset_apply)
+        layout = QHBoxLayout()
         layout.addWidget(self.apply_preset_button)
-        if self.remembered_annotation is not None:
-            self.preset_combo.setEnabled(False)
-            self.apply_preset_button.setEnabled(False)
+        layout.addStretch()
         form.addRow("Preset", layout)
 
     def build_meaning_section(self, container: QVBoxLayout) -> None:
@@ -694,7 +710,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         footer exists, so Qt would otherwise tab to them last.
 
         Side Effects:
-            Moves the part-of-speech combos between the preset Apply button
+            Moves the part-of-speech combos between the "Apply preset" button
             and :attr:`root_edit` in the focus chain.
 
         """
@@ -843,120 +859,104 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         self.accept()
 
     # -------------------------------------------------------------------------
-    # Preset dropdown methods
+    # Preset menu methods
     # -------------------------------------------------------------------------
 
-    def _update_preset_dropdown(self) -> None:
+    def _chosen_pos(self) -> str | None:
         """
-        Signal callback for the ``currentIndexChanged`` signal on the POS combo box.
-
-        Populate preset dropdown based on current POS selection.
-
-        Does the following:
-
-        - If :attr:`preset_combo` or :attr:`apply_preset_button` is not set, do nothing.
-        - Get the current POS text from the POS combo box
-        - If the POS is not set, disable the preset dropdown and "Apply Preset" button
-        - Look up the POS code from the POS display text
-        - If the POS code is invalid or unsupported, disable the preset dropdown
-          and apply preset button
-        - Get the presets for this POS
-        - Clear and populate the preset dropdown
-        - If there are presets, enable the preset dropdown and apply preset button
-
-        Args:
-            None
+        Return the code of the chosen part of speech.
 
         Returns:
-            None
+            The part-of-speech code, or ``None`` when none is chosen.
 
         """
-        # Ensure we have the required widgets
-        if not hasattr(self, "preset_combo") or not hasattr(
-            self, "apply_preset_button"
-        ):
-            return
+        return self.PART_OF_SPEECH_REVERSE_MAP.get(self.pos_combo.currentText())
 
-        # Get current POS text from combo box
-        current_text = self.pos_combo.currentText()
-        if not current_text:
-            # No POS selected - disable dropdown
-            self.preset_combo.clear()
-            self.preset_combo.setEnabled(False)
-            self.apply_preset_button.setEnabled(False)
-            return
-
-        # Look up POS code from display text
-        pos = self.PART_OF_SPEECH_REVERSE_MAP.get(current_text)
-        if not pos or pos not in ("N", "V", "A", "R", "D"):
-            # Invalid or unsupported POS - disable dropdown
-            self.preset_combo.clear()
-            self.preset_combo.setEnabled(False)
-            self.apply_preset_button.setEnabled(False)
-            return
-
-        # Get presets for this POS
-        try:
-            presets = self.preset_service.get_presets_for_pos(pos)
-        except SQLAlchemyError:
-            # Error getting presets - disable dropdown
-            self.preset_combo.clear()
-            self.preset_combo.setEnabled(False)
-            self.apply_preset_button.setEnabled(False)
-            return
-
-        # Clear and populate dropdown
-        self.preset_combo.clear()
-
-        if presets:
-            # Add empty option first
-            self.preset_combo.addItem("")
-            for preset in presets:
-                self.preset_combo.addItem(preset.name, preset.id)
-            self.preset_combo.setEnabled(True)
-            self.apply_preset_button.setEnabled(True)
-        else:
-            # No presets available - disable dropdown
-            self.preset_combo.setEnabled(False)
-            self.apply_preset_button.setEnabled(False)
-
-    def _refresh_preset_dropdown(self) -> None:
+    def _update_preset_menu(self) -> None:
         """
-        Refresh preset dropdown from database.
+        Rebuild :attr:`preset_menu` for the chosen part of speech.
+
+        The menu lists the presets saved for the chosen part of speech only,
+        then a separator and "Manage presets…", which is always last. The
+        button is disabled with no part of speech chosen, in Remember mode,
+        and when the presets cannot be read from the database.
+
+        Side Effects:
+            Clears and refills :attr:`preset_menu` and enables or disables
+            :attr:`apply_preset_button`.
+
         """
-        self._update_preset_dropdown()
+        self.preset_menu.clear()
+        pos = self._chosen_pos()
+        if not pos or self.remembered_annotation is not None:
+            self.apply_preset_button.setEnabled(False)
+            return
+        presets: list[AnnotationPreset] = []
+        if pos in self.PRESET_POS_CODES:
+            try:
+                presets = self.preset_service.get_presets_for_pos(pos)
+            except SQLAlchemyError:
+                self.apply_preset_button.setEnabled(False)
+                return
+        for preset in presets:
+            action = self.preset_menu.addAction(preset.name)
+            preset_id = cast("int", preset.id)
+            action.triggered.connect(
+                lambda _checked=False, pid=preset_id: self._apply_preset_id(pid)
+            )
+        self.preset_menu.addSeparator()
+        manage = self.preset_menu.addAction(self.MANAGE_PRESETS_TEXT)
+        manage.triggered.connect(self._on_manage_presets)
+        self.apply_preset_button.setEnabled(True)
 
     # -------------------------------------------------------------------------
     # Event handlers
     # -------------------------------------------------------------------------
 
-    def _on_preset_apply(self) -> None:
+    def _apply_preset_id(self, preset_id: int) -> None:
         """
-        Signal callback for the ``clicked`` signal on the "Apply Preset" button.
+        Apply the preset with id ``preset_id`` to the part-of-speech form.
 
-        Apply selected preset values to form fields.
+        Called when a preset is chosen from :attr:`preset_menu`. Does nothing
+        when the preset no longer exists.
 
-        - If the preset is not selected, return
-        - Get the preset ID from the preset combo box
-        - Get the preset from the database, if not found, return
-        - Load the preset values into the Part of Speech form
-        - Update the status label based on the new preset
+        Side Effects:
+            Loads the preset's values into the part-of-speech form and updates
+            the status label.
+
+        Args:
+            preset_id: Id of the preset to apply.
+
         """
         session = get_runtime_session()
-        if self.preset_combo.currentIndex() == 0:
-            # Empty selection
-            return
-
-        preset_id = self.preset_combo.currentData()
-        if not preset_id:
-            return
-
         preset = AnnotationPreset.get(preset_id, session=session)
         if not preset:
             return
-
         self.part_of_speech_manager.load_from_preset(preset)
         self._update_status_label()
+
+    def _on_manage_presets(self) -> None:
+        """
+        Open the preset management dialog, then rebuild the preset menu.
+
+        Called from the "Manage presets…" entry of :attr:`preset_menu`. Opens
+        the same dialog as Tools > "POS Presets…", parented on the main window
+        when there is one.
+
+        Side Effects:
+            Runs the preset management dialog modally and rebuilds
+            :attr:`preset_menu`.
+
+        """
+        # We need these imports here to avoid circular imports
+        from oeapp.ui.dialogs.annotation_preset_management import (  # noqa: PLC0415
+            AnnotationPresetManagementDialog,
+        )
+
+        parent = self.main_window if self.main_window is not None else self
+        dialog = AnnotationPresetManagementDialog(parent=parent)
+        dialog.exec()
+        self._update_preset_menu()
 
     def _on_token_link_clicked(self, token: "Token") -> None:
         """
@@ -998,23 +998,18 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
 
         Handle POS selection change.
 
-        - Get the current POS and previous POS
-        - If the POS is changing and the previous POS is not None, clear the
-          root and modern English edit fields
-        - Clear the preset selection
+        - Get the current POS
         - Update the Save as Preset button state based on the POS
         - Build the Part of Speech form for the new POS
         - Load the last used values for the new POS
         - Update the status label based on the new POS
+        - Rebuild the preset menu for the new POS
         """
-        pos = self.PART_OF_SPEECH_REVERSE_MAP.get(self.pos_combo.currentText())
+        pos = self._chosen_pos()
 
-        # Clear preset selection when POS changes
-        if hasattr(self, "preset_combo"):
-            self.preset_combo.setCurrentIndex(0)
         # Update Save as Preset button state
         self.save_as_preset_button.setEnabled(
-            self.remembered_annotation is None and pos in ("N", "V", "A", "R", "D")
+            self.remembered_annotation is None and pos in self.PRESET_POS_CODES
         )
 
         # Build the Part of Speech form
@@ -1025,9 +1020,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
             self.part_of_speech_manager.load_from_indices(self._last_values[pos])
 
         self._update_status_label()
-        # Update preset dropdown after POS change
-        if self.remembered_annotation is None:
-            self._update_preset_dropdown()
+        self._update_preset_menu()
 
     def _on_save_as_preset(self) -> None:
         """
@@ -1041,8 +1034,8 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
             AnnotationPresetManagementDialog,
         )
 
-        pos = self.PART_OF_SPEECH_REVERSE_MAP.get(self.pos_combo.currentText())
-        if not pos or pos not in ("N", "V", "A", "R", "D"):
+        pos = self._chosen_pos()
+        if not pos or pos not in self.PRESET_POS_CODES:
             return
 
         field_values = self.part_of_speech_manager.extract_values()
@@ -1056,8 +1049,8 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
                 parent=preset_parent,
             )
             dialog.exec()
-            # Refresh preset dropdown after dialog closes
-            self._refresh_preset_dropdown()
+            # Refresh the preset menu after the dialog closes
+            self._update_preset_menu()
         except Exception as e:  # noqa: BLE001
             QMessageBox.critical(
                 self,
@@ -1067,7 +1060,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
 
     def showEvent(self, event) -> None:  # noqa: N802
         """
-        Override showEvent to refresh preset dropdown when dialog is shown.
+        Override showEvent to refresh the preset menu when dialog is shown.
 
         Args:
             event: Event.
@@ -1076,7 +1069,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         super().showEvent(event)
         # Use QTimer.singleShot to ensure the dialog is fully shown and session
         # is available
-        QTimer.singleShot(0, self._refresh_preset_dropdown)
+        QTimer.singleShot(0, self._update_preset_menu)
 
     def _clear_all(self) -> None:
         """

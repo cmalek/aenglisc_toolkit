@@ -157,6 +157,26 @@ QPushButton:disabled {
     color: $faint;
 }
 
+QToolButton#apply_preset_button {
+    background-color: $button;
+    color: $text_body;
+    border: 1px solid $input_border;
+    border-radius: 6px;
+    padding: 5px 14px;
+}
+
+QToolButton#apply_preset_button::menu-indicator {
+    image: none;
+}
+
+QToolButton#apply_preset_button:hover {
+    border: 1px solid $hover_border;
+}
+
+QToolButton#apply_preset_button:disabled {
+    color: $faint;
+}
+
 QPushButton:default, QPushButton[variant="primary"] {
     background-color: $accent;
     color: $on_accent;

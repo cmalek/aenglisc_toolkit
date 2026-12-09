@@ -30,8 +30,9 @@ The word (or idiom) and a one-line summary of its part of speech stay at the
 top of the dialog. The buttons stay at the bottom. In between are three
 sections:
 
-- **Grammar**: the part of speech, a preset, and the grammatical fields for
-  that part of speech (see Annotation Fields by POS below).
+- **Grammar**: the part of speech, the **Apply preset ▾** button, and the
+  grammatical fields for that part of speech (see Annotation Fields by POS
+  below).
 - **Meaning**: the root, its definition, and the sense in this instance (see
   Meaning and Review Fields below).
 - **Review**: your confidence and the TODO toggle.
@@ -155,6 +156,12 @@ These meaning fields are displayed in the token table as "ModE" and "Root" colum
 - Click **Apply** or press **Enter** (or **Ctrl+S**) to save your annotation
 - Click **Clear all** to empty every field, in all three sections, and start over
 - Click **Save as preset** to keep the current grammatical fields as a preset
+  (for nouns, verbs, adjectives, adverbs and determiners)
+- Click **Apply preset ▾** to fill the grammatical fields from a preset. The
+  menu lists only the presets for the part of speech you chose; choose one to
+  apply it. **Manage presets…**, always last in the menu, opens the same
+  preset window as **Tools > POS Presets...**. The button is off until you
+  choose a part of speech, and always off for remembered annotations
 - Click **Cancel** or press **Escape** to discard changes
 
 ## Incremental Annotation

@@ -1,12 +1,14 @@
 """Unit tests for AnnotationModal and related POS field classes."""
 
 import weakref
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from oeapp.db import get_runtime_session
 from oeapp.models import Annotation, Idiom
 from oeapp.models.annotation_preset import AnnotationPreset
+from oeapp.models.remembered_annotation import RememberedAnnotation
+from oeapp.state import AppContext
 from oeapp.ui.annotation_form_state import AnnotationFormState
 from oeapp.ui.dialogs.annotation_modal import (
     CLEAR_SENTINEL,
@@ -24,6 +26,7 @@ from oeapp.ui.dialogs.annotation_modal import (
     PronounFields,
     VerbFields,
 )
+from oeapp.ui.main_window import MainWindow
 from oeapp.ui.pos_field_catalog import PosFieldCatalog
 from oeapp.ui.screen_fit import ScreenFit
 from PySide6.QtCore import QRect, QSize, Qt
@@ -33,12 +36,27 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QGroupBox,
     QLabel,
+    QMenu,
     QPushButton,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
+from sqlalchemy.exc import SQLAlchemyError
 
 from tests.conftest import create_test_project, create_test_sentence
+
+
+def _menu_texts(menu):
+    """The texts of ``menu``'s actions, separators left out."""
+    return [a.text() for a in menu.actions() if not a.isSeparator()]
+
+
+def _menu_action(menu, text):
+    """The one action of ``menu`` whose text is ``text``."""
+    matches = [a for a in menu.actions() if a.text() == text]
+    assert len(matches) == 1, (text, _menu_texts(menu))
+    return matches[0]
 
 
 class TestPartOfSpeechFieldsBase:
@@ -529,10 +547,11 @@ class TestAnnotationModal:
         modal.pos_combo.setCurrentText("Noun (N)")
 
         # Wait for presets to load
-        qtbot.waitUntil(lambda: modal.preset_combo.count() > 1, timeout=2000)
-        modal.preset_combo.setCurrentText("Test Preset")
+        qtbot.waitUntil(
+            lambda: "Test Preset" in _menu_texts(modal.preset_menu), timeout=2000
+        )
+        _menu_action(modal.preset_menu, "Test Preset").trigger()
 
-        qtbot.mouseClick(modal.apply_preset_button, Qt.LeftButton)
         assert modal.part_of_speech_manager.current.fields["gender"].currentText() == "Masculine (m)"
 
     def test_metadata_fields_load(self, qtbot, token, db_session):
@@ -1045,7 +1064,6 @@ class TestAnnotationModalLayout:
             modal.confidence_label,
             modal.todo_check,
             modal.sense_edit,
-            modal.preset_combo,
             modal.apply_preset_button,
             modal.save_as_preset_button,
         ):
@@ -1147,7 +1165,6 @@ class TestAnnotationModalLayout:
         assert modal.body_scroll not in chain
         expected = [
             modal.pos_combo,
-            modal.preset_combo,
             modal.apply_preset_button,
             *combos,
             modal.root_edit,
@@ -1161,3 +1178,187 @@ class TestAnnotationModalLayout:
             modal.apply_button,
         ]
         assert [w for w in chain if w in expected] == expected
+
+
+class TestApplyPresetMenu:
+    """Task 15: the "Apply preset" menu button and its Manage presets entry."""
+
+    @pytest.fixture
+    def token(self, db_session):
+        """Create a test token."""
+        project = create_test_project(db_session, name="Preset Menu Project")
+        sentence = create_test_sentence(
+            db_session, project_id=project.id, text="Se cyning"
+        )
+        return sentence.tokens[1]
+
+    @pytest.fixture
+    def main_window(self):
+        """A stand-in main window the modal finds through its parent."""
+        return QWidget()
+
+    @pytest.fixture
+    def parent(self, qtbot, main_window):
+        """The modal's parent, carrying ``main_window``; it owns the modal."""
+        widget = QWidget()
+        widget.main_window = main_window  # type: ignore[attr-defined]
+        qtbot.addWidget(widget)
+        return widget
+
+    @pytest.fixture
+    def modal(self, token, parent):
+        """An annotation modal whose parent carries ``main_window``."""
+        return AnnotationModal(token=token, parent=parent)
+
+    @pytest.fixture
+    def remembered_modal(self, qtbot, db_session):
+        """An annotation modal in Remember mode."""
+        del db_session
+        dialog = AnnotationModal(
+            remembered_annotation=RememberedAnnotation(token_text="sæ")
+        )
+        qtbot.addWidget(dialog)
+        return dialog
+
+    @staticmethod
+    def _save_preset(db_session, **kwargs):
+        preset = AnnotationPreset(**kwargs)
+        preset.save()
+        db_session.commit()
+        return preset
+
+    def test_button_is_an_instant_popup_tool_button_with_a_menu(self, modal):
+        button = modal.apply_preset_button
+        assert isinstance(button, QToolButton)
+        assert button.text() == "Apply preset \u25be"
+        assert button.popupMode() == QToolButton.ToolButtonPopupMode.InstantPopup
+        assert isinstance(modal.preset_menu, QMenu)
+        assert button.menu() is modal.preset_menu
+        assert button.focusPolicy() & Qt.FocusPolicy.TabFocus
+        assert button.styleSheet() == ""
+        assert not hasattr(modal, "preset_combo")
+
+    def test_menu_lists_only_presets_for_the_chosen_pos_then_manage_last(
+        self, qtbot, modal, db_session
+    ):
+        self._save_preset(db_session, name="Noun A", pos="N", gender="m")
+        self._save_preset(db_session, name="Verb A", pos="V")
+        modal._select_pos_by_key("N")
+        qtbot.waitUntil(lambda: "Noun A" in _menu_texts(modal.preset_menu))
+        assert _menu_texts(modal.preset_menu) == ["Noun A", "Manage presets\u2026"]
+        assert "Verb A" not in _menu_texts(modal.preset_menu)
+        actions = modal.preset_menu.actions()
+        assert actions[-2].isSeparator()
+        assert actions[-1].text() == "Manage presets\u2026"
+
+    def test_choosing_a_preset_applies_it(self, qtbot, modal, db_session):
+        self._save_preset(db_session, name="Masc noun", pos="N", gender="m")
+        modal._select_pos_by_key("N")
+        qtbot.waitUntil(lambda: "Masc noun" in _menu_texts(modal.preset_menu))
+        gender = modal.part_of_speech_manager.current.fields["gender"]
+        assert gender.currentText() != "Masculine (m)"
+
+        _menu_action(modal.preset_menu, "Masc noun").trigger()
+
+        assert gender.currentText() == "Masculine (m)"
+        assert modal.status_label.text().startswith("POS: Noun")
+
+    def test_pos_without_presets_shows_only_manage_presets(self, modal, db_session):
+        self._save_preset(db_session, name="Noun A", pos="N")
+        modal._select_pos_by_key("R")
+        assert _menu_texts(modal.preset_menu) == ["Manage presets\u2026"]
+        assert modal.apply_preset_button.isEnabled()
+
+    def test_button_disabled_without_pos_and_in_remember_mode(
+        self, modal, remembered_modal, db_session
+    ):
+        self._save_preset(db_session, name="Noun A", pos="N")
+        assert not modal.apply_preset_button.isEnabled()
+        modal._select_pos_by_key("N")
+        assert modal.apply_preset_button.isEnabled()
+        modal._select_pos_by_key("N")
+        modal.pos_combo.setCurrentIndex(0)
+        assert not modal.apply_preset_button.isEnabled()
+
+        remembered_modal._select_pos_by_key("N")
+        remembered_modal._update_preset_menu()
+        assert not remembered_modal.apply_preset_button.isEnabled()
+        assert not remembered_modal.save_as_preset_button.isEnabled()
+
+    def test_save_as_preset_disabled_until_pos_chosen_and_enabled_after(self, modal):
+        assert not modal.save_as_preset_button.isEnabled()
+        for key in ("N", "V", "A", "R", "D"):
+            modal._select_pos_by_key(key)
+            assert modal.save_as_preset_button.isEnabled(), key
+        modal._select_pos_by_key("C")
+        assert not modal.save_as_preset_button.isEnabled()
+        modal.pos_combo.setCurrentIndex(0)
+        assert not modal.save_as_preset_button.isEnabled()
+
+    def test_manage_presets_opens_dialog_with_main_window_parent_and_refreshes_menu(
+        self, modal, main_window, db_session, monkeypatch
+    ):
+        modal._select_pos_by_key("N")
+        assert _menu_texts(modal.preset_menu) == ["Manage presets\u2026"]
+        captured: dict[str, object] = {}
+        save_preset = self._save_preset
+
+        class FakePresetDialog:
+            def __init__(self, **kwargs):
+                captured.update(kwargs)
+
+            def exec(self):
+                save_preset(db_session, name="Made in dialog", pos="N")
+                return 0
+
+        monkeypatch.setattr(
+            "oeapp.ui.dialogs.annotation_preset_management."
+            "AnnotationPresetManagementDialog",
+            FakePresetDialog,
+        )
+
+        _menu_action(modal.preset_menu, "Manage presets\u2026").trigger()
+
+        assert captured["parent"] is main_window
+        assert "save_mode" not in captured
+        assert _menu_texts(modal.preset_menu) == [
+            "Made in dialog",
+            "Manage presets\u2026",
+        ]
+
+    def test_database_error_disables_the_button(self, modal, monkeypatch):
+        modal._select_pos_by_key("N")
+        assert modal.apply_preset_button.isEnabled()
+
+        def fail(pos):
+            raise SQLAlchemyError(pos)
+
+        monkeypatch.setattr(modal.preset_service, "get_presets_for_pos", fail)
+        modal._update_preset_menu()
+        assert not modal.apply_preset_button.isEnabled()
+
+    def test_switching_pos_rebuilds_the_menu(self, modal, db_session):
+        self._save_preset(db_session, name="Noun A", pos="N")
+        self._save_preset(db_session, name="Verb A", pos="V")
+        modal._select_pos_by_key("N")
+        assert _menu_texts(modal.preset_menu) == ["Noun A", "Manage presets\u2026"]
+        modal._select_pos_by_key("V")
+        assert _menu_texts(modal.preset_menu) == ["Verb A", "Manage presets\u2026"]
+
+    def test_tools_menu_pos_presets_action_still_exists(self, qapp, db_session):
+        with (
+            patch("oeapp.ui.main_window.MigrationService") as mock_mig,
+            patch("oeapp.ui.main_window.BackupService"),
+        ):
+            mock_mig.return_value.migrate.return_value = MagicMock(
+                migration_version="abc", app_version="1.0.0"
+            )
+            window = MainWindow(app_context=AppContext(session=db_session))
+        try:
+            tools = window.main_menu.tools_menu.tools_menu
+            texts = [a.text() for a in tools.actions()]
+            assert "POS &Presets..." in texts
+        finally:
+            window.close()
+            window.deleteLater()
+            qapp.processEvents()
