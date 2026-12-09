@@ -2,7 +2,7 @@
 
 from unittest.mock import patch
 
-import pytest
+from oeapp.ui.sentence_actions import SentenceAction
 from oeapp.ui.theming import apply_theme
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
@@ -95,9 +95,7 @@ def test_one_highlight_holds_in_edit_mode_and_after_a_reload(loaded_window, qtbo
     qtbot.wait(50)
     assert len(_highlighted(loaded_window)) <= 1
     assert first not in _highlighted(loaded_window)
-    second.controller.cancel_edit() if hasattr(
-        second.controller, "cancel_edit"
-    ) else None
+    second.perform_action(SentenceAction.CANCEL_EDIT)
     project = loaded_window.project_ui.sentence_cards[0].sentence.project
     loaded_window.load_project(project)
     qtbot.wait(50)
@@ -115,3 +113,52 @@ def test_a_theme_switch_keeps_the_highlight(loaded_window, qtbot):
         assert card.oe_text_edit.current_token_index() == 1
     finally:
         apply_theme("dark")
+
+
+def test_clicking_inside_the_card_that_holds_the_selection_keeps_it(
+    loaded_window, qtbot
+):
+    first = loaded_window.sentence_cards[0]
+    _click_token(first, 1)
+    qtbot.wait(150)
+    word = _sidebar_word(loaded_window)
+    assert word is not None
+    for target in (first.translation_edit, first.header.reference_label):
+        QTest.mouseClick(target, Qt.MouseButton.LeftButton)
+        qtbot.wait(50)
+        assert _highlighted(loaded_window) == [first]
+        assert first.oe_text_edit.current_token_index() == 1
+        assert _sidebar_word(loaded_window) == word
+
+
+def _ctrl_click_token(card, order):
+    QTest.mouseClick(
+        card.oe_text_edit.viewport(),
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.ControlModifier,
+        pos=_token_pos(card, order),
+    )
+
+
+def test_an_idiom_range_selection_is_cleared_by_a_click_in_another_card(
+    loaded_window, qtbot
+):
+    first, second = loaded_window.sentence_cards[:2]
+    _ctrl_click_token(first, 0)
+    _ctrl_click_token(first, 1)
+    qtbot.wait(150)
+    assert first.oe_text_edit.selector.selected_token_range == (0, 1)
+    assert _highlighted(loaded_window) == [first]
+    QTest.mouseClick(second.header.reference_label, Qt.MouseButton.LeftButton)
+    qtbot.wait(50)
+    assert first.oe_text_edit.selector.selected_token_range is None
+    assert _highlighted(loaded_window) == []
+
+
+def test_has_selection_counts_a_range_without_a_single_index(loaded_window):
+    editor = loaded_window.sentence_cards[0].oe_text_edit
+    editor.selector.reset_selection()
+    assert not editor.has_selection()
+    editor.selector.selected_token_range = (0, 1)
+    assert editor.selector.selected_token_index is None
+    assert editor.has_selection()
