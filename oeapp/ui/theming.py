@@ -237,7 +237,7 @@ DARK_PALETTE: Final[Palette] = Palette(
     on_accent="#1b1407",
     positive="#6cc4b8",
     danger="#e58a7e",
-    card_active_outline="#907a59",
+    card_active_outline="#867863",
     tint_alpha=0x70,
     categories={
         "case": {
@@ -292,7 +292,7 @@ LIGHT_PALETTE: Final[Palette] = Palette(
     on_accent="#ffffff",
     positive="#2f9488",
     danger="#c0453a",
-    card_active_outline="#795329",
+    card_active_outline="#6b5237",
     tint_alpha=0x4D,
     categories={
         "case": {

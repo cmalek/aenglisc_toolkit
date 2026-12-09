@@ -35,8 +35,8 @@ def _edge(card):
 
 
 def test_palette_roles_are_distinct_from_the_strong_accent():
-    assert DARK_PALETTE.card_active_outline == "#907a59"
-    assert LIGHT_PALETTE.card_active_outline == "#795329"
+    assert DARK_PALETTE.card_active_outline == "#867863"
+    assert LIGHT_PALETTE.card_active_outline == "#6b5237"
     for pal in (DARK_PALETTE, LIGHT_PALETTE):
         assert pal.card_active_outline != pal.accent
 
@@ -104,12 +104,12 @@ def test_outline_persists_while_a_popup_holds_focus(card):
 @pytest.mark.parametrize(
     ("pal", "old"), [(DARK_PALETTE, "#9c7d4d"), (LIGHT_PALETTE, "#8a5418")]
 )
-def test_outline_is_the_old_color_desaturated_by_thirty_percent(pal, old):
+def test_outline_is_the_old_color_desaturated_to_45_percent_of_the_original(pal, old):
     def saturation(hex_):
         return QColor(hex_).hslSaturationF()
 
     ratio = saturation(pal.card_active_outline) / saturation(old)
-    assert ratio == pytest.approx(0.7, abs=0.02)
+    assert ratio == pytest.approx(0.45, abs=0.02)
 
 
 @pytest.mark.parametrize(
@@ -122,7 +122,7 @@ def test_card_outline_is_visibly_not_the_text_box_accent_outline(name, pal):
         abs(a - b)
         for a, b in zip(outline.getRgb()[:3], accent.getRgb()[:3], strict=True)
     )
-    assert distance >= 60
+    assert distance >= 100
 
 
 def test_card_padding_is_16_18_20_20_and_clears_the_outline(card):
