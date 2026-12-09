@@ -3,23 +3,21 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, Final
+from typing import Final
 
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import QSizePolicy, QTextEdit, QWidget
-
-if TYPE_CHECKING:
-    from PySide6.QtGui import QShowEvent
 
 
 class AutoHeightTextEdit(QTextEdit):
     """
     A :class:`~PySide6.QtWidgets.QTextEdit` that is as tall as its text.
 
-    The height follows the wrapped text between :attr:`MIN_LINES` and
-    :attr:`MAX_LINES` lines, plus whatever the frame and the style sheet's
-    padding add, and the box scrolls past the cap. It refits when the text,
+    The height follows the wrapped text from :attr:`MIN_LINES`
+    ``MIN_LINES`` lines up, plus whatever the frame and the style sheet's
+    padding add. There is no upper cap: like the Old English editor, the box
+    fits the whole text. It refits when the text,
     the width, the font or the style changes, so long text grows the box and
     short text shrinks it back.
 
@@ -30,8 +28,6 @@ class AutoHeightTextEdit(QTextEdit):
 
     #: Fewest text lines the box shows, even when empty.
     MIN_LINES: Final[int] = 2
-    #: Most text lines the box grows to before it scrolls.
-    MAX_LINES: Final[int] = 12
 
     #: Events after which the height is recomputed.
     _REFIT_EVENTS: Final[frozenset[QEvent.Type]] = frozenset(
@@ -68,8 +64,7 @@ class AutoHeightTextEdit(QTextEdit):
         margin = document.documentMargin()
         line = QFontMetrics(document.defaultFont()).lineSpacing()
         low = self.MIN_LINES * line + 2 * margin
-        high = self.MAX_LINES * line + 2 * margin
-        text_height = min(max(math.ceil(document.size().height()), low), high)
+        text_height = max(math.ceil(document.size().height()), math.ceil(low))
         chrome = max(self.height() - self.viewport().height(), 0)
         height = math.ceil(text_height) + chrome
         if height != self.height() or self.minimumHeight() != height:
@@ -90,17 +85,6 @@ class AutoHeightTextEdit(QTextEdit):
         if event.type() in self._REFIT_EVENTS:
             self._fit()
         return handled
-
-    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802
-        """
-        Refit once the box has real geometry.
-
-        Args:
-            event: The show event.
-
-        """
-        super().showEvent(event)
-        self._fit()
 
     def resizeEvent(self, event: object) -> None:  # noqa: N802
         """

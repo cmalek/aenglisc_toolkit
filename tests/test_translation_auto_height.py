@@ -51,7 +51,7 @@ def test_height_shrinks_back_for_short_text(card, qtbot):
     card.set_translation_text(SHORT)
     qtbot.wait(30)
     assert edit.height() < tall
-    assert _lines_shown(edit) >= AutoHeightTextEdit.MIN_LINES - 0.01
+    assert _lines_shown(edit) >= 1.99
 
 
 def test_typing_grows_the_box(card, qtbot):
@@ -95,9 +95,45 @@ def test_theme_switch_keeps_the_text_fully_visible(card, qtbot):
         assert _lines_shown(card.translation_edit) >= 5
 
 
-def test_very_long_text_is_capped_and_scrolls(card, qtbot):
+def test_very_long_text_is_fully_shown_with_no_cap(card, qtbot):
     edit = card.translation_edit
     card.set_translation_text("\n".join(f"l{i}" for i in range(60)))
     qtbot.wait(30)
-    assert _lines_shown(edit) <= AutoHeightTextEdit.MAX_LINES + 0.5
-    assert edit.verticalScrollBar().maximum() > 0
+    assert _lines_shown(edit) >= 60
+    assert edit.verticalScrollBar().maximum() == 0
+
+
+def test_empty_box_keeps_the_minimum_line_floor(card, qtbot):
+    edit = card.translation_edit
+    card.set_translation_text(FIVE_LINES)
+    qtbot.wait(30)
+    card.set_translation_text("")
+    qtbot.wait(30)
+    assert _lines_shown(edit) >= 1.99
+
+
+def test_a_standalone_box_refits_when_first_shown(qtbot):
+    apply_theme("dark")
+    edit = AutoHeightTextEdit()
+    edit.setObjectName("translation-edit")  # styled padding applies at polish
+    edit.setPlainText(FIVE_LINES)
+    qtbot.addWidget(edit)
+    edit.resize(400, 50)
+    edit.show()
+    qtbot.wait(30)
+    assert _lines_shown(edit) >= 5
+    assert not edit.verticalScrollBar().isVisible()
+
+
+def test_showing_again_refits_a_stale_height(qtbot):
+    apply_theme("dark")
+    edit = AutoHeightTextEdit()
+    edit.setObjectName("translation-edit")
+    qtbot.addWidget(edit)
+    edit.setPlainText(FIVE_LINES)
+    edit.show()
+    qtbot.wait(30)
+    edit.hide()
+    edit.setFixedHeight(10)  # stale; a hidden widget gets no resize refit
+    edit.show()
+    assert _lines_shown(edit) >= 5
