@@ -655,6 +655,24 @@ class StyleSheetRenderer:
 OE_FAMILY: Final[str] = "Junicode"
 
 
+#: Pixel size of a token's word in the details panel and the Annotate dialog.
+OE_WORD_PIXEL_SIZE: Final[int] = 32
+
+
+def oe_word_font() -> QFont:
+    """
+    Build the font a token's word is shown in: Old English face at 32 px.
+
+    Returns:
+        The font shared by the details panel's word and the Annotate
+        dialog's token.
+
+    """
+    font = QFont(OE_FAMILY)
+    font.setPixelSize(OE_WORD_PIXEL_SIZE)
+    return font
+
+
 def ui_font(point_size: int, *, bold: bool = False) -> QFont:
     """
     Build a font that names no family, so the application font (Inter) applies.

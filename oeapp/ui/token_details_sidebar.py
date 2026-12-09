@@ -27,7 +27,7 @@ from oeapp.exc import NoAnnotationAvailable
 from oeapp.services.logs import get_logger
 from oeapp.ui.mixins import AnnotationLookupsMixin, ThemedWidgetMixin
 from oeapp.ui.pos_field_catalog import PosFieldCatalog
-from oeapp.ui.theming import OE_FAMILY, Palette, theme, ui_font
+from oeapp.ui.theming import Palette, oe_word_font, theme, ui_font
 from oeapp.utils import clear_layout, open_bosworth_toller, render_svg
 
 if TYPE_CHECKING:
@@ -604,9 +604,7 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         label = QLabel(text, self.content_widget)
         label.setObjectName("details_word")
         label.setTextFormat(Qt.TextFormat.PlainText)
-        font = QFont(OE_FAMILY)
-        font.setPixelSize(self.HEADER_PIXEL_SIZE)
-        label.setFont(font)
+        label.setFont(oe_word_font())
         label.setWordWrap(True)
         self.content_layout.addWidget(label)
 

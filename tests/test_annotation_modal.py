@@ -74,6 +74,7 @@ class TestPartOfSpeechFieldsBase:
     def fields_base(self, layout, parent_widget):
         class ConcreteFields(PartOfSpeechFieldsBase):
             PART_OF_SPEECH = "Test"
+
             def build(self):
                 self.add_combo("gender", "Gender", self.GENDER_MAP)
                 self.add_combo("number", "Number", self.NUMBER_MAP)
@@ -88,6 +89,7 @@ class TestPartOfSpeechFieldsBase:
 
     def test_add_field(self, fields_base):
         from PySide6.QtWidgets import QComboBox
+
         combo = QComboBox()
         fields_base.add_field("test_attr", "Test Label", combo)
         assert "test_attr" in fields_base.fields
@@ -115,12 +117,16 @@ class TestPartOfSpeechFieldsBase:
 
     def test_load_from_preset(self, fields_base, db_session):
         fields_base.build()
-        preset = AnnotationPreset(name="Test", pos="N", gender="m", number=CLEAR_SENTINEL)
+        preset = AnnotationPreset(
+            name="Test", pos="N", gender="m", number=CLEAR_SENTINEL
+        )
         preset.save()
         get_runtime_session().commit()  # setup: models flush, the test commits
         fields_base.load_from_preset(preset)
-        assert fields_base.fields["gender"].currentIndex() == 1 # m
-        assert fields_base.fields["number"].currentIndex() == 0 # CLEAR_SENTINEL sets to 0
+        assert fields_base.fields["gender"].currentIndex() == 1  # m
+        assert (
+            fields_base.fields["number"].currentIndex() == 0
+        )  # CLEAR_SENTINEL sets to 0
 
     def test_load_from_annotation(self, fields_base):
         fields_base.build()
@@ -137,13 +143,13 @@ class TestPartOfSpeechFieldsBase:
 
     def test_extract_values(self, fields_base):
         fields_base.build()
-        fields_base.fields["gender"].setCurrentIndex(1) # Masculine (m)
+        fields_base.fields["gender"].setCurrentIndex(1)  # Masculine (m)
         values = fields_base.extract_values()
         assert values["gender"] == "m"
 
     def test_update_annotation(self, fields_base):
         fields_base.build()
-        fields_base.fields["gender"].setCurrentIndex(1) # m
+        fields_base.fields["gender"].setCurrentIndex(1)  # m
         ann = Annotation()
         fields_base.update_annotation(ann)
         assert ann.gender == "m"
@@ -159,57 +165,84 @@ class TestPartOfSpeechFieldsBase:
 class TestPartOfSpeechSubclasses:
     """Test cases for specific POS field subclasses."""
 
-    @pytest.mark.parametrize("cls, expected_field_maps", [
-        (NounFields, {
-            "gender": PartOfSpeechFieldsBase.GENDER_MAP,
-            "number": PartOfSpeechFieldsBase.NUMBER_MAP,
-            "case": PartOfSpeechFieldsBase.CASE_MAP,
-            "declension": PartOfSpeechFieldsBase.DECLENSION_MAP,
-        }),
-        (VerbFields, {
-            "verb_class": PartOfSpeechFieldsBase.VERB_CLASS_MAP,
-            "verb_tense": PartOfSpeechFieldsBase.VERB_TENSE_MAP,
-            "verb_mood": PartOfSpeechFieldsBase.VERB_MOOD_MAP,
-            "verb_person": PartOfSpeechFieldsBase.VERB_PERSON_MAP,
-            "number": PartOfSpeechFieldsBase.NUMBER_MAP,
-            "verb_aspect": PartOfSpeechFieldsBase.VERB_ASPECT_MAP,
-            "verb_form": PartOfSpeechFieldsBase.VERB_FORM_MAP,
-            "verb_direct_object_case": PartOfSpeechFieldsBase.VERB_DIRECT_OBJECT_CASE_MAP,
-            "verb_requires_infinitive": VerbFields.VERB_BOOLEAN_MAP,
-            "verb_impersonal": VerbFields.VERB_BOOLEAN_MAP,
-            "verb_transitivity": PartOfSpeechFieldsBase.VERB_TRANSITIVITY_MAP,
-        }),
-        (PronounFields, {
-            "pronoun_type": PartOfSpeechFieldsBase.PRONOUN_TYPE_MAP,
-            "gender": PartOfSpeechFieldsBase.GENDER_MAP,
-            "pronoun_number": PartOfSpeechFieldsBase.PRONOUN_NUMBER_MAP,
-            "case": PartOfSpeechFieldsBase.CASE_MAP,
-        }),
-        (PrepositionFields, {
-            "prep_case": PartOfSpeechFieldsBase.PREPOSITION_CASE_MAP,
-        }),
-        (AdjectiveFields, {
-            "adjective_degree": PartOfSpeechFieldsBase.ADJECTIVE_DEGREE_MAP,
-            "adjective_inflection": PartOfSpeechFieldsBase.ADJECTIVE_INFLECTION_MAP,
-            "gender": PartOfSpeechFieldsBase.GENDER_MAP,
-            "number": PartOfSpeechFieldsBase.NUMBER_MAP,
-            "case": PartOfSpeechFieldsBase.CASE_MAP,
-        }),
-        (ArticleFields, {
-            "article_type": PartOfSpeechFieldsBase.ARTICLE_TYPE_MAP,
-            "gender": PartOfSpeechFieldsBase.GENDER_MAP,
-            "number": PartOfSpeechFieldsBase.NUMBER_MAP,
-            "case": PartOfSpeechFieldsBase.CASE_MAP,
-        }),
-        (AdverbFields, {
-            "adverb_degree": PartOfSpeechFieldsBase.ADVERB_DEGREE_MAP,
-        }),
-        (ConjunctionFields, {
-            "conjunction_type": PartOfSpeechFieldsBase.CONJUNCTION_TYPE_MAP,
-        }),
-        (InterjectionFields, {}),
-        (NoneFields, {}),
-    ])
+    @pytest.mark.parametrize(
+        "cls, expected_field_maps",
+        [
+            (
+                NounFields,
+                {
+                    "gender": PartOfSpeechFieldsBase.GENDER_MAP,
+                    "number": PartOfSpeechFieldsBase.NUMBER_MAP,
+                    "case": PartOfSpeechFieldsBase.CASE_MAP,
+                    "declension": PartOfSpeechFieldsBase.DECLENSION_MAP,
+                },
+            ),
+            (
+                VerbFields,
+                {
+                    "verb_class": PartOfSpeechFieldsBase.VERB_CLASS_MAP,
+                    "verb_tense": PartOfSpeechFieldsBase.VERB_TENSE_MAP,
+                    "verb_mood": PartOfSpeechFieldsBase.VERB_MOOD_MAP,
+                    "verb_person": PartOfSpeechFieldsBase.VERB_PERSON_MAP,
+                    "number": PartOfSpeechFieldsBase.NUMBER_MAP,
+                    "verb_aspect": PartOfSpeechFieldsBase.VERB_ASPECT_MAP,
+                    "verb_form": PartOfSpeechFieldsBase.VERB_FORM_MAP,
+                    "verb_direct_object_case": PartOfSpeechFieldsBase.VERB_DIRECT_OBJECT_CASE_MAP,
+                    "verb_requires_infinitive": VerbFields.VERB_BOOLEAN_MAP,
+                    "verb_impersonal": VerbFields.VERB_BOOLEAN_MAP,
+                    "verb_transitivity": PartOfSpeechFieldsBase.VERB_TRANSITIVITY_MAP,
+                },
+            ),
+            (
+                PronounFields,
+                {
+                    "pronoun_type": PartOfSpeechFieldsBase.PRONOUN_TYPE_MAP,
+                    "gender": PartOfSpeechFieldsBase.GENDER_MAP,
+                    "pronoun_number": PartOfSpeechFieldsBase.PRONOUN_NUMBER_MAP,
+                    "case": PartOfSpeechFieldsBase.CASE_MAP,
+                },
+            ),
+            (
+                PrepositionFields,
+                {
+                    "prep_case": PartOfSpeechFieldsBase.PREPOSITION_CASE_MAP,
+                },
+            ),
+            (
+                AdjectiveFields,
+                {
+                    "adjective_degree": PartOfSpeechFieldsBase.ADJECTIVE_DEGREE_MAP,
+                    "adjective_inflection": PartOfSpeechFieldsBase.ADJECTIVE_INFLECTION_MAP,
+                    "gender": PartOfSpeechFieldsBase.GENDER_MAP,
+                    "number": PartOfSpeechFieldsBase.NUMBER_MAP,
+                    "case": PartOfSpeechFieldsBase.CASE_MAP,
+                },
+            ),
+            (
+                ArticleFields,
+                {
+                    "article_type": PartOfSpeechFieldsBase.ARTICLE_TYPE_MAP,
+                    "gender": PartOfSpeechFieldsBase.GENDER_MAP,
+                    "number": PartOfSpeechFieldsBase.NUMBER_MAP,
+                    "case": PartOfSpeechFieldsBase.CASE_MAP,
+                },
+            ),
+            (
+                AdverbFields,
+                {
+                    "adverb_degree": PartOfSpeechFieldsBase.ADVERB_DEGREE_MAP,
+                },
+            ),
+            (
+                ConjunctionFields,
+                {
+                    "conjunction_type": PartOfSpeechFieldsBase.CONJUNCTION_TYPE_MAP,
+                },
+            ),
+            (InterjectionFields, {}),
+            (NoneFields, {}),
+        ],
+    )
     def test_subclass_build_and_items(self, cls, expected_field_maps):
         parent = QWidget()
         layout = QFormLayout(parent)
@@ -330,9 +363,16 @@ class TestModalBuildsFromCatalog:
     @pytest.mark.parametrize(
         "cls",
         [
-            NounFields, VerbFields, PronounFields, PrepositionFields,
-            AdjectiveFields, ArticleFields, AdverbFields, ConjunctionFields,
-            InterjectionFields, NoneFields,
+            NounFields,
+            VerbFields,
+            PronounFields,
+            PrepositionFields,
+            AdjectiveFields,
+            ArticleFields,
+            AdverbFields,
+            ConjunctionFields,
+            InterjectionFields,
+            NoneFields,
         ],
     )
     def test_built_fields_match_catalog(self, qapp, cls):
@@ -354,11 +394,21 @@ class TestModalBuildsFromCatalog:
 class TestPOSFieldModelMapping:
     """Test that all POS fields map to valid Annotation model attributes."""
 
-    @pytest.mark.parametrize("cls", [
-        NounFields, VerbFields, PronounFields, PrepositionFields,
-        AdjectiveFields, ArticleFields, AdverbFields, ConjunctionFields,
-        InterjectionFields, NoneFields
-    ])
+    @pytest.mark.parametrize(
+        "cls",
+        [
+            NounFields,
+            VerbFields,
+            PronounFields,
+            PrepositionFields,
+            AdjectiveFields,
+            ArticleFields,
+            AdverbFields,
+            ConjunctionFields,
+            InterjectionFields,
+            NoneFields,
+        ],
+    )
     def test_fields_map_to_model_attributes(self, cls):
         parent = QWidget()
         layout = QFormLayout(parent)
@@ -368,11 +418,20 @@ class TestPOSFieldModelMapping:
         valid_attributes = {column.name for column in Annotation.__table__.columns}
 
         for attr in fields_obj.fields:
-            assert attr in valid_attributes, f"POS class {cls.__name__} has invalid attribute mapping: {attr}"
+            assert attr in valid_attributes, (
+                f"POS class {cls.__name__} has invalid attribute mapping: {attr}"
+            )
 
-    @pytest.mark.parametrize("cls, attr, expected_map", [
-        (PronounFields, "pronoun_number", PartOfSpeechFieldsBase.PRONOUN_NUMBER_MAP),
-    ])
+    @pytest.mark.parametrize(
+        "cls, attr, expected_map",
+        [
+            (
+                PronounFields,
+                "pronoun_number",
+                PartOfSpeechFieldsBase.PRONOUN_NUMBER_MAP,
+            ),
+        ],
+    )
     def test_special_field_maps(self, cls, attr, expected_map):
         """Test that fields requiring special maps (like PRONOUN_NUMBER_MAP) use them."""
         parent = QWidget()
@@ -428,6 +487,7 @@ class TestAnnotationFormState:
         assert remembered.root == "sæ"
         assert not hasattr(remembered, "sense")
 
+
 class TestAnnotationModal:
     """Test cases for AnnotationModal."""
 
@@ -482,7 +542,9 @@ class TestAnnotationModal:
         qtbot.addWidget(modal)
 
         modal.pos_combo.setCurrentText("Noun (N)")
-        modal.part_of_speech_manager.current.fields["gender"].setCurrentIndex(2) # Feminine (f)
+        modal.part_of_speech_manager.current.fields["gender"].setCurrentIndex(
+            2
+        )  # Feminine (f)
         modal.confidence_slider.setValue(90)
 
         with qtbot.waitSignal(modal.annotation_applied, timeout=1000):
@@ -552,7 +614,10 @@ class TestAnnotationModal:
         )
         _menu_action(modal.preset_menu, "Test Preset").trigger()
 
-        assert modal.part_of_speech_manager.current.fields["gender"].currentText() == "Masculine (m)"
+        assert (
+            modal.part_of_speech_manager.current.fields["gender"].currentText()
+            == "Masculine (m)"
+        )
 
     def test_metadata_fields_load(self, qtbot, token, db_session):
         """Test that metadata fields are loaded correctly from annotation."""
@@ -561,7 +626,7 @@ class TestAnnotationModal:
         ann.modern_english_meaning = "test meaning"
         ann.sense = "contextual use"
         ann.root = "test root"
-        ann.pos = "N" # POS must be set for load() to proceed past the first check
+        ann.pos = "N"  # POS must be set for load() to proceed past the first check
         ann.save()
         get_runtime_session().commit()  # setup: models flush, the test commits
 
@@ -588,9 +653,9 @@ class TestAnnotationModal:
 
         ann = modal.annotation
         assert ann.confidence == 85
-        assert ann.modern_english_meaning == "saved meaning" # trimmed
-        assert ann.sense == "contextual use" # trimmed
-        assert ann.root == "saved root" # trimmed
+        assert ann.modern_english_meaning == "saved meaning"  # trimmed
+        assert ann.sense == "contextual use"  # trimmed
+        assert ann.root == "saved root"  # trimmed
 
     def test_metadata_fields_clear(self, qtbot, token):
         """Test that Clear All button resets metadata fields."""
@@ -833,7 +898,9 @@ class TestAnnotationModalLifecycle:
         # Filter out potential internal Qt windows or the main window if it exists
         new_windows = [w for w in current_windows if w not in initial_windows]
 
-        assert len(new_windows) == 1, f"Expected 1 new window (the modal), found {len(new_windows)}: {new_windows}"
+        assert len(new_windows) == 1, (
+            f"Expected 1 new window (the modal), found {len(new_windows)}: {new_windows}"
+        )
         assert new_windows[0] == modal
 
         modal.reject()
@@ -842,13 +909,19 @@ class TestAnnotationModalLifecycle:
 class TestAnnotationModalVisualSystem:
     """Task 19: status label and token links use roles, not inline sheets."""
 
-    def test_modal_status_label_role(self, qtbot, db_session):
-        sentence = create_test_sentence(db_session, project_id=create_test_project(db_session, name="P", text="Se cyning").id, text="Se cyning")
+    def test_modal_has_no_pos_line_widget(self, qtbot, db_session):
+        sentence = create_test_sentence(
+            db_session,
+            project_id=create_test_project(db_session, name="P", text="Se cyning").id,
+            text="Se cyning",
+        )
         modal = AnnotationModal(token=sentence.tokens[1])
         qtbot.addWidget(modal)
-        assert modal.status_label.property("role") == "status"
-        assert modal.status_label.styleSheet() == ""
-        assert modal.status_label.font().italic()
+        modal.show()
+        assert not hasattr(modal, "status_label")
+        texts = [label.text() for label in modal.findChildren(QLabel)]
+        assert not any(text.startswith(("POS:", "Token:")) for text in texts)
+        assert modal.status_text == "POS: Not set"  # kept for the failure summary
 
     def test_idiom_token_buttons_use_link_role(self, qtbot, db_session):
         from PySide6.QtWidgets import QPushButton
@@ -937,7 +1010,6 @@ class TestAnnotationModalLayout:
         )
         assert body.isAncestorOf(modal.pos_combo)
         assert body.isAncestorOf(modal.fields_group)
-        assert not body.isAncestorOf(modal.status_label)
         assert not body.isAncestorOf(modal.apply_button)
 
     def test_grammar_form_is_one_column_with_pinned_spacing(self, modal):
@@ -968,7 +1040,7 @@ class TestAnnotationModalLayout:
                 form.itemAt(i, QFormLayout.ItemRole.LabelRole).widget().text(),
                 form.itemAt(i, QFormLayout.ItemRole.FieldRole).widget(),
             )
-            for i in range(form.rowCount())
+            for i in range(1, form.rowCount())  # row 0 is the Meaning heading
         ]
         assert rows == [
             ("Root", modal.root_edit),
@@ -1095,12 +1167,11 @@ class TestAnnotationModalLayout:
             b for b in modal.findChildren(QPushButton) if b.property("role") == "link"
         ]
         assert [b.text() for b in links] == [t.surface for t in tokens]
-        assert not modal.body_scroll.widget().isAncestorOf(modal.status_label)
 
         self._shortcut(modal, "V").activated.emit()
         assert isinstance(modal.part_of_speech_manager.current, VerbFields)
-        assert modal.status_label.text().startswith("POS: Verb")
-        assert modal.summary_text().splitlines()[0] == modal.status_label.text()
+        assert modal.status_text.startswith("POS: Verb")
+        assert modal.summary_text().splitlines()[0] == modal.status_text
         for key in ("Enter", "Esc"):
             self._shortcut(modal, key)
         with qtbot.waitSignal(modal.annotation_applied, timeout=1000):
@@ -1126,7 +1197,13 @@ class TestAnnotationModalLayout:
 
     @staticmethod
     def _first_field_left(modal, form):
-        field = form.itemAt(0, QFormLayout.ItemRole.FieldRole)
+        # Skip a leading spanning row (the section heading).
+        row = next(
+            i
+            for i in range(form.rowCount())
+            if form.itemAt(i, QFormLayout.ItemRole.LabelRole) is not None
+        )
+        field = form.itemAt(row, QFormLayout.ItemRole.FieldRole)
         widget = field.widget()
         if widget is None:
             widget = field.layout().itemAt(0).widget()
@@ -1261,7 +1338,7 @@ class TestApplyPresetMenu:
         _menu_action(modal.preset_menu, "Masc noun").trigger()
 
         assert gender.currentText() == "Masculine (m)"
-        assert modal.status_label.text().startswith("POS: Noun")
+        assert modal.status_text.startswith("POS: Noun")
 
     def test_pos_without_presets_shows_only_manage_presets(self, modal, db_session):
         self._save_preset(db_session, name="Noun A", pos="N")
@@ -1362,3 +1439,66 @@ class TestApplyPresetMenu:
             window.close()
             window.deleteLater()
             qapp.processEvents()
+
+
+class TestAnnotateDialogRound5:
+    """Header, stray widgets and heading alignment of the Annotate dialog."""
+
+    @pytest.fixture
+    def modal(self, qtbot, db_session):
+        project = create_test_project(db_session, name="P", text="Se cyning")
+        modal = AnnotationModal(token=project.sentences[0].tokens[1])
+        qtbot.addWidget(modal)
+        modal.show()
+        QApplication.processEvents()
+        return modal
+
+    def test_token_is_just_the_word_in_the_details_panel_font(self, modal):
+        from oeapp.ui.theming import OE_FAMILY, oe_word_font
+
+        label = modal.findChild(QLabel, "annotate_token")
+        assert label.text() == "cyning"
+        assert label.accessibleName() == "Token cyning"
+        assert label.font().family() == OE_FAMILY
+        assert label.font().pixelSize() == oe_word_font().pixelSize() == 32
+        assert label.font().weight() == oe_word_font().weight()
+
+    def test_sidebar_word_uses_the_same_helper(self, qapp):
+        from oeapp.ui.theming import oe_word_font
+        from oeapp.ui.token_details_sidebar import TokenDetailsSidebar
+
+        sidebar = TokenDetailsSidebar()
+        sidebar.word_header("x")
+        word = sidebar.findChild(QLabel, "details_word")
+        assert word.font().family() == oe_word_font().family()
+        assert word.font().pixelSize() == oe_word_font().pixelSize()
+
+    def test_every_visible_label_is_laid_out_in_header_or_body(self, modal):
+        body = modal.body_scroll.widget()
+        header = modal.findChild(QLabel, "annotate_token")
+        confidence = [w for w in modal.findChildren(QLabel) if w.text() == "Confidence"]
+        assert len(confidence) == 1
+        assert body.isAncestorOf(confidence[0])
+        for label in modal.findChildren(QLabel):
+            if label.isVisible() and label is not header:
+                assert body.isAncestorOf(label), label.text()
+        for other in modal.findChildren(QLabel):
+            if other is not header and other.isVisible():
+                top = other.mapTo(modal, other.rect().topLeft()).y()
+                assert top >= header.geometry().bottom(), other.text()
+
+    def test_section_headings_start_where_the_form_labels_start(self, modal):
+        modal._select_pos_by_key("A")
+        QApplication.processEvents()
+        headings = modal.findChildren(QLabel, "section_heading")
+        assert [h.text() for h in headings] == ["Grammar", "Meaning", "Review"]
+        for heading, form in zip(
+            headings,
+            (modal.grammar_form, modal.meaning_form, modal.review_form),
+            strict=True,
+        ):
+            label = form.itemAt(1, QFormLayout.ItemRole.LabelRole).widget()
+            assert (
+                heading.mapTo(modal, heading.rect().topLeft()).x()
+                == label.mapTo(modal, label.rect().topLeft()).x()
+            )

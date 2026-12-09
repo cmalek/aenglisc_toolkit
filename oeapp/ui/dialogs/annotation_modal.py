@@ -47,6 +47,7 @@ from oeapp.ui.dialogs.pos_form_system import (
 )
 from oeapp.ui.mixins import AnnotationLookupsMixin
 from oeapp.ui.screen_fit import ScreenFit
+from oeapp.ui.theming import oe_word_font
 from oeapp.ui.wrapped_line_edit import WrappedLineEdit
 
 if TYPE_CHECKING:
@@ -250,7 +251,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         """
         Set up the UI layout.
 
-        The header (token or idiom, then :attr:`status_label`) is pinned above
+        The header (the token or idiom) is pinned above
         and the footer buttons below; the Grammar, Meaning and Review sections
         sit between them in :attr:`body_scroll`, which scrolls instead of
         letting the dialog grow past the screen.
@@ -282,7 +283,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         """
         Set up the header area with token/idiom info.
 
-        This is where :attr:`status_label` is set up.
+        This is where :attr:`status_text` is set up.
 
         Args:
             layout: Layout to add the header to
@@ -293,12 +294,9 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         elif self.idiom:
             self.build_idiom_header(layout)
 
-        self.status_label = QLabel("POS: Not set", self)
-        self.status_label.setProperty("role", "status")
-        status_font = self.status_label.font()
-        status_font.setItalic(True)
-        self.status_label.setFont(status_font)
-        layout.addWidget(self.status_label)
+        #: One-line summary (part of speech, gender, number) for the failure
+        #: warning; not shown in the dialog, which has the dropdown for it.
+        self.status_text = "POS: Not set"
 
     def build_token_header(self, layout: QVBoxLayout) -> None:
         """
@@ -311,8 +309,11 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         assert self.token is not None, (  # noqa: S101
             "build_token_header called without self.token being set"
         )
-        header_label = QLabel(f"Token: <b>{self.token.surface}</b>", self)
-        header_label.setFont(self.font())
+        header_label = QLabel(self.token.surface, self)
+        header_label.setObjectName("annotate_token")
+        header_label.setTextFormat(Qt.TextFormat.PlainText)
+        header_label.setFont(oe_word_font())
+        header_label.setAccessibleName(f"Token {self.token.surface}")
         layout.addWidget(header_label)
 
     def build_idiom_header(self, layout: QVBoxLayout) -> None:
@@ -430,9 +431,9 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
             container: Body layout to add the section to.
 
         """
-        container.addWidget(self._section_heading("Grammar"))
         #: Form holding the Part of speech and Preset rows.
         self.grammar_form = self._new_form()
+        self.grammar_form.addRow(self._section_heading("Grammar"))
         self.build_pos_combo(self.grammar_form)
         self.build_preset_selection(self.grammar_form)
         container.addLayout(self.grammar_form)
@@ -516,9 +517,9 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
             container: Body layout to add the section to.
 
         """
-        container.addWidget(self._section_heading("Meaning"))
         #: Form holding the Root, Root definition and Sense rows.
         self.meaning_form = self._new_form()
+        self.meaning_form.addRow(self._section_heading("Meaning"))
         self.build_root_edit(self.meaning_form)
         self.build_modern_english_edit(self.meaning_form)
         self.build_sense_edit(self.meaning_form)
@@ -532,9 +533,9 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
             container: Body layout to add the section to.
 
         """
-        container.addWidget(self._section_heading("Review"))
         #: Form holding the Confidence and TODO rows.
         self.review_form = self._new_form()
+        self.review_form.addRow(self._section_heading("Review"))
         self.build_confidence_slider(self.review_form)
         self.build_todo_check(self.review_form)
         container.addLayout(self.review_form)
@@ -549,7 +550,9 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
             form: Form to add the confidence row to
 
         """
-        layout = QHBoxLayout()
+        row = QWidget(self)
+        layout = QHBoxLayout(row)
+        layout.setContentsMargins(0, 0, 0, 0)
         self.confidence_slider = QSlider(Qt.Orientation.Horizontal, self)
         self.confidence_slider.setRange(0, 100)
         self.confidence_slider.setValue(100)
@@ -562,7 +565,9 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
             self.confidence_label.setEnabled(False)
         layout.addWidget(self.confidence_slider, 1)
         layout.addWidget(self.confidence_label)
-        form.addRow("Confidence", layout)
+        # A widget row, like every other row: the QLayout overload left the
+        # label and the nested layout without a parent widget.
+        form.addRow(QLabel("Confidence", self), row)
 
     def build_todo_check(self, form: QFormLayout) -> None:
         """
@@ -679,7 +684,10 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
                 item = form.itemAt(row, QFormLayout.ItemRole.LabelRole)
                 if item is not None and isinstance(item.widget(), QLabel):
                     texts.append(cast("QLabel", item.widget()).text())
-        probe = QLabel(self)
+        # Unparented: a child of the dialog stays a visible stray label at the
+        # top-left corner until its deferred delete runs.
+        probe = QLabel()
+        probe.setFont(self.font())
         widths = [AnnotationPosFormManager.LABEL_COLUMN_WIDTH]
         for text in texts:
             probe.setText(text)
@@ -734,7 +742,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         """
         pos_text = self.pos_combo.currentText()
         if not pos_text:
-            self.status_label.setText("POS: Not set")
+            self.status_text = "POS: Not set"
             return
         summary_parts = [pos_text]
         values = self.part_of_speech_manager.extract_values()
@@ -757,7 +765,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
                 summary_parts.append(number)
 
         parts = ", ".join(summary_parts)
-        self.status_label.setText(f"POS: {parts}")
+        self.status_text = f"POS: {parts}"
 
     def summary_text(self) -> str:
         """
@@ -769,7 +777,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
 
         """
         self._update_status_label()
-        lines = [self.status_label.text()]
+        lines = [self.status_text]
         for label, value in (
             ("Root definition", self.modern_english_edit.toPlainText()),
             ("Sense in this instance", self.sense_edit.text()),
