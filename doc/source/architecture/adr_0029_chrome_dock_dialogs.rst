@@ -262,8 +262,9 @@ Later the same day, six more changes landed under this amendment.
 
 Card outline. While a card is edited (its Old English editor in edit mode or
 the cursor in its Modern English box) the whole card gets a 2 px outline in
-the new ``Palette.card_active_outline`` role (dark ``#9c7d4d``, light
-``#8a5418``, deliberately not the strong accent that the focused text box
+the new ``Palette.card_active_outline`` role (dark ``#907a59``, light
+``#795329``; the first values, ``#9c7d4d`` and ``#8a5418``, were desaturated
+30 % in HSL because they read as the text-box outline, deliberately not the strong accent that the focused text box
 keeps). ``CardActiveOutline`` paints it as an overlay at paint time, so the
 theme switch needs no style sheet and the edit-guard flash, raised above it,
 stays visible.
@@ -274,7 +275,11 @@ rule painted (the sidebar lacked a styled background and cards had no rule),
 so both showed the window color. Verse cards keep the ADR 0027 D9 ``toolbar``
 surface, which is now a step darker than a prose card in the dark theme; in
 the light theme the side panel (``#efebe3``) is darker than the window
-(``#f6f3ec``), as in the palette spec.
+(``#f6f3ec``), as in the palette spec. Review follow-up: verse cards now use
+the ``card`` surface like prose cards, which supersedes the ``toolbar`` color
+that ADR 0027 D9 chose for them. That color sank verse cards below the light
+window, against the intent that cards sit a step above it; D9's other
+decisions (a stylesheet property, no baked color) stand.
 
 Details sidebar. It follows the design: a "Selected word" header with the
 location at the right ("Line 4 · Lines 1-5" for verse, "¶2 S5" for prose),
@@ -290,12 +295,20 @@ and 180 px, the most the 1280 px fit tests allow with long titles.
 
 Modern English box. It had a fixed 100 px cap that no longer fit the Inter
 face and the inset box's padding, so a five-line translation scrolled.
-``AutoHeightTextEdit`` follows the wrapped text between 2 and 12 lines.
+``AutoHeightTextEdit`` follows the wrapped text from a two-line floor and has
+no upper cap, like the Old English editor, so the whole translation shows.
 
 Token table. It is named ``token_table`` and styled by theme rules (input and
 card row surfaces, muted divider-underlined header, hover and selection like
 the other lists). The header's uppercase and spacing come from the model's
 font role, because a style sheet resets a font set on the view.
+
+Header toolbar. The ``main_header`` toolbar's view action is hidden so the dock
+title bar's popup cannot list it, and the window shows it again after
+restoring saved state and on Reset Layout, so it can never stay hidden.
+
+Card padding is 20 px left and right, 16 top and 18 bottom, set by
+``CardActiveOutline`` on the card's layout, clear of its 2 px outline.
 
 Related
 =======
