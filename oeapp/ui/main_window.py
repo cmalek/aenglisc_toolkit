@@ -740,7 +740,7 @@ class MainWindow(QMainWindow):
         dock = QDockWidget(self)
         dock.toggleViewAction().setText("Word Details")
         dock.setAccessibleName("Word Details")
-        dock.setTitleBarWidget(DockTitleBar(dock))
+        dock.setTitleBarWidget(DockTitleBar(dock, "Word details"))
         dock.setObjectName("token_details_dock")
         dock.setWidget(sidebar)
         dock.setFeatures(

@@ -12,18 +12,23 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from oeapp.ui.mixins import ThemedWidgetMixin
+from oeapp.ui.theming import theme
 
-class DockTitleBar(QWidget):
+
+class DockTitleBar(ThemedWidgetMixin, QWidget):
     """
     Title bar for a ``QDockWidget`` that invites the user to drag it off.
 
-    It shows a grip glyph, a detach/reattach button and a close button, tints
-    itself while the mouse is over it, and shows an open-hand cursor. Mouse
+    It shows a grip glyph, a title, a detach/reattach button and a close
+    button, paints a 1 px bottom divider, tints itself while the mouse is
+    over it, and shows an open-hand cursor. Mouse
     presses and double clicks that it does not handle reach the dock, so
     Qt's own drag and double-click detaching keep working.
 
     Args:
         dock: the dock this bar belongs to
+        title: the title shown after the grip
         parent: parent widget
 
     """
@@ -33,12 +38,18 @@ class DockTitleBar(QWidget):
     #: Tooltip for the bar.
     TOOLTIP: Final[str] = "Drag to detach, double-click to detach or reattach"
 
-    def __init__(self, dock: QDockWidget, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        dock: QDockWidget,
+        title: str = "Word details",
+        parent: QWidget | None = None,
+    ) -> None:
         """
         Initialize the instance.
 
         Args:
             dock: the dock this bar belongs to
+            title: the title shown after the grip
             parent: parent widget
 
         """
@@ -55,10 +66,13 @@ class DockTitleBar(QWidget):
         #: Grip glyph at the left edge.
         self.grip = QLabel("⋮⋮", self)
         layout.addWidget(self.grip)
+        #: Title text, styled by the ``#dock_title`` rule.
+        self.title_label = QLabel(title, self)
+        self.title_label.setObjectName("dock_title")
+        layout.addWidget(self.title_label)
         layout.addStretch(1)
         #: Detaches or reattaches the dock.
         self.float_button = QToolButton(self)
-        self.float_button.setText("⧉")
         self.float_button.setAutoRaise(True)
         self.float_button.clicked.connect(self._toggle_floating)
         layout.addWidget(self.float_button)
@@ -84,13 +98,14 @@ class DockTitleBar(QWidget):
 
     def _sync_float_tooltip(self, floating: bool) -> None:
         """
-        Name the float button's next action.
+        Name the float button's next action in its text and tooltip.
 
         Args:
             floating: whether the dock is now floating
 
         """
         self.float_button.setToolTip("Reattach" if floating else "Detach")
+        self.float_button.setText("Re-attach" if floating else "Detach")
 
     def enterEvent(self, event: QEnterEvent) -> None:  # noqa: N802
         """
@@ -118,7 +133,8 @@ class DockTitleBar(QWidget):
 
     def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802, ARG002
         """
-        Fill the bar with the window color, tinted toward the highlight.
+        Fill the bar with the window color, tinted toward the highlight,
+        then draw the bottom divider.
 
         A stylesheet ``:hover`` rule did not apply on macOS, so the tint is
         painted here from the palette and follows light and dark themes.
@@ -139,4 +155,11 @@ class DockTitleBar(QWidget):
             )
         painter = QPainter(self)
         painter.fillRect(self.rect(), color)
+        painter.fillRect(
+            0,
+            self.height() - 1,
+            self.width(),
+            1,
+            QColor(theme().current().divider),
+        )
         painter.end()

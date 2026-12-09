@@ -421,3 +421,8 @@ QToolButton#breadcrumb_segment:hover {
 QToolButton#breadcrumb_segment:disabled {
     color: $faint;
 }
+
+QLabel#dock_title {
+    background: transparent;
+    color: $text_primary;
+}
