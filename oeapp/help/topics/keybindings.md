@@ -51,7 +51,7 @@ These shortcuts act on the **selected sentence** (the card with the full header)
 | Mark as... (opens the structure pill menu) | **Cmd+Shift+P** / **Ctrl+Shift+P** |
 | Delete Sentence | none (use the **...** menu or the Sentence menu) |
 
-**Note:** **Escape** does one thing at a time. If you are editing Old English it cancels the edit. Otherwise it clears the selected sentence. (If the search box has text, **Escape** clears the search first.)
+**Note:** **Escape** does one thing at a time. If you are editing Old English it cancels the edit. Otherwise it clears the selected sentence. (If the search box has text, or your cursor is in it, **Escape** clears the search first.)
 
 **Note:** Cancel Edit and Delete have no shortcut of their own, so a stray key press cannot discard an edit or delete a sentence.
 
@@ -80,6 +80,7 @@ These shortcuts act on the **selected sentence** (the card with the full header)
 | **Undo** (Edit > Undo) | **Ctrl+Z** or **Alt+Backspace** |
 | **Redo** (Edit > Redo) | **Ctrl+Y** or **Ctrl+Shift+Z** or **Alt+Shift+Backspace** |
 | **Find** (Edit > Find): focus the search box | **Ctrl+F** |
+| Previous search match (while in the search box) | **Shift+Enter** |
 | Export to DOCX | **Ctrl+Shift+E** |
 
 ## Help

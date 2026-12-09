@@ -12,15 +12,12 @@ from PySide6.QtCore import QPoint, QSettings, Qt, QTimer, Slot
 from PySide6.QtGui import QUndoStack
 from PySide6.QtWidgets import (
     QApplication,
-    QComboBox,
     QDockWidget,
     QFileDialog,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QMainWindow,
     QMessageBox,
-    QPushButton,
     QScrollArea,
     QVBoxLayout,
     QWidget,
@@ -81,6 +78,7 @@ from oeapp.ui.menus import MainMenu
 from oeapp.ui.project_workspace import ProjectUI
 from oeapp.ui.screen_fit import ScreenFit
 from oeapp.ui.search_controller import SearchController
+from oeapp.ui.search_field import SearchField
 from oeapp.ui.search_scope import SearchScope
 from oeapp.ui.section_navigator import SectionNavigator
 from oeapp.ui.sentence_actions import SentenceAction
@@ -438,44 +436,26 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(10, 5, 10, 5)
         layout.setSpacing(10)
 
-        layout.addWidget(QLabel("Search:"))
-
-        self.search_input = QLineEdit()
-        self.search_input.setPlaceholderText("Enter tokens or phrases...")
+        #: Search control: scope chip, query box, counter and clear.
+        self.search_field = SearchField(toolbar)
+        #: Query box of :attr:`search_field`.
+        self.search_input = self.search_field.line_edit
+        #: ``position / results`` counter of :attr:`search_field`.
+        self.search_counter_label = self.search_field.counter_label
+        #: Clear button of :attr:`search_field`.
+        self.search_clear_button = self.search_field.clear_button
         self.search_input.textChanged.connect(self._on_search_text_changed)
+        # Lambdas look the controller method up per call, so tests can patch it.
         self.search_input.returnPressed.connect(
-            self.search_controller.focus_current_match
+            lambda: self.search_controller.focus_current_match()  # noqa: PLW0108
         )
-
-        # Intercept Escape key in search input
-        def on_key_pressed(event: "QKeyEvent"):
-            if event.key() == Qt.Key.Key_Escape:
-                self._on_clear_search_clicked()
-                event.accept()
-            else:
-                QLineEdit.keyPressEvent(self.search_input, event)
-
-        self.search_input.keyPressEvent = on_key_pressed  # type: ignore[assignment]
-
-        layout.addWidget(self.search_input, stretch=1)
-
-        self.search_counter_label = QLabel("0 / 0")
-        self.search_counter_label.setObjectName("search_counter")
-        counter_font = self.search_counter_label.font()
-        counter_font.setBold(True)
-        self.search_counter_label.setFont(counter_font)
-        layout.addWidget(self.search_counter_label)
-
-        self.search_clear_button = QPushButton("Clear")
+        self.search_input.previous_match_requested.connect(
+            lambda: self.search_controller.prev_match()  # noqa: PLW0108
+        )
+        self.search_input.escape_pressed.connect(self._on_clear_search_clicked)
         self.search_clear_button.clicked.connect(self._on_clear_search_clicked)
-        layout.addWidget(self.search_clear_button)
-
-        self.search_scope_combo = QComboBox()
-        self.search_scope_combo.addItems(["OE Text", "ModE text", "Notes", "All"])
-        self.search_scope_combo.currentIndexChanged.connect(
-            self._on_search_scope_changed
-        )
-        layout.addWidget(self.search_scope_combo)
+        self.search_field.scope_changed.connect(self._on_search_scope_changed)
+        layout.addWidget(self.search_field, stretch=1)
 
         return toolbar
 
@@ -488,7 +468,7 @@ class MainWindow(QMainWindow):
             The selected search scope.
 
         """
-        return SearchScope.from_label(self.search_scope_combo.currentText())
+        return self.search_field.scope
 
     def set_search_scope(self, scope: SearchScope) -> None:
         """
@@ -498,12 +478,11 @@ class MainWindow(QMainWindow):
             scope: The scope to select.
 
         Side Effects:
-            Changes the combo index, which re-runs the search.
+            Selects the scope on the search field's chip; a changed scope
+            re-runs the search.
 
         """
-        self.search_scope_combo.setCurrentIndex(
-            self.search_scope_combo.findText(scope.label)
-        )
+        self.search_field.set_scope(scope)
 
     def _on_search_text_changed(self, text: str) -> None:
         """
@@ -517,12 +496,12 @@ class MainWindow(QMainWindow):
         if self.search_controller.search_results:
             self.search_controller.schedule_reveal()
 
-    def _on_search_scope_changed(self, index: int) -> None:  # noqa: ARG002
+    def _on_search_scope_changed(self, _scope: object = None) -> None:
         """
         Handle search scope change.
 
         Args:
-            index: Index.
+            _scope: Ignored; the new scope is read from :attr:`search_scope`.
 
         Side Effects:
             Ends the open Typed Run.
@@ -696,9 +675,7 @@ class MainWindow(QMainWindow):
             self._edit_mode_count = max(0, self._edit_mode_count - 1)
 
         enabled = self._edit_mode_count == 0
-        self.search_input.setEnabled(enabled)
-        self.search_clear_button.setEnabled(enabled)
-        self.search_scope_combo.setEnabled(enabled)
+        self.search_field.setEnabled(enabled)
 
     def create_application(self) -> None:
         """

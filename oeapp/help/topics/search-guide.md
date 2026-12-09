@@ -4,7 +4,7 @@ Use the search bar at the top of the main window to find Old English terms, mode
 
 ## Search Modes
 
-Use the scope dropdown to choose what is searched:
+The search box has a **scope chip** at its left end. It shows the current scope, for example **OE Text ▾**. Click it and choose a scope from the menu (the current one is checked). Changing the scope runs the search again right away.
 
 - **OE Text**: Searches normalized Old English word surface forms and normalized annotation roots.
 - **ModE text**: Searches only the Modern English translation text (no OE normalization).
@@ -30,12 +30,13 @@ Matching is partial (substring), so a query like `cyn` can match `cyning`.
 - Press **Ctrl+G** (**Command+G** on macOS) to focus the first match.
 - Press **N** for next match. If the match is not already on screen, the app scrolls it into view, even in another chapter or section.
 - Press **Shift+N** for previous match.
+- While your cursor is in the search box, press **Shift+Enter** for the previous match. Like **Shift+N**, it wraps from the first result to the last and says so in the status bar. With no results it does nothing.
 - The current match is orange with an underline. The other matches stay yellow, so you can tell which one **N** will move on from.
-- The counter shows your current position as `position / results`, for example `3 / 6`. It counts the places **N** stops, not every word. A Modern English box with two matches is one result.
+- The counter inside the search box, at its right end, shows your current position as `position / results`, for example `3 / 6`. It counts the places **N** stops, not every word. A Modern English box with two matches is one result.
 - When **N** or **Shift+N** wraps from the last result to the first (or the reverse), a short message in the status bar says so.
 - If a match is too tall for your window to show completely, the app shows its top and says so in the status bar.
 
-When you press Enter, Ctrl+G, N or Shift+N and the match is in another chapter or section, the app loads that location and moves focus to the matched context (typing alone only shows the match):
+When you press Enter, Shift+Enter, Ctrl+G, N or Shift+N and the match is in another chapter or section, the app loads that location and moves focus to the matched context (typing alone only shows the match):
 
 - OE token/root match: focuses the matched token
 - ModE match: focuses the sentence's ModE textbox
@@ -47,8 +48,8 @@ The amber ring that marks your selected word is separate from the orange Current
 
 You can exit search mode by:
 
-- Clicking **Clear**
-- Pressing **Esc** while search is active
+- Clicking **Clear** at the right end of the search box
+- Pressing **Esc** while search is active, or while your cursor is in the search box
 
 After **Clear** or **Esc**, focus returns to the Modern English textbox of the sentence you were in when search began.
 

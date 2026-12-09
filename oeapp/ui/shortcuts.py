@@ -53,6 +53,8 @@ class GlobalShortcuts(ShortcutsMixin):
     - Focus first match: Ctrl+G
     - Next search match: N (Works in search mode only)
     - Previous search match: Shift+N (Works in search mode only)
+    - Previous search match from the search box: Shift+Enter (handled by
+      :class:`~oeapp.ui.search_field.SearchLineEdit`, not a shortcut here)
     - Escape
 
         - If in search mode: Clear search

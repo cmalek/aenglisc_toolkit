@@ -22,7 +22,7 @@ from oeapp.ui.theming import (
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QTextCursor
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QLineEdit, QPushButton
+from PySide6.QtWidgets import QAbstractButton, QApplication, QLabel, QLineEdit
 
 from tests.support.pixels import _pixel
 
@@ -598,8 +598,8 @@ def test_search_ui_elements_exist(window):
     """Search toolbar widgets should be present."""
     assert isinstance(window.search_input, QLineEdit)
     assert isinstance(window.search_counter_label, QLabel)
-    assert isinstance(window.search_clear_button, QPushButton)
-    assert isinstance(window.search_scope_combo, QComboBox)
+    assert isinstance(window.search_clear_button, QAbstractButton)
+    assert isinstance(window.search_scope, SearchScope)
 
 
 def test_search_oe_uses_normalized_token_and_root_matching(

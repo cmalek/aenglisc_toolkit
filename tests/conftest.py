@@ -648,6 +648,7 @@ UOW_GUARDED_MODULES: Final[frozenset[str]] = frozenset(
         "test_translation_undo_keys",
         "test_typed_run",
         "test_go_menu",
+        "test_search_field",
         "test_autosave",
         "test_unknown_revision_dialog",
         "test_project_list_panel",

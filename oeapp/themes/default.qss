@@ -239,7 +239,73 @@ QWidget#navigation_toolbar {
     border-bottom: 3px solid $accent;
 }
 
-QLabel#search_counter {
+/* Search field: one rounded control holding the scope chip, the query box,
+   the counter and Clear. The ring follows the query box's focus through the
+   field's "focused" property. */
+#search_field {
+    background-color: $input;
+    border: 1px solid $input_border;
+    border-radius: 6px;
+}
+
+#search_field:hover {
+    border: 1px solid $hover_border;
+}
+
+#search_field[focused="true"] {
+    border: 1px solid $accent;
+}
+
+#search_field QLineEdit,
+#search_field QLineEdit:hover,
+#search_field QLineEdit:focus {
+    background: transparent;
+    border: none;
+    padding: 4px 2px;
+}
+
+#search_field QLineEdit[invalid="true"] {
+    background-color: $danger_tint;
+}
+
+QToolButton#scope_chip {
+    background-color: $chip;
+    color: $text_body;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    padding: 2px 8px;
+}
+
+QToolButton#scope_chip::menu-indicator {
+    image: none;
+}
+
+QToolButton#scope_chip:hover {
+    border: 1px solid $hover_border;
+}
+
+QToolButton#scope_chip:disabled,
+QToolButton#search_clear:disabled {
+    color: $faint;
+}
+
+#search_counter {
+    color: $accent;
+}
+
+#search_counter:disabled {
+    color: $faint;
+}
+
+QToolButton#search_clear {
+    background: transparent;
+    color: $muted;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 2px 6px;
+}
+
+QToolButton#search_clear:hover {
     color: $accent;
 }
 
