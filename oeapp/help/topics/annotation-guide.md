@@ -62,7 +62,7 @@ To end highlighting:
 
 - Choose **None** in **Highlight ▾** to clear the current sentence.
 - Choose **View > Clear Highlighting** to reset every sentence at once.
-- Choosing **Edit** on a sentence also ends the highlight on that sentence.
+- Choosing **Edit** (the pen icon) on a sentence also ends the highlight on that sentence.
 
 Your highlight settings (the mode and any hidden categories) are remembered for each sentence until you quit the app. They are not saved in the project. Pressing **Esc** does not clear highlighting. Highlighting is not shown in the Full Translation window.
 

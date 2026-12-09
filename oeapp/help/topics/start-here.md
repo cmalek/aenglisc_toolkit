@@ -50,8 +50,8 @@ The selected card shows the full header:
 
 - **Structure pill**: names the sentence's role (**Chapter start**, **Section heading** and so on, or **Mark as**) and opens the menu for changing it. See [Headings](headings.html).
 - **Highlight ▾**: choose **None**, **Part of speech**, **Case** or **Number** to colour the words by their annotation, with a clickable legend under the Old English. See [Annotation Guide](annotation-guide.html).
-- **Edit**: edits the Old English text. While you edit, **Save** and **Cancel** replace **Edit** and **Add Note**. **Escape** also cancels the edit.
-- **Add Note**: adds a footnote to the words you selected (greyed out until you select a word range). See [Notes Guide](notes-guide.html).
+- **Edit (pen icon)**: edits the Old English text. Hover over it to see its tooltip and shortcut (**Cmd+E** / **Ctrl+E**). While you edit, **Save** and **Cancel** replace the pen and note icons. **Escape** also cancels the edit.
+- **Add Note (note icon)**: adds a footnote to the words you selected (greyed out until you select a word range). See [Notes Guide](notes-guide.html).
 - **... (more actions)**: Add Sentence (Before or After), Merge with Next, Token Table (a small table mark appears on the card while it is open), and, last, Delete.
 
 The Modern English translation is plain text on a card you are not working on, and sits in a framed box on the selected card. Your first click on another card's translation selects that card and puts the cursor in the box in one step.

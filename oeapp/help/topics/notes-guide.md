@@ -14,7 +14,7 @@ The Notes system allows you to attach explanatory notes to ranges of words in yo
 
 ### Creating the Note
 
-1. After selecting your word range, click the **Add Note** button in the header of the selected sentence (next to **Edit**), or press **Cmd+Shift+N** / **Ctrl+Shift+N**. The button stays greyed out until you have selected a word range; its tooltip says "Shift-click a token range first". The header buttons only show on the selected sentence, so click the sentence first if you do not see them.
+1. After selecting your word range, click the **Add Note** icon (a note with a plus) in the header of the selected sentence, next to the **Edit** pen icon, or press **Cmd+Shift+N** / **Ctrl+Shift+N**. The icon stays greyed out until you have selected a word range; its tooltip says "Shift-click a token range first", and once it is enabled the tooltip shows the shortcut. The header icons only show on the selected sentence, so click the sentence first if you do not see them.
 2. A note dialog opens with:
 
    - The selected words (shown in italics and quoted)
@@ -91,7 +91,7 @@ The system automatically handles note associations when words change:
 | Action | Shortcut |
 |--------|----------|
 | Select words range | Click first words, then **Shift+Click** last words |
-| Add note | Click **Add Note** in the header (after selecting words), or **Cmd+Shift+N** / **Ctrl+Shift+N** |
+| Add note | Click the **Add Note** icon in the header (after selecting words), or **Cmd+Shift+N** / **Ctrl+Shift+N** |
 | Edit note | **Double-click** the footnote under the card |
 | Highlight note words | **Click** the footnote under the card |
 
