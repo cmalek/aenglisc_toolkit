@@ -388,3 +388,7 @@ the footer row (left and right) use the same inset, so the title, headings,
 labels and Clear all still share one left ink edge, now 12 px inside the box
 instead of flush against it.
 
+Section heading colour (2026-12-09). The Annotate dialog's GRAMMAR, MEANING and
+REVIEW headings use the ``accent`` role (amber) instead of secondary text, so
+the sections are easy to tell apart. The divider line under them is unchanged.
+

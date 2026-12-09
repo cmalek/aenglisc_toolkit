@@ -1715,3 +1715,22 @@ class TestAnnotateContentPadding:
         assert title.contentsMargins().right() == pad
         footer = modal.footer_layout.contentsMargins()
         assert (footer.left(), footer.right()) == (pad, pad)
+
+
+@pytest.mark.parametrize("theme_name", ["dark", "light"])
+def test_section_headings_use_the_accent_colour(theme_name, qtbot, db_session):
+    from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme
+
+    apply_theme(theme_name)
+    try:
+        project = create_test_project(db_session, name="Acc", text="Se cyning")
+        modal = AnnotationModal(token=project.sentences[0].tokens[1])
+        qtbot.addWidget(modal)
+        modal.show()
+        accent = (DARK_PALETTE if theme_name == "dark" else LIGHT_PALETTE).accent
+        headings = modal.findChildren(QLabel, "section_heading")
+        assert [h.text() for h in headings] == ["Grammar", "Meaning", "Review"]
+        for heading in headings:
+            assert heading.palette().color(heading.foregroundRole()).name() == accent
+    finally:
+        apply_theme("dark")
