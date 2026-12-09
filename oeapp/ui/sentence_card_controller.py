@@ -147,6 +147,9 @@ class SentenceCardController:
         card = self.card
         card.oe_text_edit.in_edit_mode = True
         card.edit_mode_started.emit()
+        # The Edit button and Ctrl+E do not move focus; a focused search box
+        # would otherwise keep running searches against the open edit.
+        card.oe_text_edit.setFocus()
 
     def on_save_oe_clicked(self) -> None:
         """

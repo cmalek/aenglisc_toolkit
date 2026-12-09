@@ -12,8 +12,9 @@ import pytest
 from oeapp.ui.dialogs import EditModeNoticeDialog
 from oeapp.ui.edit_outline_flash import EditOutlineFlash
 from oeapp.ui.sentence_card_controller import SentenceCardController
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QMenu
 
 
 def _chapter(cid: int, section_ids: list[int]) -> Any:
@@ -181,14 +182,33 @@ def test_dock_edit_annotation_opens_no_modal_and_changes_nothing(window, editing
 
 
 def test_dock_more_menu_actions_are_guarded(window, editing):
-    token = editing.sentence.tokens[0]
-    with patch.object(
-        window.token_actions._actions, "propagate_token_annotation"
-    ) as propagate:
-        window.token_actions._run(lambda: propagate(token))
-    propagate.assert_not_called()
-    window.token_actions._run(lambda: propagate(token))  # still editing: blocked
-    propagate.assert_not_called()
+    token = SimpleNamespace(
+        annotation=SimpleNamespace(
+            is_safe_to_auto_fill=lambda: False,
+            root_normalized="cyning",
+            modern_english_meaning="king",
+        )
+    )
+    menu = QMenu()
+    service = window.token_actions._actions
+    with (
+        patch.object(service, "remember_token_annotation") as remember,
+        patch.object(service, "propagate_token_annotation") as propagate,
+        patch.object(service, "force_propagate_token_meaning") as force,
+    ):
+        window.token_actions.populate(menu, token)
+        enabled = [a for a in menu.actions() if a.isEnabled()]
+        assert len(enabled) >= 3
+        for action in enabled:
+            action.trigger()
+        remember.assert_not_called()
+        propagate.assert_not_called()
+        force.assert_not_called()
+        editing.oe_text_edit.in_edit_mode = False
+        enabled[2].trigger()  # no longer editing: the action runs
+        propagate.assert_called_once()
+        editing.oe_text_edit.in_edit_mode = True
+    menu.deleteLater()
 
 
 def test_token_actions_run_when_not_editing(window):
@@ -219,24 +239,27 @@ def test_focusing_the_search_field_is_refused_and_returns_to_the_card(
     assert editing.findChild(EditOutlineFlash).is_flashing
 
 
-def test_double_click_in_the_editor_gives_feedback_without_counting(window, editing):
+def test_double_click_in_the_editor_is_plain_editing_with_no_feedback(window, editing):
+    window.statusBar().clearMessage()
     with patch.object(SentenceCardController, "open_token_modal") as opened:
         editing.oe_text_edit.annotate_token(QPoint(5, 5))
     opened.assert_not_called()
-    assert _status(window) == window.EDITING_TEXT
-    assert editing.findChild(EditOutlineFlash).is_flashing
+    assert _status(window) == ""
+    assert editing.findChild(EditOutlineFlash) is None
     assert window.edit_guard.attempts == 0
 
 
-def test_third_consecutive_block_shows_the_notice_once(window, editing, notice):
+def test_third_consecutive_block_shows_the_notice_once(window, editing, notice, qapp):
     guard = window.edit_guard
     guard.blocked("a")
     guard.blocked("b")
     notice.assert_not_called()
     guard.blocked("c")
+    qapp.processEvents()  # the notice opens on the next turn
     notice.assert_called_once()
     assert guard.attempts == 0
     guard.blocked("d")
+    qapp.processEvents()
     notice.assert_called_once()
     assert guard.attempts == 1
 
@@ -252,7 +275,7 @@ def test_counter_resets_when_edit_mode_ends(window, card):
     assert guard.attempts == 0
 
 
-def test_counter_resets_after_a_successful_guarded_action(window, card, notice):
+def test_counter_resets_after_a_successful_guarded_action(window, card, notice, qapp):
     guard = window.edit_guard
     card.oe_text_edit.in_edit_mode = True
     guard.blocked("a")
@@ -263,6 +286,7 @@ def test_counter_resets_after_a_successful_guarded_action(window, card, notice):
     try:
         guard.blocked("c")
         guard.blocked("d")
+        qapp.processEvents()
         notice.assert_not_called()
     finally:
         card.oe_text_edit.in_edit_mode = False
@@ -287,3 +311,74 @@ def test_loading_a_section_over_an_editing_card_releases_the_edit_count(
     section_id = editing.sentence.paragraph.section_id
     window.project_ui.load_section(section_id)
     assert window._edit_mode_count == 0
+
+
+def test_typing_in_a_focused_search_box_during_an_edit_is_refused(window, editing):
+    window.search_input.setFocus()
+    with patch.object(window.search_controller, "perform_search") as run:
+        window.search_input.setText("se")
+    run.assert_not_called()
+    assert window.search_input.text() == ""
+    assert _status(window) == window.EDITING_TEXT
+    assert editing.findChild(EditOutlineFlash).is_flashing
+
+
+def test_enter_and_previous_match_in_the_search_box_are_refused(window, editing):
+    with (
+        patch.object(window.search_controller, "focus_current_match") as current,
+        patch.object(window.search_controller, "prev_match") as previous,
+    ):
+        window.search_input.returnPressed.emit()
+        window.search_input.previous_match_requested.emit()
+    current.assert_not_called()
+    previous.assert_not_called()
+
+
+def test_changing_the_search_scope_during_an_edit_runs_no_search(window, card):
+    window.search_input.setText("se")
+    card.oe_text_edit.in_edit_mode = True
+    try:
+        with patch.object(window.search_controller, "perform_search") as run:
+            window._on_search_scope_changed()
+        run.assert_not_called()
+    finally:
+        card.oe_text_edit.in_edit_mode = False
+
+
+def test_searching_works_again_after_the_edit_ends(window, card):
+    with patch.object(window.search_controller, "perform_search") as run:
+        window.search_input.setText("se")
+    run.assert_called_once()
+
+
+def test_entering_edit_mode_takes_focus_from_the_search_box(window, card, qapp):
+    window.search_input.setFocus()
+    assert window.search_input.hasFocus()
+    try:
+        card._on_edit_oe_clicked()
+        qapp.processEvents()
+        assert not window.search_input.hasFocus()
+        assert card.oe_text_edit.hasFocus()
+    finally:
+        card.oe_text_edit.in_edit_mode = False
+        window.update_search_ui_state(False)  # noqa: FBT003
+
+
+def test_notice_opened_from_the_focus_handler_waits_for_the_focus_bounce(
+    window, editing, notice, qapp
+):
+    seen: list[bool] = []
+    notice.side_effect = lambda *_a: seen.append(editing.oe_text_edit.hasFocus()) or 0
+    window.edit_guard.attempts = 2
+    window.search_input.setFocus(Qt.FocusReason.MouseFocusReason)
+    qapp.processEvents()
+    qapp.processEvents()
+    assert seen == [True]
+    assert window.edit_guard.attempts == 0
+
+
+def test_repeated_notices_do_not_accumulate_dialogs(window, notice, qapp):
+    for _ in range(3):
+        window._show_edit_notice()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+    assert window.findChildren(EditModeNoticeDialog) == []

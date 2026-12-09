@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Final
 
 if TYPE_CHECKING:
+    from PySide6.QtGui import QAction
     from PySide6.QtWidgets import QMenu
 
     from oeapp.models.token import Token
@@ -94,24 +95,28 @@ class TokenActionMenu:
             return
         actions = self._actions
         if can_remember:
-            remember_global.triggered.connect(
-                lambda: self._run(
-                    lambda: actions.remember_token_annotation(token, None)
-                )
+            self._bind(
+                remember_global, lambda: actions.remember_token_annotation(token, None)
             )
             if isinstance(project_id, int):
-                remember_project.triggered.connect(
-                    lambda: self._run(
-                        lambda: actions.remember_token_annotation(token, project_id)
-                    )
+                self._bind(
+                    remember_project,
+                    lambda: actions.remember_token_annotation(token, project_id),
                 )
-            propagate.triggered.connect(
-                lambda: self._run(lambda: actions.propagate_token_annotation(token))
-            )
+            self._bind(propagate, lambda: actions.propagate_token_annotation(token))
         if can_force:
-            force.triggered.connect(
-                lambda: self._run(lambda: actions.force_propagate_token_meaning(token))
-            )
+            self._bind(force, lambda: actions.force_propagate_token_meaning(token))
+
+    def _bind(self, action: "QAction", call: Callable[[], object]) -> None:
+        """
+        Run ``call`` when ``action`` is triggered, unless an edit blocks it.
+
+        Args:
+            action: Menu action to connect.
+            call: The token action to perform.
+
+        """
+        action.triggered.connect(lambda: self._run(call))
 
     def _run(self, action: Callable[[], object]) -> None:
         """

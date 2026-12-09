@@ -219,14 +219,18 @@ search field or the details dock's Edit annotation and ``...`` controls
 (``TokenDetailsSidebar.set_actions_locked`` is removed). They stay enabled and
 are guarded by ``EditModeGuard`` (``oeapp/ui/edit_mode_guard.py``), whose
 ``blocked(what)`` is called by the breadcrumb segments and arrows, every Go
-menu action and shortcut, Find and focus in the search field, the dock's
-actions, and the editor's own double-click and right-click. A block flashes
+menu action and shortcut, Find, focus in the search field and every search it
+would run (typing, Enter, previous match, scope change), and the dock's
+actions. Entering edit mode focuses the editor, so a search box that had focus
+cannot keep searching. A block flashes
 the editing card's outline (``EditOutlineFlash``, painted from the theme
 accent, no style sheet, ADR 0026 D3), shows "Finish editing the sentence
 first", and counts. The third consecutive block opens
 ``EditModeNoticeDialog``, which names Save and Cancel; the count resets when
-edit mode ends, when a guarded action succeeds, and after the notice. Clicks
-inside the editor give feedback without counting. Not guarded: File > Open,
+edit mode ends, when a guarded action succeeds, and after the notice. The
+notice opens on the next event-loop turn so closing it does not count as a new
+attempt. Double-click and right-click inside the editor are ordinary editing
+and give no feedback. Not guarded: File > Open,
 project switching and other whole-project loads. ``load_section`` now releases
 the edit count of cards it deletes.
 

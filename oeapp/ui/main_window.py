@@ -8,7 +8,16 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, cast
 
 from pydantic import ValidationError
-from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QSettings, Qt, QTimer, Slot
+from PySide6.QtCore import (
+    QCoreApplication,
+    QEvent,
+    QPoint,
+    QSettings,
+    QSignalBlocker,
+    Qt,
+    QTimer,
+    Slot,
+)
 from PySide6.QtGui import QUndoStack
 from PySide6.QtWidgets import (
     QApplication,
@@ -445,7 +454,7 @@ class MainWindow(QMainWindow):
         self.edit_guard = EditModeGuard(
             lambda: self.sentence_cards,
             lambda text: self.messages.show_message(text),  # noqa: PLW0108
-            lambda: EditModeNoticeDialog(self).exec(),
+            self._queue_edit_notice,
             self.EDITING_TEXT,
         )
         self.token_actions.blocked = self.edit_guard.blocked
@@ -462,10 +471,10 @@ class MainWindow(QMainWindow):
         self.search_input.textChanged.connect(self._on_search_text_changed)
         # Lambdas look the controller method up per call, so tests can patch it.
         self.search_input.returnPressed.connect(
-            lambda: self.search_controller.focus_current_match()  # noqa: PLW0108
+            lambda: self._search_step("focus_current_match")
         )
         self.search_input.previous_match_requested.connect(
-            lambda: self.search_controller.prev_match()  # noqa: PLW0108
+            lambda: self._search_step("prev_match")
         )
         self.search_input.escape_pressed.connect(self._on_clear_search_clicked)
         self.search_input.focus_changed.connect(self._on_search_focus_changed)
@@ -511,9 +520,70 @@ class MainWindow(QMainWindow):
             text: Text.
 
         """
+        # Clearing the box is harmless; only a query is refused.
+        if text and self._refuse_search():
+            with QSignalBlocker(self.search_input):
+                self.search_input.clear()
+            return
         self.search_controller.perform_search(text, self.search_scope)
         if self.search_controller.search_results:
             self.search_controller.schedule_reveal()
+
+    def _refuse_search(self) -> bool:
+        """
+        Refuse a search while a sentence is being edited.
+
+        Returns:
+            ``True`` when a card is in Old English edit mode.
+
+        Side Effects:
+            When refused, queues returning focus to the editing card (before
+            the guard's feedback, so a notice never leaves focus in the
+            search box), then gives the guard's feedback.
+
+        """
+        cards = self.edit_guard.editing_cards()
+        if cards:
+            editor = cards[0].oe_text_edit
+            QTimer.singleShot(0, editor, editor.setFocus)
+        return self.edit_guard.blocked("search")
+
+    def _search_step(self, name: str) -> None:
+        """
+        Call a search controller method unless a sentence is being edited.
+
+        Args:
+            name: Name of the :class:`SearchController` method, looked up per
+                call.
+
+        """
+        if not self._refuse_search():
+            getattr(self.search_controller, name)()
+
+    def _queue_edit_notice(self) -> None:
+        """
+        Show the edit-mode notice on the next event-loop turn.
+
+        Deferring lets the focus change that triggered it finish first, so
+        closing the notice does not count as a new attempt.
+
+        Side Effects:
+            Queues :meth:`_show_edit_notice`, dropped if the window is gone.
+
+        """
+        QTimer.singleShot(0, self, self._show_edit_notice)
+
+    def _show_edit_notice(self) -> None:
+        """
+        Run the edit-mode notice dialog and delete it.
+
+        Side Effects:
+            Opens a modal dialog, then schedules it for deletion.
+
+        """
+        dialog = EditModeNoticeDialog(self)
+        dialog.exec()
+        dialog.deleteLater()
 
     def _on_search_focus_changed(self, focused: bool) -> None:
         """
@@ -523,14 +593,11 @@ class MainWindow(QMainWindow):
             focused: Whether the query box gained focus.
 
         Side Effects:
-            On a refused focus-in, gives the guard's feedback and returns
-            focus to the editing card on the next event-loop turn.
+            See :meth:`_refuse_search`.
 
         """
-        if not focused or not self.edit_guard.blocked("search"):
-            return
-        card = self.edit_guard.editing_cards()[0]
-        QTimer.singleShot(0, card.oe_text_edit.setFocus)
+        if focused:
+            self._refuse_search()
 
     def _on_search_scope_changed(self, _scope: object = None) -> None:
         """
@@ -543,6 +610,8 @@ class MainWindow(QMainWindow):
             Ends the open Typed Run.
 
         """
+        if self.search_input.text() and self._refuse_search():
+            return
         self.app_context.typed_run.end()
         self.search_controller.perform_search(
             self.search_input.text(), self.search_scope

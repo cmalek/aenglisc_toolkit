@@ -72,24 +72,19 @@ class EditModeGuard:
         """
         return [c for c in self._cards() if c.oe_text_edit.in_edit_mode]
 
-    def blocked(self, what: str, *, count: bool = True) -> bool:
+    def blocked(self, what: str) -> bool:
         """
         Say whether ``what`` is blocked by an edit in progress, and answer it.
 
         Args:
             what: Short name of the attempted action, for the log.
 
-        Keyword Args:
-            count: Whether the attempt counts toward the notice. Actions inside
-                the editor itself (double-click, right-click) give feedback
-                but do not count, so ordinary word selection never raises it.
-
         Returns:
             ``True`` when a card is being edited and the action must not run.
 
         Side Effects:
             When blocked: flashes each editing card, shows the status message,
-            and on the third consecutive counted block shows the notice and
+            and on the third consecutive block shows the notice and
             resets the count. When not blocked: resets the count.
 
         """
@@ -101,11 +96,10 @@ class EditModeGuard:
         for card in editing:
             card.flash_edit_outline()
         self._show_message(self._message)
-        if count:
-            self.attempts += 1
-            if self.attempts >= self.NOTICE_AFTER:
-                self.reset()
-                self._show_notice()
+        self.attempts += 1
+        if self.attempts >= self.NOTICE_AFTER:
+            self.reset()
+            self._show_notice()
         return True
 
     def reset(self) -> None:
