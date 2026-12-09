@@ -86,7 +86,7 @@ class OpenProjectDialog:
         Enable Open only while a visible project is selected.
 
         Side Effects:
-            Enables or disables the OK button.
+            Enables or disables the Open button.
 
         """
         self.ok_button.setEnabled(self.panel.selected_project_id() is not None)

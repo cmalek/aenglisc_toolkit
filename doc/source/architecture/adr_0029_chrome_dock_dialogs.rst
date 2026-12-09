@@ -171,6 +171,24 @@ Consequences
   ``test_highlight_layers.py``) are rewritten.
 - The Open Project dialog stays sortable by every column.
 
+Implementation notes
+====================
+
+- The Context sentence that ``full_translation_window.py`` reads the
+  root-definition widget is wrong. That file's ``build_modern_english_edit`` is
+  the Modern English pane. The root-definition widget change touched
+  ``annotation_form_state.py``, ``annotation_modal.py``, ``summary_text()`` and
+  their tests only.
+- The root-definition field (``WrappedLineEdit``) is at least 4 and at most 8
+  lines tall (``MAX_LINES``); beyond 8 lines it scrolls.
+- ``SectionNavigator`` keeps ``chapter_changed`` and ``section_changed`` and adds
+  a ``location_changed`` signal so the breadcrumb refreshes after silent
+  navigation.
+- The "..." menu in the details dock title repeats token-level actions, so it is
+  disabled for an idiom, which has no single token.
+- The Review "TODO toggle" is the existing ``todo_check`` ``QCheckBox`` styled
+  by the stylesheet's indicator images, not a new switch widget.
+
 Alternatives considered
 =======================
 

@@ -6,9 +6,9 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from PySide6.QtGui import QFontMetrics
 from oeapp.ui.breadcrumb_bar import BreadcrumbBar
 from oeapp.ui.section_navigator import SectionNavigator
+from PySide6.QtGui import QFontMetrics
 
 
 def _chapter(cid: int, title: str, section_ids: list[int]) -> Any:

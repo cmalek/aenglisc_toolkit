@@ -142,7 +142,7 @@ class TestAnnotationPresetService:
         assert annotation.case == "n"
         # Should set None for "Clear" fields (this is handled in the UI, not the service)
         # The service still only sets non-None values to preserve backward compatibility
-        # The UI layer (_on_preset_apply) handles None values by setting combos to index 0
+        # The UI layer (AnnotationModal._apply_preset_id) handles None values by setting combos to index 0
 
 
 class TestFailedPresetSaveRollsBack:

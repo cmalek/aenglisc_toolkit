@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock, patch
 
+import oeapp
 import pytest
 from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
@@ -308,5 +309,5 @@ def test_restyle_does_not_touch_the_shared_panel(db_session, build) -> None:
 
 
 def test_qss_has_the_open_project_rules() -> None:
-    text = Path("oeapp/themes/default.qss").read_text()
+    text = (Path(oeapp.__file__).parent / "themes" / "default.qss").read_text()
     assert "#open_project_dialog" in text

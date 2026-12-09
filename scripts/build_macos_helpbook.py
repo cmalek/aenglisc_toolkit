@@ -97,6 +97,22 @@ MACOS_KEYBINDING_REWRITES: tuple[tuple[str, str], ...] = (
         "<strong>Command+Shift+E</strong>",
     ),
     (
+        "<strong>Cmd+[</strong> / <strong>Ctrl+[</strong>",
+        "<strong>Command+[</strong>",
+    ),
+    (
+        "<strong>Cmd+Shift+[</strong> / <strong>Ctrl+Shift+[</strong>",
+        "<strong>Command+Shift+[</strong>",
+    ),
+    (
+        "<strong>Cmd+]</strong> / <strong>Ctrl+]</strong>",
+        "<strong>Command+]</strong>",
+    ),
+    (
+        "<strong>Cmd+Shift+]</strong> / <strong>Ctrl+Shift+]</strong>",
+        "<strong>Command+Shift+]</strong>",
+    ),
+    (
         "<strong>Ctrl+Z</strong> or <strong>Alt+Backspace</strong>",
         "<strong>Command+Z</strong> or <strong>Alt+Backspace</strong>",
     ),

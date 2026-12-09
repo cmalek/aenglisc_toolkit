@@ -49,12 +49,12 @@
 <h2>Overview</h2>
 <p>The Ænglisc Toolkit allows you to add detailed morphological annotations
 to tokens in your text. Annotations include Part of Speech (POS), grammatical
-features, and metadata.</p>
+features, meaning, and review notes.</p>
 <p>For multi-token phrase annotation, see <a href="idioms-guide.html">Idioms Guide</a>.</p>
 <h2>Starting an Annotation</h2>
 <ol>
 <li>Select a word in the Old English Text box.</li>
-<li>Press <strong>Enter</strong> or double-click on the word to open the annotation modal</li>
+<li>Press <strong>Enter</strong> or double-click on the word to open the annotation dialog</li>
 <li>
 <p>Select the Part of Speech from the dropdown or use keyboard shortcuts:</p>
 </li>
@@ -70,6 +70,21 @@ features, and metadata.</p>
 <li><strong>E</strong> - Preposition</li>
 <li><strong>I</strong> - Interjection</li>
 </ol>
+<h2>The Annotation Dialog</h2>
+<p>The word (or idiom) and a one-line summary of its part of speech stay at the
+top of the dialog. The buttons stay at the bottom. In between are three
+sections:</p>
+<ul>
+<li><strong>Grammar</strong>: the part of speech, the <strong>Apply preset ▾</strong> button, and the
+  grammatical fields for that part of speech (see Annotation Fields by POS
+  below).</li>
+<li><strong>Meaning</strong>: the root, its definition, and the sense in this instance (see
+  Meaning and Review Fields below).</li>
+<li><strong>Review</strong>: your confidence and the TODO toggle.</li>
+</ul>
+<p>The dialog has no fixed size. It opens to fit your screen, and on a small
+screen the sections scroll while the word at the top and the buttons at the
+bottom stay in view. You can resize it.</p>
 <h2>Highlighting a Sentence</h2>
 <p>Select a sentence card, then open <strong>Highlight ▾</strong> in its header and choose <strong>None</strong>, <strong>Part of speech</strong>, <strong>Case</strong> or <strong>Number</strong>. Each word that has the matching annotation gets a coloured tint and a coloured underline. Highlighting does not change your annotations, and it does not interrupt the translation you are typing.</p>
 <p>The legend appears under the Old English text while a mode is on. It has one chip for each category that occurs in the sentence:</p>
@@ -151,14 +166,17 @@ features, and metadata.</p>
 <ul>
 <li><strong>Degree</strong>: Positive (p), Comparative (c), Superlative (s)</li>
 </ul>
-<h2>Metadata Fields</h2>
-<p>The following fields are available for all POS types in the Metadata section:</p>
+<h2>Meaning and Review Fields</h2>
+<p>The <strong>Meaning</strong> section is the same for every part of speech:</p>
+<ul>
+<li><strong>Root</strong>: Enter the root form of the word (e.g., "sumor")</li>
+<li><strong>Root definition</strong>: Enter the dictionary definition for the root word (e.g., "time, season"). Long definitions wrap onto more lines as you type, but the definition stays one line of text: pressing <strong>Enter</strong> applies the annotation instead of starting a new line.</li>
+<li><strong>Sense in this instance</strong>: Enter the contextual sense for this attested use (e.g., "season in this line")</li>
+</ul>
+<p>The <strong>Review</strong> section holds:</p>
 <ul>
 <li><strong>Confidence</strong>: Set confidence level from 0-100% using the slider</li>
-<li><strong>TODO</strong>: Mark annotation as needing review</li>
-<li><strong>Definition of root word</strong>: Enter the dictionary definition for the root word (e.g., "time, season")</li>
-<li><strong>Meaning/Sense in this instance</strong>: Enter the contextual sense for this attested use (e.g., "season in this line")</li>
-<li><strong>Root</strong>: Enter the root form of the word (e.g., "sumor")</li>
+<li><strong>TODO (needs review)</strong>: Mark annotation as needing review</li>
 </ul>
 <p><code>Root</code> and word surface forms are also stored in normalized internal forms for grouping/search:</p>
 <ul>
@@ -168,11 +186,18 @@ features, and metadata.</p>
 <li><code>ð</code> normalized to <code>þ</code></li>
 <li>OE letters like <code>æ</code> and <code>þ</code> preserved</li>
 </ul>
-<p>These metadata fields are displayed in the token table as "ModE" and "Root" columns.</p>
+<p>These meaning fields are displayed in the token table as "ModE" and "Root" columns.</p>
 <h2>Applying Annotations</h2>
 <ul>
-<li>Click <strong>Apply</strong> or press <strong>Enter</strong> to save your annotation</li>
-<li>Click <strong>Clear</strong> to remove all fields and start over</li>
+<li>Click <strong>Apply</strong> or press <strong>Enter</strong> (or <strong>Ctrl+S</strong>) to save your annotation</li>
+<li>Click <strong>Clear all</strong> to empty every field, in all three sections, and start over</li>
+<li>Click <strong>Save as preset</strong> to keep the current grammatical fields as a preset
+  (for nouns, verbs, adjectives, adverbs and determiners)</li>
+<li>Click <strong>Apply preset ▾</strong> to fill the grammatical fields from a preset. The
+  menu lists only the presets for the part of speech you chose; choose one to
+  apply it. <strong>Manage presets…</strong>, always last in the menu, opens the same
+  preset window as <strong>Tools &gt; POS Presets...</strong>. The button is off until you
+  choose a part of speech, and always off for remembered annotations</li>
 <li>Click <strong>Cancel</strong> or press <strong>Escape</strong> to discard changes</li>
 </ul>
 <h2>Incremental Annotation</h2>

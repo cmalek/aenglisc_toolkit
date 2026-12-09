@@ -48,7 +48,7 @@
           <h1>Search Guide</h1>
 <p>Use the search bar at the top of the main window to find Old English terms, modern English translations, and note text.</p>
 <h2>Search Modes</h2>
-<p>Use the scope dropdown to choose what is searched:</p>
+<p>The search box has a <strong>scope chip</strong> at its left end. It shows the current scope, for example <strong>OE Text ▾</strong>. Click it and choose a scope from the menu (the current one is checked). Changing the scope runs the search again right away.</p>
 <ul>
 <li><strong>OE Text</strong>: Searches normalized Old English word surface forms and normalized annotation roots.</li>
 <li><strong>ModE text</strong>: Searches only the Modern English translation text (no OE normalization).</li>
@@ -72,12 +72,13 @@
 <li>Press <strong>Ctrl+G</strong> (<strong>Command+G</strong> on macOS) to focus the first match.</li>
 <li>Press <strong>N</strong> for next match. If the match is not already on screen, the app scrolls it into view, even in another chapter or section.</li>
 <li>Press <strong>Shift+N</strong> for previous match.</li>
+<li>While your cursor is in the search box, press <strong>Shift+Enter</strong> for the previous match. Like <strong>Shift+N</strong>, it wraps from the first result to the last and says so in the status bar. With no results it does nothing.</li>
 <li>The current match is orange with an underline. The other matches stay yellow, so you can tell which one <strong>N</strong> will move on from.</li>
-<li>The counter shows your current position as <code>position / results</code>, for example <code>3 / 6</code>. It counts the places <strong>N</strong> stops, not every word. A Modern English box with two matches is one result.</li>
+<li>The counter inside the search box, at its right end, shows your current position as <code>position / results</code>, for example <code>3 / 6</code>. It counts the places <strong>N</strong> stops, not every word. A Modern English box with two matches is one result.</li>
 <li>When <strong>N</strong> or <strong>Shift+N</strong> wraps from the last result to the first (or the reverse), a short message in the status bar says so.</li>
 <li>If a match is too tall for your window to show completely, the app shows its top and says so in the status bar.</li>
 </ul>
-<p>When you press Enter, Ctrl+G, N or Shift+N and the match is in another chapter or section, the app loads that location and moves focus to the matched context (typing alone only shows the match):</p>
+<p>When you press Enter, Shift+Enter, Ctrl+G, N or Shift+N and the match is in another chapter or section, the app loads that location and moves focus to the matched context (typing alone only shows the match):</p>
 <ul>
 <li>OE token/root match: focuses the matched token</li>
 <li>ModE match: focuses the sentence's ModE textbox</li>
@@ -87,8 +88,8 @@
 <h2>Exiting Search Mode</h2>
 <p>You can exit search mode by:</p>
 <ul>
-<li>Clicking <strong>Clear</strong></li>
-<li>Pressing <strong>Esc</strong> while search is active</li>
+<li>Clicking <strong>Clear</strong> at the right end of the search box</li>
+<li>Pressing <strong>Esc</strong> while search is active, or while your cursor is in the search box</li>
 </ul>
 <p>After <strong>Clear</strong> or <strong>Esc</strong>, focus returns to the Modern English textbox of the sentence you were in when search began.</p>
 <p>If you instead delete all the text in the search box, the view returns to where the search began, but your cursor stays in the search box.</p>
