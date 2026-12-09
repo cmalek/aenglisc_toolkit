@@ -382,3 +382,51 @@ def test_repeated_notices_do_not_accumulate_dialogs(window, notice, qapp):
         window._show_edit_notice()
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
     assert window.findChildren(EditModeNoticeDialog) == []
+
+
+@pytest.fixture
+def with_results(window):
+    """Pretend a search left two results, so match navigation has somewhere to go."""
+    controller = window.search_controller
+    controller.search_results = [SimpleNamespace(), SimpleNamespace()]
+    controller.current_match_index = 0
+    with patch.object(controller, "_announce_wrap") as announce:
+        yield announce
+    controller.search_results = []
+
+
+@pytest.mark.parametrize("name", ["next_match", "prev_match", "focus_first_match"])
+def test_match_navigation_is_blocked_during_an_edit(
+    window, editing, with_results, name
+):
+    controller = window.search_controller
+    controller.current_match_index = 1
+    with patch.object(controller, "focus_current_match") as focus:
+        getattr(controller, name)()
+    assert controller.current_match_index == 1
+    with_results.assert_not_called()
+    focus.assert_not_called()
+    assert _status(window) == window.EDITING_TEXT
+    assert window.edit_guard.attempts == 1
+
+
+def test_match_navigation_works_when_not_editing(window, card, with_results):
+    window.search_controller.next_match()
+    assert window.search_controller.current_match_index == 1
+    with_results.assert_called_once()
+
+
+def test_typing_n_in_the_editor_still_works_during_an_edit(
+    window, editing, with_results
+):
+    editor = editing.oe_text_edit
+    editor.setFocus()
+    before = editor.toPlainText()
+    with patch.object(window.search_controller, "next_match") as step:
+        QTest.keyClick(editor, Qt.Key.Key_N)
+        QTest.keyClick(editor, Qt.Key.Key_N, Qt.KeyboardModifier.ShiftModifier)
+    step.assert_not_called()
+    assert editor.toPlainText().count("n") + editor.toPlainText().count("N") == (
+        before.count("n") + before.count("N") + 2
+    )
+    assert window.edit_guard.attempts == 0

@@ -220,7 +220,7 @@ class SearchController:
 
     def next_match(self) -> None:
         """Navigate to the next matching search result."""
-        if not self.search_results:
+        if not self.search_results or self.main_window.edit_guard.blocked("next match"):
             return
 
         wrapped = (
@@ -234,7 +234,9 @@ class SearchController:
 
     def prev_match(self) -> None:
         """Navigate to the previous matching search result."""
-        if not self.search_results:
+        if not self.search_results or self.main_window.edit_guard.blocked(
+            "previous match"
+        ):
             return
 
         wrapped = len(self.search_results) > 1 and self.current_match_index == 0
@@ -261,7 +263,9 @@ class SearchController:
 
     def focus_first_match(self) -> None:
         """Focus the first match in search results."""
-        if self.search_results:
+        if self.search_results and not self.main_window.edit_guard.blocked(
+            "first match"
+        ):
             self.current_match_index = 0
             self.focus_current_match()
 

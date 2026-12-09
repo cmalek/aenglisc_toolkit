@@ -220,8 +220,9 @@ search field or the details dock's Edit annotation and ``...`` controls
 are guarded by ``EditModeGuard`` (``oeapp/ui/edit_mode_guard.py``), whose
 ``blocked(what)`` is called by the breadcrumb segments and arrows, every Go
 menu action and shortcut, Find, focus in the search field and every search it
-would run (typing, Enter, previous match, scope change), and the dock's
-actions. Entering edit mode focuses the editor, so a search box that had focus
+would run (typing, Enter, previous match, scope change), match navigation
+(``n``, ``Shift+N``, Ctrl+G, through ``SearchController``; ``n`` typed in the
+editor is ordinary text and unaffected), and the dock's actions. Entering edit mode focuses the editor, so a search box that had focus
 cannot keep searching. A block flashes
 the editing card's outline (``EditOutlineFlash``, painted from the theme
 accent, no style sheet, ADR 0026 D3), shows "Finish editing the sentence
