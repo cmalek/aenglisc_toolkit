@@ -283,6 +283,9 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         """
         Set up the header area with token/idiom info.
 
+        A remembered annotation has no token or idiom here, so its header is
+        empty; the window title carries the word.
+
         This is where :attr:`status_text` is set up.
 
         Args:
@@ -326,7 +329,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         """
         idiom = cast("Idiom", self.idiom)
         header_label = QLabel("Idiom: ", self)
-        header_label.setFont(self.font())
+        header_label.setFont(oe_word_font())
 
         tokens_layout = QHBoxLayout()
         tokens_layout.addWidget(header_label)
@@ -344,7 +347,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
                     btn = QPushButton(token.surface, self)
                     btn.setFlat(True)
                     btn.setProperty("role", "link")
-                    link_font = btn.font()
+                    link_font = oe_word_font()
                     link_font.setUnderline(True)
                     btn.setFont(link_font)
                     btn.clicked.connect(
@@ -367,6 +370,9 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         """
         body = QWidget(self)
         body_layout = QVBoxLayout(body)
+        # No inner margin: the labels and headings then start at the same x as
+        # the token title above, which sits at the dialog's own margin.
+        body_layout.setContentsMargins(0, 0, 0, 0)
         self.build_grammar_section(body_layout)
         body_layout.addSpacing(self.SECTION_SPACING)
         self.build_meaning_section(body_layout)

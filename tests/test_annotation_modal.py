@@ -1502,3 +1502,63 @@ class TestAnnotateDialogRound5:
                 heading.mapTo(modal, heading.rect().topLeft()).x()
                 == label.mapTo(modal, label.rect().topLeft()).x()
             )
+
+    def test_token_title_starts_at_the_same_x_as_labels_and_headings(self, modal):
+        modal._select_pos_by_key("A")
+        QApplication.processEvents()
+        header = modal.findChild(QLabel, "annotate_token")
+        left = header.mapTo(modal, header.rect().topLeft()).x()
+        labels = []
+        for form in (modal.grammar_form, modal.meaning_form, modal.review_form):
+            for row in range(form.rowCount()):
+                for role in (
+                    QFormLayout.ItemRole.LabelRole,
+                    QFormLayout.ItemRole.SpanningRole,
+                ):
+                    item = form.itemAt(row, role)
+                    if item is not None and isinstance(item.widget(), QLabel):
+                        labels.append(item.widget())
+        assert labels
+        for label in labels:
+            assert label.mapTo(modal, label.rect().topLeft()).x() == left, label.text()
+
+    def test_idiom_header_uses_the_word_font_and_remember_mode_has_no_title(
+        self, qtbot, db_session
+    ):
+        from oeapp.ui.theming import oe_word_font
+        from PySide6.QtWidgets import QPushButton
+
+        project = create_test_project(db_session, name="P3", text="Se cyning")
+        tokens = list(project.sentences[0].tokens)
+        idiom = Idiom(
+            sentence_id=tokens[0].sentence_id,
+            start_token_id=tokens[0].id,
+            end_token_id=tokens[-1].id,
+        )
+        idiom.save()
+        db_session.commit()
+
+        class DummyParent(QWidget):
+            def __init__(self, toks):
+                super().__init__()
+                self.oe_text_edit = MagicMock()
+                self.oe_text_edit.tokens = toks
+
+        parent = DummyParent(tokens)
+        qtbot.addWidget(parent)
+        modal = AnnotationModal(idiom=idiom, parent=parent)
+        label = next(w for w in modal.findChildren(QLabel) if w.text() == "Idiom: ")
+        links = [
+            b for b in modal.findChildren(QPushButton) if b.property("role") == "link"
+        ]
+        for widget in (label, *links):
+            assert widget.font().family() == oe_word_font().family()
+            assert widget.font().pixelSize() == oe_word_font().pixelSize()
+        assert all(b.font().underline() for b in links)
+
+        remembered = AnnotationModal(
+            remembered_annotation=RememberedAnnotation(token_text="sæ")
+        )
+        qtbot.addWidget(remembered)
+        assert remembered.findChild(QLabel, "annotate_token") is None
+        assert "sæ" in remembered.windowTitle()
