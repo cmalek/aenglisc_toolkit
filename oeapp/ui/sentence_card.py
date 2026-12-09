@@ -21,6 +21,7 @@ from oeapp.mixins import TokenOccurrenceMixin
 from oeapp.models import Annotation
 from oeapp.models.headings import allowed_role
 from oeapp.models.sentence import Sentence
+from oeapp.ui.auto_height_text_edit import AutoHeightTextEdit
 from oeapp.ui.card_active_outline import CardActiveOutline
 from oeapp.ui.dialogs import NoteDialog
 from oeapp.ui.edit_outline_flash import EditOutlineFlash
@@ -759,13 +760,12 @@ class SentenceCard(
             The translation edit widget
 
         """
-        edit = QTextEdit()
+        edit = AutoHeightTextEdit()
         edit.setPlainText(self.sentence.text_modern or "")
         edit.setFont(ui_font(16))
         edit.setPlaceholderText("Enter Modern English translation...")
         edit.setObjectName("translation-edit")
         edit.setAccessibleName("Modern English translation")
-        edit.setMaximumHeight(100)
         edit.setUndoRedoEnabled(False)
         edit.installEventFilter(TranslationUndoFilter(edit))
         edit.textChanged.connect(self._on_translation_changed)
