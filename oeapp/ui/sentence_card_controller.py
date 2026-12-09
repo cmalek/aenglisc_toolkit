@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QDialog, QMessageBox
 
 from oeapp.commands import (
     AddSentenceCommand,
@@ -650,7 +650,28 @@ class SentenceCardController:
                 edit, annotation, detail=modal.summary_text()
             )
         )
-        modal.exec()
+        if modal.exec() == QDialog.DialogCode.Rejected:
+            self._drop_selection()
+
+    def _drop_selection(self) -> None:
+        """
+        End the selection that opened a cancelled annotation modal.
+
+        Side Effects:
+            Clears the card's token or idiom selection and highlight, disables
+            Add Note and tells the workspace, which empties the details
+            sidebar. An applied modal keeps its selection.
+
+        """
+        card = self.card
+        edit = card.oe_text_edit
+        shown = edit.get_selected_token()
+        if shown is None and (selected := edit.current_range()) is not None:
+            shown = edit.get_token(selected[0])
+        card.clear_token_selection()
+        card.reset_selected_token()
+        if shown is not None:
+            card.token_selected_for_details.emit(shown, card.sentence, card)
 
     def open_idiom_modal(self, idiom: Idiom) -> None:
         """

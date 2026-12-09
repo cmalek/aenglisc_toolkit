@@ -824,6 +824,20 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
                 token = self.tokens_by_index.get(index)
                 self.token_selected.emit(token)
 
+    def has_selection(self) -> bool:
+        """
+        Report whether a token, a token range or an idiom is selected.
+
+        Returns:
+            True while the selector holds a selection (the span highlight).
+
+        """
+        selector = self.selector
+        return selector is not None and (
+            selector.selected_token_index is not None
+            or selector.selected_token_range is not None
+        )
+
     def reset_selection(self) -> None:
         """
         Reset the selected token.

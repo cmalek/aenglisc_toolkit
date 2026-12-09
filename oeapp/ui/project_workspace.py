@@ -65,6 +65,7 @@ class ProjectUI:
         #: Selects a card when anything inside it is clicked or focused.
         self.selection_tracker = SelectionTracker(self.selection, main_window)
         self.selection_tracker.install()
+        self.selection_tracker.card_activated.connect(self._on_card_activated)
         #: Layout hosting sentence cards in the main scroll area.
         self.content_layout: QVBoxLayout = cast(
             "QVBoxLayout", self.main_window.content_layout
@@ -663,6 +664,25 @@ class ProjectUI:
             message="Sentence deleted",
             keep_selection=False,
         )
+
+    def _on_card_activated(self, card: SentenceCard) -> None:
+        """
+        Keep one highlighted token app-wide when the user works in a card.
+
+        Args:
+            card: The card the user clicked or focused into.
+
+        Side Effects:
+            Clears the token or idiom selection (and its highlight) of every
+            other card; empties the details sidebar when ``card`` itself has
+            nothing selected, so the sidebar never shows an unhighlighted token.
+
+        """
+        for other in self.sentence_cards:
+            if other is not card and other.oe_text_edit.has_selection():
+                other.clear_token_selection()
+        if not card.oe_text_edit.has_selection():
+            self.token_details_sidebar.clear_sidebar()
 
     def _on_token_selected_for_details(
         self, token: Token, sentence: Sentence, sentence_card: SentenceCard

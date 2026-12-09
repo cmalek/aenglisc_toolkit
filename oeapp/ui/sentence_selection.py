@@ -209,6 +209,9 @@ class SelectionTracker(QObject):
 
     """
 
+    #: Emitted with the card the user just clicked or focused into.
+    card_activated = Signal(object)
+
     def __init__(self, selection: SentenceSelection, main_window: QWidget) -> None:
         """
         Create the tracker.
@@ -290,4 +293,5 @@ class SelectionTracker(QObject):
         card = self.owning_card(watched)
         if card is not None:
             self._selection.select(card)
+            self.card_activated.emit(card)
         return False
