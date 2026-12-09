@@ -6,6 +6,7 @@ import pytest
 from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
+from PySide6.QtWidgets import QApplication
 
 BOTH = [("dark", DARK_PALETTE), ("light", LIGHT_PALETTE)]
 
@@ -47,6 +48,7 @@ def test_header_font_is_uppercase_spaced_and_not_a_style_sheet(make_card):
     assert font.letterSpacing() > 0
     assert font.pointSize() == 11
     assert font.bold()
+    assert font.family() == QApplication.font().family()  # no family forced
     assert model.headerData(1, Qt.Orientation.Horizontal, role) == font  # cached
 
 

@@ -125,7 +125,7 @@ def test_card_outline_is_visibly_not_the_text_box_accent_outline(name, pal):
     assert distance >= 100
 
 
-def test_card_padding_is_16_18_20_20_and_clears_the_outline(card):
+def test_card_padding_is_20_16_20_18_left_top_right_bottom_and_clears_the_outline(card):
     margins = card.layout().contentsMargins()
     assert (margins.left(), margins.top(), margins.right(), margins.bottom()) == (
         20,

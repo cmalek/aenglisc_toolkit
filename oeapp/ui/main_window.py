@@ -401,7 +401,7 @@ class MainWindow(QMainWindow):
         bar.setFloatable(False)
         bar.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)
         # Keep the header out of the dock title bar's popup (it cannot be hidden).
-        bar.toggleViewAction().setVisible(False)  # noqa: FBT003
+        bar.toggleViewAction().setVisible(False)
         bar.addWidget(header)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, bar)
         return bar
