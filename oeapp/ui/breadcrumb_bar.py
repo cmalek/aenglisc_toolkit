@@ -40,9 +40,9 @@ class BreadcrumbBar(QWidget):
     """
 
     #: Elision budget for the project name, in pixels.
-    PROJECT_MAX_WIDTH = 160
+    PROJECT_MAX_WIDTH = 80
     #: Elision budget for the chapter and section segments, in pixels.
-    SEGMENT_MAX_WIDTH = 200
+    SEGMENT_MAX_WIDTH = 96
 
     def __init__(
         self, navigator: SectionNavigator, parent: QWidget | None = None

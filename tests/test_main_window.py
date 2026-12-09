@@ -1067,10 +1067,10 @@ class TestMainWindowChromeStyling:
         main_window.show()
         assert main_window.search_counter_label.styleSheet() == ""
         assert main_window.search_counter_label.objectName() == "search_counter"
-        for name in ("main_toolbar", "navigation_toolbar"):
-            toolbar = main_window.findChild(QWidget, name)
-            assert toolbar is not None
-            assert toolbar.styleSheet() == ""
+        toolbar = main_window.findChild(QWidget, "main_toolbar")
+        assert toolbar is not None
+        assert toolbar.styleSheet() == ""
+        assert main_window.findChild(QWidget, "navigation_toolbar") is None
         assert main_window.token_details_sidebar.styleSheet() == ""
         welcome = _welcome_label(main_window)
         assert welcome.styleSheet() == ""
@@ -1102,28 +1102,18 @@ class TestMainWindowChromeStyling:
         apply_theme("light")
         assert _tol_close(_dominant_text_color(label), QColor(LIGHT_PALETTE.text_body))
 
-    def test_toolbar_borders_follow_theme(self, main_window):
-        """Bottom borders: 1px divider (search), 3px accent (navigation)."""
+    def test_toolbar_border_follows_theme(self, main_window):
+        """Bottom border of the single toolbar is the 1px divider."""
         main_window.show()
-        search = main_window.findChild(QWidget, "main_toolbar")
-        nav = main_window.findChild(QWidget, "navigation_toolbar")
-        assert not _tol_close(
-            QColor(DARK_PALETTE.accent), QColor(LIGHT_PALETTE.accent)
-        )
+        bar = main_window.findChild(QWidget, "main_toolbar")
         assert not _tol_close(
             QColor(DARK_PALETTE.divider), QColor(LIGHT_PALETTE.divider)
         )
         for name, pal in (("dark", DARK_PALETTE), ("light", LIGHT_PALETTE)):
             apply_theme(name)
             assert _tol_close(
-                _pixel(search, search.width() // 2, search.height() - 1),
+                _pixel(bar, bar.width() // 2, bar.height() - 1),
                 QColor(pal.divider),
-            )
-            assert _tol_close(
-                _pixel(nav, nav.width() // 2, nav.height() - 1), QColor(pal.accent)
-            )
-            assert _tol_close(
-                _pixel(nav, nav.width() // 2, nav.height() - 3), QColor(pal.accent)
             )
 
     def test_sidebar_background_is_card(self, main_window):

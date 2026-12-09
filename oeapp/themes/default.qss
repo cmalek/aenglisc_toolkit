@@ -232,11 +232,8 @@ QFrame[role="rule"] {
 }
 
 QWidget#main_toolbar {
+    background-color: $toolbar;
     border-bottom: 1px solid $divider;
-}
-
-QWidget#navigation_toolbar {
-    border-bottom: 3px solid $accent;
 }
 
 /* Search field: one rounded control holding the scope chip, the query box,

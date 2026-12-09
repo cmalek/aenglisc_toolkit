@@ -8,13 +8,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, cast
 
 from pydantic import ValidationError
-from PySide6.QtCore import QPoint, QSettings, Qt, QTimer, Slot
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QSettings, Qt, QTimer, Slot
 from PySide6.QtGui import QUndoStack
 from PySide6.QtWidgets import (
     QApplication,
     QDockWidget,
     QFileDialog,
-    QHBoxLayout,
     QLabel,
     QMainWindow,
     QMessageBox,
@@ -74,6 +73,7 @@ from oeapp.ui.dialogs import (
 )
 from oeapp.ui.dialogs.help_center_dialog import HelpCenterDialog
 from oeapp.ui.dock_title_bar import DockTitleBar
+from oeapp.ui.main_toolbar import MainToolbar
 from oeapp.ui.menus import MainMenu
 from oeapp.ui.project_workspace import ProjectUI
 from oeapp.ui.screen_fit import ScreenFit
@@ -308,18 +308,14 @@ class MainWindow(QMainWindow):
         self.main_content_layout.setContentsMargins(0, 0, 0, 0)
         self.main_content_layout.setSpacing(0)
 
-        # Build top toolbar
-        self.toolbar = self.build_toolbar()
-        self.main_content_layout.addWidget(self.toolbar)
-
         #: Current chapter and section, and stepping between them.
         self.navigator = SectionNavigator(self)
         self.navigator.chapter_changed.connect(self._on_chapter_changed)
         self.navigator.section_changed.connect(self._on_section_changed)
 
-        # Build navigation toolbar
-        self.navigation_toolbar = self.build_navigation_toolbar()
-        self.main_content_layout.addWidget(self.navigation_toolbar)
+        # Build the single toolbar: breadcrumb, search, Full translation.
+        self.toolbar = self.build_toolbar()
+        self.main_content_layout.addWidget(self.toolbar)
         # Create the main content area.  This is a scroll area that contains the
         # sentence cards.
 
@@ -422,22 +418,19 @@ class MainWindow(QMainWindow):
         self.resizeDocks([dock], [self.SIDEBAR_WIDTH], Qt.Orientation.Horizontal)
         self._cap_minimum_size()
 
-    def build_toolbar(self) -> QWidget:
+    def build_toolbar(self) -> MainToolbar:
         """
-        Build the search toolbar.
+        Build the toolbar and wire the search field.
 
         Returns:
-            QWidget: The search toolbar widget
+            MainToolbar: The toolbar holding breadcrumb, search and the Full
+            translation button.
 
         """
-        toolbar = QWidget()
-        toolbar.setObjectName("main_toolbar")
-        layout = QHBoxLayout(toolbar)
-        layout.setContentsMargins(10, 5, 10, 5)
-        layout.setSpacing(10)
-
+        #: Breadcrumb showing and driving the current chapter and section.
+        self.breadcrumb = BreadcrumbBar(self.navigator)
         #: Search control: scope chip, query box, counter and clear.
-        self.search_field = SearchField(toolbar)
+        self.search_field = SearchField()
         #: Query box of :attr:`search_field`.
         self.search_input = self.search_field.line_edit
         #: ``position / results`` counter of :attr:`search_field`.
@@ -455,9 +448,12 @@ class MainWindow(QMainWindow):
         self.search_input.escape_pressed.connect(self._on_clear_search_clicked)
         self.search_clear_button.clicked.connect(self._on_clear_search_clicked)
         self.search_field.scope_changed.connect(self._on_search_scope_changed)
-        layout.addWidget(self.search_field, stretch=1)
-
-        return toolbar
+        # ``main_menu`` is built after the window, so look it up at click time.
+        return MainToolbar(
+            self.breadcrumb,
+            self.search_field,
+            lambda: self.main_menu.window_menu_obj._show_full_translation(),  # noqa: PLW0108
+        )
 
     @property
     def search_scope(self) -> SearchScope:
@@ -579,25 +575,6 @@ class MainWindow(QMainWindow):
             self.ensure_visible(card)
             card.oe_text_edit.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             card.oe_text_edit.setFocus(Qt.FocusReason.OtherFocusReason)
-
-    def build_navigation_toolbar(self) -> QWidget:
-        """
-        Build the row hosting the breadcrumb bar.
-
-        Returns:
-            QWidget: The navigation row widget
-
-        """
-        toolbar = QWidget()
-        toolbar.setObjectName("navigation_toolbar")
-        layout = QHBoxLayout(toolbar)
-        layout.setContentsMargins(10, 5, 10, 5)
-        layout.setSpacing(10)
-        #: Breadcrumb showing and driving the current chapter and section.
-        self.breadcrumb = BreadcrumbBar(self.navigator, toolbar)
-        layout.addWidget(self.breadcrumb)
-        layout.addStretch()
-        return toolbar
 
     def _on_chapter_changed(self, chapter_id: int) -> None:
         """
@@ -1121,6 +1098,8 @@ class MainWindow(QMainWindow):
         if content_widget is None:
             return
 
+        # Apply pending layout requests so the scroll range is current.
+        QCoreApplication.sendPostedEvents(content_widget, QEvent.Type.LayoutRequest)
         viewport_height = self.main_column.viewport().height()
         scrollbar = self.main_column.verticalScrollBar()
         if viewport_height <= 0:
