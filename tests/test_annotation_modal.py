@@ -474,12 +474,12 @@ class TestAnnotationModal:
         qtbot.addWidget(modal)
 
         modal.pos_combo.setCurrentText("Noun (N)")
-        modal.modern_english_edit.setText("test")
+        modal.modern_english_edit.setPlainText("test")
 
         qtbot.mouseClick(modal.clear_button, Qt.LeftButton)
 
         assert modal.pos_combo.currentIndex() == 0
-        assert modal.modern_english_edit.text() == ""
+        assert modal.modern_english_edit.toPlainText() == ""
 
     def test_idiom_init(self, qtbot, token, db_session):
         """Test initialization with an idiom."""
@@ -541,7 +541,7 @@ class TestAnnotationModal:
 
         assert modal.confidence_slider.value() == 42
         assert modal.confidence_label.text() == "42%"
-        assert modal.modern_english_edit.text() == "test meaning"
+        assert modal.modern_english_edit.toPlainText() == "test meaning"
         assert modal.sense_edit.text() == "contextual use"
         assert modal.root_edit.text() == "test root"
 
@@ -551,7 +551,7 @@ class TestAnnotationModal:
         qtbot.addWidget(modal)
 
         modal.confidence_slider.setValue(85)
-        modal.modern_english_edit.setText("  saved meaning  ")
+        modal.modern_english_edit.setPlainText("  saved meaning  ")
         modal.sense_edit.setText("  contextual use  ")
         modal.root_edit.setText("  saved root  ")
 
@@ -569,7 +569,7 @@ class TestAnnotationModal:
         qtbot.addWidget(modal)
 
         modal.confidence_slider.setValue(10)
-        modal.modern_english_edit.setText("something")
+        modal.modern_english_edit.setPlainText("something")
         modal.sense_edit.setText("instance")
         modal.root_edit.setText("something else")
         modal.todo_check.setChecked(True)
@@ -577,7 +577,7 @@ class TestAnnotationModal:
         qtbot.mouseClick(modal.clear_button, Qt.LeftButton)
 
         assert modal.confidence_slider.value() == 100
-        assert modal.modern_english_edit.text() == ""
+        assert modal.modern_english_edit.toPlainText() == ""
         assert modal.sense_edit.text() == ""
         assert modal.root_edit.text() == ""
         assert modal.todo_check.isChecked() == False
@@ -588,7 +588,7 @@ class TestAnnotationModal:
         qtbot.addWidget(modal)
 
         modal.confidence_slider.setValue(65)
-        modal.modern_english_edit.setText("meaning")
+        modal.modern_english_edit.setPlainText("meaning")
         modal.sense_edit.setText("sense")
         modal.root_edit.setText("root")
         modal.todo_check.setChecked(True)
@@ -600,7 +600,7 @@ class TestAnnotationModal:
         state.apply_metadata_to_modal(modal)
 
         assert modal.confidence_slider.value() == 65
-        assert modal.modern_english_edit.text() == "meaning"
+        assert modal.modern_english_edit.toPlainText() == "meaning"
         assert modal.sense_edit.text() == "sense"
         assert modal.root_edit.text() == "root"
         assert modal.todo_check.isChecked()
@@ -698,7 +698,7 @@ class TestAnnotationModal:
 
         assert modal.annotation is other
         assert modal.pos_combo.currentText() == "Verb (V)"
-        assert modal.modern_english_edit.text() == "DIVERGENT"
+        assert modal.modern_english_edit.toPlainText() == "DIVERGENT"
 
     def test_modal_uses_the_token_when_no_annotation_is_passed(
         self, qtbot, token, db_session

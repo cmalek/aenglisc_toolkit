@@ -95,7 +95,7 @@ class AnnotationFormState:
         else:
             pos = modal.PART_OF_SPEECH_REVERSE_MAP.get(modal.pos_combo.currentText())
 
-        modern_english_text = modal.modern_english_edit.text().strip()
+        modern_english_text = modal.modern_english_edit.toPlainText().strip()
         sense_text = modal.sense_edit.text().strip()
         root_text = modal.root_edit.text().strip()
 
@@ -141,7 +141,7 @@ class AnnotationFormState:
         if self.include_confidence:
             modal.confidence_slider.setValue(self.confidence)
         modal.todo_check.setChecked(self.todo)
-        modal.modern_english_edit.setText(self.modern_english_meaning or "")
+        modal.modern_english_edit.setPlainText(self.modern_english_meaning or "")
         if self.include_sense:
             modal.sense_edit.setText(self.sense or "")
         modal.root_edit.setText(self.root or "")

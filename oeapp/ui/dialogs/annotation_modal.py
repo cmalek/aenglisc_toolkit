@@ -41,6 +41,7 @@ from oeapp.ui.dialogs.pos_form_system import (
     VerbFields,
 )
 from oeapp.ui.mixins import AnnotationLookupsMixin
+from oeapp.ui.wrapped_line_edit import WrappedLineEdit
 
 if TYPE_CHECKING:
     from oeapp.models.remembered_annotation import RememberedAnnotation
@@ -498,7 +499,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         """
         layout = QHBoxLayout()
         layout.addWidget(QLabel("Definition of root word:", self))
-        self.modern_english_edit = QLineEdit(self)
+        self.modern_english_edit = WrappedLineEdit(self)
         self.modern_english_edit.setPlaceholderText("e.g., time, season")
         layout.addWidget(self.modern_english_edit)
         container.addLayout(layout)
@@ -627,14 +628,13 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         """
         self._update_status_label()
         lines = [self.status_label.text()]
-        for label, edit in (
-            ("Definition of root word", self.modern_english_edit),
-            ("Meaning/Sense in this instance", self.sense_edit),
-            ("Root", self.root_edit),
+        for label, value in (
+            ("Root definition", self.modern_english_edit.toPlainText()),
+            ("Meaning/Sense in this instance", self.sense_edit.text()),
+            ("Root", self.root_edit.text()),
         ):
-            value = edit.text().strip()
-            if value:
-                lines.append(f"{label}: {value}")
+            if value.strip():
+                lines.append(f"{label}: {value.strip()}")
         return "\n".join(lines)
 
     # -------------------------------------------------------------------------

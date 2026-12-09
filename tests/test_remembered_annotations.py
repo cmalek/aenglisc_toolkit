@@ -284,7 +284,7 @@ def test_annotation_modal_remembered_mode_disables_sense_and_blanks_on_save(
     assert not modal.sense_edit.isEnabled()
     assert "not stored" in modal.sense_edit.placeholderText().lower()
     modal.sense_edit.setText("should be discarded")
-    modal.modern_english_edit.setText("sea")
+    modal.modern_english_edit.setPlainText("sea")
     modal.root_edit.setText("sæ")
     modal.save()
 
