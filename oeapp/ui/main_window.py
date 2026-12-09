@@ -90,6 +90,7 @@ from oeapp.ui.session_task import (
 )
 from oeapp.ui.shortcuts import GlobalShortcuts
 from oeapp.ui.theming import Palette, theme
+from oeapp.ui.token_actions import TokenActionMenu
 from oeapp.ui.token_details_sidebar import TokenDetailsSidebar
 from oeapp.ui.window_state_store import WindowStateStore
 from oeapp.utils import get_logo_pixmap
@@ -249,6 +250,10 @@ class MainWindow(QMainWindow):
         #: Menu commands for export, backup, and annotation.
         self.action_service = MainWindowActions(
             self, self.app_context, self.backup_service
+        )
+        #: Remember/propagate actions shared by token menus.
+        self.token_actions = TokenActionMenu(
+            self.action_service, lambda: self.app_context.current_project_id
         )
         #: Whether the window is saving or tearing down to close; a failed
         #: save then asks about quitting instead of showing the warning.

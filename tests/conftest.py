@@ -85,6 +85,7 @@ from oeapp.models.sentence import Sentence
 from oeapp.models.token import Token
 from oeapp.services.migration import MigrationService
 from oeapp.ui.section_navigator import SectionNavigator
+from oeapp.ui.token_actions import TokenActionMenu
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 from tests.support.unit_of_work import (
@@ -367,6 +368,9 @@ class MockMainWindow(QWidget):
 
         self.backup_service = MagicMock()
         self.action_service = MagicMock()
+        self.token_actions = TokenActionMenu(
+            self.action_service, lambda: self.app_context.current_project_id
+        )
         self.focus_search_input = MagicMock()
         self.search_controller = MagicMock()
         self.backup_service = MagicMock()
