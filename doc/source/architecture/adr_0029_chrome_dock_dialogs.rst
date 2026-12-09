@@ -353,6 +353,17 @@ stay, with the shortcut appended ("Edit Old English (⌘E)"); the enabled states
 and edit-mode swap are unchanged. The header has no token-table toggle (only a
 marker), so it gets no icon. The in-app help describes the icons.
 
+Round 6, one highlighted token. Exactly one token (or idiom) is highlighted
+app-wide. Cancelling an annotation dialog ends the selection that opened it
+(highlight, Add Note state and details sidebar); applying keeps it, as a click
+does. Clicking or focusing anything inside another card clears every other
+card's token selection (``SelectionTracker.card_activated``), and the sidebar
+is emptied when the card now being worked in has nothing selected. Before, only
+selecting a token in another card cleared the old one, so a token selected by
+double-click and cancelled stayed lit while the user worked elsewhere; card
+selection (ADR 0027) had made clicks anywhere in a card count as working there
+without any such clearing.
+
 Card padding is 20 px left and right, 16 top and 18 bottom, set by
 ``CardActiveOutline`` on the card's layout, clear of its 2 px outline.
 
