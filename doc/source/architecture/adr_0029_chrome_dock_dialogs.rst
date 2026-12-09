@@ -392,3 +392,15 @@ Section heading colour (2026-12-09). The Annotate dialog's GRAMMAR, MEANING and
 REVIEW headings use the ``accent`` role (amber) instead of secondary text, so
 the sections are easy to tell apart. The divider line under them is unchanged.
 
+Selection after the annotation dialog (2026-12-09). Every way of closing the
+dialog (Apply, Cancel, the window's close control) ends the token or idiom
+selection, its highlight and the details panel, so no token stays highlighted
+after the dialog is gone. This supersedes the earlier rule that Apply kept the
+selection.
+
+Native word selection (2026-12-09). A double-click also selects the word in the
+text editor itself, painted in the selection color. Clearing a card's token
+selection now collapses that too (outside Old English edit mode, where the
+selection is the user's own), so annotating several tokens no longer leaves
+amber words behind in other cards.
+

@@ -2,11 +2,13 @@
 
 from unittest.mock import patch
 
+import pytest
+from oeapp.ui.dialogs.annotation_modal import AnnotationModal
 from oeapp.ui.sentence_actions import SentenceAction
 from oeapp.ui.theming import apply_theme
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QDialog, QLabel
+from PySide6.QtWidgets import QApplication, QDialog, QLabel
 
 EXEC = "oeapp.ui.dialogs.annotation_modal.AnnotationModal.exec"
 
@@ -59,13 +61,60 @@ def test_cancelling_the_dialog_leaves_no_highlight_and_clears_the_sidebar(
     assert _sidebar_word(loaded_window) is None
 
 
-def test_applying_keeps_the_selection_highlight_and_sidebar(loaded_window, qtbot):
+@pytest.mark.parametrize("how", ["cancel", "apply", "close"])
+def test_every_way_of_closing_the_real_dialog_ends_the_highlight(
+    loaded_window, qtbot, how
+):
+    """Cancel, Apply and the window's close control all clear token and sidebar."""
+    card = loaded_window.sentence_cards[0]
+    card.show()
+
+    def close_dialog():
+        modal = QApplication.activeModalWidget()
+        assert isinstance(modal, AnnotationModal)
+        {"cancel": modal.cancel_button.click, "apply": modal.apply_button.click}.get(
+            how, modal.close
+        )()
+
+    pos = _token_pos(card, 1)
+    view = card.oe_text_edit.viewport()
+    QTest.mouseClick(view, Qt.MouseButton.LeftButton, pos=pos)
+    QTimer.singleShot(300, close_dialog)
+    QTest.mouseDClick(view, Qt.MouseButton.LeftButton, pos=pos)
+    qtbot.wait(400)
+    assert _highlighted(loaded_window) == []
+    assert card.oe_text_edit.current_token_index() is None
+    assert _sidebar_word(loaded_window) is None
+    # The double-click also selects the word natively, painted in the
+    # selection color; it must not outlive the dialog either.
+    assert not card.oe_text_edit.textCursor().hasSelection()
+
+
+def test_annotating_several_tokens_leaves_no_word_painted_anywhere(
+    loaded_window, qtbot
+):
+    cards = loaded_window.sentence_cards
+    for card, order in ((cards[0], 1), (cards[1], 0), (cards[2], 1)):
+        card.show()
+        QTimer.singleShot(
+            200, lambda: QApplication.activeModalWidget().cancel_button.click()
+        )
+        QTest.mouseDClick(
+            card.oe_text_edit.viewport(),
+            Qt.MouseButton.LeftButton,
+            pos=_token_pos(card, order),
+        )
+        qtbot.wait(300)
+    assert all(not c.oe_text_edit.textCursor().hasSelection() for c in cards)
+    assert _highlighted(loaded_window) == []
+
+
+def test_applying_with_the_dialog_mocked_also_ends_the_highlight(loaded_window, qtbot):
     card = loaded_window.sentence_cards[0]
     _double_click_token(card, 1, QDialog.DialogCode.Accepted)
     qtbot.wait(200)
-    assert _highlighted(loaded_window) == [card]
-    assert card.oe_text_edit.current_token_index() == 1
-    assert _sidebar_word(loaded_window) == card.oe_text_edit.tokens_by_index[1].surface
+    assert _highlighted(loaded_window) == []
+    assert _sidebar_word(loaded_window) is None
 
 
 def test_working_in_another_card_clears_the_old_highlight(loaded_window, qtbot):

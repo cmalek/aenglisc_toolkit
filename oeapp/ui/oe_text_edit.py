@@ -844,13 +844,18 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
 
         - Reset the selected token index and range
         - Clear the highlight
-        - Emit the token deselected signal
+        - Collapse the word the mouse selected (a double-click leaves it
+          painted in the selection color, like a stuck token highlight)
         """
         if self.span_highlighter:
             self.stop_deselect_timer()
             self.span_highlighter.unhighlight()
             if self.selector:
                 self.selector.reset_selection()
+        cursor = self.textCursor()
+        if cursor.hasSelection() and not self.in_edit_mode:
+            cursor.clearSelection()
+            self.setTextCursor(cursor)
 
     def initial_render(self) -> None:
         """
