@@ -657,8 +657,11 @@ def test_header_rerenders_in_place_on_theme_switch(header_sidebar, qapp):
 
 
 def _role_label(sidebar, role: str) -> QLabel:
-    """The visible label with ``role`` and the longest text (enough glyph pixels
-    to sample; a lone ``?`` is mostly anti-aliased edge)."""
+    """
+    Return the visible label with ``role`` and the longest text.
+
+    A lone ``?`` is mostly anti-aliased edge, too few pixels to sample.
+    """
     return max(
         (
             w
