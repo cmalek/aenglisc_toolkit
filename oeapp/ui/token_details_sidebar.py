@@ -1,5 +1,6 @@
 """Token details sidebar widget."""
 
+import re
 from typing import TYPE_CHECKING, Any, Final, cast
 
 from PySide6.QtCore import Qt, Signal
@@ -171,7 +172,10 @@ class AbstractPartOfSpeechRenderer(AnnotationLookupsMixin):
             no_pos_label.setFont(_font(italic=True))
             parent_layout.addWidget(no_pos_label)
             raise NoAnnotationAvailable
-        pos_text = self.PART_OF_SPEECH_MAP[self.annotation.pos]
+        # The dropdown's shortcut letter, " (V)", is not shown here.
+        pos_text = re.sub(
+            r"\s*\([A-Z]\)$", "", self.PART_OF_SPEECH_MAP[self.annotation.pos]
+        )
         if self.annotation.idiom_id:
             pos_text += " (idiom)"
         if pos_text:

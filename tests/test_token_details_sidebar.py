@@ -1279,3 +1279,12 @@ def test_idiom_location_uses_the_start_token(db_session, qtbot):
     assert "Selected idiom" in _labels_by_text(sidebar)
     assert sentence.location_label(first) in _labels_by_text(sidebar)
     assert "Line 7 · Lines 7\u20138" in _labels_by_text(sidebar)
+
+
+def test_pos_label_has_no_shortcut_letter_but_the_dropdown_keeps_it(header_sidebar):
+    sidebar, _, _ = header_sidebar
+    labels = _labels_by_text(sidebar)
+    assert "Noun" in labels
+    assert "Noun (N)" not in labels
+    assert labels["Noun"].property("role") == "pos-label"
+    assert BaseTokenDetailsSidebar.PART_OF_SPEECH_MAP["N"] == "Noun (N)"
