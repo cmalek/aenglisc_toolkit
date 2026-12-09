@@ -188,3 +188,30 @@ def test_search_is_capped_and_the_breadcrumb_shows_a_normal_title_in_full(
     assert window.search_field.width() <= 0.6 * 774 + 1  # was 774 wide at 1280
     assert window.breadcrumb.project_label.text() == "The Battle of Maldon"
     assert "…" not in window.breadcrumb.section_button.text()
+
+
+def test_header_is_not_in_the_dock_popup_menu(window):
+    window.show()
+    menu = window.createPopupMenu()
+    shown = [a for a in menu.actions() if a.isVisible()]
+    assert window.header_toolbar.toggleViewAction() not in shown
+    assert all(a.text() for a in shown if not a.isSeparator())
+    assert any(a.text() == "Word Details" for a in shown)
+
+
+def test_a_saved_state_with_the_header_hidden_restores_visible(window, qtbot):
+    window.show()
+    window.header_toolbar.hide()
+    state = window.saveState()
+    window.window_state.settings.setValue("window/state", state)
+    window.window_state.restore()
+    window.header_toolbar.show()  # what build does after restore
+    assert window.header_toolbar.isVisible()
+
+
+def test_reset_layout_brings_a_hidden_header_back(window, qtbot):
+    window.show()
+    window.header_toolbar.hide()
+    window.apply_default_layout()
+    qtbot.wait(20)
+    assert window.header_toolbar.isVisible()

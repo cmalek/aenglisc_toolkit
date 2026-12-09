@@ -375,6 +375,7 @@ class MainWindow(QMainWindow):
             self, self.app_context.settings, self.apply_default_layout
         )
         self.window_state.restore()
+        self.header_toolbar.show()  # a saved state must not hide the header
         self._cap_minimum_size()
 
     def _add_header_toolbar(self, header: MainToolbar) -> QToolBar:
@@ -399,6 +400,8 @@ class MainWindow(QMainWindow):
         bar.setMovable(False)
         bar.setFloatable(False)
         bar.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)
+        # Keep the header out of the dock title bar's popup (it cannot be hidden).
+        bar.toggleViewAction().setVisible(False)  # noqa: FBT003
         bar.addWidget(header)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, bar)
         return bar
@@ -466,6 +469,7 @@ class MainWindow(QMainWindow):
         # Before the window is shown this gives the requested width; right
         # after show() it is ignored until events run (ADR 0018 spike).
         self.resizeDocks([dock], [self.SIDEBAR_WIDTH], Qt.Orientation.Horizontal)
+        self.header_toolbar.show()
         self._cap_minimum_size()
 
     def build_toolbar(self) -> MainToolbar:
