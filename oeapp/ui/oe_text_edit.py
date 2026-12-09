@@ -484,6 +484,8 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
     new_idiom_selection = Signal(int, int)
     #: Signal emitted when a token is deselected
     token_deselected = Signal()
+    #: Emitted with the new value when edit mode is entered or left.
+    edit_mode_changed = Signal(bool)
 
     # =======================
     # Constants
@@ -666,6 +668,7 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
         """
         assert self.sentence is not None, "Sentence is required"  # noqa: S101
         self._edit_mode = value
+        self.edit_mode_changed.emit(value)
         self.decorations.invalidate()
         self.viewport().update()
         if value:

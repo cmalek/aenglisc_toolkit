@@ -1,0 +1,89 @@
+"""The whole card is outlined while it is being edited (ADR 0029)."""
+
+import pytest
+from oeapp.ui.card_active_outline import CardActiveOutline
+from oeapp.ui.edit_outline_flash import EditOutlineFlash
+from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QFocusEvent
+from PySide6.QtWidgets import QApplication
+
+
+@pytest.fixture(autouse=True)
+def _restore_theme(qapp):
+    yield
+    apply_theme("dark")
+
+
+@pytest.fixture
+def card(make_card, qtbot):
+    card = make_card()
+    card.resize(500, 300)
+    card.show()
+    qtbot.wait(20)
+    return card
+
+
+def _focus(widget, *, gain):
+    kind = QFocusEvent.Type.FocusIn if gain else QFocusEvent.Type.FocusOut
+    QApplication.sendEvent(widget, QFocusEvent(kind, Qt.FocusReason.TabFocusReason))
+
+
+def _edge(card):
+    image = card.grab().toImage()
+    return image.pixelColor(card.width() // 2, 0)
+
+
+def test_palette_roles_are_distinct_from_the_strong_accent():
+    assert DARK_PALETTE.card_active_outline == "#9c7d4d"
+    assert LIGHT_PALETTE.card_active_outline == "#8a5418"
+    for pal in (DARK_PALETTE, LIGHT_PALETTE):
+        assert pal.card_active_outline != pal.accent
+
+
+def test_no_outline_at_rest(card):
+    assert isinstance(card.outline, CardActiveOutline)
+    assert not card.outline.is_active
+    assert not card.outline.isVisible()
+
+
+def test_outline_follows_old_english_edit_mode(card):
+    card.oe_text_edit.in_edit_mode = True
+    assert card.outline.is_active
+    assert card.outline.isVisible()
+    card.oe_text_edit.in_edit_mode = False
+    assert not card.outline.isVisible()
+
+
+def test_outline_follows_modern_english_focus(card):
+    _focus(card.translation_edit, gain=True)
+    assert card.outline.isVisible()
+    _focus(card.translation_edit, gain=False)
+    assert not card.outline.isVisible()
+
+
+def test_outline_stays_while_either_editor_is_active(card):
+    card.oe_text_edit.in_edit_mode = True
+    _focus(card.translation_edit, gain=True)
+    _focus(card.translation_edit, gain=False)
+    assert card.outline.isVisible()
+
+
+@pytest.mark.parametrize(
+    ("theme", "pal"), [("dark", DARK_PALETTE), ("light", LIGHT_PALETTE)]
+)
+def test_outline_paints_the_theme_color_and_follows_a_switch(card, theme, pal):
+    apply_theme("dark" if theme == "light" else "light")
+    _focus(card.translation_edit, gain=True)
+    apply_theme(theme)
+    assert _edge(card) == QColor(pal.card_active_outline)
+    _focus(card.translation_edit, gain=False)
+    assert _edge(card) != QColor(pal.card_active_outline)
+
+
+def test_guard_flash_stays_above_the_outline(card):
+    card.oe_text_edit.in_edit_mode = True
+    flash = EditOutlineFlash.play(card)
+    children = card.children()
+    assert children.index(flash) > children.index(card.outline)
+    assert flash.isVisible()

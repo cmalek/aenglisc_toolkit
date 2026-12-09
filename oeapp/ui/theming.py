@@ -112,6 +112,7 @@ class Palette:
         on_accent: Text on accent hex.
         positive: Positive-state hex.
         danger: Danger-state hex.
+        card_active_outline: Outline hex around a card being edited.
         tint_alpha: Alpha (0-255) applied to highlight tints.
         categories: Map of kind to stored annotation code to hex color.
 
@@ -161,6 +162,8 @@ class Palette:
     positive: str
     #: Hex color for ``danger``.
     danger: str
+    #: Hex color for ``card_active_outline``.
+    card_active_outline: str
     #: Alpha (0-255) applied by :meth:`tint`.
     tint_alpha: int
     #: Map of kind -> stored annotation code -> hex color.
@@ -234,6 +237,7 @@ DARK_PALETTE: Final[Palette] = Palette(
     on_accent="#1b1407",
     positive="#6cc4b8",
     danger="#e58a7e",
+    card_active_outline="#9c7d4d",
     tint_alpha=0x70,
     categories={
         "case": {
@@ -288,6 +292,7 @@ LIGHT_PALETTE: Final[Palette] = Palette(
     on_accent="#ffffff",
     positive="#2f9488",
     danger="#c0453a",
+    card_active_outline="#8a5418",
     tint_alpha=0x4D,
     categories={
         "case": {

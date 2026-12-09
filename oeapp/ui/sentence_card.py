@@ -21,6 +21,7 @@ from oeapp.mixins import TokenOccurrenceMixin
 from oeapp.models import Annotation
 from oeapp.models.headings import allowed_role
 from oeapp.models.sentence import Sentence
+from oeapp.ui.card_active_outline import CardActiveOutline
 from oeapp.ui.dialogs import NoteDialog
 from oeapp.ui.edit_outline_flash import EditOutlineFlash
 from oeapp.ui.highlight_categories import HighlightMode
@@ -835,6 +836,8 @@ class SentenceCard(
         layout.addWidget(self.token_table)
         self.translation_edit = self.build_translation_edit()
         layout.addWidget(self.translation_edit)
+        #: Outline shown while either editor of this card is being edited.
+        self.outline = CardActiveOutline(self, self.oe_text_edit, self.translation_edit)
         self.notes_panel = self.build_notes_panel()
         layout.addWidget(self.notes_panel)
         self.notes_panel.update_notes()
