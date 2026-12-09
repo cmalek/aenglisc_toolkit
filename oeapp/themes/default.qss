@@ -141,6 +141,19 @@ QListView::item:selected, QTableView::item:selected, QTreeView::item:selected {
     color: $text_primary;
 }
 
+QDialog#open_project_dialog QTableView {
+    gridline-color: transparent;
+}
+
+QDialog#open_project_dialog QTableView::item {
+    padding: 6px 8px;
+}
+
+QDialog#open_project_dialog QTableView::item:selected {
+    background-color: $accent;
+    color: $on_accent;
+}
+
 QPushButton {
     background-color: $button;
     color: $text_body;

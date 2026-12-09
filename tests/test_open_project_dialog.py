@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock, patch
 
@@ -15,7 +16,7 @@ from oeapp.ui.dialogs.project_list_panel import ProjectListPanel
 from oeapp.ui.screen_fit import ScreenFit
 from PySide6.QtCore import QRect, Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QDialog, QDialogButtonBox
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QPushButton
 
 from tests.conftest import create_test_project
 
@@ -264,3 +265,48 @@ def test_minimum_size_is_bounded_by_screen(db_session, build) -> None:
         dialog = build()
     assert dialog.dialog.minimumWidth() == 600
     assert dialog.dialog.minimumHeight() == 480
+
+
+def test_open_button_is_labelled_open_and_primary(db_session, build) -> None:
+    dialog = build()
+    assert dialog.ok_button.text() == "Open"
+    assert dialog.ok_button.property("variant") == "primary"
+    cancel = dialog.button_box.button(QDialogButtonBox.StandardButton.Cancel)
+    assert cancel.property("variant") == "secondary"
+
+
+def test_new_project_is_left_and_cancel_open_are_right(db_session, build) -> None:
+    dialog = build()
+    dialog.dialog.show()
+    new_button = next(
+        b for b in dialog.dialog.findChildren(QPushButton) if b.text() == "New project"
+    )
+    cancel = dialog.button_box.button(QDialogButtonBox.StandardButton.Cancel)
+    assert new_button.x() < dialog.ok_button.x()
+    assert new_button.x() < cancel.x()
+
+
+def test_columns_remain_sortable_by_name_modified_and_created(
+    db_session, build
+) -> None:
+    _make(db_session, ["Beta", "Alpha", "Gamma"])
+    dialog = build()
+    header = dialog.panel.table.horizontalHeader()
+    assert header.isSortIndicatorShown() or header.sectionsClickable()
+    model = dialog.panel.table.model()
+    for column in range(model.columnCount()):
+        dialog.panel.table.sortByColumn(column, Qt.SortOrder.AscendingOrder)
+        first = model.index(0, column).data()
+        dialog.panel.table.sortByColumn(column, Qt.SortOrder.DescendingOrder)
+        assert model.index(0, column).data() != first or model.rowCount() < 2
+
+
+def test_restyle_does_not_touch_the_shared_panel(db_session, build) -> None:
+    dialog = build()
+    assert dialog.panel.table.styleSheet() == ""
+    assert dialog.dialog.objectName() == "open_project_dialog"
+
+
+def test_qss_has_the_open_project_rules() -> None:
+    text = Path("oeapp/themes/default.qss").read_text()
+    assert "#open_project_dialog" in text

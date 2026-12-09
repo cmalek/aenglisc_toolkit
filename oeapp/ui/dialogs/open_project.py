@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
 from oeapp.ui.screen_fit import ScreenFit
+from oeapp.ui.theming import set_style_property
 
 from .new_project import NewProjectDialog
 from .project_list_panel import ProjectListPanel
@@ -60,6 +61,7 @@ class OpenProjectDialog:
 
         """
         self.dialog = QDialog(self.main_window)
+        self.dialog.setObjectName("open_project_dialog")
         self.dialog.setWindowTitle("Open Project")
         self.dialog.setMinimumSize(
             ScreenFit.for_widget(self.main_window).bound_minimum(
@@ -81,7 +83,7 @@ class OpenProjectDialog:
 
     def _update_ok_enabled(self) -> None:
         """
-        Enable OK only while a visible project is selected.
+        Enable Open only while a visible project is selected.
 
         Side Effects:
             Enables or disables the OK button.
@@ -115,9 +117,14 @@ class OpenProjectDialog:
 
         # Add the standard button box on the right
         self.button_box = QDialogButtonBox(self.dialog)
-        #: The OK button; enabled only while a project is selected.
+        #: The Open button; enabled only while a project is selected.
         self.ok_button = self.button_box.addButton(QDialogButtonBox.StandardButton.Ok)
-        self.button_box.addButton(QDialogButtonBox.StandardButton.Cancel)
+        self.ok_button.setText("Open")
+        set_style_property(self.ok_button, "variant", "primary")
+        cancel_button = self.button_box.addButton(
+            QDialogButtonBox.StandardButton.Cancel
+        )
+        set_style_property(cancel_button, "variant", "secondary")
         self.button_box.accepted.connect(self.open_project)
         self.button_box.rejected.connect(self.dialog.reject)
         button_layout.addWidget(self.button_box)
