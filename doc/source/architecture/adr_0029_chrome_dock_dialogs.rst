@@ -304,8 +304,9 @@ px and the guarding tests were always true. The breadcrumb is now width-aware:
 its size hint is the natural width of the full titles, its minimum size hint is
 one letter and an ellipsis per segment (independent of title length), and each
 resize shares the room it really has between the three titles, shorter ones
-keeping their text and the longest eliding first. The window minimum is about
-800 px whatever the titles, and the search box keeps its 430 px.
+keeping their text and the longest eliding first. The measured window minimum
+is 807 px (the toolbar's own minimum is 799 px) whatever the titles, well under
+1280 px, and the search box keeps its 430 px.
 
 Modern English box. It had a fixed 100 px cap that no longer fit the Inter
 face and the inset box's padding, so a five-line translation scrolled.

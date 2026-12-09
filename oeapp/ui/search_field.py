@@ -213,7 +213,7 @@ class SearchField(QWidget):
 
     def sizeHint(self) -> QSize:  # noqa: N802
         """
-        Prefer the widest width; the layout shrinks it down to the minimum.
+        Report the fixed width (``MIN_WIDTH`` equals ``MAX_WIDTH``).
 
         Returns:
             ``MAX_WIDTH`` by ``HEIGHT``.
