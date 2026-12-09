@@ -21,6 +21,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from sqlalchemy.exc import InvalidRequestError
+from sqlalchemy.orm.exc import DetachedInstanceError
 
 from oeapp.commands import AnnotateTokenCommand
 from oeapp.db import (
@@ -33,6 +35,7 @@ from oeapp.db import (
 from oeapp.exc import BackupFailed, MigrationFailed, UnknownDatabaseRevision
 from oeapp.help.help_engine import HelpEngineError
 from oeapp.models.annotation_json import AnnotationJson
+from oeapp.models.idiom import Idiom
 from oeapp.models.project import Project
 from oeapp.models.remembered_annotation import (
     AmbiguousRememberedSpellingError,
@@ -209,6 +212,8 @@ class MainWindow(QMainWindow):
     HIDDEN_HINT: Final[str] = (
         "Word details are hidden. Show them with View > Word Details."
     )
+    #: Status bar text when Edit annotation targets a sentence not loaded.
+    NOT_ON_SCREEN_TEXT: Final[str] = "That sentence is not on screen"
     #: Sidebar Style
     #: Status bar text while a close waits for a background database task.
     CLOSE_WAITING_TEXT: Final[str] = (
@@ -740,6 +745,8 @@ class MainWindow(QMainWindow):
         """
         sidebar = TokenDetailsSidebar()
         sidebar.setObjectName("sidebar")
+        sidebar.set_token_actions(self.token_actions)
+        sidebar.edit_annotation_requested.connect(self._on_edit_annotation_requested)
         # No visible title: the sidebar already says "Word details" in its
         # body. The View menu entry and screen readers keep the name.
         dock = QDockWidget(self)
@@ -760,6 +767,38 @@ class MainWindow(QMainWindow):
         # application is active unless told otherwise.
         dock.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow, on=True)
         return dock
+
+    def _on_edit_annotation_requested(self, target: "Token | Idiom") -> None:
+        """
+        Open the annotation modal for what the details dock shows.
+
+        The same modal as double-click or Enter on the token or idiom, opened
+        through the loaded card's controller.
+
+        Args:
+            target: The ``Token`` or ``Idiom`` shown in the details dock.
+
+        Side Effects:
+            Opens the annotation modal, or shows a status message when the
+            sentence's card is not loaded (or the target is gone).
+
+        """
+        try:
+            sentence_id: int | None = target.sentence_id
+        except (InvalidRequestError, DetachedInstanceError):
+            sentence_id = None
+        card = (
+            None
+            if sentence_id is None
+            else self.project_ui.find_sentence_card(sentence_id)
+        )
+        if card is None:
+            self.messages.show_message(self.NOT_ON_SCREEN_TEXT)
+            return
+        if isinstance(target, Idiom):
+            card.controller.open_idiom_modal(target)
+        else:
+            card.controller.open_token_modal(target)
 
     def closeEvent(self, event) -> None:  # noqa: N802
         """

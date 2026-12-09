@@ -21,6 +21,7 @@ Notes:
 - Idioms are made only this way, with **Cmd/Ctrl+Click**. Idioms always show in italics; **Highlight ▾** has no idiom choice.
 - If the selected range already matches an existing idiom, pressing **A** opens that idiom for editing.
 - Clicking a word that belongs to a saved idiom selects the whole idiom span.
+- With a saved idiom selected, the **Word details** dock shows the idiom's words; click **Edit annotation…** under them to open the same idiom modal. The **⋯** menu stays disabled for an idiom: its remember and propagate actions apply to single words.
 
 ## How to Access Underlying Words After an Idiom Exists
 

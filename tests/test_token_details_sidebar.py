@@ -16,7 +16,7 @@ from oeapp.ui.token_details_sidebar import (
     TokenDetailsSidebar,
     VerbRenderer,
 )
-from PySide6.QtCore import QCoreApplication, QEvent, QPoint
+from PySide6.QtCore import QEvent, QPoint
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -431,6 +431,15 @@ class TestSidebarRendersFromCatalog:
         assert texts[texts.index("Impersonal: ") + 1] == "No"
 
 
+def _dictionary_button(sidebar) -> QPushButton:
+    """The Bosworth-Toller button (Edit annotation is a push button too)."""
+    return next(
+        b
+        for b in sidebar.content_widget.findChildren(QPushButton)
+        if b.toolTip() == "Open in Bosworth-Toller dictionary"
+    )
+
+
 class TestLongRootTooltip:
     """A clipped long root stays recoverable and the button stays visible."""
 
@@ -455,7 +464,7 @@ class TestLongRootTooltip:
 
         value = next(w for w in sidebar.findChildren(QLabel) if w.text() == self.ROOT)
         assert value.toolTip() == self.ROOT
-        button = sidebar.content_widget.findChildren(QPushButton)[0]
+        button = _dictionary_button(sidebar)
         viewport = sidebar.content_widget.parentWidget()
         right_edge = button.mapTo(viewport, button.rect().topRight()).x()
         assert button.isVisible()
@@ -468,7 +477,7 @@ class TestSidebarMinimumWidth:
     LONG_ROOT = "gewrixlian" * 2 + "wrixli"  # 26 chars, far beyond any real root
 
     def _dict_button_inside_viewport(self, sidebar) -> bool:
-        button = sidebar.content_widget.findChildren(QPushButton)[0]
+        button = _dictionary_button(sidebar)
         viewport = sidebar.content_widget.parentWidget()
         right_edge = button.mapTo(viewport, button.rect().topRight()).x()
         return button.isVisible() and 0 <= right_edge < viewport.width()
@@ -508,9 +517,13 @@ def sidebar_with_token(db_session, qtbot):
     return sidebar
 
 
+#: Roles styled with the palette's muted color (an unset field is muted).
+_MUTED_ROLES = frozenset({"muted", "field-unset"})
+
+
 def _muted_label(sidebar):
     return next(
-        w for w in sidebar.findChildren(QLabel) if w.property("role") == "muted"
+        w for w in sidebar.findChildren(QLabel) if w.property("role") in _MUTED_ROLES
     )
 
 
@@ -557,8 +570,8 @@ def test_muted_label_rerenders_on_theme_switch(sidebar_with_token, qapp):
 
 
 @pytest.fixture
-def sup_sidebar(db_session, qtbot):
-    """Sidebar showing a token whose POS superscript is rendered as rich text."""
+def header_sidebar(db_session, qtbot):
+    """Sidebar showing a noun, so the header and the POS label both render."""
     project = create_test_project(db_session, name="Script", text="Se")
     sentence = project.sentences[0]
     token = sentence.tokens[0]
@@ -573,17 +586,32 @@ def sup_sidebar(db_session, qtbot):
     return sidebar, token, sentence
 
 
-def _sup_labels(sidebar):
-    return [w for w in sidebar.findChildren(QLabel) if "<sup" in w.text()]
+def _script_labels(sidebar):
+    return [
+        w
+        for w in sidebar.findChildren(QLabel)
+        if "<sup" in w.text() or "<sub" in w.text()
+    ]
 
 
 def _surface_background(sidebar, label) -> QColor:
-    """Sample the sidebar pixel just right of a token label's text."""
+    """Sample the sidebar pixel just right of a label's text."""
     spot = label.mapTo(sidebar, QPoint(label.width() - 1, label.height() // 2))
     return sidebar.grab().toImage().pixelColor(spot)
 
 
+def _flush_deferred_deletes(qapp) -> None:
+    """Run ``deleteLater`` calls so cleared sidebar labels leave the tree."""
+    qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+    QApplication.processEvents()
+
+
+def _word_labels(sidebar):
+    return [w for w in sidebar.findChildren(QLabel, "details_word") if w.isVisible()]
+
+
 def test_script_style_uses_active_theme_accent():
+    """The propagation summary still marks POS with the active accent."""
     apply_theme("dark")
     assert f"color: {DARK_PALETTE.accent};" in BaseTokenDetailsSidebar.script_style()
     apply_theme("light")
@@ -595,71 +623,46 @@ def test_script_style_uses_active_theme_accent():
         apply_theme("dark")
 
 
-def test_sup_marks_render_with_dark_accent(sup_sidebar):
-    sidebar, _, _ = sup_sidebar
-    apply_theme("dark")
-    labels = _sup_labels(sidebar)
-    assert labels
-    assert all(f"color: {DARK_PALETTE.accent};" in w.text() for w in labels)
+def test_no_label_carries_superscript_or_subscript_marks(header_sidebar):
+    """ADR 0029 D4 removed the sup/sub summary from every sidebar label."""
+    sidebar, _, _ = header_sidebar
+    for theme_name in ("dark", "light"):
+        apply_theme(theme_name)
+        try:
+            assert _script_labels(sidebar) == []
+        finally:
+            apply_theme("dark")
 
 
-def _flush_deferred_deletes(qapp) -> None:
-    """Run ``deleteLater`` calls so cleared sidebar labels leave the tree."""
-    qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
-    QApplication.processEvents()
-
-
-def test_sup_marks_refresh_on_rerender_after_theme_switch(sup_sidebar, qapp):
-    """Theme switch: re-running the render path picks up the new accent."""
-    sidebar, token, sentence = sup_sidebar
-    apply_theme("dark")
+def test_header_rerenders_in_place_on_theme_switch(header_sidebar, qapp):
+    """A theme switch rebuilds the details with one header for the same word."""
+    sidebar, token, _ = header_sidebar
     apply_theme("light")
     try:
-        sidebar.render_token(token, sentence)
         _flush_deferred_deletes(qapp)
-        labels = _sup_labels(sidebar)
-        assert labels
-        assert all(f"color: {LIGHT_PALETTE.accent};" in w.text() for w in labels)
+        words = _word_labels(sidebar)
+        assert [w.text() for w in words] == [token.surface]
+        assert words[0].font().pixelSize() == 32
     finally:
         apply_theme("dark")
-
-
-def test_sup_marks_recolour_in_place_on_theme_switch(sup_sidebar):
-    sidebar, _, _ = sup_sidebar
-    apply_theme("light")
-    try:
-        # The re-render deletes the old labels later; flush so only the new remain.
-        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-        QApplication.processEvents()
-        labels = _sup_labels(sidebar)
-        assert labels
-        assert all(f"color: {LIGHT_PALETTE.accent};" in w.text() for w in labels)
-    finally:
-        apply_theme("dark")
-
-
-# Known sub-AA design pairing: the light accent (#b06a22) on the light sidebar
-# surface (#f6f3ec) measures 3.84:1 for small sup/sub text, below AA 4.5. Flagged
-# to the user; the palette is unchanged and ADR 0029 D4 removes these marks.
-# Pinned at a floor just under the measured value, not hidden.
-_LIGHT_SUP_CONTRAST_FLOOR = 3.8
 
 
 @pytest.mark.parametrize(
-    ("theme", "palette", "floor"),
-    [
-        ("dark", DARK_PALETTE, 4.5),
-        ("light", LIGHT_PALETTE, _LIGHT_SUP_CONTRAST_FLOOR),
-    ],
+    ("theme", "palette"), [("dark", DARK_PALETTE), ("light", LIGHT_PALETTE)]
 )
-def test_sup_accent_contrast_on_rendered_background(sup_sidebar, theme, palette, floor):
-    sidebar, _, _ = sup_sidebar
+def test_pos_label_contrast_on_rendered_background(header_sidebar, theme, palette):
+    """The plain POS label replacing the marks meets AA on both themes."""
+    sidebar, _, _ = header_sidebar
     apply_theme(theme)
     try:
         QApplication.processEvents()
-        label = _sup_labels(sidebar)[0]
+        label = next(
+            w
+            for w in sidebar.findChildren(QLabel)
+            if w.property("role") == "pos-label" and w.isVisible()
+        )
         bg = _surface_background(sidebar, label)
-        assert contrast_ratio(bg, QColor(palette.accent)) >= floor
+        assert contrast_ratio(bg, QColor(palette.text_secondary)) >= 4.5
     finally:
         apply_theme("dark")
 
@@ -705,3 +708,343 @@ def test_theme_switch_with_detached_token_falls_back_to_empty(
         apply_theme("dark")
     assert sidebar._current_token is None
     assert "Word details" in _label_texts(sidebar.content_layout)
+
+
+# --- ADR 0029 D4: header, Edit annotation and the more menu -----------------
+
+
+def _annotated(token, pos: str, **fields) -> None:
+    annotation = token.annotation or Annotation(token_id=token.id)
+    annotation.pos = pos
+    for name, value in fields.items():
+        setattr(annotation, name, value)
+    annotation.save()
+
+
+def _idiom_over(db_session, sentence, first: int, last: int):
+    from oeapp.models.idiom import Idiom
+
+    tokens = sorted(sentence.tokens, key=lambda t: t.order_index)
+    idiom = Idiom(
+        sentence_id=sentence.id,
+        start_token_id=tokens[first].id,
+        end_token_id=tokens[last].id,
+    )
+    idiom.save()
+    Annotation(idiom_id=idiom.id, pos="B").save()
+    db_session.commit()
+    db_session.refresh(idiom)
+    return idiom
+
+
+def _token_actions():
+    from unittest.mock import MagicMock
+
+    from oeapp.ui.token_actions import TokenActionMenu
+
+    return TokenActionMenu(MagicMock(), lambda: 1)
+
+
+@pytest.fixture
+def shown(db_session):
+    """A two-word sentence whose first token is an annotated noun."""
+    project = create_test_project(db_session, name="Header", text="Se cyning")
+    sentence = project.sentences[0]
+    token = sentence.tokens[1]
+    _annotated(token, "N", root="cyning")
+    db_session.commit()
+    return token, sentence
+
+
+@pytest.fixture
+def sidebar(qtbot):
+    """The main-window variant: actions shown, token actions attached."""
+    widget = TokenDetailsSidebar()
+    widget.set_token_actions(_token_actions())
+    qtbot.addWidget(widget)
+    widget.show()
+    return widget
+
+
+def test_header_is_doe_32px_with_no_sup_or_sub_markup(sidebar, shown):
+    from oeapp.ui.theming import DOE_FAMILY
+
+    token, sentence = shown
+    sidebar.render_token(token, sentence)
+    label = sidebar.findChild(QLabel, "details_word")
+    assert label is not None
+    assert label.text() == "cyning"
+    assert label.font().pixelSize() == 32
+    assert "<sup" not in label.text() and "<sub" not in label.text()
+    assert label.font().family() == DOE_FAMILY
+    assert label.wordWrap() is True
+
+
+def test_verb_still_shows_tense_mood_person_rows(sidebar, db_session):
+    project = create_test_project(db_session, name="Verb", text="ricsode")
+    sentence = project.sentences[0]
+    token = sentence.tokens[0]
+    _annotated(token, "V", verb_tense="p", verb_mood="i", verb_person="3")
+    db_session.commit()
+    sidebar.render_token(token, sentence)
+    texts = _label_texts(sidebar.content_layout)
+    for row in ("Tense: ", "Mood: ", "Person: "):
+        assert row in texts
+    assert texts[texts.index("Person: ") + 1] != "?"
+
+
+def test_idiom_view_header_has_surface_and_edit_button(sidebar, shown, db_session):
+    _, sentence = shown
+    idiom = _idiom_over(db_session, sentence, 0, 1)
+    sidebar.render_idiom(idiom, sentence)
+    QApplication.processEvents()
+    assert [w.text() for w in _word_labels(sidebar)] == ["Se cyning"]
+    assert sidebar.edit_button.isVisible()
+    assert sidebar.edit_button.text() == "Edit annotation…"
+    assert sidebar.edit_button.objectName() == "details_edit"
+    assert sidebar.edit_button.property("variant") == "primary"
+
+
+def test_empty_state_and_reference_label_remain_and_buttons_hidden_when_empty(
+    sidebar, shown
+):
+    token, sentence = shown
+    assert "Word details" in _label_texts(sidebar.content_layout)
+    assert not sidebar.edit_button.isVisible()
+    assert not sidebar.more_button.isVisible()
+
+    sidebar.render_token(token, sentence)
+    texts = _label_texts(sidebar.content_layout)
+    assert texts[0].startswith(f"[{sentence.display_order}] ¶:")
+    assert sidebar.edit_button.isVisible() and sidebar.more_button.isVisible()
+
+    sidebar.show_empty()
+    assert "Word details" in _label_texts(sidebar.content_layout)
+    assert not sidebar.edit_button.isVisible()
+    assert not sidebar.more_button.isVisible()
+
+
+def test_action_row_sits_directly_under_the_header(sidebar, shown):
+    token, sentence = shown
+    sidebar.render_token(token, sentence)
+    header = sidebar.findChild(QLabel, "details_word")
+    assert (
+        sidebar.edit_button.mapTo(sidebar, QPoint(0, 0)).y()
+        > header.mapTo(sidebar, QPoint(0, 0)).y()
+    )
+    layout = sidebar.content_layout
+    indexes = [layout.indexOf(header), layout.indexOf(sidebar.action_row)]
+    assert indexes[1] == indexes[0] + 1
+
+
+def test_edit_button_emits_token_then_idiom(sidebar, shown, db_session, qtbot):
+    token, sentence = shown
+    sidebar.render_token(token, sentence)
+    with qtbot.waitSignal(sidebar.edit_annotation_requested) as blocker:
+        sidebar.edit_button.click()
+    assert blocker.args == [token]
+
+    idiom = _idiom_over(db_session, sentence, 0, 1)
+    sidebar.render_idiom(idiom, sentence)
+    with qtbot.waitSignal(sidebar.edit_annotation_requested) as blocker:
+        sidebar.edit_button.click()
+    assert blocker.args == [idiom]
+
+
+def _open_more_menu(sidebar) -> list[str]:
+    menu = sidebar.more_button.menu()
+    menu.aboutToShow.emit()
+    return [a.text() for a in menu.actions() if not a.isSeparator()]
+
+
+def test_more_menu_repeats_the_four_actions_in_right_click_order(sidebar, shown):
+    from oeapp.ui.token_actions import TokenActionMenu
+    from PySide6.QtWidgets import QToolButton
+
+    token, sentence = shown
+    sidebar.render_token(token, sentence)
+    assert sidebar.more_button.text() == "⋯"
+    assert (
+        sidebar.more_button.popupMode() == QToolButton.ToolButtonPopupMode.InstantPopup
+    )
+    assert tuple(_open_more_menu(sidebar)) == TokenActionMenu.LABELS
+    # Rebuilt on every show, never appended to.
+    assert tuple(_open_more_menu(sidebar)) == TokenActionMenu.LABELS
+
+
+def test_more_menu_disabled_for_idiom_and_hidden_without_actions(
+    sidebar, shown, db_session
+):
+    token, sentence = shown
+    idiom = _idiom_over(db_session, sentence, 0, 1)
+    sidebar.render_idiom(idiom, sentence)
+    assert sidebar.more_button.isVisible()
+    assert not sidebar.more_button.isEnabled()
+
+    sidebar.render_token(token, sentence)
+    assert sidebar.more_button.isEnabled()
+
+    sidebar.set_token_actions(None)
+    assert not sidebar.more_button.isVisible()
+    assert sidebar.edit_button.isVisible()
+    sidebar.render_token(token, sentence)
+    assert not sidebar.more_button.isVisible()
+
+
+def test_more_menu_on_a_detached_token_disables_actions(sidebar, shown, monkeypatch):
+    """A token gone stale since it was shown must not raise from the menu."""
+    from sqlalchemy.orm.exc import DetachedInstanceError
+
+    token, sentence = shown
+    sidebar.render_token(token, sentence)
+    actions = sidebar._token_actions
+    real = actions.populate
+
+    def stale(menu, target, **kwargs):
+        if target is not None:
+            raise DetachedInstanceError
+        real(menu, target, **kwargs)
+
+    monkeypatch.setattr(actions, "populate", stale)
+    menu = sidebar.more_button.menu()
+    menu.aboutToShow.emit()
+    assert [a.text() for a in menu.actions()] == list(actions.LABELS)
+    assert not any(a.isEnabled() for a in menu.actions())
+
+
+def _first_card_token(window):
+    card = window.sentence_cards[0]
+    token = min(card.sentence.tokens, key=lambda t: t.order_index)
+    return card, token
+
+
+def test_edit_with_unloaded_card_shows_message_and_does_not_raise(loaded_window):
+    from unittest.mock import patch
+
+    from oeapp.ui.sentence_card_controller import SentenceCardController
+
+    window = loaded_window
+    card, token = _first_card_token(window)
+    sidebar = window.token_details_sidebar
+    sidebar.render_token(token, card.sentence)
+    window.project_ui.show_no_section()
+    assert window.project_ui.find_sentence_card(card.sentence.id) is None
+    with (
+        patch.object(SentenceCardController, "open_token_modal") as opened,
+        patch.object(window.messages, "show_message") as message,
+    ):
+        sidebar.edit_button.click()
+    opened.assert_not_called()
+    message.assert_called_once_with("That sentence is not on screen")
+
+
+def test_edit_on_a_deleted_target_shows_message_and_does_not_raise(loaded_window):
+    from unittest.mock import MagicMock, patch
+
+    from sqlalchemy.orm.exc import ObjectDeletedError
+
+    window = loaded_window
+    gone = MagicMock()
+    type(gone).sentence_id = property(
+        lambda _self: (_ for _ in ()).throw(ObjectDeletedError(None))
+    )
+    with patch.object(window.messages, "show_message") as message:
+        window._on_edit_annotation_requested(gone)
+    message.assert_called_once_with("That sentence is not on screen")
+
+
+def test_edit_opens_the_same_modal_as_double_click_for_token_and_idiom(
+    loaded_window, db_session
+):
+    from unittest.mock import patch
+
+    from oeapp.ui.sentence_card_controller import SentenceCardController
+
+    window = loaded_window
+    card, token = _first_card_token(window)
+    sidebar = window.token_details_sidebar
+    assert not sidebar.edit_button.isVisible()  # nothing shown yet
+    with (
+        patch.object(
+            SentenceCardController, "open_token_modal", autospec=True
+        ) as token_modal,
+        patch.object(
+            SentenceCardController, "open_idiom_modal", autospec=True
+        ) as idiom_modal,
+    ):
+        sidebar.render_token(token, card.sentence)
+        assert sidebar.edit_button.isVisible()  # main-window variant
+        sidebar.edit_button.click()
+        # Double-click / Enter goes through open_annotation_modal; with the
+        # same token selected it reaches the same controller method.
+        card.oe_text_edit.get_selected_token = lambda: token
+        card.oe_text_edit.current_range = lambda: None
+        card.controller.open_annotation_modal()
+        assert token_modal.call_args_list[0].args == (card.controller, token)
+        assert token_modal.call_args_list[1].args == (card.controller, token)
+
+        idiom = _idiom_over(db_session, card.sentence, 0, 1)
+        sidebar.render_idiom(idiom, card.sentence)
+        sidebar.edit_button.click()
+        idiom_modal.assert_called_once_with(card.controller, idiom)
+
+
+def test_sidebar_has_no_main_window_reference_and_full_translation_sidebar_hides_actions(  # noqa: E501
+    qtbot, shown, db_session
+):
+    from PySide6.QtWidgets import QMainWindow
+
+    token, sentence = shown
+    idiom = _idiom_over(db_session, sentence, 0, 1)
+    read_only = TokenDetailsSidebar(show_actions=False)
+    qtbot.addWidget(read_only)
+    read_only.show()
+    assert read_only.window() is read_only
+    assert not any(isinstance(v, QMainWindow) for v in vars(read_only).values())
+
+    read_only._on_token_selected(token)
+    assert read_only._current_token is token
+    assert not read_only.edit_button.isVisible()
+    assert not read_only.more_button.isVisible()
+    read_only._on_idiom_selected(idiom)
+    assert read_only._current_idiom is idiom
+    assert not read_only.edit_button.isVisible()
+    read_only._on_token_deselected()
+    assert "Word details" in _label_texts(read_only.content_layout)
+
+    full = FullTranslationSidebar()
+    qtbot.addWidget(full)
+    full.set_sidebar_open(True)
+    full.show()
+    full._on_token_selected(token)
+    assert full._current_token is token
+    assert not full.edit_button.isVisible()
+    assert not full.more_button.isVisible()
+
+
+def test_action_row_fits_at_minimum_width(db_session, qapp):
+    """Edit annotation and the more menu stay inside the dock at MIN_WIDTH."""
+    project = create_test_project(db_session, name="Narrow", text="Se cyning")
+    sentence = project.sentences[0]
+    token = sentence.tokens[1]
+    token.annotation.pos = "N"
+    token.annotation.root = TestSidebarMinimumWidth.LONG_ROOT
+    db_session.commit()
+
+    sidebar = TokenDetailsSidebar(parent=None)
+    sidebar.set_token_actions(_token_actions())
+    sidebar.render_token(token, sentence)
+    sidebar.resize(sidebar.minimumWidth(), 600)
+    sidebar.show()
+    qapp.processEvents()
+
+    viewport = sidebar.content_widget.parentWidget()
+    for button in (
+        sidebar.edit_button,
+        sidebar.more_button,
+        _dictionary_button(sidebar),
+    ):
+        right_edge = button.mapTo(viewport, button.rect().topRight()).x()
+        assert button.isVisible()
+        assert 0 <= right_edge < viewport.width()
+    sidebar.deleteLater()

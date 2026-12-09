@@ -208,6 +208,52 @@ QLabel[role="accent"] {
     color: $accent;
 }
 
+/* Details dock (ADR 0029 D4): one label/value style shared by every
+   part-of-speech renderer. */
+QLabel[role="field-label"] {
+    color: $text_primary;
+}
+
+QLabel[role="field-value"] {
+    color: $text_body;
+}
+
+QLabel[role="field-unset"] {
+    color: $muted;
+}
+
+QLabel[role="pos-label"] {
+    color: $text_secondary;
+}
+
+QLabel#details_word {
+    color: $text_primary;
+}
+
+QPushButton#details_edit {
+    padding: 5px 14px;
+}
+
+QToolButton#details_more {
+    background: transparent;
+    color: $text_secondary;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 2px 8px;
+}
+
+QToolButton#details_more::menu-indicator {
+    image: none;
+}
+
+QToolButton#details_more:hover {
+    border: 1px solid $hover_border;
+}
+
+QToolButton#details_more:disabled {
+    color: $faint;
+}
+
 QLabel[role="note"] {
     background-color: $input;
     color: $text_body;

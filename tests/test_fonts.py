@@ -57,7 +57,8 @@ def test_rich_text_styles_name_no_family():
 
     assert "Helvetica" not in BaseTokenDetailsSidebar.script_style()
     assert "font-family" not in BaseTokenDetailsSidebar.script_style()
-    assert "Helvetica" not in BaseTokenDetailsSidebar.TOKEN_STYLE
+    # ADR 0029 D4 removed the header's rich-text style; its font is a QFont.
+    assert not hasattr(BaseTokenDetailsSidebar, "TOKEN_STYLE")
 
 
 def test_ui_font_inherits_application_family(qapp):

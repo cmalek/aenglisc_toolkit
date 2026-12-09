@@ -10,9 +10,11 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLayout,
+    QMenu,
     QPushButton,
     QScrollArea,
     QSizePolicy,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -23,7 +25,7 @@ from oeapp.exc import NoAnnotationAvailable
 from oeapp.services.logs import get_logger
 from oeapp.ui.mixins import AnnotationLookupsMixin, ThemedWidgetMixin
 from oeapp.ui.pos_field_catalog import PosFieldCatalog
-from oeapp.ui.theming import Palette, theme, ui_font
+from oeapp.ui.theming import DOE_FAMILY, Palette, theme, ui_font
 from oeapp.utils import clear_layout, open_bosworth_toller, render_svg
 
 if TYPE_CHECKING:
@@ -31,6 +33,7 @@ if TYPE_CHECKING:
     from oeapp.models.idiom import Idiom
     from oeapp.models.sentence import Sentence
     from oeapp.models.token import Token
+    from oeapp.ui.token_actions import TokenActionMenu
 
 
 #: Module logger.
@@ -62,8 +65,22 @@ def _font(
 
 class FieldRenderer(AnnotationLookupsMixin):
     """
-    Field Renderer for this module.
+    Lays out one ``Label: value`` row, the shared row style of every renderer.
+
+    Rows carry ``role`` properties that ``default.qss`` styles, so no row
+    sets its own style.
     """
+
+    #: Role of a field's label.
+    LABEL_ROLE: Final[str] = "field-label"
+    #: Role of a set field's value.
+    VALUE_ROLE: Final[str] = "field-value"
+    #: Role of an unset field (its ``?`` value, or a long field's title).
+    UNSET_ROLE: Final[str] = "field-unset"
+    #: Role of the plain part-of-speech label under the word.
+    POS_ROLE: Final[str] = "pos-label"
+    #: Text shown for an unset value.
+    UNSET_TEXT: Final[str] = "?"
 
     @classmethod
     def format_field(
@@ -89,17 +106,19 @@ class FieldRenderer(AnnotationLookupsMixin):
         container = QHBoxLayout()
         container.setContentsMargins(0, 0, 0, 0)
         label_widget = QLabel(f"{label}: ", parent_widget)
-        label_widget.setProperty("role", "label")
+        label_widget.setProperty("role", cls.LABEL_ROLE)
         label_widget.setFont(_font(bold=True))
         container.addWidget(label_widget)
         container.addSpacing(spacing)
         if isinstance(value, QWidget):
             container.addWidget(value)
         else:
-            if value is None:
-                value = "?"
-            value_widget = QLabel(str(value), parent_widget)
-            value_widget.setProperty("role", "value")
+            text = cls.UNSET_TEXT if value is None else str(value)
+            value_widget = QLabel(text, parent_widget)
+            unset = text == cls.UNSET_TEXT
+            value_widget.setProperty(
+                "role", cls.UNSET_ROLE if unset else cls.VALUE_ROLE
+            )
             container.addWidget(value_widget)
         parent_layout.addLayout(container)
 
@@ -153,7 +172,7 @@ class AbstractPartOfSpeechRenderer(AnnotationLookupsMixin):
             pos_text += " (idiom)"
         if pos_text:
             pos_label = QLabel(pos_text, parent_widget)
-            pos_label.setProperty("role", "muted")
+            pos_label.setProperty("role", FieldRenderer.POS_ROLE)
             pos_label.setFont(_font(pixel_size=18))
             parent_layout.addWidget(pos_label)
             parent_layout.addSpacing(23)
@@ -250,13 +269,24 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
     """
     Base sidebar widget displaying detailed token information.
 
+    The widget has no main-window coupling: it only emits
+    ``edit_annotation_requested`` and, given a :class:`TokenActionMenu`,
+    fills its ⋯ menu from it.
+
     Args:
         parent: Parent.
+
+    Keyword Args:
+        show_actions: Whether to show the Edit annotation button and ⋯ menu
+            under the word; ``False`` gives the read-only variant.
 
     """
 
     #: Emitted after every ``render_token`` or ``render_idiom`` call.
     rendered = Signal()
+    #: Emitted with the shown ``Token`` or ``Idiom`` when Edit annotation is
+    #: clicked.
+    edit_annotation_requested = Signal(object)
 
     #: Size of the book icon in pixels.
     BOOK_ICON_SIZE: Final[int] = 16
@@ -298,7 +328,8 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         """
         Return the inline style for superscript and subscript annotation text.
 
-        The accent color is read from the active theme at call time.
+        The accent color is read from the active theme at call time. The
+        propagation summary uses it; the sidebar's own header has no marks.
 
         Returns:
             CSS declarations for a ``<sup>`` or ``<sub>`` tag.
@@ -307,23 +338,30 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         accent = theme().current().accent
         return f"color: {accent}; font-weight: normal;"
 
-    #: Style for the token text (e.g. Dog) for the surface form
-    TOKEN_STYLE: Final[str] = "color: palette(text); font-weight: normal;"  # noqa: S105
-    #: Token font.
-    TOKEN_FONT: Final[QFont] = QFont("DOE", 18)
+    #: Pixel size of the word header.
+    HEADER_PIXEL_SIZE: Final[int] = 32
     #: Narrowest width, in pixels, that keeps every field and button visible.
     MIN_WIDTH: Final[int] = 260
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self, parent: QWidget | None = None, *, show_actions: bool = False
+    ) -> None:
         """
         Initialize the base token details sidebar.
 
         Args:
             parent: Parent.
 
+        Keyword Args:
+            show_actions: Whether to show the Edit annotation button and ⋯ menu.
+
         """
         super().__init__(parent)
         self.setMinimumWidth(self.MIN_WIDTH)
+        #: Whether the Edit annotation button and ⋯ menu are shown.
+        self._show_actions = show_actions
+        #: Source of the ⋯ menu's token actions; ``None`` hides the menu.
+        self._token_actions: TokenActionMenu | None = None
         #: Current token.
         self._current_token: Token | None = None
         #: Current idiom.
@@ -376,8 +414,107 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         scroll_area.setWidget(self.content_widget)
         layout.addWidget(scroll_area)
 
+        #: Edit annotation button and ⋯ menu; placed under the word header.
+        self.action_row = self._build_action_row()
+
         # Show empty state initially
         self.show_empty()
+
+    def _build_action_row(self) -> QWidget:
+        """
+        Build the Edit annotation button and the ⋯ menu button, hidden.
+
+        Returns:
+            The row; it lives outside the layout until something is shown.
+
+        """
+        row = QWidget(self.content_widget)
+        layout = QHBoxLayout(row)
+        layout.setContentsMargins(0, 0, 0, 0)
+        #: Opens the annotation modal for the shown token or idiom.
+        self.edit_button = QPushButton("Edit annotation…", row)
+        self.edit_button.setObjectName("details_edit")
+        self.edit_button.setProperty("variant", "primary")
+        self.edit_button.clicked.connect(self._on_edit_clicked)
+        layout.addWidget(self.edit_button)
+        layout.addStretch()
+        #: Repeats the right-click remember/propagate actions.
+        self.more_button = QToolButton(row)
+        self.more_button.setObjectName("details_more")
+        self.more_button.setText("⋯")
+        self.more_button.setToolTip("More word actions")
+        self.more_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = QMenu(self.more_button)
+        menu.aboutToShow.connect(self._populate_more_menu)
+        self.more_button.setMenu(menu)
+        self.more_button.setVisible(False)
+        layout.addWidget(self.more_button)
+        row.hide()
+        return row
+
+    def set_token_actions(self, actions: "TokenActionMenu | None") -> None:
+        """
+        Set where the ⋯ menu gets its actions; ``None`` hides the ⋯ button.
+
+        Args:
+            actions: The shared token action menu, or ``None``.
+
+        """
+        self._token_actions = actions
+        self._sync_more_button()
+
+    def _sync_more_button(self) -> None:
+        """Show ⋯ only with actions; enable it only for a token, not an idiom."""
+        self.more_button.setVisible(self._token_actions is not None)
+        self.more_button.setEnabled(self._current_token is not None)
+
+    def _place_action_row(self) -> None:
+        """
+        Add the action row at the end of the content, under the word header.
+
+        Side Effects:
+            Shows the row when this sidebar shows actions.
+
+        """
+        if not self._show_actions:
+            return
+        self.content_layout.addWidget(self.action_row)
+        self._sync_more_button()
+        self.action_row.show()
+
+    def _on_edit_clicked(self) -> None:
+        """
+        Ask for the annotation modal of the shown token or idiom.
+
+        Side Effects:
+            Emits ``edit_annotation_requested`` when something is shown.
+
+        """
+        target: Token | Idiom | None = self._current_token
+        if target is None:
+            target = self._current_idiom
+        if target is not None:
+            self.edit_annotation_requested.emit(target)
+
+    def _populate_more_menu(self) -> None:
+        """
+        Rebuild the ⋯ menu for the shown token just before it opens.
+
+        Side Effects:
+            Replaces the menu's actions. A token gone stale since it was
+            shown gets the actions disabled instead of an error.
+
+        """
+        menu = cast("QMenu", self.more_button.menu())
+        menu.clear()
+        if self._token_actions is None:
+            return
+        try:
+            self._token_actions.populate(menu, self._current_token)
+        except (InvalidRequestError, DetachedInstanceError):
+            logger.warning("Shown token is gone; disabling word actions")
+            menu.clear()
+            self._token_actions.populate(menu, None)
 
     def show_empty(self) -> None:
         """Show empty state with centered 'Word details' text."""
@@ -399,12 +536,18 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         """
         Clear all content from the sidebar.
 
+        The action row is taken out and hidden first, so it is kept for the
+        next render rather than deleted with the rest.
+
         Args:
             layout: Layout.
 
         """
         if not layout:
             layout = self.content_layout
+        if layout is self.content_layout:
+            self.content_layout.removeWidget(self.action_row)
+            self.action_row.hide()
         clear_layout(cast("QLayout", layout))
 
     def part_of_speech(self, annotation: "Annotation") -> None:
@@ -435,38 +578,25 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         self.content_layout.addWidget(separator)
         self.content_layout.addSpacing(10)
 
-    def surface_form(self, token: "Token") -> None:
+    def word_header(self, text: str) -> None:
         """
-        Display the surface form of the token.  This is the word plus
-        annotations as superscript and subscript.
+        Display the word (or idiom) as plain DOE text at 32 px.
+
+        The part of speech is shown below it as a plain label by the POS
+        renderer; there is no superscript or subscript summary.
 
         Args:
-            token: "Token" to display
+            text: The token surface, or the idiom's words.
 
         """
-        annotation = cast("Annotation", token.annotation)
-        if annotation is None:
-            return
-        gender_str = ""
-        context_str = ""
-        if annotation is not None:
-            pos_str = annotation.format_pos(annotation)
-            gender_str = annotation.format_gender(annotation)
-            context_str = annotation.format_context(annotation)
-        script = self.script_style()
-        token_text = ""
-        if pos_str:
-            token_text += f"<sup style='{script}'>{pos_str}</sup>"
-        if gender_str:
-            token_text += f"<sub style='{script}'>{gender_str}</sub>"
-        token_text += f"{token.surface}"
-        if context_str:
-            token_text += f"<sub style='{script}'>{context_str}</sub>"
-        token_label = QLabel(token_text, self.content_widget)
-        token_label.setFont(self.TOKEN_FONT)
-        token_label.setWordWrap(True)
-        self.content_layout.addWidget(token_label)
-        self.content_layout.addSpacing(30)
+        label = QLabel(text, self.content_widget)
+        label.setObjectName("details_word")
+        label.setTextFormat(Qt.TextFormat.PlainText)
+        font = QFont(DOE_FAMILY)
+        font.setPixelSize(self.HEADER_PIXEL_SIZE)
+        label.setFont(font)
+        label.setWordWrap(True)
+        self.content_layout.addWidget(label)
 
     def line_label(self, sentence: "Sentence") -> None:
         """
@@ -510,7 +640,7 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
             root_layout = QHBoxLayout()
             root_layout.setContentsMargins(0, 0, 0, 0)
             value_widget = QLabel(str(root_value), self.content_widget)
-            value_widget.setProperty("role", "value")
+            value_widget.setProperty("role", FieldRenderer.VALUE_ROLE)
             # The label may clip an unbreakable root, so keep it recoverable.
             value_widget.setToolTip(str(root_value))
             # Wrap so a long root shrinks instead of pushing the button out.
@@ -552,48 +682,7 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
             annotation: Annotation to display
 
         """
-        # Root-word definition label
-
-        mod_e_label = QLabel("Definition of root word:", self.content_widget)
-        mod_e_label.setWordWrap(True)
-        mod_e_label.setFont(ui_font(14, bold=True))
-        if not annotation.modern_english_meaning:
-            mod_e_label.setProperty("role", "muted")
-            container = QHBoxLayout()
-            container.setContentsMargins(0, 0, 0, 0)
-            container.addWidget(mod_e_label)
-            container.addSpacing(30)
-            mod_e_value_label = QLabel("?", self.content_widget)
-            container.addWidget(mod_e_value_label)
-            self.content_layout.addLayout(container)
-            return
-        mod_e_label.setProperty("role", "label")
-        self.content_layout.addWidget(mod_e_label)
-
-        # Root-word definition value
-        mod_e_value_text = annotation.modern_english_meaning or "?"
-        mod_e_value_label = QLabel(mod_e_value_text, self.content_widget)
-        mod_e_value_label.setWordWrap(True)
-        self.content_layout.addWidget(mod_e_value_label)
-        if not annotation.modern_english_meaning:
-            mod_e_value_label.setProperty("role", "muted")
-            mod_e_value_label.setFont(_font(italic=True))
-        else:
-            mod_e_value_label.setProperty("role", "note")
-            mod_e_value_label.setSizePolicy(
-                mod_e_value_label.sizePolicy().horizontalPolicy(),
-                mod_e_value_label.sizePolicy().verticalPolicy(),
-            )
-            # No setMaximumWidth() clamp here: it used to snapshot the
-            # sidebar's width at render time (`parentWidget().width()`),
-            # which was correct under the old fixed-width sidebar but goes
-            # stale the moment the dock (see main_window.py) makes the
-            # sidebar resizable -- widening it left the label clamped
-            # narrow, and narrowing it could leave the label's maximum
-            # wider than its container. Word wrap plus the layout is enough
-            # to keep this label sized to its container.
-            mod_e_value_label.setMinimumWidth(0)
-            mod_e_value_label.setMaximumHeight(16777215)
+        self._long_field("Definition of root word:", annotation.modern_english_meaning)
 
     def sense(self, annotation: "Annotation") -> None:
         """
@@ -603,42 +692,44 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
             annotation: Annotation to display
 
         """
-        sense_label = QLabel("Sense in this instance:", self.content_widget)
-        sense_label.setWordWrap(True)
-        sense_label.setFont(ui_font(14, bold=True))
-        if not annotation.sense:
-            sense_label.setProperty("role", "muted")
+        self._long_field("Sense in this instance:", annotation.sense)
+
+    def _long_field(self, title: str, value: str | None) -> None:
+        """
+        Display a free-text field: its title, then the text in a note box.
+
+        An unset field is one row, the title and ``?``, both in the unset
+        role.
+
+        Args:
+            title: Field title, e.g. ``Definition of root word:``.
+            value: Field text, or ``None``/empty when unset.
+
+        """
+        title_label = QLabel(title, self.content_widget)
+        title_label.setWordWrap(True)
+        title_label.setFont(ui_font(14, bold=True))
+        if not value:
+            title_label.setProperty("role", FieldRenderer.UNSET_ROLE)
             container = QHBoxLayout()
             container.setContentsMargins(0, 0, 0, 0)
-            container.addWidget(sense_label)
+            container.addWidget(title_label)
             container.addSpacing(30)
-            sense_value_label = QLabel("?", self.content_widget)
-            container.addWidget(sense_value_label)
+            unset = QLabel(FieldRenderer.UNSET_TEXT, self.content_widget)
+            unset.setProperty("role", FieldRenderer.UNSET_ROLE)
+            container.addWidget(unset)
             self.content_layout.addLayout(container)
             return
-        sense_label.setProperty("role", "label")
-        self.content_layout.addWidget(sense_label)
-
-        sense_value_text = annotation.sense or "?"
-        sense_value_label = QLabel(sense_value_text, self.content_widget)
-        sense_value_label.setWordWrap(True)
-        self.content_layout.addWidget(sense_value_label)
-        if not annotation.sense:
-            sense_value_label.setProperty("role", "muted")
-            sense_value_label.setFont(_font(italic=True))
-        else:
-            sense_value_label.setProperty("role", "note")
-            sense_value_label.setSizePolicy(
-                sense_value_label.sizePolicy().horizontalPolicy(),
-                sense_value_label.sizePolicy().verticalPolicy(),
-            )
-            # See the matching comment in mod_e_meaning() above: no
-            # setMaximumWidth() clamp here, since it snapshotted the
-            # sidebar's width at render time and goes stale now that the
-            # sidebar is resizable as a dock. Word wrap plus the
-            # layout keeps this label sized to its container.
-            sense_value_label.setMinimumWidth(0)
-            sense_value_label.setMaximumHeight(16777215)
+        title_label.setProperty("role", FieldRenderer.LABEL_ROLE)
+        self.content_layout.addWidget(title_label)
+        value_label = QLabel(value, self.content_widget)
+        value_label.setWordWrap(True)
+        value_label.setProperty("role", "note")
+        # No setMaximumWidth() clamp: a width snapshotted at render time goes
+        # stale once the dock is resized. Word wrap plus the layout keeps the
+        # label sized to its container.
+        value_label.setMinimumWidth(0)
+        self.content_layout.addWidget(value_label)
 
     def confidence(self, annotation: "Annotation") -> None:
         """
@@ -689,7 +780,8 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
 
         self.line_label(sentence)
         self.rule()
-        self.surface_form(token)
+        self.word_header(token.surface)
+        self._place_action_row()
         self.rule()
         self.content_layout.addSpacing(10)
         try:
@@ -747,31 +839,8 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
             <= t.order_index
             <= idiom.end_token.order_index
         ]
-        surface = " ".join(t.surface for t in idiom_tokens)
-
-        # Similar to surface_form, but for idioms
-        pos_str = ""
-        gender_str = ""
-        context_str = ""
-        if annotation is not None:
-            pos_str = annotation.format_pos(annotation)
-            gender_str = annotation.format_gender(annotation)
-            context_str = annotation.format_context(annotation)
-
-        script = self.script_style()
-        text = ""
-        if pos_str:
-            text += f"<sup style='{script}'>{pos_str}</sup>"
-        if gender_str:
-            text += f"<sub style='{script}'>{gender_str}</sub>"
-        text += f"{surface}"
-        if context_str:
-            text += f"<sub style='{script}'>{context_str}</sub>"
-
-        label = QLabel(text, self.content_widget)
-        label.setFont(self.TOKEN_FONT)
-        label.setWordWrap(True)
-        self.content_layout.addWidget(label)
+        self.word_header(" ".join(t.surface for t in idiom_tokens))
+        self._place_action_row()
 
         self.rule()
         self.content_layout.addSpacing(10)
@@ -799,7 +868,33 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
 class TokenDetailsSidebar(BaseTokenDetailsSidebar):
     """
     Sidebar widget displaying detailed token information in the main window.
+
+    ``show_actions=False`` gives the read-only variant (no Edit annotation
+    button, no ⋯ menu); the selection slots work without a main window.
+
+    Args:
+        parent: Parent.
+
+    Keyword Args:
+        show_actions: Whether to show the Edit annotation button and ⋯ menu.
+
     """
+
+    def __init__(
+        self, parent: QWidget | None = None, *, show_actions: bool = True
+    ) -> None:
+        """
+        Initialize the sidebar; actions are shown by default.
+
+        Args:
+            parent: Parent.
+
+        Keyword Args:
+            show_actions: Whether to show the Edit annotation button and ⋯ menu.
+
+        """
+        # The base constructor builds the layout, so the flag goes in there.
+        super().__init__(parent, show_actions=show_actions)
 
     def _on_token_deselected(self) -> None:
         """
