@@ -1105,3 +1105,59 @@ class TestAnnotationModalLayout:
         assert modal.sense_edit.text() == ""
         assert not modal.todo_check.isChecked()
         assert modal.confidence_slider.value() == 100
+
+    @staticmethod
+    def _first_field_left(modal, form):
+        field = form.itemAt(0, QFormLayout.ItemRole.FieldRole)
+        widget = field.widget()
+        if widget is None:
+            widget = field.layout().itemAt(0).widget()
+        return widget.mapTo(modal, widget.rect().topLeft()).x()
+
+    @pytest.mark.parametrize("pos_key", ["V", "E"])
+    def test_every_form_shares_one_label_column(self, modal, pos_key):
+        modal._select_pos_by_key(pos_key)
+        modal.show()
+        QApplication.processEvents()
+        grammar = modal.fields_group.layout().itemAt(0).layout()
+        edges = {
+            name: self._first_field_left(modal, form)
+            for name, form in (
+                ("grammar", modal.grammar_form),
+                ("pos form", grammar),
+                ("meaning", modal.meaning_form),
+                ("review", modal.review_form),
+            )
+        }
+        assert len(set(edges.values())) == 1, edges
+        assert (
+            modal.part_of_speech_manager.label_width
+            >= AnnotationPosFormManager.LABEL_COLUMN_WIDTH
+        )
+
+    def test_tab_order_runs_through_grammar_fields_before_meaning(self, modal):
+        modal._select_pos_by_key("V")
+        combos = list(modal.part_of_speech_manager.current.fields.values())
+        chain = [modal.pos_combo]
+        widget = modal.pos_combo.nextInFocusChain()
+        while widget is not modal.pos_combo:
+            if widget.focusPolicy() & Qt.FocusPolicy.TabFocus:
+                chain.append(widget)
+            widget = widget.nextInFocusChain()
+        assert modal.body_scroll not in chain
+        expected = [
+            modal.pos_combo,
+            modal.preset_combo,
+            modal.apply_preset_button,
+            *combos,
+            modal.root_edit,
+            modal.modern_english_edit,
+            modal.sense_edit,
+            modal.confidence_slider,
+            modal.todo_check,
+            modal.clear_button,
+            modal.save_as_preset_button,
+            modal.cancel_button,
+            modal.apply_button,
+        ]
+        assert [w for w in chain if w in expected] == expected

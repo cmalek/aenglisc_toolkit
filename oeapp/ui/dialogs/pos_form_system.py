@@ -352,8 +352,9 @@ class AnnotationPosFormManager:
         "L": NumberFields,
         None: NoneFields,
     }
-    #: Minimum width of every label in an annotation form, so the grammar
-    #: and meaning forms line their fields up in one column.
+    #: Narrowest the label column of an annotation form may be.  The
+    #: annotation modal widens it to its widest label so that every form
+    #: lines its fields up in one column.
     LABEL_COLUMN_WIDTH: Final[int] = 88
     #: Space between a form's label column and its field column.
     FORM_HORIZONTAL_SPACING: Final[int] = 12
@@ -375,6 +376,8 @@ class AnnotationPosFormManager:
         self.parent_widget = parent_widget
         #: Current.
         self.current: PartOfSpeechFieldsBase | None = None
+        #: Width given to every label of each new grammar form.
+        self.label_width: int = self.LABEL_COLUMN_WIDTH
         self.select(None)
 
     def select(self, pos: str | None) -> None:
@@ -404,7 +407,7 @@ class AnnotationPosFormManager:
 
         self.current = self.PARTS_OF_SPEECH[pos](new_layout, self.parent_widget)
         self.current.build()
-        self.pin_label_widths(new_layout)
+        self.pin_label_widths(new_layout, width=self.label_width)
 
     @classmethod
     def configure_form(cls, form: QFormLayout) -> None:
@@ -428,12 +431,15 @@ class AnnotationPosFormManager:
         )
 
     @classmethod
-    def pin_label_widths(cls, form: QFormLayout) -> None:
+    def pin_label_widths(cls, form: QFormLayout, *, width: int | None = None) -> None:
         """
         Give every label in a form at least the shared label column width.
 
         Args:
             form: The form whose labels to widen.
+
+        Keyword Args:
+            width: Minimum label width; :attr:`LABEL_COLUMN_WIDTH` when omitted.
 
         Side Effects:
             Sets the minimum width of each label widget in ``form``.
@@ -442,7 +448,24 @@ class AnnotationPosFormManager:
         for row in range(form.rowCount()):
             item = form.itemAt(row, QFormLayout.ItemRole.LabelRole)
             if item is not None and item.widget() is not None:
-                cast("QWidget", item.widget()).setMinimumWidth(cls.LABEL_COLUMN_WIDTH)
+                cast("QWidget", item.widget()).setMinimumWidth(
+                    cls.LABEL_COLUMN_WIDTH if width is None else width
+                )
+
+    @classmethod
+    def catalog_labels(cls) -> list[str]:
+        """
+        List the label of every field of every part of speech.
+
+        Returns:
+            The labels, in catalog order, without duplicates.
+
+        """
+        labels: dict[str, None] = {}
+        for fields_class in cls.PARTS_OF_SPEECH.values():
+            for field in PosFieldCatalog.fields(fields_class.POS_CODE):
+                labels[field.label] = None
+        return list(labels)
 
     def _clear_layout(self, layout: QLayout) -> None:
         """

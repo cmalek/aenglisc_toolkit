@@ -174,6 +174,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         self.part_of_speech_manager = AnnotationPosFormManager(
             cast("QVBoxLayout", self.fields_group.layout()), self.fields_group
         )
+        self._align_label_columns()
         AnnotationModalShortcuts(self).execute()
         self.load()
 
@@ -371,6 +372,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
         self.body_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.body_scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.body_scroll.setWidget(body)
         return self.body_scroll
 
@@ -421,11 +423,11 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
 
         """
         container.addWidget(self._section_heading("Grammar"))
-        form = self._new_form()
-        self.build_pos_combo(form)
-        self.build_preset_selection(form)
-        AnnotationPosFormManager.pin_label_widths(form)
-        container.addLayout(form)
+        #: Form holding the Part of speech and Preset rows.
+        self.grammar_form = self._new_form()
+        self.build_pos_combo(self.grammar_form)
+        self.build_preset_selection(self.grammar_form)
+        container.addLayout(self.grammar_form)
 
         #: Holder of the part-of-speech form the form manager rebuilds.
         self.fields_group = QWidget(self)
@@ -504,7 +506,6 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         self.build_root_edit(self.meaning_form)
         self.build_modern_english_edit(self.meaning_form)
         self.build_sense_edit(self.meaning_form)
-        AnnotationPosFormManager.pin_label_widths(self.meaning_form)
         container.addLayout(self.meaning_form)
 
     def build_review_section(self, container: QVBoxLayout) -> None:
@@ -516,11 +517,11 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
 
         """
         container.addWidget(self._section_heading("Review"))
-        form = self._new_form()
-        self.build_confidence_slider(form)
-        self.build_todo_check(form)
-        AnnotationPosFormManager.pin_label_widths(form)
-        container.addLayout(form)
+        #: Form holding the Confidence and TODO rows.
+        self.review_form = self._new_form()
+        self.build_confidence_slider(self.review_form)
+        self.build_todo_check(self.review_form)
+        container.addLayout(self.review_form)
 
     def build_confidence_slider(self, form: QFormLayout) -> None:
         """
@@ -645,6 +646,64 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         self.footer_layout.addWidget(self.apply_button)
 
         container.addLayout(self.footer_layout)
+
+    def _label_column_width(self) -> int:
+        """
+        Measure the one label column width every form of the dialog shares.
+
+        Returns:
+            The widest of :attr:`AnnotationPosFormManager.LABEL_COLUMN_WIDTH`,
+            the dialog's own form labels and every part-of-speech field label,
+            measured in the dialog's font.
+
+        """
+        texts = AnnotationPosFormManager.catalog_labels()
+        for form in (self.grammar_form, self.meaning_form, self.review_form):
+            for row in range(form.rowCount()):
+                item = form.itemAt(row, QFormLayout.ItemRole.LabelRole)
+                if item is not None and isinstance(item.widget(), QLabel):
+                    texts.append(cast("QLabel", item.widget()).text())
+        probe = QLabel(self)
+        widths = [AnnotationPosFormManager.LABEL_COLUMN_WIDTH]
+        for text in texts:
+            probe.setText(text)
+            widths.append(probe.sizeHint().width())
+        probe.deleteLater()
+        return max(widths)
+
+    def _align_label_columns(self) -> None:
+        """
+        Give every form the same label column so all fields share one left edge.
+
+        Side Effects:
+            Sets the minimum width of every label in the Grammar, Meaning and
+            Review forms, and the width the form manager gives each new
+            part-of-speech form.
+
+        """
+        width = self._label_column_width()
+        for form in (self.grammar_form, self.meaning_form, self.review_form):
+            AnnotationPosFormManager.pin_label_widths(form, width=width)
+        self.part_of_speech_manager.label_width = width
+
+    def _chain_grammar_tab_order(self) -> None:
+        """
+        Put the part-of-speech fields in the tab order where they appear.
+
+        The fields are rebuilt on every part-of-speech change, after the
+        footer exists, so Qt would otherwise tab to them last.
+
+        Side Effects:
+            Moves the part-of-speech combos between the preset Apply button
+            and :attr:`root_edit` in the focus chain.
+
+        """
+        current = self.part_of_speech_manager.current
+        previous: QWidget = self.apply_preset_button
+        for combo in current.fields.values() if current is not None else ():
+            QWidget.setTabOrder(previous, combo)
+            previous = combo
+        QWidget.setTabOrder(previous, self.root_edit)
 
     def _update_status_label(self):
         """
@@ -960,6 +1019,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
 
         # Build the Part of Speech form
         self.part_of_speech_manager.select(pos)
+        self._chain_grammar_tab_order()
         # Load the last used values for the new POS
         if pos in self._last_values:
             self.part_of_speech_manager.load_from_indices(self._last_values[pos])
