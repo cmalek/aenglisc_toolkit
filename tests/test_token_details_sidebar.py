@@ -635,14 +635,61 @@ def test_no_label_carries_superscript_or_subscript_marks(header_sidebar):
 
 
 def test_header_rerenders_in_place_on_theme_switch(header_sidebar, qapp):
-    """A theme switch rebuilds the details with one header for the same word."""
+    """A theme switch rebuilds the header and repaints it in the new palette."""
     sidebar, token, _ = header_sidebar
+    apply_theme("dark")
+    _flush_deferred_deletes(qapp)
+    (before,) = _word_labels(sidebar)
+    assert _close(_dominant_text_color(before), QColor(DARK_PALETTE.text_primary))
     apply_theme("light")
     try:
         _flush_deferred_deletes(qapp)
         words = _word_labels(sidebar)
         assert [w.text() for w in words] == [token.surface]
         assert words[0].font().pixelSize() == 32
+        # on_theme_changed rebuilt the details: a new label, not the old one.
+        assert words[0] is not before
+        assert _close(
+            _dominant_text_color(words[0]), QColor(LIGHT_PALETTE.text_primary)
+        )
+    finally:
+        apply_theme("dark")
+
+
+def _role_label(sidebar, role: str) -> QLabel:
+    """The visible label with ``role`` and the longest text (enough glyph pixels
+    to sample; a lone ``?`` is mostly anti-aliased edge)."""
+    return max(
+        (
+            w
+            for w in sidebar.findChildren(QLabel)
+            if w.property("role") == role and w.isVisible()
+        ),
+        key=lambda w: len(w.text()),
+    )
+
+
+@pytest.mark.parametrize(
+    ("theme", "palette"), [("dark", DARK_PALETTE), ("light", LIGHT_PALETTE)]
+)
+@pytest.mark.parametrize(
+    ("role", "field"),
+    [
+        ("field-label", "text_primary"),
+        ("field-unset", "muted"),
+        ("pos-label", "text_secondary"),
+    ],
+)
+def test_field_roles_render_palette_colors(
+    header_sidebar, qapp, theme, palette, role, field
+):
+    """Each details role paints with its palette color in both themes."""
+    sidebar, _, _ = header_sidebar
+    apply_theme(theme)
+    try:
+        _flush_deferred_deletes(qapp)
+        label = _role_label(sidebar, role)
+        assert _close(_dominant_text_color(label), QColor(getattr(palette, field)))
     finally:
         apply_theme("dark")
 
