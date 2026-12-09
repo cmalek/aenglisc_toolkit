@@ -1189,6 +1189,7 @@ def test_header_row_has_uppercase_spaced_title_and_muted_location(header_sidebar
     font = title.font()
     assert font.capitalization() == QFont.Capitalization.AllUppercase
     assert font.letterSpacing() > 0
+    assert font.pointSize() == 12  # points, like the rest of the app
     assert title.property("role") == "muted"
     assert title.styleSheet() == ""
     place = labels[sentence.location_label(sidebar._current_token)]

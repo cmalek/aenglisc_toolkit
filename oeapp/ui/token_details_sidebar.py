@@ -644,7 +644,7 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         """
         label = QLabel(text, self.content_widget)
         label.setProperty("role", "muted")
-        font = _font(bold=True, pixel_size=12)
+        font = ui_font(12, bold=True)
         font.setCapitalization(QFont.Capitalization.AllUppercase)
         font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.2)
         label.setFont(font)

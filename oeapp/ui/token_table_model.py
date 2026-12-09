@@ -1,13 +1,14 @@
 """Qt table model for token annotation rows."""
 
 from dataclasses import dataclass
+from functools import cache
 from typing import TYPE_CHECKING, Any, Final
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QApplication
 
 from oeapp.models.token import Token
+from oeapp.ui.theming import ui_font
 
 if TYPE_CHECKING:
     from oeapp.models.annotation import Annotation
@@ -164,17 +165,18 @@ class TokenTableModel(QAbstractTableModel):
         return None
 
     @staticmethod
+    @cache
     def header_font() -> QFont:
         """
-        Build the header font from the application font.
+        Return the shared header font: 11 pt, bold, uppercase, letter-spaced.
+
+        Built once; it names no family, so the application font applies.
 
         Returns:
-            Small, bold, uppercase, letter-spaced font.
+            The header font.
 
         """
-        font = QFont(QApplication.font())
-        font.setBold(True)
-        font.setPixelSize(11)
+        font = ui_font(11, bold=True)
         font.setCapitalization(QFont.Capitalization.AllUppercase)
         font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.0)
         return font
