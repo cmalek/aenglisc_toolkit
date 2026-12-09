@@ -32,17 +32,19 @@ def window(qapp, db_session):
         qapp.processEvents()
 
 
-def _long_project(window: MainWindow) -> None:
-    long_chapter = "C" * 200
-    long_section = "S" * 200
-    chapter: Any = SimpleNamespace(
+def _set_project(window: MainWindow, chapter: str, section: str, name: str) -> None:
+    node: Any = SimpleNamespace(
         id=1,
-        display_title=long_chapter,
-        sections=[SimpleNamespace(id=11, display_title=long_section)],
+        display_title=chapter,
+        sections=[SimpleNamespace(id=11, display_title=section)],
     )
-    window.navigator.set_project([chapter])
+    window.navigator.set_project([node])
     window.navigator.show(1, 11)
-    window.breadcrumb.set_project_name("P" * 200)
+    window.breadcrumb.set_project_name(name)
+
+
+def _long_project(window: MainWindow) -> None:
+    _set_project(window, "C" * 200, "S" * 200, "P" * 200)
 
 
 def test_toolbar_is_one_56px_row_with_all_controls(window):
@@ -78,37 +80,44 @@ def test_full_translation_button_opens_the_same_window_as_the_menu(window):
     handler.assert_called_once_with()
 
 
+def _assert_header_fits(window):
+    bar, field = window.toolbar, window.search_field
+    assert field.width() == SearchField.MAX_WIDTH
+    assert field.line_edit.width() >= 130  # 140 in the 330 px box; was 70
+    assert all(
+        w.geometry().right() <= bar.width()
+        for w in (window.breadcrumb, field, bar.full_translation_button)
+    )
+
+
 def test_fits_at_1280_with_the_details_dock_open(window, qtbot):
     window.resize(1280, 720)
     window.show()
     window.token_details_dock.show()
     qtbot.wait(50)
     assert window.token_details_dock.isVisible()
-    assert window.width() >= 1280 or window.width() == window.minimumWidth()
-    bar, field = window.toolbar, window.search_field
-    assert field.width() >= SearchField.MIN_WIDTH
-    assert bar.minimumSizeHint().width() <= window.width()
-    assert all(
-        w.geometry().right() <= bar.width()
-        for w in (window.breadcrumb, field, bar.full_translation_button)
-    )
+    assert window.width() == 1280
+    assert window.minimumSizeHint().width() <= 1280
+    _assert_header_fits(window)
 
 
-def test_long_titles_do_not_push_search_below_min_width_at_1280(window, qtbot):
+def test_long_titles_never_raise_the_window_minimum_above_1280(window, qtbot):
     window.resize(1280, 720)
     window.show()
     window.token_details_dock.show()
+    qtbot.wait(50)
+    _set_project(window, "Chapter 1", "Lines 1-100", "The Battle of Maldon")
+    qtbot.wait(50)
+    short_minimum = window.minimumSizeHint().width()
     _long_project(window)
     qtbot.wait(50)
-    bar, field = window.toolbar, window.search_field
+    assert window.width() == 1280
+    assert window.minimumSizeHint().width() <= 1280
+    assert abs(window.minimumSizeHint().width() - short_minimum) <= 2
+    assert window.toolbar.minimumSizeHint().width() <= 1280
     assert "…" in window.breadcrumb.chapter_button.text()
     assert "…" in window.breadcrumb.section_button.text()
-    assert field.width() >= SearchField.MIN_WIDTH
-    assert bar.minimumSizeHint().width() <= window.width()
-    assert all(
-        w.geometry().right() <= bar.width()
-        for w in (window.breadcrumb, field, bar.full_translation_button)
-    )
+    _assert_header_fits(window)
 
 
 def test_nothing_in_the_toolbar_is_disabled_by_edit_mode(window):
@@ -186,6 +195,7 @@ def test_search_is_capped_and_the_breadcrumb_shows_a_normal_title_in_full(
     qtbot.wait(50)
     assert window.search_field.width() == SearchField.MAX_WIDTH
     assert window.search_field.width() <= 0.6 * 774 + 1  # was 774 wide at 1280
+    assert window.breadcrumb.chapter_button.text() == "Chapter 1 ▾"
     assert window.breadcrumb.project_label.text() == "The Battle of Maldon"
     assert "…" not in window.breadcrumb.section_button.text()
 
@@ -199,14 +209,32 @@ def test_header_is_not_in_the_dock_popup_menu(window):
     assert any(a.text() == "Word Details" for a in shown)
 
 
-def test_a_saved_state_with_the_header_hidden_restores_visible(window, qtbot):
+def test_a_saved_state_with_the_header_hidden_restores_visible(
+    window, qapp, qtbot, db_session
+):
+    """Build a second window from a saved state that has the header hidden."""
     window.show()
     window.header_toolbar.hide()
-    state = window.saveState()
-    window.window_state.settings.setValue("window/state", state)
-    window.window_state.restore()
-    window.header_toolbar.show()  # what build does after restore
-    assert window.header_toolbar.isVisible()
+    saved = window.saveState()
+    context = AppContext(session=db_session)
+    context.settings.setValue("window/state", saved)
+    with (
+        patch("oeapp.ui.main_window.MigrationService") as mig,
+        patch("oeapp.ui.main_window.BackupService"),
+    ):
+        mig.return_value.migrate.return_value = MagicMock(
+            migration_version="abc", app_version="1.0.0"
+        )
+        rebuilt = MainWindow(app_context=context)
+    try:
+        rebuilt.show()
+        qtbot.wait(20)
+        assert rebuilt.header_toolbar.isVisible()
+        assert rebuilt.toolbar.isVisible()
+    finally:
+        context.settings.remove("window/state")
+        rebuilt.close()
+        rebuilt.deleteLater()
 
 
 def test_reset_layout_brings_a_hidden_header_back(window, qtbot):

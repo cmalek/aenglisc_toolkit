@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QAction, QFontMetrics
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
+    QLayout,
     QMenu,
     QToolButton,
     QWidget,
@@ -30,8 +31,11 @@ class BreadcrumbBar(QWidget):
     Display ``Project / Chapter / Section`` with menus and step arrows.
 
     The bar reads all state from a :class:`SectionNavigator` and refreshes on
-    its ``location_changed`` signal. Long titles are elided to a pixel budget
-    and the full text is kept in each tooltip.
+    its ``location_changed`` signal. It is width-aware: its size hint is the
+    natural width of the full titles, its minimum size hint is a few characters
+    per segment (independent of title length), and on every resize the room it
+    actually has is shared between the three titles, shorter ones keeping their
+    full text and longer ones eliding. The full text stays in each tooltip.
 
     Args:
         navigator: Navigation state this bar displays and drives.
@@ -43,10 +47,8 @@ class BreadcrumbBar(QWidget):
 
     """
 
-    #: Elision budget for the project name, in pixels.
-    PROJECT_MAX_WIDTH = 260
-    #: Elision budget for the chapter and section segments, in pixels.
-    SEGMENT_MAX_WIDTH = 220
+    #: Smallest text each segment may be squeezed to: one letter and an ellipsis.
+    FLOOR_TEXT = "M\u2026"
 
     def __init__(
         self,
@@ -75,6 +77,16 @@ class BreadcrumbBar(QWidget):
         self._blocked: Callable[[str], bool] = blocked or (lambda _what: False)
         #: Full, unelided project name.
         self._project_name = ""
+        #: Full, unelided chapter title.
+        self._chapter = ""
+        #: Full, unelided section title.
+        self._section = ""
+        #: The single row holding every segment.
+        self._row: QHBoxLayout
+        #: True once the bar has been given a size, so elision can use it.
+        self._sized = False
+        #: Separator labels between the three segments.
+        self._separators: list[QLabel] = []
         #: Project name label.
         self.project_label = QLabel(self)
         #: Chapter drop-down.
@@ -120,7 +132,6 @@ class BreadcrumbBar(QWidget):
         button.setAccessibleName(name)
         button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         button.setMenu(QMenu(button))
-        button.setMaximumWidth(self.SEGMENT_MAX_WIDTH + 24)
         return button
 
     def _arrow_button(self, text: str, tooltip: str) -> QToolButton:
@@ -152,13 +163,17 @@ class BreadcrumbBar(QWidget):
         """
         label = QLabel("/", self)
         label.setObjectName("breadcrumb_separator")
+        self._separators.append(label)
         return label
 
     def _build_layout(self) -> None:
         """Arrange the segments in a single row."""
-        layout = QHBoxLayout(self)
+        layout = self._row = QHBoxLayout(self)
         layout.setContentsMargins(12, 0, 12, 0)
         layout.setSpacing(6)
+        # The minimum size comes from minimumSizeHint, not from the children,
+        # or the bar could never shrink below its last elided text.
+        layout.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
         layout.addWidget(self.project_label)
         layout.addWidget(self._separator())
         layout.addWidget(self.chapter_button)
@@ -265,52 +280,179 @@ class BreadcrumbBar(QWidget):
         return next((t for i, t in entries if i == entry_id), "")
 
     def _refresh(self) -> None:
-        """Update labels, tooltips and arrow state from the navigator."""
+        """Update titles, tooltips and arrow state from the navigator."""
         nav = self._navigator
-        chapter = self._title_of(nav.chapters, nav.current_chapter_id)
-        section = self._title_of(nav.sections, nav.current_section_id)
-        self._set_label(self.project_label, self._project_name, self.PROJECT_MAX_WIDTH)
-        self._set_segment(self.chapter_button, chapter)
-        self._set_segment(self.section_button, section)
+        self._chapter = self._title_of(nav.chapters, nav.current_chapter_id)
+        self._section = self._title_of(nav.sections, nav.current_section_id)
         self.previous_button.setEnabled(nav.has_previous_section)
         self.next_button.setEnabled(nav.has_next_section)
+        self.project_label.setToolTip(self._project_name)
+        self.chapter_button.setToolTip(self._chapter)
+        self.section_button.setToolTip(self._section)
+        self._elide()
+        self.updateGeometry()
 
-    def _set_label(self, label: QLabel, text: str, budget: int) -> None:
+    def _segments(self) -> list[tuple[QWidget, str, str]]:
         """
-        Set an elided label text with the full text as tooltip.
+        List the three title segments.
+
+        Returns:
+            ``(widget, full title, suffix)`` for project, chapter and section.
+
+        """
+        return [
+            (self.project_label, self._project_name, ""),
+            (self.chapter_button, self._chapter, _ARROW),
+            (self.section_button, self._section, _ARROW),
+        ]
+
+    def _text_width(self, widget: QWidget, text: str) -> int:
+        """
+        Measure a text in a segment's font.
 
         Args:
-            label: Label to update.
-            text: Full text.
-            budget: Maximum width in pixels.
+            widget: Segment whose font to use.
+            text: Text to measure.
+
+        Returns:
+            Advance width in pixels.
 
         """
-        metrics = QFontMetrics(label.font())
-        label.setText(metrics.elidedText(text, Qt.TextElideMode.ElideRight, budget))
-        label.setToolTip(text)
+        return QFontMetrics(widget.font()).horizontalAdvance(text)
 
-    def _set_segment(self, button: QToolButton, title: str) -> None:
+    def _chrome(self, widget: QWidget) -> int:
         """
-        Set a segment button's elided text and full-text tooltip.
+        Measure what a segment needs besides its text (padding, frame).
 
         Args:
-            button: Button to update.
-            title: Full title.
+            widget: A label or tool button.
+
+        Returns:
+            Pixels, independent of the text shown.
 
         """
-        metrics = QFontMetrics(button.font())
-        budget = self.SEGMENT_MAX_WIDTH - metrics.horizontalAdvance(_ARROW)
-        elided = metrics.elidedText(title, Qt.TextElideMode.ElideRight, budget)
-        button.setText(elided + _ARROW)
-        button.setToolTip(title)
+        text = widget.text()  # type: ignore[attr-defined]
+        return widget.sizeHint().width() - self._text_width(widget, text)
+
+    def _fixed_width(self) -> int:
+        """
+        Measure the parts that never shrink: margins, gaps, separators, arrows.
+
+        Returns:
+            Pixels.
+
+        """
+        layout = self._row
+        margins = layout.contentsMargins()
+        fixed = [*self._separators, self.previous_button, self.next_button]
+        gaps = len(fixed) + len(self._segments()) - 1
+        return (
+            margins.left()
+            + margins.right()
+            + layout.spacing() * gaps
+            + sum(w.sizeHint().width() for w in fixed)
+        )
+
+    def _floor(self, widget: QWidget, suffix: str) -> int:
+        """
+        Measure the least text width a segment may be squeezed to.
+
+        Args:
+            widget: The segment.
+            suffix: Its drop-down suffix, if any.
+
+        Returns:
+            Pixels.
+
+        """
+        return self._text_width(widget, self.FLOOR_TEXT + suffix)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        """
+        Report the width that shows every title in full.
+
+        Returns:
+            The natural size; it follows the titles, not the elided text.
+
+        """
+        width = self._fixed_width()
+        for widget, title, suffix in self._segments():
+            width += self._chrome(widget) + self._text_width(widget, title + suffix)
+        return QSize(width, super().sizeHint().height())
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        """
+        Report the width at which every title is squeezed to a letter.
+
+        Returns:
+            A size that does not depend on how long the titles are.
+
+        """
+        width = self._fixed_width()
+        for widget, _title, suffix in self._segments():
+            width += self._chrome(widget) + self._floor(widget, suffix)
+        return QSize(width, super().minimumSizeHint().height())
+
+    def _share(self, wanted: list[int], floors: list[int], room: int) -> list[int]:
+        """
+        Share ``room`` pixels between the segments.
+
+        Shorter titles keep their full width; what they leave over goes to the
+        longer ones, so the longest titles elide first.
+
+        Args:
+            wanted: Each segment's full text width.
+            floors: Each segment's smallest text width.
+            room: Pixels available for text.
+
+        Returns:
+            The text width allotted to each segment.
+
+        """
+        result = list(floors)
+        remaining = room
+        order = sorted(range(len(wanted)), key=wanted.__getitem__)
+        for position, i in enumerate(order):
+            share = remaining // (len(order) - position)
+            result[i] = min(wanted[i], max(share, floors[i]))
+            remaining -= result[i]
+        return result
+
+    def _elide(self) -> None:
+        """
+        Elide the titles to the width the bar actually has.
+
+        Side Effects:
+            Sets the text of the project label and both segment buttons.
+
+        """
+        segments = self._segments()
+        wanted = [self._text_width(w, t + sfx) for w, t, sfx in segments]
+        floors = [self._floor(w, sfx) for w, _t, sfx in segments]
+        if self._sized:
+            room = self.width() - self._fixed_width()
+            room -= sum(self._chrome(w) for w, _t, _s in segments)
+            allotted = self._share(wanted, floors, room)
+        else:
+            allotted = wanted
+        for (widget, title, suffix), width, full in zip(
+            segments, allotted, wanted, strict=True
+        ):
+            shown = title
+            if width < full:
+                metrics = QFontMetrics(widget.font())
+                room = width - metrics.horizontalAdvance(suffix)
+                shown = metrics.elidedText(title, Qt.TextElideMode.ElideRight, room)
+            widget.setText(shown + suffix)  # type: ignore[attr-defined]
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
         """
-        Re-elide on resize.
+        Re-elide to the new width.
 
         Args:
             event: The resize event.
 
         """
         super().resizeEvent(event)
-        self._refresh()
+        self._sized = True
+        self._elide()

@@ -21,9 +21,9 @@ class MainToolbar(QWidget):
     One fixed-height row: breadcrumb, search field and Full translation.
 
     The layout runs breadcrumb, search field (right beside it), stretch,
-    Full translation button at the far right. The search field prefers
-    :attr:`SearchField.MAX_WIDTH` but never drops below
-    :attr:`SearchField.MIN_WIDTH`. The Full translation button runs a
+    Full translation button at the far right. The search field is a fixed
+    :attr:`SearchField.MAX_WIDTH` wide and the breadcrumb is the only part that
+    gives way, eliding its titles to the room left. The Full translation button runs a
     callable, so the toolbar does not know which window it opens.
 
     Args:
