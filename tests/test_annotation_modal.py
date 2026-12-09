@@ -1669,3 +1669,22 @@ class TestAnnotateInkAlignment:
         label = edges["Sense in this instance"]
         for name, edge in edges.items():
             assert abs(edge - label) <= 1, (name, edge, label)
+
+
+class TestAlignInkNeverClips:
+    """The ink shift stays within the glyph's true left side bearing."""
+
+    @pytest.mark.parametrize("letter", list("WJibhnm"))
+    def test_shift_does_not_exceed_the_true_bearing(self, qtbot, letter):
+        from oeapp.ui.theming import oe_word_font
+        from PySide6.QtGui import QFontMetricsF
+
+        label = QLabel(letter)
+        qtbot.addWidget(label)
+        label.setFont(oe_word_font())
+        assert "Junicode" in label.font().family()
+        AnnotationModal._align_ink(label)
+        shift = -label.contentsMargins().left()
+        true_bearing = QFontMetricsF(label.font()).leftBearing(letter)
+        assert shift <= true_bearing
+        assert shift >= 0
