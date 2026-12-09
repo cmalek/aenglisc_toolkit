@@ -247,10 +247,24 @@ class ProjectUI:
             Clears the selection and removes every loaded sentence card.
 
         """
+        self._release_editing_cards()
         self.selection.reset()
         self._clear_content()
         self.sentence_cards = []
         self.main_window.sentence_cards = []
+
+    def _release_editing_cards(self) -> None:
+        """
+        Release the edit count of loaded cards about to be deleted.
+
+        Side Effects:
+            Calls ``update_search_ui_state(False)`` once per card in edit
+            mode, because deleting a card never emits ``edit_mode_finished``.
+
+        """
+        for card in self.sentence_cards:
+            if card.oe_text_edit.in_edit_mode:
+                self.main_window.update_search_ui_state(False)  # noqa: FBT003
 
     def load_section(self, section_id: int) -> None:
         """
@@ -268,6 +282,7 @@ class ProjectUI:
         if not section:
             return
 
+        self._release_editing_cards()
         self.selection.reset()
         self._clear_content()
         self.sentence_cards = []

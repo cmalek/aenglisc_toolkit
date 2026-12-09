@@ -55,6 +55,10 @@ After **Clear** or **Esc**, focus returns to the Modern English textbox of the s
 
 If you instead delete all the text in the search box, the view returns to where the search began, but your cursor stays in the search box.
 
+## Searching While Editing
+
+Search is paused while a sentence is in Old English edit mode, so an unsaved edit is never lost. The search box is not greyed out: clicking it or pressing Cmd+F (Ctrl+F on Windows) flashes the sentence being edited and returns you to it. Click **Save** (or press Cmd+Return (Ctrl+Return on Windows)) or **Cancel** (or press **Escape**) on the sentence first. See Leaving Edit Mode in [Keybindings](keybindings.html).
+
 ## Related Topics
 
 - [Start Here](start-here.html)

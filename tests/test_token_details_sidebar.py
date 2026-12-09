@@ -1117,19 +1117,31 @@ def test_edit_request_is_refused_while_the_card_is_in_oe_edit_mode(loaded_window
     message.assert_called_once_with(window.EDITING_TEXT)
 
 
-def test_dock_actions_are_disabled_while_any_card_is_editing(loaded_window):
+def test_dock_actions_stay_enabled_and_are_guarded_while_a_card_is_editing(
+    loaded_window,
+):
+    from unittest.mock import patch
+
+    from oeapp.ui.sentence_card_controller import SentenceCardController
+
     window = loaded_window
     card, token = _first_card_token(window)
     sidebar = window.token_details_sidebar
     sidebar.render_token(token, card.sentence)
-    assert sidebar.edit_button.isEnabled()
-    assert sidebar.more_button.isEnabled()
     window.update_search_ui_state(True)  # noqa: FBT003
-    window.update_search_ui_state(True)  # noqa: FBT003
-    assert not sidebar.edit_button.isEnabled()
-    assert not sidebar.more_button.isEnabled()
-    window.update_search_ui_state(False)  # noqa: FBT003
-    assert not sidebar.edit_button.isEnabled()
-    window.update_search_ui_state(False)  # noqa: FBT003
+    card.oe_text_edit.in_edit_mode = True
+    try:
+        assert sidebar.edit_button.isEnabled()
+        assert sidebar.more_button.isEnabled()
+        with (
+            patch.object(SentenceCardController, "open_token_modal") as opened,
+            patch.object(card, "flash_edit_outline") as flash,
+        ):
+            sidebar.edit_button.click()
+        opened.assert_not_called()
+        flash.assert_called_once_with()
+    finally:
+        card.oe_text_edit.in_edit_mode = False
+        window.update_search_ui_state(False)  # noqa: FBT003
     assert sidebar.edit_button.isEnabled()
     assert sidebar.more_button.isEnabled()

@@ -370,8 +370,6 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         self._current_sentence: Sentence | None = None
         #: Field renderer.
         self.field_renderer = FieldRenderer
-        #: Whether an Old English edit session has the action row locked.
-        self._actions_locked = False
         self.build()
 
     def on_theme_changed(self, palette: Palette) -> None:  # noqa: ARG002
@@ -468,24 +466,7 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
     def _sync_more_button(self) -> None:
         """Show ⋯ only with actions; enable it only for a token, not an idiom."""
         self.more_button.setVisible(self._token_actions is not None)
-        self.more_button.setEnabled(
-            self._current_token is not None and not self._actions_locked
-        )
-
-    def set_actions_locked(self, locked: bool) -> None:
-        """
-        Disable the Edit annotation and ⋯ buttons while a card is being edited.
-
-        Args:
-            locked: Whether the action row is locked.
-
-        Side Effects:
-            Enables or disables both buttons.
-
-        """
-        self._actions_locked = locked
-        self.edit_button.setEnabled(not locked)
-        self._sync_more_button()
+        self.more_button.setEnabled(self._current_token is not None)
 
     def _place_action_row(self) -> None:
         """

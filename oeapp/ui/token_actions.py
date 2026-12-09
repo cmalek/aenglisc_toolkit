@@ -48,6 +48,8 @@ class TokenActionMenu:
         self._actions = action_service
         #: Returns the current project id, or ``None``.
         self._project_id = project_id
+        #: Edit-mode guard set by the main window; ``True`` blocks an action.
+        self.blocked: Callable[[str], bool] = lambda _what: False
 
     def populate(
         self, menu: "QMenu", token: "Token | None", *, range_blocks: bool = False
@@ -93,16 +95,31 @@ class TokenActionMenu:
         actions = self._actions
         if can_remember:
             remember_global.triggered.connect(
-                lambda: actions.remember_token_annotation(token, None)
+                lambda: self._run(
+                    lambda: actions.remember_token_annotation(token, None)
+                )
             )
             if isinstance(project_id, int):
                 remember_project.triggered.connect(
-                    lambda: actions.remember_token_annotation(token, project_id)
+                    lambda: self._run(
+                        lambda: actions.remember_token_annotation(token, project_id)
+                    )
                 )
             propagate.triggered.connect(
-                lambda: actions.propagate_token_annotation(token)
+                lambda: self._run(lambda: actions.propagate_token_annotation(token))
             )
         if can_force:
             force.triggered.connect(
-                lambda: actions.force_propagate_token_meaning(token)
+                lambda: self._run(lambda: actions.force_propagate_token_meaning(token))
             )
+
+    def _run(self, action: Callable[[], object]) -> None:
+        """
+        Run a token action unless an edit in progress blocks it.
+
+        Args:
+            action: The action to perform.
+
+        """
+        if not self.blocked("token action"):
+            action()

@@ -221,7 +221,7 @@ def test_scope_change_ends_typed_run_and_reruns_search(window):
     search.assert_called_once_with("king", SearchScope.ALL)
 
 
-def test_edit_mode_disables_every_search_control_and_nests(window):
+def test_edit_mode_keeps_every_search_control_enabled_and_nests(window):
     field = window.search_field
     controls = (
         window.search_input,
@@ -231,10 +231,11 @@ def test_edit_mode_disables_every_search_control_and_nests(window):
     )
     window.update_search_ui_state(True)  # noqa: FBT003
     window.update_search_ui_state(True)  # noqa: FBT003
-    assert not any(w.isEnabled() for w in controls)
+    assert all(w.isEnabled() for w in controls)
     window.update_search_ui_state(False)  # noqa: FBT003
-    assert not window.search_input.isEnabled()
+    assert window._edit_mode_count == 1
     window.update_search_ui_state(False)  # noqa: FBT003
+    assert window._edit_mode_count == 0
     assert all(w.isEnabled() for w in controls)
 
 

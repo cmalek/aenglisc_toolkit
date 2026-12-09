@@ -5,6 +5,7 @@ from .annotation_preset_management import AnnotationPresetManagementDialog
 from .append_text import AppendTextDialog
 from .backups_view import BackupsViewDialog
 from .delete_project import DeleteProjectDialog
+from .edit_mode_notice import EditModeNoticeDialog
 from .edit_project import EditProjectDialog
 from .help_center_dialog import HelpCenterDialog
 from .import_project import ImportProjectDialog
@@ -23,6 +24,7 @@ __all__ = [
     "AppendTextDialog",
     "BackupsViewDialog",
     "DeleteProjectDialog",
+    "EditModeNoticeDialog",
     "EditProjectDialog",
     "HelpCenterDialog",
     "ImportProjectDialog",

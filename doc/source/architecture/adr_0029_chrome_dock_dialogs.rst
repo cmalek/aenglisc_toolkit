@@ -209,6 +209,27 @@ precomposed macron vowels, dotted c and g, combining marks) and covers all of
 them. ``DOE.ttf`` and its licence file are removed. The decisions above are
 kept as written for the record; wherever they say DOE, read Junicode.
 
+Amendment (2026-12-08): OE edit-mode guard
+==========================================
+
+Disabled controls cannot explain themselves, and Cmd+[ and Cmd+] still reached
+the section navigator during an Old English edit, so loading the section
+deleted the editing card and lost the edit. Edit mode no longer disables the
+search field or the details dock's Edit annotation and ``...`` controls
+(``TokenDetailsSidebar.set_actions_locked`` is removed). They stay enabled and
+are guarded by ``EditModeGuard`` (``oeapp/ui/edit_mode_guard.py``), whose
+``blocked(what)`` is called by the breadcrumb segments and arrows, every Go
+menu action and shortcut, Find and focus in the search field, the dock's
+actions, and the editor's own double-click and right-click. A block flashes
+the editing card's outline (``EditOutlineFlash``, painted from the theme
+accent, no style sheet, ADR 0026 D3), shows "Finish editing the sentence
+first", and counts. The third consecutive block opens
+``EditModeNoticeDialog``, which names Save and Cancel; the count resets when
+edit mode ends, when a guarded action succeeds, and after the notice. Clicks
+inside the editor give feedback without counting. Not guarded: File > Open,
+project switching and other whole-project loads. ``load_section`` now releases
+the edit count of cards it deletes.
+
 Related
 =======
 

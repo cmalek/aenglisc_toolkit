@@ -32,6 +32,13 @@ Enhancements
   that fits a small screen, with the root definition in a wrapping field and a
   preset menu with Manage presets.
 - Open Project is restyled to match the rest of the application.
+- While a sentence is in Old English edit mode, section and chapter
+  navigation (breadcrumb, Go menu and its shortcuts), search, and the details
+  dock's Edit annotation and ``...`` menu stay enabled but are blocked: the
+  sentence's outline flashes and the status bar says to finish editing first.
+  The third attempt in a row explains how to Save or Cancel. This also fixes
+  an edit being lost, and search staying off, after Previous or Next Section
+  during an edit.
 
 1.3.0 (unreleased)
 ------------------

@@ -55,6 +55,17 @@ These shortcuts act on the **selected sentence** (the card with the full header)
 
 **Note:** Cancel Edit and Delete have no shortcut of their own, so a stray key press cannot discard an edit or delete a sentence.
 
+## Leaving Edit Mode
+
+While a sentence is in **Old English edit mode** (you clicked **Edit Old English**), the app protects your unsaved changes. Moving to another section or chapter (the breadcrumb, its arrows, and the Go menu with its shortcuts), searching (the search box and the Find shortcut), and the **Edit annotation** button and **...** menu in the details dock are paused. These controls are not greyed out; if you use one, the sentence's outline flashes and the status bar says "Finish editing the sentence first". If you try three times in a row, a message explains how to get out.
+
+To leave edit mode:
+
+- Click **Save** on the sentence (or use its shortcut) to keep your changes.
+- Click **Cancel** on the sentence (or press **Escape**) to discard them.
+
+Everything works as usual again as soon as the sentence is saved or cancelled.
+
 ## View
 
 | Action | Shortcut |

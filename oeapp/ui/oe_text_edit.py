@@ -1473,8 +1473,11 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
         """
         if not self.sentence_card:
             return
-        # If in edit mode, don't handle double-clicks for annotation
+        # In edit mode a double-click only selects text; say why it annotates
+        # nothing, without counting toward the guard's notice.
         if self.in_edit_mode:
+            if self._main_window:
+                self._main_window.edit_guard.blocked("annotate", count=False)
             return
         token_selector = cast("OldEnglishTextSelector", self.selector)
 
@@ -1542,6 +1545,8 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
 
         """
         menu = self.createStandardContextMenu()
+        if self.in_edit_mode and self._main_window:
+            self._main_window.edit_guard.blocked("token actions", count=False)
         if self.in_edit_mode or not self._main_window:
             menu.exec(event.globalPos())
             return

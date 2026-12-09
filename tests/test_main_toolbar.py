@@ -110,11 +110,12 @@ def test_long_titles_do_not_push_search_below_min_width_at_1280(window, qtbot):
     )
 
 
-def test_nothing_in_the_toolbar_is_disabled_by_edit_mode_except_search(window):
+def test_nothing_in_the_toolbar_is_disabled_by_edit_mode(window):
+    """Controls stay enabled so the edit guard can answer them."""
     window.show()
     window.update_search_ui_state(True)
     try:
-        assert not window.search_field.isEnabled()
+        assert window.search_field.isEnabled()
         assert window.breadcrumb.isEnabled()
         assert window.toolbar.full_translation_button.isEnabled()
         assert window.toolbar.isEnabled()

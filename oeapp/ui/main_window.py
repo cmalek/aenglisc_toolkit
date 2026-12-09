@@ -64,6 +64,7 @@ from oeapp.ui.change_failure import (
 from oeapp.ui.dialogs import (
     BackupsViewDialog,
     DeleteProjectDialog,
+    EditModeNoticeDialog,
     EditProjectDialog,
     ImportProjectDialog,
     MigrationFailureDialog,
@@ -76,6 +77,7 @@ from oeapp.ui.dialogs import (
 )
 from oeapp.ui.dialogs.help_center_dialog import HelpCenterDialog
 from oeapp.ui.dock_title_bar import DockTitleBar
+from oeapp.ui.edit_mode_guard import EditModeGuard
 from oeapp.ui.main_toolbar import MainToolbar
 from oeapp.ui.menus import MainMenu
 from oeapp.ui.project_workspace import ProjectUI
@@ -439,8 +441,16 @@ class MainWindow(QMainWindow):
             translation button.
 
         """
+        #: Blocks navigation and search while a sentence is in OE edit mode.
+        self.edit_guard = EditModeGuard(
+            lambda: self.sentence_cards,
+            lambda text: self.messages.show_message(text),  # noqa: PLW0108
+            lambda: EditModeNoticeDialog(self).exec(),
+            self.EDITING_TEXT,
+        )
+        self.token_actions.blocked = self.edit_guard.blocked
         #: Breadcrumb showing and driving the current chapter and section.
-        self.breadcrumb = BreadcrumbBar(self.navigator)
+        self.breadcrumb = BreadcrumbBar(self.navigator, blocked=self.edit_guard.blocked)
         #: Search control: scope chip, query box, counter and clear.
         self.search_field = SearchField()
         #: Query box of :attr:`search_field`.
@@ -458,6 +468,7 @@ class MainWindow(QMainWindow):
             lambda: self.search_controller.prev_match()  # noqa: PLW0108
         )
         self.search_input.escape_pressed.connect(self._on_clear_search_clicked)
+        self.search_input.focus_changed.connect(self._on_search_focus_changed)
         self.search_clear_button.clicked.connect(self._on_clear_search_clicked)
         self.search_field.scope_changed.connect(self._on_search_scope_changed)
         # ``main_menu`` is built after the window, so look it up at click time.
@@ -504,6 +515,23 @@ class MainWindow(QMainWindow):
         if self.search_controller.search_results:
             self.search_controller.schedule_reveal()
 
+    def _on_search_focus_changed(self, focused: bool) -> None:
+        """
+        Refuse focus in the query box while a sentence is being edited.
+
+        Args:
+            focused: Whether the query box gained focus.
+
+        Side Effects:
+            On a refused focus-in, gives the guard's feedback and returns
+            focus to the editing card on the next event-loop turn.
+
+        """
+        if not focused or not self.edit_guard.blocked("search"):
+            return
+        card = self.edit_guard.editing_cards()[0]
+        QTimer.singleShot(0, card.oe_text_edit.setFocus)
+
     def _on_search_scope_changed(self, _scope: object = None) -> None:
         """
         Handle search scope change.
@@ -532,12 +560,15 @@ class MainWindow(QMainWindow):
 
     def focus_search_input(self) -> None:
         """
-        Focus the search input.
+        Focus the search input, unless a sentence is in Old English edit mode.
 
         Side Effects:
-            Ends the open Typed Run.
+            Ends the open Typed Run. While a card is edited, gives the edit
+            guard's feedback instead.
 
         """
+        if self.edit_guard.blocked("search"):
+            return
         self.app_context.typed_run.end()
         self.search_input.setFocus()
         self.search_input.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -651,8 +682,11 @@ class MainWindow(QMainWindow):
 
     def update_search_ui_state(self, is_editing: bool) -> None:
         """
-        Update the search UI state (enabled/disabled) based on whether
-        any sentence card is in edit mode.
+        Track how many sentence cards are in edit mode.
+
+        Controls are not disabled by edit mode; the edit guard answers them
+        (ADR 0029). When the last card leaves edit mode the guard's count of
+        blocked attempts resets.
 
         Args:
             is_editing: Whether any sentence card is in edit mode
@@ -663,9 +697,8 @@ class MainWindow(QMainWindow):
         else:
             self._edit_mode_count = max(0, self._edit_mode_count - 1)
 
-        enabled = self._edit_mode_count == 0
-        self.search_field.setEnabled(enabled)
-        self.token_details_sidebar.set_actions_locked(not enabled)
+        if self._edit_mode_count == 0:
+            self.edit_guard.reset()
 
     def create_application(self) -> None:
         """
@@ -782,8 +815,9 @@ class MainWindow(QMainWindow):
             target: The ``Token`` or ``Idiom`` shown in the details dock.
 
         Side Effects:
-            Opens the annotation modal, or shows a status message when the
-            sentence's card is not loaded (or the target is gone).
+            Opens the annotation modal. Shows a status message when the
+            sentence's card is not loaded (or the target is gone), and the
+            edit guard's feedback while any card is in Old English edit mode.
 
         """
         try:
@@ -798,8 +832,7 @@ class MainWindow(QMainWindow):
         if card is None:
             self.messages.show_message(self.NOT_ON_SCREEN_TEXT)
             return
-        if card.oe_text_edit.in_edit_mode:
-            self.messages.show_message(self.EDITING_TEXT)
+        if self.edit_guard.blocked("edit annotation"):
             return
         if isinstance(target, Idiom):
             card.controller.open_idiom_modal(target)

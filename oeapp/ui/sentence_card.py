@@ -3,11 +3,7 @@
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Final
 
-from PySide6.QtCore import (
-    Qt,
-    QTimer,
-    Signal,
-)
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import (
     QFont,
     QTextCursor,
@@ -26,6 +22,7 @@ from oeapp.models import Annotation
 from oeapp.models.headings import allowed_role
 from oeapp.models.sentence import Sentence
 from oeapp.ui.dialogs import NoteDialog
+from oeapp.ui.edit_outline_flash import EditOutlineFlash
 from oeapp.ui.highlight_categories import HighlightMode
 from oeapp.ui.highlight_control import HighlightControl
 from oeapp.ui.highlight_legend import HighlightLegend
@@ -471,6 +468,10 @@ class SentenceCard(
         """
         set_style_property(self, "flash", "true")
         self._flash_restore_timer.start(550)
+
+    def flash_edit_outline(self) -> None:
+        """Flash this card's outline: a guarded action was refused."""
+        EditOutlineFlash.play(self)
 
     def _clear_added_flash(self) -> None:
         """

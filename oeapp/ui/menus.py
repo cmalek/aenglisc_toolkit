@@ -167,8 +167,10 @@ class GoMenu:
     A "Go" menu that steps between sections and chapters.
 
     Each action calls the window's section navigator and is enabled only when
-    the navigator has somewhere to go. The chapter shortcuts also register the
-    unshifted-symbol alternate because Shift+[ produces ``{`` on US keyboards.
+    the navigator has somewhere to go. While a sentence is in Old English edit
+    mode every action is blocked by the window's edit guard. The chapter
+    shortcuts also register the unshifted-symbol alternate because Shift+[
+    produces ``{`` on US keyboards.
 
     Args:
         main_menu: Main menu.
@@ -242,7 +244,13 @@ class GoMenu:
         """
         action = QAction(text, self.go_menu)
         action.setShortcuts([QKeySequence(key) for key in keys])
-        action.triggered.connect(lambda _checked=False: slot())
+        # The action stays enabled in edit mode so its shortcut reaches the
+        # guard, which answers instead of losing the uncommitted edit.
+        action.triggered.connect(
+            lambda _checked=False: (
+                None if self.main_window.edit_guard.blocked(text) else slot()
+            )
+        )
         self.go_menu.addAction(action)
         return action
 

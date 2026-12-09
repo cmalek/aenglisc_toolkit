@@ -37,6 +37,10 @@ class BreadcrumbBar(QWidget):
         navigator: Navigation state this bar displays and drives.
         parent: Optional parent widget.
 
+    Keyword Args:
+        blocked: Edit-mode guard; called with the attempted action's name and
+            returns ``True`` when navigation must not happen.
+
     """
 
     #: Elision budget for the project name, in pixels.
@@ -45,7 +49,11 @@ class BreadcrumbBar(QWidget):
     SEGMENT_MAX_WIDTH = 96
 
     def __init__(
-        self, navigator: SectionNavigator, parent: QWidget | None = None
+        self,
+        navigator: SectionNavigator,
+        parent: QWidget | None = None,
+        *,
+        blocked: Callable[[str], bool] | None = None,
     ) -> None:
         """
         Build the bar and connect it to the navigator.
@@ -54,12 +62,17 @@ class BreadcrumbBar(QWidget):
             navigator: Navigation state this bar displays and drives.
             parent: Optional parent widget.
 
+        Keyword Args:
+            blocked: Edit-mode guard; ``True`` means do not navigate.
+
         """
         super().__init__(parent)
         self.setObjectName("breadcrumb_bar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)  # noqa: FBT003
         #: Navigation state.
         self._navigator = navigator
+        #: Returns ``True`` when navigation is blocked by an edit in progress.
+        self._blocked: Callable[[str], bool] = blocked or (lambda _what: False)
         #: Full, unelided project name.
         self._project_name = ""
         #: Project name label.
@@ -159,8 +172,12 @@ class BreadcrumbBar(QWidget):
         """Connect menus, arrows and the navigator."""
         self.chapter_button.menu().aboutToShow.connect(self._rebuild_chapter_menu)
         self.section_button.menu().aboutToShow.connect(self._rebuild_section_menu)
-        self.previous_button.clicked.connect(self._navigator.previous_section)
-        self.next_button.clicked.connect(self._navigator.next_section)
+        self.previous_button.clicked.connect(
+            lambda: self._guarded("previous section", self._navigator.previous_section)
+        )
+        self.next_button.clicked.connect(
+            lambda: self._guarded("next section", self._navigator.next_section)
+        )
         self._navigator.location_changed.connect(self._refresh)
 
     # ------------------------------------------------------------------
@@ -185,8 +202,20 @@ class BreadcrumbBar(QWidget):
             self._navigator.select_section,
         )
 
-    @staticmethod
+    def _guarded(self, what: str, move: Callable[[], object]) -> None:
+        """
+        Run ``move`` unless an edit in progress blocks navigation.
+
+        Args:
+            what: Name of the attempted move.
+            move: Navigation to perform.
+
+        """
+        if not self._blocked(what):
+            move()
+
     def _fill_menu(
+        self,
         menu: QMenu,
         entries: list[NavEntry],
         current: int | None,
@@ -209,7 +238,11 @@ class BreadcrumbBar(QWidget):
             action.setChecked(entry_id == current)
             # Choosing the entry that is already current changes nothing.
             action.triggered.connect(
-                lambda _=False, i=entry_id: select(i) if i != current else None
+                lambda _=False, i=entry_id: (
+                    self._guarded("go to another section", lambda: select(i))
+                    if i != current
+                    else None
+                )
             )
             menu.addAction(action)
 
