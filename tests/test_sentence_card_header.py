@@ -117,7 +117,9 @@ def test_selected_shows_actions_and_add_note_tooltip(header):
         table_open=False,
     )
     assert header.add_note_button.isEnabled()
-    assert header.add_note_button.toolTip() == "Add a note to the selected words"
+    tip = header.add_note_button.toolTip()
+    assert tip.startswith("Add a note to the selected words (")
+    assert tip.endswith("N)")
 
 
 def test_editing_swaps_buttons_keeps_pill_and_more(header):
@@ -206,3 +208,46 @@ def test_set_reference_and_menus(header):
     assert header.pill_button.menu() is header.mark_as_menu
     assert header.more_button.menu() is header.more_menu
     assert header.more_menu.actions()
+
+
+def _pixel_color(button, mode):
+    from PySide6.QtGui import QIcon
+
+    image = button.icon().pixmap(32, 32, mode).toImage()
+    seen = [
+        image.pixelColor(x, y)
+        for x in range(image.width())
+        for y in range(image.height())
+        if image.pixelColor(x, y).alpha() == 255
+    ]
+    assert seen
+    return seen[0].name()
+
+
+def test_edit_and_add_note_are_icon_buttons_with_names_and_tooltips(header):
+    from PySide6.QtGui import QKeySequence
+
+    for button in (header.edit_oe_button, header.add_note_button):
+        assert button.text() == ""
+        assert not button.icon().isNull()
+    assert header.edit_oe_button.accessibleName() == "Edit Old English"
+    assert header.add_note_button.accessibleName() == "Add Note"
+    native = QKeySequence("Ctrl+E").toString(QKeySequence.SequenceFormat.NativeText)
+    assert header.edit_oe_button.toolTip() == f"Edit Old English ({native})"
+
+
+def test_header_icons_retint_with_the_theme_and_state(header):
+    from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme
+    from PySide6.QtGui import QIcon
+
+    button = header.edit_oe_button
+    apply_theme("dark")
+    assert _pixel_color(button, QIcon.Mode.Normal) == DARK_PALETTE.muted
+    assert _pixel_color(button, QIcon.Mode.Active) == DARK_PALETTE.accent
+    assert _pixel_color(button, QIcon.Mode.Disabled) == DARK_PALETTE.faint
+    apply_theme("light")
+    assert _pixel_color(button, QIcon.Mode.Normal) == LIGHT_PALETTE.muted
+    assert (
+        _pixel_color(header.add_note_button, QIcon.Mode.Normal) == LIGHT_PALETTE.muted
+    )
+    apply_theme("dark")

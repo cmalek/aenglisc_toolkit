@@ -6,6 +6,7 @@ import itertools
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -14,7 +15,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from oeapp.ui.sentence_actions import SentenceAction
+from oeapp.ui.header_icons import HeaderIconTinter
+from oeapp.ui.sentence_actions import SENTENCE_SHORTCUTS, SentenceAction
 from oeapp.ui.theming import set_style_property
 
 if TYPE_CHECKING:
@@ -27,6 +29,28 @@ if TYPE_CHECKING:
 ADD_NOTE_DISABLED_TIP = "Shift-click a token range first"
 #: Tooltip of the Add Note button when a token range is selected.
 ADD_NOTE_ENABLED_TIP = "Add a note to the selected words"
+#: Tooltip of the Edit button (the shortcut is appended).
+EDIT_TIP = "Edit Old English"
+
+
+def with_shortcut(tip: str, action: SentenceAction) -> str:
+    """
+    Append an action's platform shortcut to a tooltip.
+
+    Args:
+        tip: Tooltip text.
+        action: Action whose shortcut to show.
+
+    Returns:
+        ``"tip (⌘E)"`` on macOS, ``"tip (Ctrl+E)"`` elsewhere.
+
+    """
+    keys = SENTENCE_SHORTCUTS.get(action)
+    if keys is None:
+        return tip
+    return (
+        f"{tip} ({QKeySequence(keys).toString(QKeySequence.SequenceFormat.NativeText)})"
+    )
 
 
 def reference_text(sentence: Sentence) -> str:
@@ -98,10 +122,10 @@ class SentenceCardHeader(QWidget):
         self.pill_button = QPushButton()
         #: Slot that hosts the card's highlight controls.
         self.highlight_slot = QWidget()
-        #: Edit Old English button.
-        self.edit_oe_button = QPushButton("✎ Edit")
-        #: Add Note button.
-        self.add_note_button = QPushButton("Add Note")
+        #: Edit Old English icon button (pen).
+        self.edit_oe_button = QPushButton()
+        #: Add Note icon button (note).
+        self.add_note_button = QPushButton()
         #: Save Old English edit button.
         self.save_oe_button = QPushButton("Save")
         #: Cancel Old English edit button.
@@ -179,6 +203,12 @@ class SentenceCardHeader(QWidget):
         for button, variant in variants.items():
             self._set(button, "variant", variant)
         self.edit_oe_button.setAccessibleName("Edit Old English")
+        self.edit_oe_button.setToolTip(with_shortcut(EDIT_TIP, SentenceAction.EDIT_OE))
+        self.add_note_button.setAccessibleName("Add Note")
+        #: Keeps the pen and note icons tinted with the palette.
+        self._icon_tinter = HeaderIconTinter(
+            {self.edit_oe_button: "pen", self.add_note_button: "note"}, self
+        )
         self.more_button.setAccessibleName("More actions")
         self.more_button.setToolTip("More actions")
         self.add_note_button.setToolTip(ADD_NOTE_DISABLED_TIP)
@@ -258,7 +288,9 @@ class SentenceCardHeader(QWidget):
         self.cancel_edit_button.setVisible(selected and editing)
         self.add_note_button.setEnabled(add_note_enabled)
         self.add_note_button.setToolTip(
-            ADD_NOTE_ENABLED_TIP if add_note_enabled else ADD_NOTE_DISABLED_TIP
+            with_shortcut(ADD_NOTE_ENABLED_TIP, SentenceAction.ADD_NOTE)
+            if add_note_enabled
+            else ADD_NOTE_DISABLED_TIP
         )
         if self._tab_order_applied:
             self._apply_tab_order()
