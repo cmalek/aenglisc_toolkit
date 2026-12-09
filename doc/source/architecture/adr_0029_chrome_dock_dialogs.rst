@@ -235,6 +235,29 @@ and give no feedback. Not guarded: File > Open,
 project switching and other whole-project loads. ``load_section`` now releases
 the edit count of cards it deletes.
 
+Amendment (2026-12-08): full-width header, bottom action row, Highlight pill
+=============================================================================
+
+The design shows the header spanning the whole window with the card stack and
+the details dock both beneath it. The 56 px ``MainToolbar`` (D1) now lives in
+a window-level top ``QToolBar`` (object name ``main_header``, not movable,
+not floatable, no context menu so it cannot be hidden) instead of the top of
+the central column, so the right-hand dock starts below it. The header's
+objects, the edit-mode guard wiring, search focus and shortcuts, and the dock's
+detach, re-attach, close and View-menu reopen behaviour are unchanged. The
+header's minimum width now counts toward the window minimum, and the 1280 px
+fit test checks the header against the full window width.
+
+In D4 the primary **Edit annotation...** button and the ``...`` button are no
+longer under the word header. They sit in a row pinned to the bottom of the
+dock, below the scrolling content (dictionary sense and in-context sense), for
+tokens and idioms alike, and are hidden in the empty state. Signals and the
+edit guard are unchanged.
+
+The sentence card's **Highlight** menu button now uses the same ``pill``
+variant as the **Mark as** pill (``QToolButton[variant="pill"]`` shares the
+``QPushButton[variant="pill"]`` rules), so the two match in both themes.
+
 Related
 =======
 

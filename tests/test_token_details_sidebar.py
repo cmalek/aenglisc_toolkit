@@ -466,9 +466,12 @@ class TestLongRootTooltip:
         assert value.toolTip() == self.ROOT
         button = _dictionary_button(sidebar)
         viewport = sidebar.content_widget.parentWidget()
-        right_edge = button.mapTo(viewport, button.rect().topRight()).x()
+        # The action row sits below the scroll area, so it is bounded by the
+        # sidebar; the dictionary button sits inside the scrolled content.
+        edge = viewport if button is _dictionary_button(sidebar) else sidebar
+        right_edge = button.mapTo(edge, button.rect().topRight()).x()
         assert button.isVisible()
-        assert 0 <= right_edge < viewport.width()
+        assert 0 <= right_edge < edge.width()
 
 
 class TestSidebarMinimumWidth:
@@ -874,17 +877,34 @@ def test_empty_state_and_reference_label_remain_and_buttons_hidden_when_empty(
     assert not sidebar.more_button.isVisible()
 
 
-def test_action_row_sits_directly_under_the_header(sidebar, shown):
+def _assert_row_pinned_at_bottom(sidebar) -> None:
+    QApplication.processEvents()
+    row = sidebar.action_row
+    assert sidebar.content_layout.indexOf(row) == -1
+    bottom_edge = sidebar.height() - sidebar.layout().contentsMargins().bottom()
+    row_top = row.mapTo(sidebar, QPoint(0, 0)).y()
+    assert row_top + row.height() == bottom_edge
+    for label in sidebar.content_widget.findChildren(QLabel):
+        if label.isVisible():
+            assert label.mapTo(sidebar, QPoint(0, 0)).y() < row_top
+
+
+def test_action_row_is_pinned_at_the_panel_bottom_for_a_token(sidebar, shown):
     token, sentence = shown
+    sidebar.resize(sidebar.width(), 700)
     sidebar.render_token(token, sentence)
-    header = sidebar.findChild(QLabel, "details_word")
-    assert (
-        sidebar.edit_button.mapTo(sidebar, QPoint(0, 0)).y()
-        > header.mapTo(sidebar, QPoint(0, 0)).y()
-    )
-    layout = sidebar.content_layout
-    indexes = [layout.indexOf(header), layout.indexOf(sidebar.action_row)]
-    assert indexes[1] == indexes[0] + 1
+    sense = [t for t in _label_texts(sidebar.content_layout)]
+    assert "Sense in this instance:" in sense
+    _assert_row_pinned_at_bottom(sidebar)
+
+
+def test_action_row_is_pinned_at_the_panel_bottom_for_an_idiom(
+    sidebar, shown, db_session
+):
+    _, sentence = shown
+    sidebar.resize(sidebar.width(), 700)
+    sidebar.render_idiom(_idiom_over(db_session, sentence, 0, 1), sentence)
+    _assert_row_pinned_at_bottom(sidebar)
 
 
 def test_edit_button_emits_token_then_idiom(sidebar, shown, db_session, qtbot):
@@ -1094,9 +1114,12 @@ def test_action_row_fits_at_minimum_width(db_session, qapp):
         sidebar.more_button,
         _dictionary_button(sidebar),
     ):
-        right_edge = button.mapTo(viewport, button.rect().topRight()).x()
+        # The action row sits below the scroll area, so it is bounded by the
+        # sidebar; the dictionary button sits inside the scrolled content.
+        edge = viewport if button is _dictionary_button(sidebar) else sidebar
+        right_edge = button.mapTo(edge, button.rect().topRight()).x()
         assert button.isVisible()
-        assert 0 <= right_edge < viewport.width()
+        assert 0 <= right_edge < edge.width()
     sidebar.deleteLater()
 
 

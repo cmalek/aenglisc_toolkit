@@ -414,8 +414,10 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         scroll_area.setWidget(self.content_widget)
         layout.addWidget(scroll_area)
 
-        #: Edit annotation button and ⋯ menu; placed under the word header.
+        #: Edit annotation button and ⋯ menu; pinned below the scrolling
+        #: content, at the bottom of the panel.
         self.action_row = self._build_action_row()
+        layout.addWidget(self.action_row)
 
         # Show empty state initially
         self.show_empty()
@@ -425,10 +427,10 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         Build the Edit annotation button and the ⋯ menu button, hidden.
 
         Returns:
-            The row; it lives outside the layout until something is shown.
+            The row; it stays hidden until a token or idiom is shown.
 
         """
-        row = QWidget(self.content_widget)
+        row = QWidget(self)
         layout = QHBoxLayout(row)
         layout.setContentsMargins(0, 0, 0, 0)
         #: Opens the annotation modal for the shown token or idiom.
@@ -468,9 +470,9 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         self.more_button.setVisible(self._token_actions is not None)
         self.more_button.setEnabled(self._current_token is not None)
 
-    def _place_action_row(self) -> None:
+    def _show_action_row(self) -> None:
         """
-        Add the action row at the end of the content, under the word header.
+        Show the action row pinned at the bottom of the panel.
 
         Side Effects:
             Shows the row when this sidebar shows actions.
@@ -478,7 +480,6 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         """
         if not self._show_actions:
             return
-        self.content_layout.addWidget(self.action_row)
         self._sync_more_button()
         self.action_row.show()
 
@@ -536,8 +537,8 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         """
         Clear all content from the sidebar.
 
-        The action row is taken out and hidden first, so it is kept for the
-        next render rather than deleted with the rest.
+        The action row lives outside the content layout; it is hidden here
+        and shown again by the next token or idiom render.
 
         Args:
             layout: Layout.
@@ -546,7 +547,6 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         if not layout:
             layout = self.content_layout
         if layout is self.content_layout:
-            self.content_layout.removeWidget(self.action_row)
             self.action_row.hide()
         clear_layout(cast("QLayout", layout))
 
@@ -781,7 +781,7 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         self.line_label(sentence)
         self.rule()
         self.word_header(token.surface)
-        self._place_action_row()
+        self._show_action_row()
         self.rule()
         self.content_layout.addSpacing(10)
         try:
@@ -840,8 +840,7 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
             <= idiom.end_token.order_index
         ]
         self.word_header(" ".join(t.surface for t in idiom_tokens))
-        self._place_action_row()
-
+        self._show_action_row()
         self.rule()
         self.content_layout.addSpacing(10)
 
