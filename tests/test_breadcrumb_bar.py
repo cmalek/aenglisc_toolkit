@@ -190,3 +190,44 @@ def test_no_project_shows_empty_segments_and_disabled_arrows(qtbot, qapp):
     assert b.section_button.text().strip() == "▾"
     assert not b.previous_button.isEnabled()
     assert not b.next_button.isEnabled()
+
+
+def test_at_the_minimum_width_every_segment_keeps_a_letter(bar, nav):
+    nav.set_project([_chapter(1, "X" * 200, [11])])
+    nav.show(1, 11)
+    bar.set_project_name("P" * 200)
+    bar.show()
+    bar.resize(bar.minimumSizeHint().width(), 56)
+    for widget, letter in (
+        (bar.project_label, "P"),
+        (bar.chapter_button, "X"),
+        (bar.section_button, "S"),
+    ):
+        assert widget.text().startswith(letter + "…"), widget.text()
+
+
+def test_size_hint_is_never_below_the_minimum_with_empty_titles(qtbot, qapp):
+    b = BreadcrumbBar(SectionNavigator())
+    qtbot.addWidget(b)
+    assert b.sizeHint().width() >= b.minimumSizeHint().width()
+
+
+def test_a_font_change_re_elides_without_a_resize(bar, nav):
+    nav.set_project([_chapter(1, "A moderately long chapter title", [11])])
+    nav.show(1, 11)
+    bar.show()
+    bar.resize(bar.sizeHint().width() + 40, 56)
+    assert "…" not in bar.chapter_button.text()
+    font = bar.font()
+    font.setPointSizeF(font.pointSizeF() * 2)
+    bar.setFont(font)
+    for widget in (bar.project_label, bar.chapter_button, bar.section_button):
+        widget.setFont(font)
+    shown = bar.chapter_button.text()
+    assert "…" in shown
+    room = bar.width() - bar._fixed_width()
+    used = sum(
+        bar._chrome(w) + _text_width(w, w.text())
+        for w in (bar.project_label, bar.chapter_button, bar.section_button)
+    )
+    assert used <= room

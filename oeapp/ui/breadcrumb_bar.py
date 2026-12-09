@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtGui import QAction, QFontMetrics
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -378,7 +378,9 @@ class BreadcrumbBar(QWidget):
         width = self._fixed_width()
         for widget, title, suffix in self._segments():
             width += self._chrome(widget) + self._text_width(widget, title + suffix)
-        return QSize(width, super().sizeHint().height())
+        return QSize(
+            max(width, self.minimumSizeHint().width()), super().sizeHint().height()
+        )
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802
         """
@@ -456,3 +458,20 @@ class BreadcrumbBar(QWidget):
         super().resizeEvent(event)
         self._sized = True
         self._elide()
+
+    def changeEvent(self, event: QEvent) -> None:  # noqa: N802
+        """
+        Re-elide when the font or the style changes.
+
+        Args:
+            event: The change event.
+
+        Side Effects:
+            Re-elides the titles and updates the geometry on a font or style
+            change, because the text widths depend on the font.
+
+        """
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange):
+            self._elide()
+            self.updateGeometry()
