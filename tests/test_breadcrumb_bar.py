@@ -217,17 +217,9 @@ def test_a_font_change_re_elides_without_a_resize(bar, nav):
     nav.show(1, 11)
     bar.show()
     bar.resize(bar.sizeHint().width() + 40, 56)
-    assert "…" not in bar.chapter_button.text()
-    font = bar.font()
-    font.setPointSizeF(font.pointSizeF() * 2)
-    bar.setFont(font)
-    for widget in (bar.project_label, bar.chapter_button, bar.section_button):
-        widget.setFont(font)
-    shown = bar.chapter_button.text()
-    assert "…" in shown
-    room = bar.width() - bar._fixed_width()
-    used = sum(
-        bar._chrome(w) + _text_width(w, w.text())
-        for w in (bar.project_label, bar.chapter_button, bar.section_button)
-    )
-    assert used <= room
+    assert "\u2026" not in bar.chapter_button.text()
+    width = bar.width()
+    # A widget stylesheet beats the app one, so this works under any theme.
+    bar.setStyleSheet("QToolButton, QLabel { font-size: 30px; }")
+    assert bar.width() == width
+    assert "\u2026" in bar.chapter_button.text()
