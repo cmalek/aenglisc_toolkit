@@ -262,10 +262,11 @@ Later the same day, six more changes landed under this amendment.
 
 Card outline. While a card is edited (its Old English editor in edit mode or
 the cursor in its Modern English box) the whole card gets a 2 px outline in
-the new ``Palette.card_active_outline`` role (dark ``#907a59``, light
-``#795329``; the first values, ``#9c7d4d`` and ``#8a5418``, were desaturated
-30 % in HSL because they read as the text-box outline, deliberately not the strong accent that the focused text box
-keeps). ``CardActiveOutline`` paints it as an overlay at paint time, so the
+the new ``Palette.card_active_outline`` role (dark ``#867863``, light
+``#6b5237``: the original ``#9c7d4d`` and ``#8a5418`` with their HSL saturation
+cut to 0.45 of the original, after 0.7 (``#907a59``, ``#795329``) still read as
+the text-box outline; deliberately not the strong accent that the focused text
+box keeps). ``CardActiveOutline`` paints it as an overlay at paint time, so the
 theme switch needs no style sheet and the edit-guard flash, raised above it,
 stays visible.
 
@@ -292,6 +293,11 @@ get their caps and letter spacing from the font, not a style sheet.
 Header widths. The search field is capped at 460 px (about 60 % of the 774 px
 it took at 1280 px), and the breadcrumb budgets rise from 80 and 96 px to 220
 and 180 px, the most the 1280 px fit tests allow with long titles.
+Superseded in round 5: the header order is breadcrumb, search right beside it,
+a stretch, then Full translation at the far right; the search field is 330 x
+34 px, centred in the 56 px toolbar; the project and segment budgets are 260
+and 220 px (from 220 and 180), with the window's minimum width still within
+1280 px for the fit tests' long titles.
 
 Modern English box. It had a fixed 100 px cap that no longer fit the Inter
 face and the inset box's padding, so a five-line translation scrolled.
@@ -306,6 +312,22 @@ font role, because a style sheet resets a font set on the view.
 Header toolbar. The ``main_header`` toolbar's view action is hidden so the dock
 title bar's popup cannot list it, and the window shows it again after
 restoring saved state and on Reset Layout, so it can never stay hidden.
+
+Round 5, Annotate dialog. The title is just the word in the details panel's
+Old English face (``oe_word_font``, shared with the sidebar; accessible name
+"Token cyning"); the "POS:" line is gone. The stray "Confidence" label at the
+dialog's top-left corner was the label-width probe, a ``QLabel`` parented to the
+dialog that stayed visible until its deferred delete ran; it is now unparented.
+The GRAMMAR, MEANING and REVIEW headings are the first row of their forms, so
+they start at the same x as the form labels. The details sidebar shows the part
+of speech without its shortcut letter ("Noun", not "Noun (N)").
+
+Round 5, card header. "Edit" and "Add Note" are icon buttons (pen, note)
+drawn as SVG in the palette's muted, accent (hover) and faint (disabled) colors
+by ``HeaderIconTinter``, which redraws them on a theme change. Accessible names
+and tooltips stay, with the shortcut appended ("Edit Old English (⌘E)"); the
+enabled states and edit-mode swap are unchanged. The header has no token-table
+toggle (only a marker), so it gets no icon.
 
 Card padding is 20 px left and right, 16 top and 18 bottom, set by
 ``CardActiveOutline`` on the card's layout, clear of its 2 px outline.
