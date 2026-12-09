@@ -448,7 +448,8 @@ QLabel#section_heading {
     border-bottom: 1px solid $divider;
 }
 
-QPushButton[variant="pill"] {
+QPushButton[variant="pill"],
+QToolButton[variant="pill"] {
     background-color: $chip;
     color: $text_body;
     border: 1px solid transparent;
@@ -457,12 +458,14 @@ QPushButton[variant="pill"] {
 }
 
 QPushButton[variant="pill"]::menu-indicator,
+QToolButton[variant="pill"]::menu-indicator,
 QPushButton[variant="ghost"]::menu-indicator {
     image: none;
     width: 0;
 }
 
-QPushButton[variant="pill"]:hover {
+QPushButton[variant="pill"]:hover,
+QToolButton[variant="pill"]:hover {
     border: 1px solid $hover_border;
 }
 

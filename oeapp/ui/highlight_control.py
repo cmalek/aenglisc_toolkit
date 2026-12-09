@@ -7,6 +7,7 @@ from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import QMenu, QToolButton, QWidget
 
 from oeapp.ui.highlight_categories import HighlightMode
+from oeapp.ui.theming import set_style_property
 
 
 class HighlightControl(QToolButton):
@@ -31,6 +32,8 @@ class HighlightControl(QToolButton):
         """
         super().__init__(parent)
         self.setText("Highlight ▾")
+        # The same pill look as the card's "Mark as" button, in both themes.
+        set_style_property(self, "variant", "pill")
         self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         #: The current highlight mode.
         self._mode: HighlightMode = HighlightMode.NONE
