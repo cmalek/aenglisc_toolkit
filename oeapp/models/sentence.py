@@ -863,6 +863,44 @@ class Sentence(SaveDeleteMixin, Base):
             key=lambda t: token_id_to_start[cast("int", t.id)],
         ), token_id_to_start
 
+    def verse_line_of(self, token: Token) -> int | None:
+        """
+        Return the verse line number the token sits on.
+
+        Args:
+            token: A token of this sentence.
+
+        Returns:
+            The line number, or ``None`` for prose or a token not found in
+            the text.
+
+        """
+        _tokens, starts = self.sorted_tokens
+        start = starts.get(cast("int", token.id))
+        if not self.is_verse or start is None:
+            return None
+        return cast("int", self.verse_line_start) + self.text_oe.count("\n", 0, start)
+
+    def location_label(self, token: Token) -> str:
+        """
+        Describe where a token is, for the details panel header.
+
+        Args:
+            token: A token of this sentence.
+
+        Returns:
+            ``"Line 4 · Lines 1-5 (en dash)"`` for verse (``"Line 3"`` for a
+            single-line verse), ``"¶2 S5"`` for prose.
+
+        """
+        if not self.is_verse:
+            order = self.paragraph.order if self.paragraph else 0
+            return f"¶{order} S{self.sentence_number_in_paragraph}"
+        line = self.verse_line_of(token) or self.verse_line_start
+        if self.verse_line_start == self.verse_line_end:
+            return f"Line {line}"
+        return f"Line {line} · Lines {self.verse_line_start}\u2013{self.verse_line_end}"
+
     @property
     def token_to_note_map(self) -> dict[int, builtins.list[int]]:
         """

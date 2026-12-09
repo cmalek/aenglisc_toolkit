@@ -252,11 +252,11 @@ QLabel[role="accent"] {
 /* Details dock (ADR 0029 D4): one label/value style shared by every
    part-of-speech renderer. */
 QLabel[role="field-label"] {
-    color: $text_primary;
+    color: $muted;
 }
 
 QLabel[role="field-value"] {
-    color: $text_body;
+    color: $text_primary;
 }
 
 QLabel[role="field-unset"] {
@@ -264,7 +264,7 @@ QLabel[role="field-unset"] {
 }
 
 QLabel[role="pos-label"] {
-    color: $text_secondary;
+    color: $accent;
 }
 
 QLabel#details_word {
@@ -295,10 +295,29 @@ QToolButton#details_more:disabled {
     color: $faint;
 }
 
-QLabel[role="note"] {
+QLabel[role="note"], QLabel[role="note-unset"] {
     background-color: $input;
+    border: 1px solid $input_border;
+    padding: 8px 10px;
+    border-radius: 6px;
+}
+
+QLabel[role="note"] {
     color: $text_body;
-    padding: 5px;
+}
+
+QLabel[role="note-unset"] {
+    color: $muted;
+}
+
+QProgressBar#confidence_bar {
+    background-color: $chip;
+    border: none;
+    border-radius: 3px;
+}
+
+QProgressBar#confidence_bar::chunk {
+    background-color: $positive;
     border-radius: 3px;
 }
 

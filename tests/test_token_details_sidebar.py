@@ -17,11 +17,18 @@ from oeapp.ui.token_details_sidebar import (
     VerbRenderer,
 )
 from PySide6.QtCore import QEvent, QPoint
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtGui import QColor, QFont
+from PySide6.QtWidgets import (
+    QApplication,
+    QLabel,
+    QProgressBar,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from tests.conftest import create_test_project, create_test_sentence
-from tests.support.pixels import _dominant_text_color
+from tests.support.pixels import _dominant_text_color, _extreme_text_color
 
 
 class TestTokenDetailsSidebar:
@@ -182,7 +189,7 @@ class TestTokenDetailsSidebar:
         sense_value_found = False
 
         for i, label in enumerate(labels):
-            if label.text() == "Root definition:":
+            if label.text() == "Root definition":
                 definition_label_found = True
                 # The value label should be the next QLabel
                 if i + 1 < len(labels):
@@ -190,8 +197,8 @@ class TestTokenDetailsSidebar:
                     if value_label.text() == "the king; a ruler of a people":
                         definition_value_found = True
                         assert value_label.wordWrap() is True
-                        assert value_label.property("role") == "note"
-            if label.text() == "Sense in this instance:":
+                        assert value_label.property("role") == "field-value"
+            if label.text() == "Sense here":
                 sense_label_found = True
                 if i + 1 < len(labels):
                     value_label = labels[i + 1]
@@ -243,7 +250,7 @@ class TestTokenDetailsSidebar:
 
         found = False
         for i, label in enumerate(labels):
-            if label.text() == "Direct Object Case: ":
+            if label.text() == "Direct Object Case":
                 found = True
                 assert labels[i + 1].text() == "Accusative (a)"
 
@@ -260,7 +267,7 @@ class TestTokenDetailsSidebar:
 
         found = False
         for i, label in enumerate(labels):
-            if label.text() == "Direct Object Case: ":
+            if label.text() == "Direct Object Case":
                 found = True
                 assert labels[i + 1].text() == "Dative (d)"
 
@@ -283,7 +290,7 @@ class TestTokenDetailsSidebar:
 
         found = False
         for i, label in enumerate(labels):
-            if label.text() == "Direct Object Case: ":
+            if label.text() == "Direct Object Case":
                 found = True
                 assert labels[i + 1].text() == "?"
 
@@ -326,12 +333,12 @@ class TestTokenDetailsSidebar:
         collect_labels(sidebar.content_layout)
         values_by_label = {}
         for i, label in enumerate(labels[:-1]):
-            if label.text().endswith(": "):
+            if label.property("role") == "field-label":
                 values_by_label[label.text()] = labels[i + 1].text()
 
-        assert values_by_label["Requires Infinitive: "] == "Yes"
-        assert values_by_label["Impersonal: "] == "Yes"
-        assert values_by_label["Transitivity: "] == "Intransitive"
+        assert values_by_label["Requires Infinitive"] == "Yes"
+        assert values_by_label["Impersonal"] == "Yes"
+        assert values_by_label["Transitivity"] == "Intransitive"
 
     """Test cases for the lifecycle of TokenDetailsSidebar."""
 
@@ -402,33 +409,33 @@ class TestSidebarRendersFromCatalog:
     def test_verb_uses_canonical_class_label(self, qapp):
         annotation = Annotation(pos="V", verb_class="s1")
         texts = _render(VerbRenderer, annotation)
-        assert "Class: " in texts
-        assert "Verb Class: " not in texts
-        assert texts[texts.index("Class: ") + 1] == "Strong Class 1 (s1)"
+        assert "Class" in texts
+        assert "Verb Class" not in texts
+        assert texts[texts.index("Class") + 1] == "Strong Class 1 (s1)"
 
     def test_unset_field_renders_question_mark(self, qapp):
         texts = _render(VerbRenderer, Annotation(pos="V", verb_class="s1"))
-        assert texts[texts.index("Aspect: ") + 1] == "?"
+        assert texts[texts.index("Aspect") + 1] == "?"
 
     def test_unknown_code_renders_question_mark_not_error(self, qapp):
         texts = _render(NounRenderer, Annotation(pos="N", declension="zz"))
-        assert texts[texts.index("Declension: ") + 1] == "?"
+        assert texts[texts.index("Declension") + 1] == "?"
 
     def test_label_form_declension_renders_question_mark(self, qapp):
         texts = _render(NounRenderer, Annotation(pos="N", declension="Strong (s)"))
-        assert texts[texts.index("Declension: ") + 1] == "?"
+        assert texts[texts.index("Declension") + 1] == "?"
 
     def test_pronoun_uses_canonical_type_label(self, qapp):
         texts = _render(PronounRenderer, Annotation(pos="R", pronoun_type="p"))
-        assert "Type: " in texts and "Pronoun Type: " not in texts
+        assert "Type" in texts and "Pronoun Type" not in texts
 
     def test_boolean_flag_renders_yes_no(self, qapp):
         annotation = Annotation(
             pos="V", verb_requires_infinitive=True, verb_impersonal=False
         )
         texts = _render(VerbRenderer, annotation)
-        assert texts[texts.index("Requires Infinitive: ") + 1] == "Yes"
-        assert texts[texts.index("Impersonal: ") + 1] == "No"
+        assert texts[texts.index("Requires Infinitive") + 1] == "Yes"
+        assert texts[texts.index("Impersonal") + 1] == "No"
 
 
 def _dictionary_button(sidebar) -> QPushButton:
@@ -681,9 +688,9 @@ def _role_label(sidebar, role: str) -> QLabel:
 @pytest.mark.parametrize(
     ("role", "field"),
     [
-        ("field-label", "text_primary"),
+        ("field-label", "muted"),
         ("field-unset", "muted"),
-        ("pos-label", "text_secondary"),
+        ("pos-label", "accent"),
     ],
 )
 def test_field_roles_render_palette_colors(
@@ -695,7 +702,7 @@ def test_field_roles_render_palette_colors(
     try:
         _flush_deferred_deletes(qapp)
         label = _role_label(sidebar, role)
-        assert _close(_dominant_text_color(label), QColor(getattr(palette, field)))
+        assert _close(_extreme_text_color(label), QColor(getattr(palette, field)))
     finally:
         apply_theme("dark")
 
@@ -841,9 +848,9 @@ def test_verb_still_shows_tense_mood_person_rows(sidebar, db_session):
     db_session.commit()
     sidebar.render_token(token, sentence)
     texts = _label_texts(sidebar.content_layout)
-    for row in ("Tense: ", "Mood: ", "Person: "):
+    for row in ("Tense", "Mood", "Person"):
         assert row in texts
-    assert texts[texts.index("Person: ") + 1] != "?"
+    assert texts[texts.index("Person") + 1] != "?"
 
 
 def test_idiom_view_header_has_surface_and_edit_button(sidebar, shown, db_session):
@@ -868,7 +875,8 @@ def test_empty_state_and_reference_label_remain_and_buttons_hidden_when_empty(
 
     sidebar.render_token(token, sentence)
     texts = _label_texts(sidebar.content_layout)
-    assert texts[0].startswith(f"[{sentence.display_order}] ¶:")
+    assert texts[0] == "Selected word"
+    assert texts[1].startswith("¶")
     assert sidebar.edit_button.isVisible() and sidebar.more_button.isVisible()
 
     sidebar.show_empty()
@@ -894,7 +902,7 @@ def test_action_row_is_pinned_at_the_panel_bottom_for_a_token(sidebar, shown):
     sidebar.resize(sidebar.width(), 700)
     sidebar.render_token(token, sentence)
     sense = [t for t in _label_texts(sidebar.content_layout)]
-    assert "Sense in this instance:" in sense
+    assert "Sense here" in sense
     _assert_row_pinned_at_bottom(sidebar)
 
 
@@ -1168,3 +1176,76 @@ def test_dock_actions_stay_enabled_and_are_guarded_while_a_card_is_editing(
         window.update_search_ui_state(False)  # noqa: FBT003
     assert sidebar.edit_button.isEnabled()
     assert sidebar.more_button.isEnabled()
+
+
+def _labels_by_text(sidebar):
+    return {w.text(): w for w in sidebar.findChildren(QLabel)}
+
+
+def test_header_row_has_uppercase_spaced_title_and_muted_location(header_sidebar):
+    sidebar, _, sentence = header_sidebar
+    labels = _labels_by_text(sidebar)
+    title = labels["Selected word"]
+    font = title.font()
+    assert font.capitalization() == QFont.Capitalization.AllUppercase
+    assert font.letterSpacing() > 0
+    assert title.property("role") == "muted"
+    assert title.styleSheet() == ""
+    place = labels[sentence.location_label(sidebar._current_token)]
+    assert place.property("role") == "muted"
+    assert place.x() > title.x()  # right-aligned beside the title
+
+
+def test_sections_use_the_new_headings_and_an_inset_sense_box(header_sidebar):
+    sidebar, token, _ = header_sidebar
+    labels = _labels_by_text(sidebar)
+    assert "Dictionary sense" not in labels
+    assert "In this line" not in labels
+    for heading in ("Root definition", "Sense here"):
+        assert labels[heading].font().capitalization() == (
+            QFont.Capitalization.AllUppercase
+        )
+    unset = [w for w in labels.values() if w.text() == "Not set"]
+    assert any(w.property("role") == "note-unset" and w.font().italic() for w in unset)
+
+
+def test_confidence_is_a_teal_bar_with_a_percentage(db_session, qtbot):
+    project = create_test_project(db_session, name="Conf", text="Se")
+    sentence = project.sentences[0]
+    token = sentence.tokens[0]
+    annotation = token.annotation or Annotation(token_id=token.id)
+    annotation.pos = "N"
+    annotation.confidence = 80
+    annotation.save()
+    sidebar = TokenDetailsSidebar()
+    qtbot.addWidget(sidebar)
+    sidebar.render_token(token, sentence)
+    bar = sidebar.findChild(QProgressBar, "confidence_bar")
+    assert bar.value() == 80
+    assert not bar.isTextVisible()
+    assert "80%" in _labels_by_text(sidebar)
+
+
+def test_edit_button_fills_the_row_beside_the_more_menu(header_sidebar):
+    sidebar, _, _ = header_sidebar
+    sidebar.set_token_actions(_token_actions())
+    QApplication.processEvents()
+    button, more = sidebar.edit_button, sidebar.more_button
+    assert more.isVisible()
+    assert more.menu() is not None
+    assert button.geometry().right() >= more.x() - 20
+    assert button.width() > sidebar.action_row.width() * 0.6
+
+
+def test_verse_location_is_line_then_range(db_session):
+    project = create_test_project(db_session, text="Se cyning cōm.")
+    sentence = project.sentences[0]
+    sentence.text_oe = "Se cyning\ncōm."
+    sentence.verse_line_start = 4
+    sentence.verse_line_end = 5
+    tokens, _ = sentence.sorted_tokens
+    by_surface = {t.surface: t for t in tokens}
+    assert sentence.location_label(by_surface["Se"]) == "Line 4 · Lines 4\u20135"
+    assert sentence.location_label(by_surface["cōm"]) == "Line 5 · Lines 4\u20135"
+    sentence.verse_line_end = 4
+    assert sentence.location_label(by_surface["Se"]) == "Line 4"

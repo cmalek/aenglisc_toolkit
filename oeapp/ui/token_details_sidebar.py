@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLayout,
     QMenu,
+    QProgressBar,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -81,6 +82,8 @@ class FieldRenderer(AnnotationLookupsMixin):
     POS_ROLE: Final[str] = "pos-label"
     #: Text shown for an unset value.
     UNSET_TEXT: Final[str] = "?"
+    #: Minimum width of a field's label, so the values line up.
+    LABEL_WIDTH: Final[int] = 84
 
     @classmethod
     def format_field(
@@ -88,7 +91,7 @@ class FieldRenderer(AnnotationLookupsMixin):
         label: str,
         value: Any,
         parent_layout: QVBoxLayout | QHBoxLayout,
-        spacing: int = 10,
+        spacing: int = 8,
     ) -> None:
         """
         Format a field label based on whether value is set.
@@ -105,9 +108,10 @@ class FieldRenderer(AnnotationLookupsMixin):
         parent_widget = parent_layout.parentWidget()
         container = QHBoxLayout()
         container.setContentsMargins(0, 0, 0, 0)
-        label_widget = QLabel(f"{label}: ", parent_widget)
+        label_widget = QLabel(label, parent_widget)
         label_widget.setProperty("role", cls.LABEL_ROLE)
-        label_widget.setFont(_font(bold=True))
+        label_widget.setFont(_font())
+        label_widget.setMinimumWidth(cls.LABEL_WIDTH)
         container.addWidget(label_widget)
         container.addSpacing(spacing)
         if isinstance(value, QWidget):
@@ -317,8 +321,8 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         None: NoneRenderer,
     }
 
-    #: Font for line labels (e.g. [1] ¶:1 S:1)
-    LINE_LABEL_FONT: Final[QFont] = ui_font(12, bold=True)
+    #: Text shown, in italics, for an unset free-text section.
+    NOT_SET_TEXT: Final[str] = "Not set"
 
     #: Font for label text (e.g. Part of Speech: Noun)
     LABEL_FONT: Final[QFont] = ui_font(12, bold=True)
@@ -443,8 +447,7 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         self.edit_button.setObjectName("details_edit")
         self.edit_button.setProperty("variant", "primary")
         self.edit_button.clicked.connect(self._on_edit_clicked)
-        layout.addWidget(self.edit_button)
-        layout.addStretch()
+        layout.addWidget(self.edit_button, stretch=1)
         #: Repeats the right-click remember/propagate actions.
         self.more_button = QToolButton(row)
         self.more_button.setObjectName("details_more")
@@ -603,29 +606,49 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         label.setWordWrap(True)
         self.content_layout.addWidget(label)
 
-    def line_label(self, sentence: "Sentence") -> None:
+    def selected_header(self, title: str, location: str) -> None:
         """
-        Display the line label for the given sentence.  The line label is
-        displayed on its own line, and is used to identify the paragraph and
-        sentence line of text in the source text.
+        Display the header row: the small uppercase title and the location.
 
-        Example: [1] ¶:1 S:1
+        Example: ``SELECTED WORD`` at the left, ``Line 4 · Lines 1-5`` at the
+        right.
 
         Args:
-            sentence: Sentence to display given sentence.
+            title: Section title, shown uppercase and letter-spaced.
+            location: Where the word is, shown muted at the right.
 
         """
-        number_label = QLabel(
-            (
-                f"[{sentence.display_order}] "
-                f"¶:{sentence.paragraph.order if sentence.paragraph else 0} "
-                f"{sentence.reference_label}"
-            ),
-            self.content_widget,
-        )
-        number_label.setFont(self.LINE_LABEL_FONT)
-        number_label.setProperty("role", "label")
-        self.content_layout.addWidget(number_label)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(self.section_heading(title))
+        row.addStretch()
+        place = QLabel(location, self.content_widget)
+        place.setProperty("role", "muted")
+        place.setFont(_font())
+        row.addWidget(place)
+        self.content_layout.addLayout(row)
+        self.content_layout.addSpacing(10)
+
+    def section_heading(self, text: str) -> QLabel:
+        """
+        Build a small uppercase, letter-spaced, muted heading label.
+
+        The caps and spacing are set on the font, not in a style sheet.
+
+        Args:
+            text: Heading text; displayed uppercase.
+
+        Returns:
+            The label, not yet added to a layout.
+
+        """
+        label = QLabel(text, self.content_widget)
+        label.setProperty("role", "muted")
+        font = _font(bold=True, pixel_size=12)
+        font.setCapitalization(QFont.Capitalization.AllUppercase)
+        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.2)
+        label.setFont(font)
+        return label
 
     def root(self, annotation: "Annotation") -> None:
         """
@@ -681,75 +704,81 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
 
     def modern_english_meaning(self, annotation: "Annotation") -> None:
         """
-        Display the root-word definition field.
+        Display the root definition section.
 
         Args:
             annotation: Annotation to display
 
         """
-        self._long_field("Root definition:", annotation.modern_english_meaning)
+        self._section("Root definition", annotation.modern_english_meaning, boxed=False)
 
     def sense(self, annotation: "Annotation") -> None:
         """
-        Display the contextual sense field.
+        Display the in-context sense section, in an inset box.
 
         Args:
             annotation: Annotation to display
 
         """
-        self._long_field("Sense in this instance:", annotation.sense)
+        self._section("Sense here", annotation.sense, boxed=True)
 
-    def _long_field(self, title: str, value: str | None) -> None:
+    def _section(self, title: str, value: str | None, *, boxed: bool) -> None:
         """
-        Display a free-text field: its title, then the text in a note box.
+        Display a free-text section: an uppercase heading, then the text.
 
-        An unset field is one row, the title and ``?``, both in the unset
-        role.
+        An unset value reads *Not set* in italics. A boxed value sits in an
+        inset, input-like box.
 
         Args:
-            title: Field title, e.g. ``Root definition:``.
-            value: Field text, or ``None``/empty when unset.
+            title: Section heading, e.g. ``Root definition``.
+            value: Section text, or ``None``/empty when unset.
+
+        Keyword Args:
+            boxed: Whether the text sits in the inset box.
 
         """
-        title_label = QLabel(title, self.content_widget)
-        title_label.setWordWrap(True)
-        title_label.setFont(ui_font(14, bold=True))
-        if not value:
-            title_label.setProperty("role", FieldRenderer.UNSET_ROLE)
-            container = QHBoxLayout()
-            container.setContentsMargins(0, 0, 0, 0)
-            container.addWidget(title_label)
-            container.addSpacing(30)
-            unset = QLabel(FieldRenderer.UNSET_TEXT, self.content_widget)
-            unset.setProperty("role", FieldRenderer.UNSET_ROLE)
-            container.addWidget(unset)
-            self.content_layout.addLayout(container)
-            return
-        title_label.setProperty("role", FieldRenderer.LABEL_ROLE)
-        self.content_layout.addWidget(title_label)
-        value_label = QLabel(value, self.content_widget)
-        value_label.setWordWrap(True)
-        value_label.setProperty("role", "note")
+        self.content_layout.addWidget(self.section_heading(title))
+        label = QLabel(value or self.NOT_SET_TEXT, self.content_widget)
+        label.setWordWrap(True)
+        label.setFont(_font(italic=not value))
+        if boxed:
+            label.setProperty("role", "note" if value else "note-unset")
+        else:
+            label.setProperty("role", "field-value" if value else "field-unset")
         # No setMaximumWidth() clamp: a width snapshotted at render time goes
         # stale once the dock is resized. Word wrap plus the layout keeps the
         # label sized to its container.
-        value_label.setMinimumWidth(0)
-        self.content_layout.addWidget(value_label)
+        label.setMinimumWidth(0)
+        self.content_layout.addWidget(label)
+        self.content_layout.addSpacing(10)
 
     def confidence(self, annotation: "Annotation") -> None:
         """
-        Display the confidence field.
+        Display the confidence field: a teal bar and the percentage.
 
         Args:
             annotation: Annotation to display
 
         """
-        # Confidence Value
-        confidence_value = (
-            f"{annotation.confidence}%" if annotation.confidence is not None else "?"
+        value = annotation.confidence
+        bar = QProgressBar(self.content_widget)
+        bar.setObjectName("confidence_bar")
+        bar.setRange(0, 100)
+        bar.setValue(value or 0)
+        bar.setTextVisible(False)
+        bar.setFixedHeight(6)
+        percent = QLabel(f"{value}%" if value is not None else "?", self.content_widget)
+        percent.setProperty(
+            "role",
+            FieldRenderer.VALUE_ROLE if value is not None else FieldRenderer.UNSET_ROLE,
         )
+        holder = QWidget(self.content_widget)
+        row = QHBoxLayout(holder)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(bar, stretch=1)
+        row.addWidget(percent)
         self.field_renderer.format_field(
-            "Confidence", confidence_value, parent_layout=self.content_layout
+            "Confidence", holder, parent_layout=self.content_layout
         )
 
     def render_token(self, token: "Token", sentence: "Sentence") -> None:
@@ -783,19 +812,16 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
 
         annotation = cast("Annotation", token.annotation)
 
-        self.line_label(sentence)
-        self.rule()
+        self.selected_header("Selected word", sentence.location_label(token))
         self.word_header(token.surface)
         self._show_action_row()
-        self.rule()
-        self.content_layout.addSpacing(10)
         try:
             self.part_of_speech(annotation)
         except NoAnnotationAvailable:
             return
         self.root(annotation)
         self.confidence(annotation)
-        self.content_layout.addSpacing(30)
+        self.content_layout.addSpacing(10)
         self.rule()
         self.modern_english_meaning(annotation)
         self.sense(annotation)
@@ -832,8 +858,9 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
 
         annotation = cast("Annotation", idiom.annotation)
 
-        self.line_label(sentence)
-        self.rule()
+        self.selected_header(
+            "Selected idiom", sentence.location_label(idiom.start_token)
+        )
 
         # Idiom surface form (all tokens in the idiom)
         tokens, _ = sentence.sorted_tokens
@@ -846,8 +873,6 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         ]
         self.word_header(" ".join(t.surface for t in idiom_tokens))
         self._show_action_row()
-        self.rule()
-        self.content_layout.addSpacing(10)
 
         if annotation:
             try:
@@ -856,6 +881,7 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
                 return
             self.root(annotation)
             self.confidence(annotation)
+            self.rule()
             self.modern_english_meaning(annotation)
             self.sense(annotation)
         else:
