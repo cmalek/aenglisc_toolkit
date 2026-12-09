@@ -141,6 +141,43 @@ QListView::item:selected, QTableView::item:selected, QTreeView::item:selected {
     color: $text_primary;
 }
 
+/* Token table (ADR 0029 amendment): sits inside a card, so the rows are the
+   input surface alternating with the card surface; a muted header with a
+   divider beneath it; hover and selection like the other lists. The header's
+   caps and letter spacing are set on its font in code. */
+QTableView#token_table {
+    background-color: $input;
+    alternate-background-color: $card;
+    gridline-color: transparent;
+}
+
+QTableView#token_table::item {
+    padding: 4px 8px;
+}
+
+QTableView#token_table::item:hover {
+    background-color: $chip;
+}
+
+QTableView#token_table::item:selected {
+    background-color: $accent_tint;
+    color: $text_primary;
+}
+
+QTableView#token_table QHeaderView::section {
+    background-color: transparent;
+    color: $muted;
+    border: none;
+    border-bottom: 1px solid $divider;
+    padding: 6px 8px;
+}
+
+QTableView#token_table QTableCornerButton::section {
+    background-color: transparent;
+    border: none;
+    border-bottom: 1px solid $divider;
+}
+
 QDialog#open_project_dialog QTableView {
     gridline-color: transparent;
 }

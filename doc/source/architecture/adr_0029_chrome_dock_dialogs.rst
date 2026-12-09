@@ -258,6 +258,45 @@ The sentence card's **Highlight** menu button now uses the same ``pill``
 variant as the **Mark as** pill (``QToolButton[variant="pill"]`` shares the
 ``QPushButton[variant="pill"]`` rules), so the two match in both themes.
 
+Later the same day, six more changes landed under this amendment.
+
+Card outline. While a card is edited (its Old English editor in edit mode or
+the cursor in its Modern English box) the whole card gets a 2 px outline in
+the new ``Palette.card_active_outline`` role (dark ``#9c7d4d``, light
+``#8a5418``, deliberately not the strong accent that the focused text box
+keeps). ``CardActiveOutline`` paints it as an overlay at paint time, so the
+theme switch needs no style sheet and the edit-guard flash, raised above it,
+stays visible.
+
+Elevation. The window is the base, cards use the ``card`` surface and the
+details panel uses the ``toolbar`` (side-panel) surface. Before this, neither
+rule painted (the sidebar lacked a styled background and cards had no rule),
+so both showed the window color. Verse cards keep the ADR 0027 D9 ``toolbar``
+surface, which is now a step darker than a prose card in the dark theme; in
+the light theme the side panel (``#efebe3``) is darker than the window
+(``#f6f3ec``), as in the palette spec.
+
+Details sidebar. It follows the design: a "Selected word" header with the
+location at the right ("Line 4 · Lines 1-5" for verse, "¶2 S5" for prose),
+the word in the Old English face with the part of speech in the accent color,
+muted labels over primary values, a teal confidence bar, then "Root
+definition" and "Sense here" sections (an unset value reads *Not set*), and the
+pinned Edit annotation button at full width beside the ``...`` menu. Headings
+get their caps and letter spacing from the font, not a style sheet.
+
+Header widths. The search field is capped at 460 px (about 60 % of the 774 px
+it took at 1280 px), and the breadcrumb budgets rise from 80 and 96 px to 220
+and 180 px, the most the 1280 px fit tests allow with long titles.
+
+Modern English box. It had a fixed 100 px cap that no longer fit the Inter
+face and the inset box's padding, so a five-line translation scrolled.
+``AutoHeightTextEdit`` follows the wrapped text between 2 and 12 lines.
+
+Token table. It is named ``token_table`` and styled by theme rules (input and
+card row surfaces, muted divider-underlined header, hover and selection like
+the other lists). The header's uppercase and spacing come from the model's
+font role, because a style sheet resets a font set on the view.
+
 Related
 =======
 

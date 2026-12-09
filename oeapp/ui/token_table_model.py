@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import QApplication
 
 from oeapp.models.token import Token
 
@@ -135,7 +137,11 @@ class TokenTableModel(QAbstractTableModel):
         role: int = Qt.ItemDataRole.DisplayRole,
     ) -> Any:
         """
-        Return horizontal header text.
+        Return horizontal header text and font.
+
+        The font is small, bold, uppercase and letter-spaced. It is supplied
+        here, not set on the header view, because a style sheet resets a
+        font set on the view.
 
         Args:
             section: Header section index.
@@ -143,16 +149,35 @@ class TokenTableModel(QAbstractTableModel):
             role: Qt data role.
 
         Returns:
-            Header text for display role, otherwise ``None``.
+            Header text for the display role, the header font for the font
+            role, otherwise ``None``.
 
         """
-        if (
-            role == Qt.ItemDataRole.DisplayRole
-            and orientation == Qt.Orientation.Horizontal
-            and 0 <= section < len(TOKEN_TABLE_COLUMNS)
+        if orientation != Qt.Orientation.Horizontal or not (
+            0 <= section < len(TOKEN_TABLE_COLUMNS)
         ):
+            return None
+        if role == Qt.ItemDataRole.DisplayRole:
             return TOKEN_TABLE_COLUMNS[section].header
+        if role == Qt.ItemDataRole.FontRole:
+            return self.header_font()
         return None
+
+    @staticmethod
+    def header_font() -> QFont:
+        """
+        Build the header font from the application font.
+
+        Returns:
+            Small, bold, uppercase, letter-spaced font.
+
+        """
+        font = QFont(QApplication.font())
+        font.setBold(True)
+        font.setPixelSize(11)
+        font.setCapitalization(QFont.Capitalization.AllUppercase)
+        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.0)
+        return font
 
     def data(
         self,

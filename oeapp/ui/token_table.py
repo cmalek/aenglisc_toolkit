@@ -225,6 +225,8 @@ class TokenTable(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.Stretch
         )
+        self.table.setObjectName("token_table")
+        self._style_header()
         self.table.setAlternatingRowColors(True)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -244,6 +246,19 @@ class TokenTable(QWidget):
         layout.addWidget(self.table)
         index = layout.indexOf(self.table)
         layout.setStretch(index, 1)  # give table vertical priority
+
+    def _style_header(self) -> None:
+        """
+        Make header sections keep their look when a row is selected.
+
+        The header's font comes from the model (``Qt.FontRole``); colors and
+        borders come from the ``QTableView#token_table`` rules in the theme.
+
+        Side Effects:
+            Turns off section highlighting on both header views.
+        """
+        for header in (self.table.horizontalHeader(), self.table.verticalHeader()):
+            header.setHighlightSections(False)
 
     @property
     def has_focus(self) -> bool:
