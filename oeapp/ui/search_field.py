@@ -137,7 +137,7 @@ class SearchField(QWidget):
 
     #: Width of the control, in pixels. It is fixed (minimum equals maximum) so
     #: that only the breadcrumb gives way when the window is narrow.
-    MAX_WIDTH = 330
+    MAX_WIDTH = 430
     #: Narrowest the control gets, in pixels; equal to :attr:`MAX_WIDTH`.
     MIN_WIDTH = MAX_WIDTH
     #: Height of the control, in pixels; the toolbar centres it.

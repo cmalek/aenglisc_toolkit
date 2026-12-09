@@ -83,7 +83,7 @@ def test_full_translation_button_opens_the_same_window_as_the_menu(window):
 def _assert_header_fits(window):
     bar, field = window.toolbar, window.search_field
     assert field.width() == SearchField.MAX_WIDTH
-    assert field.line_edit.width() >= 130  # 140 in the 330 px box; was 70
+    assert field.line_edit.width() >= 200  # 262 in the 430 px box
     assert all(
         w.geometry().right() <= bar.width()
         for w in (window.breadcrumb, field, bar.full_translation_button)
@@ -259,12 +259,12 @@ def test_search_sits_right_of_the_breadcrumb_and_the_button_is_far_right(window,
     )
 
 
-def test_search_box_is_about_330_by_34_and_centred_with_breathing_room(window, qtbot):
+def test_search_box_is_430_by_34_and_centred_with_breathing_room(window, qtbot):
     window.resize(1280, 720)
     window.show()
     qtbot.wait(50)
     field = window.search_field
-    assert field.width() == SearchField.MAX_WIDTH == 330
+    assert field.width() == SearchField.MAX_WIDTH == 430
     assert field.height() == SearchField.HEIGHT == 34
     top = field.geometry().top()
     bottom = window.toolbar.height() - 1 - field.geometry().bottom()

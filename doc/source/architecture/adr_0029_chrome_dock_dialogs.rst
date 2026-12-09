@@ -295,7 +295,7 @@ it took at 1280 px), and the breadcrumb budgets rise from 80 and 96 px to 220
 and 180 px, the most the 1280 px fit tests allow with long titles.
 Superseded in rounds 5 and 6: the header order is breadcrumb, search right
 beside it, a stretch, then Full translation at the far right; the search field
-is a fixed 330 x 34 px, centred in the 56 px toolbar. The fixed elision budgets
+is a fixed 430 x 34 px (330 in round 5, widened 30 % on user feedback), centred in the 56 px toolbar. The fixed elision budgets
 (``PROJECT_MAX_WIDTH`` 260 and ``SEGMENT_MAX_WIDTH`` 220, earlier 220 and 180
 and 80 and 96) are gone. Round 5 claimed the window minimum stayed within 1280
 px; that was false, because with long titles the toolbar's minimum reached 1286
@@ -304,7 +304,7 @@ its size hint is the natural width of the full titles, its minimum size hint is
 one letter and an ellipsis per segment (independent of title length), and each
 resize shares the room it really has between the three titles, shorter ones
 keeping their text and the longest eliding first. The window minimum is about
-700 px whatever the titles, and the search box keeps its 330 px.
+800 px whatever the titles, and the search box keeps its 430 px.
 
 Modern English box. It had a fixed 100 px cap that no longer fit the Inter
 face and the inset box's padding, so a five-line translation scrolled.
