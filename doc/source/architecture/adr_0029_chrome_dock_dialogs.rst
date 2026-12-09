@@ -184,7 +184,7 @@ Implementation notes
 - ``SectionNavigator`` keeps ``chapter_changed`` and ``section_changed`` and adds
   a ``location_changed`` signal so the breadcrumb refreshes after silent
   navigation.
-- The "..." menu in the details dock title repeats token-level actions, so it is
+- The "..." menu in the details dock body, under the word, repeats token-level actions, so it is
   disabled for an idiom, which has no single token.
 - The Review "TODO toggle" is the existing ``todo_check`` ``QCheckBox`` styled
   by the stylesheet's indicator images, not a new switch widget.

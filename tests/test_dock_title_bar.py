@@ -56,7 +56,7 @@ def test_float_button_tooltip_follows_state(parts):
     _, dock, bar = parts
     assert bar.float_button.toolTip() == "Detach"
     dock.setFloating(True)
-    assert bar.float_button.toolTip() == "Reattach"
+    assert bar.float_button.toolTip() == "Re-attach"
     dock.setFloating(False)
     assert bar.float_button.toolTip() == "Detach"
 

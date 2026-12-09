@@ -18,10 +18,11 @@ Enhancements
 - Leaving a search with **Esc** or **Clear** now brings the sentence you were
   working on back into view, instead of leaving the top of the section showing.
 - The main window has one toolbar: a breadcrumb for Chapter and Section, the
-  search field with its scope chip and match counter, and the dock toggle. The
+  search field with its scope chip and match counter, and the Full
+  translation button. The
   Chapter and Section drop-downs are gone.
 - New Go menu with Previous and Next Section and Chapter. Stepping crosses
-  chapter boundaries and skips empty chapters.
+  chapter boundaries; stepping by section skips empty chapters.
 - **Shift+Enter** in the search field steps back to the previous match.
 - The details dock has an **Edit annotation** button and a menu of token actions.
 - The Annotate dialog is a single scrolling form (Grammar, Meaning, Review)

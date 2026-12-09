@@ -65,9 +65,9 @@ class BreadcrumbBar(QWidget):
         #: Project name label.
         self.project_label = QLabel(self)
         #: Chapter drop-down.
-        self.chapter_button = self._segment_button()
+        self.chapter_button = self._segment_button("Chapter")
         #: Section drop-down.
-        self.section_button = self._segment_button()
+        self.section_button = self._segment_button("Section")
         #: Step to the previous section.
         self.previous_button = self._arrow_button("\u2039", "Previous section")
         #: Step to the next section.
@@ -91,9 +91,12 @@ class BreadcrumbBar(QWidget):
     # Construction
     # ------------------------------------------------------------------
 
-    def _segment_button(self) -> QToolButton:
+    def _segment_button(self, name: str) -> QToolButton:
         """
         Create a drop-down segment button with an empty menu.
+
+        Args:
+            name: Accessible name of the segment.
 
         Returns:
             The configured button.
@@ -101,6 +104,7 @@ class BreadcrumbBar(QWidget):
         """
         button = QToolButton(self)
         button.setObjectName("breadcrumb_segment")
+        button.setAccessibleName(name)
         button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         button.setMenu(QMenu(button))
         button.setMaximumWidth(self.SEGMENT_MAX_WIDTH + 24)
@@ -203,7 +207,10 @@ class BreadcrumbBar(QWidget):
             action = QAction(title, menu)
             action.setCheckable(True)
             action.setChecked(entry_id == current)
-            action.triggered.connect(lambda _=False, i=entry_id: select(i))
+            # Choosing the entry that is already current changes nothing.
+            action.triggered.connect(
+                lambda _=False, i=entry_id: select(i) if i != current else None
+            )
             menu.addAction(action)
 
     # ------------------------------------------------------------------

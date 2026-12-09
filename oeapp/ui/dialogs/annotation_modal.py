@@ -772,7 +772,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         lines = [self.status_label.text()]
         for label, value in (
             ("Root definition", self.modern_english_edit.toPlainText()),
-            ("Meaning/Sense in this instance", self.sense_edit.text()),
+            ("Sense in this instance", self.sense_edit.text()),
             ("Root", self.root_edit.text()),
         ):
             if value.strip():

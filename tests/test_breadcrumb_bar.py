@@ -77,6 +77,25 @@ def test_choosing_a_menu_item_selects_through_the_navigator(bar, nav, qtbot):
     assert nav.current_section_id == 21
 
 
+def test_choosing_the_current_section_or_chapter_changes_nothing(bar, nav):
+    nav.show(1, 12)
+    emitted: list[str] = []
+    nav.section_changed.connect(lambda _i: emitted.append("section"))
+    nav.chapter_changed.connect(lambda _i: emitted.append("chapter"))
+    nav.location_changed.connect(lambda: emitted.append("location"))
+    bar.section_button.menu().aboutToShow.emit()
+    bar.section_button.menu().actions()[1].trigger()
+    bar.chapter_button.menu().aboutToShow.emit()
+    bar.chapter_button.menu().actions()[0].trigger()
+    assert emitted == []
+    assert nav.current_section_id == 12
+
+
+def test_segment_buttons_have_accessible_names(bar):
+    assert bar.chapter_button.accessibleName() == "Chapter"
+    assert bar.section_button.accessibleName() == "Section"
+
+
 def test_arrows_step_and_disable_at_the_ends(bar, nav):
     assert not bar.previous_button.isEnabled()
     assert bar.next_button.isEnabled()

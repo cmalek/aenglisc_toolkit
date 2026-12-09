@@ -214,6 +214,8 @@ class MainWindow(QMainWindow):
     )
     #: Status bar text when Edit annotation targets a sentence not loaded.
     NOT_ON_SCREEN_TEXT: Final[str] = "That sentence is not on screen"
+    #: Status bar text when the dock asks to edit a sentence in edit mode.
+    EDITING_TEXT: Final[str] = "Finish editing the sentence first"
     #: Sidebar Style
     #: Status bar text while a close waits for a background database task.
     CLOSE_WAITING_TEXT: Final[str] = (
@@ -311,7 +313,7 @@ class MainWindow(QMainWindow):
         # Create the QApplicaiton
         self.create_application()
 
-        # Content column: toolbar, navigation toolbar, and the sentence-card
+        # Content column: toolbar, breadcrumb bar, and the sentence-card
         # scroll area, stacked vertically. It is the central widget.
         content_column = QWidget()
         self.main_content_layout = QVBoxLayout(content_column)
@@ -663,6 +665,7 @@ class MainWindow(QMainWindow):
 
         enabled = self._edit_mode_count == 0
         self.search_field.setEnabled(enabled)
+        self.token_details_sidebar.set_actions_locked(not enabled)
 
     def create_application(self) -> None:
         """
@@ -747,8 +750,8 @@ class MainWindow(QMainWindow):
         sidebar.setObjectName("sidebar")
         sidebar.set_token_actions(self.token_actions)
         sidebar.edit_annotation_requested.connect(self._on_edit_annotation_requested)
-        # No visible title: the sidebar already says "Word details" in its
-        # body. The View menu entry and screen readers keep the name.
+        # The title bar shows "Word details" with the float and close
+        # buttons; the View menu entry and screen readers use the same name.
         dock = QDockWidget(self)
         dock.toggleViewAction().setText("Word Details")
         dock.setAccessibleName("Word Details")
@@ -794,6 +797,9 @@ class MainWindow(QMainWindow):
         )
         if card is None:
             self.messages.show_message(self.NOT_ON_SCREEN_TEXT)
+            return
+        if card.oe_text_edit.in_edit_mode:
+            self.messages.show_message(self.EDITING_TEXT)
             return
         if isinstance(target, Idiom):
             card.controller.open_idiom_modal(target)

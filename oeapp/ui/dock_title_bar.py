@@ -104,7 +104,7 @@ class DockTitleBar(ThemedWidgetMixin, QWidget):
             floating: whether the dock is now floating
 
         """
-        self.float_button.setToolTip("Reattach" if floating else "Detach")
+        self.float_button.setToolTip("Re-attach" if floating else "Detach")
         self.float_button.setText("Re-attach" if floating else "Detach")
 
     def enterEvent(self, event: QEnterEvent) -> None:  # noqa: N802

@@ -182,7 +182,7 @@ class TestTokenDetailsSidebar:
         sense_value_found = False
 
         for i, label in enumerate(labels):
-            if label.text() == "Definition of root word:":
+            if label.text() == "Root definition:":
                 definition_label_found = True
                 # The value label should be the next QLabel
                 if i + 1 < len(labels):
@@ -1098,3 +1098,38 @@ def test_action_row_fits_at_minimum_width(db_session, qapp):
         assert button.isVisible()
         assert 0 <= right_edge < viewport.width()
     sidebar.deleteLater()
+
+
+def test_edit_request_is_refused_while_the_card_is_in_oe_edit_mode(loaded_window):
+    from unittest.mock import patch
+
+    from oeapp.ui.sentence_card_controller import SentenceCardController
+
+    window = loaded_window
+    card, token = _first_card_token(window)
+    card.oe_text_edit.in_edit_mode = True
+    with (
+        patch.object(SentenceCardController, "open_token_modal") as opened,
+        patch.object(window.messages, "show_message") as message,
+    ):
+        window._on_edit_annotation_requested(token)
+    opened.assert_not_called()
+    message.assert_called_once_with(window.EDITING_TEXT)
+
+
+def test_dock_actions_are_disabled_while_any_card_is_editing(loaded_window):
+    window = loaded_window
+    card, token = _first_card_token(window)
+    sidebar = window.token_details_sidebar
+    sidebar.render_token(token, card.sentence)
+    assert sidebar.edit_button.isEnabled()
+    assert sidebar.more_button.isEnabled()
+    window.update_search_ui_state(True)  # noqa: FBT003
+    window.update_search_ui_state(True)  # noqa: FBT003
+    assert not sidebar.edit_button.isEnabled()
+    assert not sidebar.more_button.isEnabled()
+    window.update_search_ui_state(False)  # noqa: FBT003
+    assert not sidebar.edit_button.isEnabled()
+    window.update_search_ui_state(False)  # noqa: FBT003
+    assert sidebar.edit_button.isEnabled()
+    assert sidebar.more_button.isEnabled()
