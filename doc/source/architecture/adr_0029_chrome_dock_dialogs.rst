@@ -381,3 +381,10 @@ Side panel surface (2026-12-09). The details panel uses the ``card`` surface in
 both themes. In the light theme the palette's side-panel tone (``#efebe3``)
 sat darker than the window (``#f6f3ec``), against the "lighter than the window"
 elevation rule; the ``toolbar`` color is unchanged for the header and toolbars.
+
+Annotate dialog padding (2026-12-09). The body box has 12 px of padding on all
+four sides (``AnnotationModal.CONTENT_PADDING``). The title (left and right) and
+the footer row (left and right) use the same inset, so the title, headings,
+labels and Clear all still share one left ink edge, now 12 px inside the box
+instead of flush against it.
+

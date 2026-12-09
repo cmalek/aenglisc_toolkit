@@ -1507,7 +1507,10 @@ class TestAnnotateDialogRound5:
         modal._select_pos_by_key("A")
         QApplication.processEvents()
         header = modal.findChild(QLabel, "annotate_token")
+        # The body is inset by the content padding; the title's own padding
+        # (net of the ink shift) makes up the same distance.
         left = header.mapTo(modal, header.rect().topLeft()).x()
+        pad = modal.CONTENT_PADDING
         labels = []
         for form in (modal.grammar_form, modal.meaning_form, modal.review_form):
             for row in range(form.rowCount()):
@@ -1520,7 +1523,8 @@ class TestAnnotateDialogRound5:
                         labels.append(item.widget())
         assert labels
         for label in labels:
-            assert label.mapTo(modal, label.rect().topLeft()).x() == left, label.text()
+            x = label.mapTo(modal, label.rect().topLeft()).x()
+            assert x == left + pad, label.text()
 
     def test_idiom_header_uses_the_word_font_and_remember_mode_has_no_title(
         self, qtbot, db_session
@@ -1688,3 +1692,26 @@ class TestAlignInkNeverClips:
         true_bearing = QFontMetricsF(label.font()).leftBearing(letter)
         assert shift <= true_bearing
         assert shift >= 0
+
+
+class TestAnnotateContentPadding:
+    """Text is inset from the body box on every side, not flush against it."""
+
+    def test_body_text_is_inset_from_the_box_edges(self, qtbot, db_session):
+        project = create_test_project(db_session, name="Pad", text="Se cyning")
+        modal = AnnotationModal(token=project.sentences[0].tokens[1])
+        qtbot.addWidget(modal)
+        modal.show()
+        modal._select_pos_by_key("N")
+        QApplication.processEvents()
+        pad = modal.CONTENT_PADDING
+        viewport = modal.body_scroll.viewport()
+        box = viewport.mapTo(modal, viewport.rect().topLeft())
+        title = modal.findChild(QLabel, "annotate_token")
+        ink = _ink_left(modal, title)
+        assert ink - box.x() >= pad - 1  # title inset from the box's left edge
+        body = modal.body_scroll.widget().layout().contentsMargins()
+        assert (body.left(), body.top(), body.right(), body.bottom()) == (pad,) * 4
+        assert title.contentsMargins().right() == pad
+        footer = modal.footer_layout.contentsMargins()
+        assert (footer.left(), footer.right()) == (pad, pad)

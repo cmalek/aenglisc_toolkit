@@ -107,6 +107,9 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
     SECTION_HEADING: Final[str] = "section_heading"
     #: Space between two sections of the scrolling body.
     SECTION_SPACING: Final[int] = 12
+    #: Inset between the body's edge and its text, also applied to the title
+    #: and the footer so every text line keeps one shared left edge.
+    CONTENT_PADDING: Final[int] = 12
     #: Part-of-speech codes presets can be saved for (the preset dialog's).
     PRESET_POS_CODES: Final[tuple[str, ...]] = ("N", "V", "A", "R", "D")
     #: Text of the button that pops up the preset menu.
@@ -303,7 +306,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         self.status_text = "POS: Not set"
 
     @staticmethod
-    def _align_ink(label: QLabel) -> None:
+    def _align_ink(label: QLabel, padding: int = 0) -> None:
         """
         Pull a big title left by its first glyph's side bearing.
 
@@ -314,13 +317,14 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
 
         Args:
             label: The title label, whose font and text are already set.
+            padding: Inset to keep from the left and right edges.
 
         Side Effects:
-            Sets a negative left contents margin on ``label``.
+            Sets the left and right contents margins on ``label``.
 
         """
         bearing = QFontMetricsF(label.font()).leftBearing(label.text()[:1] or " ")
-        label.setContentsMargins(-max(math.floor(bearing), 0), 0, 0, 0)
+        label.setContentsMargins(padding - max(math.floor(bearing), 0), 0, padding, 0)
 
     def build_token_header(self, layout: QVBoxLayout) -> None:
         """
@@ -338,7 +342,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         header_label.setTextFormat(Qt.TextFormat.PlainText)
         header_label.setFont(oe_word_font())
         header_label.setAccessibleName(f"Token {self.token.surface}")
-        self._align_ink(header_label)
+        self._align_ink(header_label, self.CONTENT_PADDING)
         layout.addWidget(header_label)
 
     def build_idiom_header(self, layout: QVBoxLayout) -> None:
@@ -354,7 +358,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         header_label.setFont(oe_word_font())
 
         tokens_layout = QHBoxLayout()
-        self._align_ink(header_label)
+        self._align_ink(header_label, self.CONTENT_PADDING)
         tokens_layout.addWidget(header_label)
 
         # Get all tokens in idiom
@@ -393,9 +397,10 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         """
         body = QWidget(self)
         body_layout = QVBoxLayout(body)
-        # No inner margin: the labels and headings then start at the same x as
-        # the token title above, which sits at the dialog's own margin.
-        body_layout.setContentsMargins(0, 0, 0, 0)
+        # Padding inside the body's box; the title and footer use the same
+        # inset, so the labels, headings and title still share one left edge.
+        pad = self.CONTENT_PADDING
+        body_layout.setContentsMargins(pad, pad, pad, pad)
         self.build_grammar_section(body_layout)
         body_layout.addSpacing(self.SECTION_SPACING)
         self.build_meaning_section(body_layout)
@@ -675,6 +680,9 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         """
         #: Footer row: Clear all, Save as preset, stretch, Cancel, Apply.
         self.footer_layout = QHBoxLayout()
+        self.footer_layout.setContentsMargins(
+            self.CONTENT_PADDING, 0, self.CONTENT_PADDING, 0
+        )
         self.clear_button = QPushButton("Clear all", self)
         self.clear_button.setProperty("variant", "danger-text")
         self.clear_button.clicked.connect(self._clear_all)
