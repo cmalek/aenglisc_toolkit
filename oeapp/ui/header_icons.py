@@ -72,8 +72,8 @@ class HeaderIconTinter(QObject):
 
     The icon is muted at rest and accent while the mouse is over the button;
     keyboard focus does not tint it. Buttons are redrawn on a theme change,
-    on hover changes and when shown (a different screen may have a different
-    device pixel ratio).
+    on hover changes, when shown and when the screen's device pixel ratio
+    changes.
 
     Args:
         icons: Button to icon-name map.
@@ -131,7 +131,8 @@ class HeaderIconTinter(QObject):
             ``False``; events are never consumed.
 
         Side Effects:
-            Redraws the button's icon on hover, leave and show.
+            Redraws the button's icon on hover, leave, show and a change of
+            the screen's device pixel ratio.
 
         """
         if watched in self._icons:
@@ -146,6 +147,7 @@ class HeaderIconTinter(QObject):
                 QEvent.Type.Leave,
                 QEvent.Type.Hide,
                 QEvent.Type.Show,
+                QEvent.Type.DevicePixelRatioChange,
             ):
                 self._tint(button)
         return False

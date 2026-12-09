@@ -211,8 +211,6 @@ def test_set_reference_and_menus(header):
 
 
 def _pixel_color(button, mode):
-    from PySide6.QtGui import QIcon
-
     image = button.icon().pixmap(32, 32, mode).toImage()
     seen = [
         image.pixelColor(x, y)
@@ -279,7 +277,7 @@ def test_header_icons_retint_with_the_theme_and_state(header):
 
 def test_hover_tints_the_icon_accent_and_leaving_restores_it(header, qtbot):
     from oeapp.ui.theming import DARK_PALETTE, apply_theme
-    from PySide6.QtCore import QEvent, QPoint
+    from PySide6.QtCore import QPoint
     from PySide6.QtGui import QIcon
     from PySide6.QtTest import QTest
 
@@ -315,17 +313,86 @@ def test_keyboard_focus_does_not_tint_the_icon_accent(header, qtbot):
     assert not _grab_has_color(button, DARK_PALETTE.accent)
 
 
-def test_icons_render_at_the_screen_device_pixel_ratio(header, monkeypatch):
-    from oeapp.ui.header_icons import ICON_SIZE
-    from PySide6.QtCore import QSize
+def test_icons_render_at_the_screen_device_pixel_ratio(monkeypatch):
+    from oeapp.ui.header_icons import ICON_SIZE, tinted_icon
     from PySide6.QtGui import QIcon
+
+    stored = []
+    real = QIcon.addPixmap
+
+    def spy(self, pixmap, *args):
+        stored.append(pixmap)
+        return real(self, pixmap, *args)
+
+    monkeypatch.setattr(QIcon, "addPixmap", spy)
+    for ratio in (1.0, 2.0, 3.0):
+        stored.clear()
+        tinted_icon("pen", normal="#ff0000", disabled="#00ff00", ratio=ratio)
+        assert len(stored) == 2
+        for pixmap in stored:
+            assert pixmap.devicePixelRatio() == ratio
+            assert pixmap.width() == round(ICON_SIZE * ratio)
+
+
+def test_the_header_tints_at_the_buttons_device_pixel_ratio(header, monkeypatch):
     from PySide6.QtWidgets import QToolButton
 
-    for ratio in (1.0, 2.0, 3.0):
-        monkeypatch.setattr(QToolButton, "devicePixelRatioF", lambda self, r=ratio: r)
-        header._icon_tinter.retint()
-        pixmap = header.edit_oe_button.icon().pixmap(
-            QSize(ICON_SIZE, ICON_SIZE), ratio, QIcon.Mode.Normal
-        )
-        assert pixmap.devicePixelRatio() == ratio
-        assert pixmap.width() == round(ICON_SIZE * ratio)
+    seen = []
+    import oeapp.ui.header_icons as mod
+
+    real = mod.tinted_icon
+    monkeypatch.setattr(
+        mod, "tinted_icon", lambda *a, **k: seen.append(k["ratio"]) or real(*a, **k)
+    )
+    monkeypatch.setattr(QToolButton, "devicePixelRatioF", lambda self: 2.0)
+    header._icon_tinter.retint()
+    assert seen
+    assert set(seen) == {2.0}
+
+
+def _stored_pixels(button):
+    from PySide6.QtGui import QIcon
+
+    (size,) = button.icon().availableSizes(QIcon.Mode.Normal)
+    return size.width()
+
+
+def test_showing_a_button_redraws_its_icon_at_the_current_ratio(header, monkeypatch):
+    from PySide6.QtWidgets import QToolButton
+
+    _selected(header)
+    button = header.edit_oe_button
+    assert _stored_pixels(button) == 16
+    button.hide()
+    monkeypatch.setattr(QToolButton, "devicePixelRatioF", lambda self: 2.0)
+    button.show()
+    assert _stored_pixels(button) == 32
+
+
+def test_a_device_pixel_ratio_change_redraws_the_icon(header, monkeypatch):
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtWidgets import QToolButton
+
+    _selected(header)
+    button = header.edit_oe_button
+    assert _stored_pixels(button) == 16
+    monkeypatch.setattr(QToolButton, "devicePixelRatioF", lambda self: 3.0)
+    QCoreApplication.sendEvent(button, QEvent(QEvent.Type.DevicePixelRatioChange))
+    assert _stored_pixels(button) == 48
+
+
+def test_hiding_a_hovered_button_resets_its_hover_tint(header):
+    from oeapp.ui.theming import DARK_PALETTE, apply_theme
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtGui import QIcon
+
+    apply_theme("dark")
+    _selected(header)
+    button = header.edit_oe_button
+    tinter = header._icon_tinter
+    QCoreApplication.sendEvent(button, QEvent(QEvent.Type.Enter))
+    assert tinter.is_hovered(button)
+    assert _pixel_color(button, QIcon.Mode.Normal) == DARK_PALETTE.accent
+    button.hide()
+    assert not tinter.is_hovered(button)
+    assert _pixel_color(button, QIcon.Mode.Normal) == DARK_PALETTE.muted
