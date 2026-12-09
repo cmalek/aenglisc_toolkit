@@ -167,3 +167,24 @@ def test_header_survives_dock_detach_close_and_reopen(window, qtbot):
     qtbot.wait(20)
     assert window.toolbar.isVisible()
     assert window.toolbar.width() >= window.width() - 8
+
+
+def test_search_is_capped_and_the_breadcrumb_shows_a_normal_title_in_full(
+    window, qtbot
+):
+    window.resize(1280, 720)
+    window.show()
+    window.token_details_dock.show()
+    chapter: Any = SimpleNamespace(
+        id=1,
+        display_title="Chapter 1",
+        sections=[SimpleNamespace(id=11, display_title="Lines 1-100")],
+    )
+    window.navigator.set_project([chapter])
+    window.navigator.show(1, 11)
+    window.breadcrumb.set_project_name("The Battle of Maldon")
+    qtbot.wait(50)
+    assert window.search_field.width() == SearchField.MAX_WIDTH
+    assert window.search_field.width() <= 0.6 * 774 + 1  # was 774 wide at 1280
+    assert window.breadcrumb.project_label.text() == "The Battle of Maldon"
+    assert "…" not in window.breadcrumb.section_button.text()

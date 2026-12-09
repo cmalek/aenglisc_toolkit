@@ -137,6 +137,8 @@ class SearchField(QWidget):
 
     #: Smallest width at which the control stays usable, in pixels.
     MIN_WIDTH = 260
+    #: Widest the control grows, in pixels; the breadcrumb gets the rest.
+    MAX_WIDTH = 460
 
     #: Emitted with the new :class:`SearchScope` when the scope changes.
     scope_changed = Signal(object)
@@ -153,6 +155,7 @@ class SearchField(QWidget):
         self.setObjectName("search_field")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)  # noqa: FBT003
         self.setMinimumWidth(self.MIN_WIDTH)
+        self.setMaximumWidth(self.MAX_WIDTH)
         #: The selected scope.
         self._scope = SearchScope.OE_TEXT
         #: Drop-down chip choosing the scope.

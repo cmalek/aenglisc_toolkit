@@ -260,3 +260,10 @@ def test_focus_ring_property_follows_focus(window, qtbot):
     qtbot.waitUntil(lambda: field.property("focused") == "true")
     window.search_field.scope_button.setFocus()
     qtbot.waitUntil(lambda: field.property("focused") is None)
+
+
+def test_search_field_is_capped_below_its_old_stretch_width(qtbot):
+    field = SearchField()
+    qtbot.addWidget(field)
+    assert field.maximumWidth() == SearchField.MAX_WIDTH == 460
+    assert field.minimumWidth() == SearchField.MIN_WIDTH
