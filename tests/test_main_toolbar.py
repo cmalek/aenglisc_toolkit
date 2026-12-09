@@ -12,6 +12,7 @@ from oeapp.ui.breadcrumb_bar import BreadcrumbBar
 from oeapp.ui.main_toolbar import MainToolbar
 from oeapp.ui.main_window import MainWindow
 from oeapp.ui.search_field import SearchField
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QPushButton
 
 
@@ -86,7 +87,7 @@ def test_fits_at_1280_with_the_details_dock_open(window, qtbot):
     assert window.width() >= 1280 or window.width() == window.minimumWidth()
     bar, field = window.toolbar, window.search_field
     assert field.width() >= SearchField.MIN_WIDTH
-    assert bar.sizeHint().width() <= window.centralWidget().width()
+    assert bar.sizeHint().width() <= window.width()
     assert all(
         w.geometry().right() <= bar.width()
         for w in (window.breadcrumb, field, bar.full_translation_button)
@@ -103,7 +104,7 @@ def test_long_titles_do_not_push_search_below_min_width_at_1280(window, qtbot):
     assert "…" in window.breadcrumb.chapter_button.text()
     assert "…" in window.breadcrumb.section_button.text()
     assert field.width() >= SearchField.MIN_WIDTH
-    assert bar.sizeHint().width() <= window.centralWidget().width()
+    assert bar.sizeHint().width() <= window.width()
     assert all(
         w.geometry().right() <= bar.width()
         for w in (window.breadcrumb, field, bar.full_translation_button)
@@ -132,3 +133,37 @@ def test_toolbar_height_does_not_grow_with_font_scaling(window, qtbot):
     qtbot.wait(50)
     assert window.toolbar.height() == 56
     assert window.toolbar.maximumHeight() == 56
+
+
+def test_header_spans_the_full_window_above_cards_and_dock(window, qtbot):
+    window.resize(1280, 720)
+    window.show()
+    window.token_details_dock.show()
+    qtbot.wait(50)
+    host = window.header_toolbar
+    assert window.toolBarArea(host) == Qt.ToolBarArea.TopToolBarArea
+    assert host.widgetForAction(host.actions()[0]) is window.toolbar
+    assert host.objectName() == "main_header"
+    assert not host.isMovable()
+    assert host.width() == window.width()
+    assert window.toolbar.width() >= host.width() - 8
+    assert window.toolbar.height() == 56
+    bottom = host.mapTo(window, host.rect().bottomLeft()).y()
+    dock_top = window.token_details_dock.mapTo(window, QPoint(0, 0)).y()
+    cards_top = window.centralWidget().mapTo(window, QPoint(0, 0)).y()
+    assert dock_top >= bottom
+    assert cards_top >= bottom
+
+
+def test_header_survives_dock_detach_close_and_reopen(window, qtbot):
+    window.show()
+    dock = window.token_details_dock
+    dock.setFloating(True)
+    qtbot.wait(20)
+    dock.setFloating(False)
+    dock.close()
+    assert window.toolbar.isVisible()
+    dock.show()
+    qtbot.wait(20)
+    assert window.toolbar.isVisible()
+    assert window.toolbar.width() >= window.width() - 8

@@ -214,6 +214,14 @@ QToolBar {
     border-bottom: 1px solid $divider;
 }
 
+/* The window-level host of the main header: the header row paints its own
+   background and divider, so the host adds no frame or padding. */
+QToolBar#main_header {
+    border: none;
+    padding: 0;
+    spacing: 0;
+}
+
 QToolTip {
     background-color: $card;
     color: $text_body;

@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QScrollArea,
+    QToolBar,
     QVBoxLayout,
     QWidget,
 )
@@ -324,8 +325,8 @@ class MainWindow(QMainWindow):
         # Create the QApplicaiton
         self.create_application()
 
-        # Content column: toolbar, breadcrumb bar, and the sentence-card
-        # scroll area, stacked vertically. It is the central widget.
+        # Content column: the sentence-card scroll area. It is the central
+        # widget; the header spans the full window above it and the dock.
         content_column = QWidget()
         self.main_content_layout = QVBoxLayout(content_column)
         self.main_content_layout.setContentsMargins(0, 0, 0, 0)
@@ -338,7 +339,7 @@ class MainWindow(QMainWindow):
 
         # Build the single toolbar: breadcrumb, search, Full translation.
         self.toolbar = self.build_toolbar()
-        self.main_content_layout.addWidget(self.toolbar)
+        self.header_toolbar = self._add_header_toolbar(self.toolbar)
         # Create the main content area.  This is a scroll area that contains the
         # sentence cards.
 
@@ -375,6 +376,32 @@ class MainWindow(QMainWindow):
         )
         self.window_state.restore()
         self._cap_minimum_size()
+
+    def _add_header_toolbar(self, header: MainToolbar) -> QToolBar:
+        """
+        Place the header in a window-level top toolbar.
+
+        A top toolbar area spans the full window width, so the card stack
+        and the details dock both sit beneath it (ADR 0029).
+
+        Args:
+            header: The 56 px header row to host.
+
+        Returns:
+            QToolBar: The fixed, non-closable toolbar hosting ``header``.
+
+        Side Effects:
+            Adds the toolbar to the top toolbar area.
+
+        """
+        bar = QToolBar(self)
+        bar.setObjectName("main_header")
+        bar.setMovable(False)
+        bar.setFloatable(False)
+        bar.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)
+        bar.addWidget(header)
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, bar)
+        return bar
 
     def _on_details_rendered(self) -> None:
         """
