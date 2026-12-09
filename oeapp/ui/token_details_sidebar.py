@@ -398,11 +398,15 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
 
     def build(self) -> None:
         """Set up the UI layout."""
+        # QSS only paints a custom QWidget's background with this attribute.
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)  # noqa: FBT003
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 10, 10, 10)
 
-        # Scroll area for content
+        # Scroll area for content; transparent so the panel surface shows.
         scroll_area = QScrollArea()
+        scroll_area.setFrameShape(QFrame.Shape.NoFrame)
+        scroll_area.viewport().setAutoFillBackground(False)  # noqa: FBT003
         scroll_area.setWidgetResizable(True)
         scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
@@ -412,6 +416,7 @@ class BaseTokenDetailsSidebar(ThemedWidgetMixin, AnnotationLookupsMixin, QWidget
         self.content_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         scroll_area.setWidget(self.content_widget)
+        self.content_widget.setAutoFillBackground(False)  # noqa: FBT003
         layout.addWidget(scroll_area)
 
         #: Edit annotation button and ⋯ menu; pinned below the scrolling

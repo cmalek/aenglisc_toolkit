@@ -398,8 +398,15 @@ QLabel[role="welcome"] {
     padding: 50px;
 }
 
+/* Elevation: the window is the base, cards sit a step above it and the
+   details panel is the side-panel (toolbar) surface. */
 QWidget#sidebar {
+    background-color: $toolbar;
+}
+
+QWidget#sentence-card {
     background-color: $card;
+    border-radius: 6px;
 }
 
 QFrame#separator {

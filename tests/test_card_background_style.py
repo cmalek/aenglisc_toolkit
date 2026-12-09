@@ -67,3 +67,13 @@ def test_flash_wins_over_verse_and_restores(make_verse_card, qtbot):
     card.flash_added()
     assert _px(card) != verse
     qtbot.waitUntil(lambda: _px(card) == verse, timeout=2000)
+
+
+def test_prose_card_is_card_surface_a_step_off_the_window(make_card):
+    card = make_card()
+    card.resize(400, 200)
+    card.show()
+    for name, pal in (("dark", DARK_PALETTE), ("light", LIGHT_PALETTE)):
+        apply_theme(name)
+        assert _px(card) == QColor(pal.card)
+        assert _px(card) != QColor(pal.window)

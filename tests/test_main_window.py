@@ -1081,9 +1081,7 @@ class TestMainWindowChromeStyling:
         """Counter color is the palette accent, dark then light."""
         main_window.show()
         label = main_window.search_counter_label
-        assert not _tol_close(
-            QColor(DARK_PALETTE.accent), QColor(LIGHT_PALETTE.accent)
-        )
+        assert not _tol_close(QColor(DARK_PALETTE.accent), QColor(LIGHT_PALETTE.accent))
         apply_theme("dark")
         assert _tol_close(_dominant_text_color(label), QColor(DARK_PALETTE.accent))
         apply_theme("light")
@@ -1116,13 +1114,14 @@ class TestMainWindowChromeStyling:
                 QColor(pal.divider),
             )
 
-    def test_sidebar_background_is_card(self, main_window):
-        """Sidebar background is the card color."""
+    def test_sidebar_background_is_side_panel(self, main_window):
+        """Sidebar is the side-panel (toolbar) surface, not the card surface."""
         main_window.show()
         sidebar = main_window.token_details_sidebar
         for name, pal in (("dark", DARK_PALETTE), ("light", LIGHT_PALETTE)):
             apply_theme(name)
-            assert _tol_close(_pixel(sidebar, 2, 2), QColor(pal.card))
+            assert _tol_close(_pixel(sidebar, 2, 2), QColor(pal.toolbar), tol=2)
+            assert not _tol_close(_pixel(sidebar, 2, 2), QColor(pal.card), tol=1)
 
 
 class TestParagraphSeparatorTheming:
