@@ -459,9 +459,10 @@ QLabel[role="welcome"] {
 }
 
 /* Elevation: the window is the base, cards sit a step above it and the
-   details panel is the side-panel (toolbar) surface. */
+   details panel shares the card surface (lighter than the window in both
+   themes; the design's #efebe3 side-panel tone sank below the light window). */
 QWidget#sidebar {
-    background-color: $toolbar;
+    background-color: $card;
 }
 
 QWidget#sentence-card {

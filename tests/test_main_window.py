@@ -1114,14 +1114,14 @@ class TestMainWindowChromeStyling:
                 QColor(pal.divider),
             )
 
-    def test_sidebar_background_is_side_panel(self, main_window):
-        """Sidebar is the side-panel (toolbar) surface, not the card surface."""
+    def test_sidebar_background_is_card_surface(self, main_window):
+        """Sidebar shares the card surface, which is lighter than the window."""
         main_window.show()
         sidebar = main_window.token_details_sidebar
         for name, pal in (("dark", DARK_PALETTE), ("light", LIGHT_PALETTE)):
             apply_theme(name)
-            assert _tol_close(_pixel(sidebar, 2, 2), QColor(pal.toolbar), tol=2)
-            assert not _tol_close(_pixel(sidebar, 2, 2), QColor(pal.card), tol=1)
+            assert _tol_close(_pixel(sidebar, 2, 2), QColor(pal.card), tol=2)
+            assert not _tol_close(_pixel(sidebar, 2, 2), QColor(pal.window), tol=1)
 
 
 class TestParagraphSeparatorTheming:

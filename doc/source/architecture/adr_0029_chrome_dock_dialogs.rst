@@ -271,7 +271,8 @@ theme switch needs no style sheet and the edit-guard flash, raised above it,
 stays visible.
 
 Elevation. The window is the base, cards use the ``card`` surface and the
-details panel uses the ``toolbar`` (side-panel) surface. Before this, neither
+details panel uses the ``toolbar`` (side-panel) surface (superseded: see the
+2026-12-09 note below, the panel now uses ``card``). Before this, neither
 rule painted (the sidebar lacked a styled background and cards had no rule),
 so both showed the window color. Verse cards keep the ADR 0027 D9 ``toolbar``
 surface, which is now a step darker than a prose card in the dark theme; in
@@ -374,3 +375,8 @@ Related
   :ref:`adr_0021_project_list_model_and_proxy`,
   :ref:`adr_0022_reveal_first_search_match`.
 - :ref:`adr_0026_visual_system`, :ref:`adr_0027_sentence_card`.
+
+Side panel surface (2026-12-09). The details panel uses the ``card`` surface in
+both themes. In the light theme the palette's side-panel tone (``#efebe3``)
+sat darker than the window (``#f6f3ec``), against the "lighter than the window"
+elevation rule; the ``toolbar`` color is unchanged for the header and toolbars.
