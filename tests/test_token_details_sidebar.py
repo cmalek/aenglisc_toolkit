@@ -1249,3 +1249,32 @@ def test_verse_location_is_line_then_range(db_session):
     assert sentence.location_label(by_surface["cōm"]) == "Line 5 · Lines 4\u20135"
     sentence.verse_line_end = 4
     assert sentence.location_label(by_surface["Se"]) == "Line 4"
+
+
+def test_verse_line_is_clamped_to_the_span_end(db_session):
+    project = create_test_project(db_session, text="Se cyning cōm.")
+    sentence = project.sentences[0]
+    # Two extra newlines (gaps / user edits) push "cōm" past the 4-5 span.
+    sentence.text_oe = "Se\n\ncyning\n\ncōm."
+    sentence.verse_line_start = 4
+    sentence.verse_line_end = 5
+    by_surface = {t.surface: t for t in sentence.sorted_tokens[0]}
+    assert sentence.verse_line_of(by_surface["cōm"]) == 5
+    assert sentence.location_label(by_surface["cōm"]) == "Line 5 · Lines 4\u20135"
+
+
+def test_idiom_location_uses_the_start_token(db_session, qtbot):
+    project = create_test_project(db_session, text="Se cyning cōm.")
+    sentence = project.sentences[0]
+    sentence.text_oe = "Se cyning\ncōm."
+    sentence.verse_line_start = 7
+    sentence.verse_line_end = 8
+    db_session.commit()
+    first = sentence.sorted_tokens[0][0]
+    idiom = _idiom_over(db_session, sentence, 0, 2)
+    sidebar = TokenDetailsSidebar()
+    qtbot.addWidget(sidebar)
+    sidebar.render_idiom(idiom, sentence)
+    assert "Selected idiom" in _labels_by_text(sidebar)
+    assert sentence.location_label(first) in _labels_by_text(sidebar)
+    assert "Line 7 · Lines 7\u20138" in _labels_by_text(sidebar)

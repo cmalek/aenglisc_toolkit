@@ -149,6 +149,7 @@ QTableView#token_table {
     background-color: $input;
     alternate-background-color: $card;
     gridline-color: transparent;
+    selection-background-color: transparent;
 }
 
 QTableView#token_table::item {

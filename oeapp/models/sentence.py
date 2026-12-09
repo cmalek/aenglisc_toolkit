@@ -871,15 +871,17 @@ class Sentence(SaveDeleteMixin, Base):
             token: A token of this sentence.
 
         Returns:
-            The line number, or ``None`` for prose or a token not found in
-            the text.
+            The line number, never past ``verse_line_end``; ``None`` for
+            prose or a token not found in the text.
 
         """
         _tokens, starts = self.sorted_tokens
         start = starts.get(cast("int", token.id))
         if not self.is_verse or start is None:
             return None
-        return cast("int", self.verse_line_start) + self.text_oe.count("\n", 0, start)
+        line = cast("int", self.verse_line_start) + self.text_oe.count("\n", 0, start)
+        # Source-line gaps or user-added newlines must not run past the span.
+        return min(line, cast("int", self.verse_line_end))
 
     def location_label(self, token: Token) -> str:
         """

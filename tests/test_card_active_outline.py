@@ -87,3 +87,15 @@ def test_guard_flash_stays_above_the_outline(card):
     children = card.children()
     assert children.index(flash) > children.index(card.outline)
     assert flash.isVisible()
+
+
+def test_outline_persists_while_a_popup_holds_focus(card):
+    _focus(card.translation_edit, gain=True)
+    QApplication.sendEvent(
+        card.translation_edit,
+        QFocusEvent(QFocusEvent.Type.FocusOut, Qt.FocusReason.PopupFocusReason),
+    )
+    assert card.outline.is_active
+    assert card.outline.isVisible()
+    _focus(card.translation_edit, gain=False)
+    assert not card.outline.isVisible()

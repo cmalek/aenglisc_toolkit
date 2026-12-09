@@ -79,3 +79,39 @@ def test_header_and_rows_render_themed_colors(make_card, name, pal):
         QColor(pal.input).name(),
         QColor(pal.card).name(),
     }
+
+
+@pytest.mark.parametrize(("name", "pal"), BOTH)
+def test_selected_row_paints_the_accent_tint(make_card, name, pal):
+    apply_theme(name)
+    card = make_card()
+    card.resize(900, 700)
+    card.show()
+    table = card.token_table.table
+    table.selectRow(0)
+    image = table.viewport().grab().toImage()
+    got = image.pixelColor(2, table.rowViewportPosition(0) + 2)
+    base, accent = QColor(pal.input), QColor(pal.accent)
+    assert got != base
+    for g, b, c in zip(
+        got.getRgb()[:3], base.getRgb()[:3], accent.getRgb()[:3], strict=True
+    ):
+        assert min(b, c) <= g <= max(b, c)  # a tint between surface and accent
+
+
+@pytest.mark.parametrize(("name", "pal"), BOTH)
+def test_selected_row_is_as_warm_as_the_accent_not_a_neutral_chip(make_card, name, pal):
+    apply_theme(name)
+    card = make_card()
+    card.resize(900, 700)
+    card.show()
+    table = card.token_table.table
+    table.selectRow(0)
+    got = (
+        table.viewport()
+        .grab()
+        .toImage()
+        .pixelColor(10, table.rowViewportPosition(0) + 2)
+    )
+    accent = QColor(pal.accent)
+    assert got.red() - got.blue() >= 0.3 * (accent.red() - accent.blue())
