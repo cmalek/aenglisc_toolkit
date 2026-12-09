@@ -98,6 +98,31 @@ class ScreenFit:
             h,
         )
 
+    def dialog_size(
+        self, preferred: QSize, *, ceiling_width: int | None = None
+    ) -> QSize:
+        """
+        Size a dialog so it never outgrows the screen.
+
+        Args:
+            preferred: the size the dialog would like
+
+        Keyword Args:
+            ceiling_width: optional hard cap on the width
+
+        Returns:
+            ``preferred`` with the width capped at ``ceiling_width`` (when
+            given) and both dimensions capped at ``DEFAULT_FRACTION`` of the
+            usable area.
+
+        """
+        avail = self.available
+        width = min(preferred.width(), int(avail.width() * self.DEFAULT_FRACTION))
+        if ceiling_width is not None:
+            width = min(width, ceiling_width)
+        height = min(preferred.height(), int(avail.height() * self.DEFAULT_FRACTION))
+        return QSize(width, height)
+
     def clamp(self, frame: QRect) -> QRect:
         """
         Shrink a frame to the usable area and move it fully inside.
