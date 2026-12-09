@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING, ClassVar, Final, cast
 
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QFontMetrics
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -301,6 +301,26 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         #: warning; not shown in the dialog, which has the dropdown for it.
         self.status_text = "POS: Not set"
 
+    @staticmethod
+    def _align_ink(label: QLabel) -> None:
+        """
+        Pull a big title left by its first glyph's side bearing.
+
+        A large word has a visible gap between its box and its first stroke;
+        shifting the text by that gap puts the stroke, not the box, on the same
+        left edge as the form labels below. (A layout cannot do this: it clamps
+        negative margins to zero, a label's contents margins do not.)
+
+        Args:
+            label: The title label, whose font and text are already set.
+
+        Side Effects:
+            Sets a negative left contents margin on ``label``.
+
+        """
+        bearing = QFontMetrics(label.font()).leftBearing(label.text()[:1] or " ")
+        label.setContentsMargins(-max(bearing, 0), 0, 0, 0)
+
     def build_token_header(self, layout: QVBoxLayout) -> None:
         """
         Set up the token header.
@@ -317,6 +337,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         header_label.setTextFormat(Qt.TextFormat.PlainText)
         header_label.setFont(oe_word_font())
         header_label.setAccessibleName(f"Token {self.token.surface}")
+        self._align_ink(header_label)
         layout.addWidget(header_label)
 
     def build_idiom_header(self, layout: QVBoxLayout) -> None:
@@ -332,6 +353,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         header_label.setFont(oe_word_font())
 
         tokens_layout = QHBoxLayout()
+        self._align_ink(header_label)
         tokens_layout.addWidget(header_label)
 
         # Get all tokens in idiom
@@ -404,6 +426,9 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         """
         heading = QLabel(text, self)
         heading.setObjectName(self.SECTION_HEADING)
+        # The style sheet's bottom border makes Qt indent the text by half an
+        # "x" unless told otherwise; the text must start at the label edge.
+        heading.setIndent(0)
         font = QFont(self.font())
         font.setBold(True)
         font.setCapitalization(QFont.Capitalization.AllUppercase)

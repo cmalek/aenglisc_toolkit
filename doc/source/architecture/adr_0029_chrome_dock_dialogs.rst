@@ -329,8 +329,14 @@ The GRAMMAR, MEANING and REVIEW headings are the first row of their forms. Round
 5 claimed this aligned them with the form labels; it did not, they were already
 level with them. The real mismatch was the token title, which sat at the dialog
 margin while the body's own layout margin pushed the labels and headings 9 px
-further right (round 6: the body has no inner margin, so title, headings and
-labels share one x). In round 6 the idiom header also uses the word font, and a
+further right. Round 6 removes the body's inner margin and then aligns by ink,
+measured from rendered pixels in the tests: a heading's bottom border made Qt
+indent its text by half an "x" (``setIndent(0)``), the flat Clear all button
+loses its left padding in the style sheet, and a large title (the token word and
+the idiom header) is pulled left by its first glyph's side bearing. Title,
+headings, form labels (token and idiom mode, both themes, 1280x720) and Clear
+all then share one left ink edge within 1 px. Save as preset sits right of Clear
+all in the same row, so only Clear all can share the edge. In round 6 the idiom header also uses the word font, and a
 remembered-annotation dialog shows no word at all (the window title carries it).
 The details sidebar shows the part of speech without its shortcut letter
 ("Noun", not "Noun (N)").

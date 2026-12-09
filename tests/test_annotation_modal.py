@@ -1562,3 +1562,110 @@ class TestAnnotateDialogRound5:
         qtbot.addWidget(remembered)
         assert remembered.findChild(QLabel, "annotate_token") is None
         assert "sæ" in remembered.windowTitle()
+
+
+def _ink_left(modal, widget, *, skip_bottom=0):
+    """X (in dialog coordinates) of the leftmost non-background pixel of ``widget``."""
+    image = modal.grab().toImage()
+    top_left = widget.mapTo(modal, widget.rect().topLeft())
+    bg = image.pixelColor(top_left.x(), top_left.y())
+    for x in range(widget.width()):
+        for y in range(widget.height() - skip_bottom):
+            c = image.pixelColor(top_left.x() + x, top_left.y() + y)
+            diff = abs(c.red() - bg.red()) + abs(c.green() - bg.green())
+            if diff + abs(c.blue() - bg.blue()) > 60:
+                return top_left.x() + x
+    raise AssertionError("no ink")
+
+
+def _aligned_items(modal):
+    """Every item that must share the dialog's one left ink edge."""
+    items = []
+    header = modal.findChild(QLabel, "annotate_token")
+    if header is not None:
+        items.append(("title", header, 0))
+    for heading in modal.findChildren(QLabel, "section_heading"):
+        items.append((heading.text(), heading, 5))  # skip the divider line
+    for form in (modal.grammar_form, modal.meaning_form, modal.review_form):
+        for row in range(form.rowCount()):
+            item = form.itemAt(row, QFormLayout.ItemRole.LabelRole)
+            if item is not None and isinstance(item.widget(), QLabel):
+                items.append((item.widget().text(), item.widget(), 0))
+    items.append(("Clear all", modal.clear_button, 0))
+    return items
+
+
+@pytest.mark.parametrize("theme_name", ["dark", "light"])
+class TestAnnotateInkAlignment:
+    """Title, headings, labels and Clear all share one left ink edge."""
+
+    @pytest.fixture
+    def fitted(self, theme_name, db_session):
+        from oeapp.ui.theming import apply_theme
+
+        apply_theme(theme_name)
+        yield
+        apply_theme("dark")
+
+    def _check(self, modal):
+        modal._select_pos_by_key("N")
+        QApplication.processEvents()
+        edges = {
+            name: _ink_left(modal, widget, skip_bottom=skip)
+            for name, widget, skip in _aligned_items(modal)
+        }
+        label = edges["Sense in this instance"]
+        for name, edge in edges.items():
+            assert abs(edge - label) <= 1, (name, edge, label)
+
+    def test_token_mode(self, fitted, qtbot, db_session):
+        project = create_test_project(db_session, name="Pi", text="Se cyning")
+        modal = AnnotationModal(token=project.sentences[0].tokens[1])
+        qtbot.addWidget(modal)
+        modal.show()
+        self._check(modal)
+
+    def test_token_mode_at_1280_by_720(self, fitted, qtbot, db_session):
+        from oeapp.ui.screen_fit import ScreenFit
+
+        project = create_test_project(db_session, name="Pj", text="Se cyning")
+        modal = AnnotationModal(token=project.sentences[0].tokens[1])
+        qtbot.addWidget(modal)
+        modal.resize(ScreenFit.for_widget(modal).dialog_size(modal.DIALOG_PREFERRED))
+        modal.show()
+        self._check(modal)
+
+    def test_idiom_mode(self, fitted, qtbot, db_session):
+        project = create_test_project(db_session, name="Pk", text="Se cyning")
+        tokens = list(project.sentences[0].tokens)
+        idiom = Idiom(
+            sentence_id=tokens[0].sentence_id,
+            start_token_id=tokens[0].id,
+            end_token_id=tokens[-1].id,
+        )
+        idiom.save()
+        db_session.commit()
+
+        class DummyParent(QWidget):
+            def __init__(self, toks):
+                super().__init__()
+                self.oe_text_edit = MagicMock()
+                self.oe_text_edit.tokens = toks
+
+        parent = DummyParent(tokens)
+        qtbot.addWidget(parent)
+        modal = AnnotationModal(idiom=idiom, parent=parent)
+        modal.show()
+        modal._select_pos_by_key("N")
+        QApplication.processEvents()
+        idiom_label = next(
+            w for w in modal.findChildren(QLabel) if w.text() == "Idiom: "
+        )
+        edges = {
+            name: _ink_left(modal, widget, skip_bottom=skip)
+            for name, widget, skip in _aligned_items(modal)
+        }
+        edges["Idiom:"] = _ink_left(modal, idiom_label)
+        label = edges["Sense in this instance"]
+        for name, edge in edges.items():
+            assert abs(edge - label) <= 1, (name, edge, label)

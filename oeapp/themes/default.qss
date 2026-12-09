@@ -244,6 +244,9 @@ QPushButton[variant="danger-text"] {
     background-color: transparent;
     color: $danger;
     border: 1px solid transparent;
+    /* Left-aligned text button: its text, not its padding, sits on the dialog's edge. */
+    border-left: none;
+    padding-left: 0;
 }
 
 QToolBar {
