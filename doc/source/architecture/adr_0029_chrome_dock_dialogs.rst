@@ -293,11 +293,18 @@ get their caps and letter spacing from the font, not a style sheet.
 Header widths. The search field is capped at 460 px (about 60 % of the 774 px
 it took at 1280 px), and the breadcrumb budgets rise from 80 and 96 px to 220
 and 180 px, the most the 1280 px fit tests allow with long titles.
-Superseded in round 5: the header order is breadcrumb, search right beside it,
-a stretch, then Full translation at the far right; the search field is 330 x
-34 px, centred in the 56 px toolbar; the project and segment budgets are 260
-and 220 px (from 220 and 180), with the window's minimum width still within
-1280 px for the fit tests' long titles.
+Superseded in rounds 5 and 6: the header order is breadcrumb, search right
+beside it, a stretch, then Full translation at the far right; the search field
+is a fixed 330 x 34 px, centred in the 56 px toolbar. The fixed elision budgets
+(``PROJECT_MAX_WIDTH`` 260 and ``SEGMENT_MAX_WIDTH`` 220, earlier 220 and 180
+and 80 and 96) are gone. Round 5 claimed the window minimum stayed within 1280
+px; that was false, because with long titles the toolbar's minimum reached 1286
+px and the guarding tests were always true. The breadcrumb is now width-aware:
+its size hint is the natural width of the full titles, its minimum size hint is
+one letter and an ellipsis per segment (independent of title length), and each
+resize shares the room it really has between the three titles, shorter ones
+keeping their text and the longest eliding first. The window minimum is about
+700 px whatever the titles, and the search box keeps its 330 px.
 
 Modern English box. It had a fixed 100 px cap that no longer fit the Inter
 face and the inset box's padding, so a five-line translation scrolled.
@@ -318,16 +325,27 @@ Old English face (``oe_word_font``, shared with the sidebar; accessible name
 "Token cyning"); the "POS:" line is gone. The stray "Confidence" label at the
 dialog's top-left corner was the label-width probe, a ``QLabel`` parented to the
 dialog that stayed visible until its deferred delete ran; it is now unparented.
-The GRAMMAR, MEANING and REVIEW headings are the first row of their forms, so
-they start at the same x as the form labels. The details sidebar shows the part
-of speech without its shortcut letter ("Noun", not "Noun (N)").
+The GRAMMAR, MEANING and REVIEW headings are the first row of their forms. Round
+5 claimed this aligned them with the form labels; it did not, they were already
+level with them. The real mismatch was the token title, which sat at the dialog
+margin while the body's own layout margin pushed the labels and headings 9 px
+further right (round 6: the body has no inner margin, so title, headings and
+labels share one x). In round 6 the idiom header also uses the word font, and a
+remembered-annotation dialog shows no word at all (the window title carries it).
+The details sidebar shows the part of speech without its shortcut letter
+("Noun", not "Noun (N)").
 
-Round 5, card header. "Edit" and "Add Note" are icon buttons (pen, note)
-drawn as SVG in the palette's muted, accent (hover) and faint (disabled) colors
-by ``HeaderIconTinter``, which redraws them on a theme change. Accessible names
-and tooltips stay, with the shortcut appended ("Edit Old English (⌘E)"); the
-enabled states and edit-mode swap are unchanged. The header has no token-table
-toggle (only a marker), so it gets no icon.
+Round 5, card header. "Edit" and "Add Note" are icon buttons (pen, note) drawn
+as SVG by ``HeaderIconTinter``: muted at rest, accent while the mouse is over
+the button, faint when disabled, redrawn on a theme change. Round 5 used
+``QPushButton`` and the icon's Active mode, which Qt applies only for keyboard
+focus, so the hover tint never showed and a focused button stayed accent. They
+are now flat ``QToolButton`` (variant ``icon``) and the tinter follows
+Enter/Leave events itself, so hover tints and focus does not. Icons are
+rendered at the screen's device pixel ratio. Accessible names and tooltips
+stay, with the shortcut appended ("Edit Old English (⌘E)"); the enabled states
+and edit-mode swap are unchanged. The header has no token-table toggle (only a
+marker), so it gets no icon. The in-app help describes the icons.
 
 Card padding is 20 px left and right, 16 top and 18 bottom, set by
 ``CardActiveOutline`` on the card's layout, clear of its 2 px outline.
