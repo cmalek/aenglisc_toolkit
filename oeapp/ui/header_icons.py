@@ -2,21 +2,19 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, cast
 
-from PySide6.QtCore import QObject, QSize
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt
+from PySide6.QtGui import QIcon, QPainter, QPixmap
+from PySide6.QtSvg import QSvgRenderer
 
 from oeapp.ui.theming import theme
-from oeapp.utils import render_svg
 
 if TYPE_CHECKING:
-    from PySide6.QtWidgets import QPushButton
+    from PySide6.QtWidgets import QToolButton
 
 #: Logical icon size in pixels.
 ICON_SIZE: Final[int] = 16
-#: Render scale so the icons stay sharp on high-DPI screens.
-RENDER_SCALE: Final[int] = 2
 #: SVG body (24x24 grid, stroke only) per icon name.
 ICON_PATHS: Final[dict[str, str]] = {
     "pen": (
@@ -33,37 +31,49 @@ SVG_TEMPLATE: Final[str] = (
 )
 
 
-def tinted_icon(name: str, *, normal: str, active: str, disabled: str) -> QIcon:
+def tinted_icon(name: str, *, normal: str, disabled: str, ratio: float = 1.0) -> QIcon:
     """
-    Draw one icon in a color per button state.
+    Draw one icon in a color for the enabled and the disabled state.
 
     Args:
         name: Key of :data:`ICON_PATHS`.
 
     Keyword Args:
-        normal: Hex color of the resting icon.
-        active: Hex color while hovered.
+        normal: Hex color of the enabled icon.
         disabled: Hex color while the button is disabled.
+        ratio: Device pixel ratio of the screen; the pixmaps carry it so the
+            icon stays sharp on Retina and fractional-scaling screens.
 
     Returns:
-        An icon with Normal, Active and Disabled pixmaps.
+        An icon with Normal and Disabled pixmaps.
 
     """
     icon = QIcon()
-    size = ICON_SIZE * RENDER_SCALE
+    pixels = round(ICON_SIZE * ratio)
     for mode, color in (
         (QIcon.Mode.Normal, normal),
-        (QIcon.Mode.Active, active),
         (QIcon.Mode.Disabled, disabled),
     ):
         svg = SVG_TEMPLATE.format(color=color, body=ICON_PATHS[name])
-        icon.addPixmap(render_svg(svg, size).pixmap(size, size), mode)
+        renderer = QSvgRenderer(svg.encode("utf-8"))
+        pixmap = QPixmap(pixels, pixels)
+        pixmap.setDevicePixelRatio(ratio)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        renderer.render(painter, QRectF(0, 0, ICON_SIZE, ICON_SIZE))
+        painter.end()
+        icon.addPixmap(pixmap, mode)
     return icon
 
 
 class HeaderIconTinter(QObject):
     """
-    Keeps icon buttons tinted with the current palette.
+    Keeps icon buttons tinted with the current palette, hover and screen.
+
+    The icon is muted at rest and accent while the mouse is over the button;
+    keyboard focus does not tint it. Buttons are redrawn on a theme change,
+    on hover changes and when shown (a different screen may have a different
+    device pixel ratio).
 
     Args:
         icons: Button to icon-name map.
@@ -72,7 +82,7 @@ class HeaderIconTinter(QObject):
     """
 
     def __init__(
-        self, icons: dict[QPushButton, str], parent: QObject | None = None
+        self, icons: dict[QToolButton, str], parent: QObject | None = None
     ) -> None:
         """
         Initialize the tinter and tint once.
@@ -82,14 +92,86 @@ class HeaderIconTinter(QObject):
             parent: Owner of the tinter.
 
         Side Effects:
-            Connects to the theme's ``changed`` signal.
+            Connects to the theme's ``changed`` signal and installs this
+            object as an event filter on every button.
 
         """
         super().__init__(parent)
         #: Button to icon-name map.
         self._icons = icons
+        #: Buttons the mouse is currently over.
+        self._hovered: set[QToolButton] = set()
         theme().changed.connect(self.retint)
+        for button in icons:
+            button.installEventFilter(self)
         self.retint()
+
+    def is_hovered(self, button: QToolButton) -> bool:
+        """
+        Report whether the mouse is over a button.
+
+        Args:
+            button: A button of this tinter.
+
+        Returns:
+            True while the icon shows the hover tint.
+
+        """
+        return button in self._hovered
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
+        """
+        Follow the mouse and the screen to keep each icon right.
+
+        Args:
+            watched: The object the event is for.
+            event: The event.
+
+        Returns:
+            ``False``; events are never consumed.
+
+        Side Effects:
+            Redraws the button's icon on hover, leave and show.
+
+        """
+        if watched in self._icons:
+            button = cast("QToolButton", watched)
+            kind = event.type()
+            if kind == QEvent.Type.Enter:
+                self._hovered.add(button)
+            elif kind in (QEvent.Type.Leave, QEvent.Type.Hide):
+                self._hovered.discard(button)
+            if kind in (
+                QEvent.Type.Enter,
+                QEvent.Type.Leave,
+                QEvent.Type.Hide,
+                QEvent.Type.Show,
+            ):
+                self._tint(button)
+        return False
+
+    def _tint(self, button: QToolButton) -> None:
+        """
+        Redraw one button's icon.
+
+        Args:
+            button: A button of this tinter.
+
+        Side Effects:
+            Replaces the button's icon.
+
+        """
+        pal = theme().current()
+        resting = pal.accent if button in self._hovered else pal.muted
+        button.setIcon(
+            tinted_icon(
+                self._icons[button],
+                normal=resting,
+                disabled=pal.faint,
+                ratio=button.devicePixelRatioF(),
+            )
+        )
+        button.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
 
     def retint(self, _palette: object = None) -> None:
         """
@@ -102,11 +184,5 @@ class HeaderIconTinter(QObject):
             Replaces the icon of every button.
 
         """
-        pal = theme().current()
-        for button, name in self._icons.items():
-            button.setIcon(
-                tinted_icon(
-                    name, normal=pal.muted, active=pal.accent, disabled=pal.faint
-                )
-            )
-            button.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
+        for button in self._icons:
+            self._tint(button)

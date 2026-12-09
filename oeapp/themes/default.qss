@@ -545,6 +545,14 @@ QPushButton[variant="ghost"]:hover {
     color: $accent;
 }
 
+/* Icon-only header buttons; the icon is tinted in code (HeaderIconTinter). */
+QToolButton[variant="icon"] {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 4px 6px;
+}
+
 QLabel[role="mark"] {
     color: $accent;
 }

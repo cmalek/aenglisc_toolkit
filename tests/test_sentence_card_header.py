@@ -236,6 +236,31 @@ def test_edit_and_add_note_are_icon_buttons_with_names_and_tooltips(header):
     assert header.edit_oe_button.toolTip() == f"Edit Old English ({native})"
 
 
+def _selected(header):
+    header.apply(
+        selected=True,
+        editing=False,
+        pill_label="Mark as",
+        add_note_enabled=True,
+        table_open=False,
+    )
+
+
+def _grab_has_color(button, hexcolor):
+    from PySide6.QtGui import QColor
+
+    image = button.grab().toImage()
+    want = QColor(hexcolor)
+    return any(
+        image.pixelColor(x, y).alpha() > 0
+        and abs(image.pixelColor(x, y).red() - want.red()) < 6
+        and abs(image.pixelColor(x, y).green() - want.green()) < 6
+        and abs(image.pixelColor(x, y).blue() - want.blue()) < 6
+        for x in range(image.width())
+        for y in range(image.height())
+    )
+
+
 def test_header_icons_retint_with_the_theme_and_state(header):
     from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme
     from PySide6.QtGui import QIcon
@@ -243,7 +268,6 @@ def test_header_icons_retint_with_the_theme_and_state(header):
     button = header.edit_oe_button
     apply_theme("dark")
     assert _pixel_color(button, QIcon.Mode.Normal) == DARK_PALETTE.muted
-    assert _pixel_color(button, QIcon.Mode.Active) == DARK_PALETTE.accent
     assert _pixel_color(button, QIcon.Mode.Disabled) == DARK_PALETTE.faint
     apply_theme("light")
     assert _pixel_color(button, QIcon.Mode.Normal) == LIGHT_PALETTE.muted
@@ -251,3 +275,57 @@ def test_header_icons_retint_with_the_theme_and_state(header):
         _pixel_color(header.add_note_button, QIcon.Mode.Normal) == LIGHT_PALETTE.muted
     )
     apply_theme("dark")
+
+
+def test_hover_tints_the_icon_accent_and_leaving_restores_it(header, qtbot):
+    from oeapp.ui.theming import DARK_PALETTE, apply_theme
+    from PySide6.QtCore import QEvent, QPoint
+    from PySide6.QtGui import QIcon
+    from PySide6.QtTest import QTest
+
+    apply_theme("dark")
+    _selected(header)
+    button = header.edit_oe_button
+    tinter = header._icon_tinter
+    assert _pixel_color(button, QIcon.Mode.Normal) == DARK_PALETTE.muted
+    QTest.mouseMove(
+        header.window(), button.mapTo(header.window(), button.rect().center())
+    )
+    QTest.mouseMove(button, button.rect().center())
+    qtbot.waitUntil(lambda: tinter.is_hovered(button), timeout=1000)
+    assert _pixel_color(button, QIcon.Mode.Normal) == DARK_PALETTE.accent
+    assert _grab_has_color(button, DARK_PALETTE.accent)
+    QTest.mouseMove(header.reference_label, QPoint(1, 1))
+    qtbot.waitUntil(lambda: not tinter.is_hovered(button), timeout=1000)
+    assert _pixel_color(button, QIcon.Mode.Normal) == DARK_PALETTE.muted
+    assert not _grab_has_color(button, DARK_PALETTE.accent)
+
+
+def test_keyboard_focus_does_not_tint_the_icon_accent(header, qtbot):
+    from oeapp.ui.theming import DARK_PALETTE, apply_theme
+    from PySide6.QtGui import QIcon
+
+    apply_theme("dark")
+    _selected(header)
+    button = header.add_note_button
+    button.setFocus()
+    qtbot.wait(20)
+    assert not header._icon_tinter.is_hovered(button)
+    assert _pixel_color(button, QIcon.Mode.Normal) == DARK_PALETTE.muted
+    assert not _grab_has_color(button, DARK_PALETTE.accent)
+
+
+def test_icons_render_at_the_screen_device_pixel_ratio(header, monkeypatch):
+    from oeapp.ui.header_icons import ICON_SIZE
+    from PySide6.QtCore import QSize
+    from PySide6.QtGui import QIcon
+    from PySide6.QtWidgets import QToolButton
+
+    for ratio in (1.0, 2.0, 3.0):
+        monkeypatch.setattr(QToolButton, "devicePixelRatioF", lambda self, r=ratio: r)
+        header._icon_tinter.retint()
+        pixmap = header.edit_oe_button.icon().pixmap(
+            QSize(ICON_SIZE, ICON_SIZE), ratio, QIcon.Mode.Normal
+        )
+        assert pixmap.devicePixelRatio() == ratio
+        assert pixmap.width() == round(ICON_SIZE * ratio)

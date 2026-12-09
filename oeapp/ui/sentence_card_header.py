@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMenu,
     QPushButton,
+    QToolButton,
     QWidget,
 )
 
@@ -123,9 +124,9 @@ class SentenceCardHeader(QWidget):
         #: Slot that hosts the card's highlight controls.
         self.highlight_slot = QWidget()
         #: Edit Old English icon button (pen).
-        self.edit_oe_button = QPushButton()
+        self.edit_oe_button = self._icon_button()
         #: Add Note icon button (note).
-        self.add_note_button = QPushButton()
+        self.add_note_button = self._icon_button()
         #: Save Old English edit button.
         self.save_oe_button = QPushButton("Save")
         #: Cancel Old English edit button.
@@ -186,6 +187,20 @@ class SentenceCardHeader(QWidget):
                 lambda _checked=False, a=action: self.action_requested.emit(a)
             )
 
+    @staticmethod
+    def _icon_button() -> QToolButton:
+        """
+        Create an icon-only, flat header button.
+
+        Returns:
+            A tool button without text that shows no raised frame.
+
+        """
+        button = QToolButton()
+        button.setAutoRaise(True)
+        button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        return button
+
     def _style_controls(self) -> None:
         """Set variants, roles, accessible names and tooltips."""
         self._set(self.reference_label, "role", "muted")
@@ -194,8 +209,8 @@ class SentenceCardHeader(QWidget):
         self.table_open_mark.setAccessibleName("Token table is open")
         variants = {
             self.pill_button: "pill",
-            self.edit_oe_button: "ghost",
-            self.add_note_button: "ghost",
+            self.edit_oe_button: "icon",
+            self.add_note_button: "icon",
             self.save_oe_button: "primary",
             self.cancel_edit_button: "secondary",
             self.more_button: "ghost",
