@@ -951,12 +951,12 @@ class TestCardStateProperties:
         try:
             apply_theme("dark")
             px = lambda c: c.grab().toImage().pixelColor(40, 4)  # noqa: E731
-            assert px(verse) == QColor(DARK_PALETTE.toolbar)
+            assert px(verse) == QColor(DARK_PALETTE.card)
             prose.flash_added()
             assert px(prose) != QColor(DARK_PALETTE.card)
             assert px(prose) != QColor(DARK_PALETTE.window)
             apply_theme("light")
-            assert px(verse) == QColor(LIGHT_PALETTE.toolbar)
+            assert px(verse) == QColor(LIGHT_PALETTE.card)
         finally:
             apply_theme("dark")
 

@@ -470,8 +470,10 @@ QFrame#separator {
     background-color: $divider;
 }
 
+/* Verse cards share the prose card surface (ADR 0029 amendment supersedes
+   ADR 0027 D9's toolbar color, which sank them below the light window). */
 QWidget#sentence-card[verse="true"] {
-    background-color: $toolbar;
+    background-color: $card;
     border-radius: 6px;
 }
 

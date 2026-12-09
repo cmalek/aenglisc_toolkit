@@ -1,4 +1,7 @@
-"""Pin ADR 0027 D9: verse and flash backgrounds come from the app stylesheet."""
+"""Verse and flash backgrounds come from the app stylesheet (ADR 0027 D9).
+
+The verse color itself is the card surface, as for prose (ADR 0029 amendment).
+"""
 
 import inspect
 
@@ -53,9 +56,9 @@ def test_verse_background_is_a_theme_color_that_follows_the_theme(
     card = make_verse_card()
     card.resize(400, 200)
     card.show()
-    assert _px(card) == QColor(DARK_PALETTE.toolbar)
+    assert _px(card) == QColor(DARK_PALETTE.card)
     apply_theme("light")
-    assert _px(card) == QColor(LIGHT_PALETTE.toolbar)
+    assert _px(card) == QColor(LIGHT_PALETTE.card)
 
 
 def test_flash_wins_over_verse_and_restores(make_verse_card, qtbot):
@@ -77,3 +80,14 @@ def test_prose_card_is_card_surface_a_step_off_the_window(make_card):
         apply_theme(name)
         assert _px(card) == QColor(pal.card)
         assert _px(card) != QColor(pal.window)
+
+
+def test_verse_card_is_a_step_off_the_window_like_prose(make_verse_card):
+    verse = make_verse_card()
+    verse.resize(400, 200)
+    verse.show()
+    for name, pal in (("dark", DARK_PALETTE), ("light", LIGHT_PALETTE)):
+        apply_theme(name)
+        assert _px(verse) == QColor(pal.card)
+        assert _px(verse) != QColor(pal.window)
+        assert _px(verse) != QColor(pal.toolbar)
