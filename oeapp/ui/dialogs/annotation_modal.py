@@ -2,17 +2,20 @@
 
 from typing import TYPE_CHECKING, ClassVar, Final, cast
 
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
-    QGroupBox,
+    QFormLayout,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSlider,
     QVBoxLayout,
     QWidget,
@@ -41,6 +44,7 @@ from oeapp.ui.dialogs.pos_form_system import (
     VerbFields,
 )
 from oeapp.ui.mixins import AnnotationLookupsMixin
+from oeapp.ui.screen_fit import ScreenFit
 from oeapp.ui.wrapped_line_edit import WrappedLineEdit
 
 if TYPE_CHECKING:
@@ -91,10 +95,14 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
     # Constants
     # -------------------------------------------------------------------------
 
-    #: Dialog width
-    DIALOG_WIDTH: Final[int] = 500
-    #: Dialog height
-    DIALOG_HEIGHT: Final[int] = 600
+    #: Size the dialog asks for before the screen caps it.
+    DIALOG_PREFERRED: Final[QSize] = QSize(560, 760)
+    #: Widest the dialog may ever be, however wide the screen.
+    DIALOG_CEILING_WIDTH: Final[int] = 820
+    #: Object name of the Grammar, Meaning and Review headings (``default.qss``).
+    SECTION_HEADING: Final[str] = "section_heading"
+    #: Space between two sections of the scrolling body.
+    SECTION_SPACING: Final[int] = 12
 
     # -------------------------------------------------------------------------
     # Class-level state
@@ -233,39 +241,33 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         """
         Set up the UI layout.
 
-        - Sets the window title adn window flags
-        - Builds the header section
-        - Builds the Part of Speech selection section
-        - Builds the Part of Speech dynamic section
-        - Builds the Metadata section
-        - Builds the action buttons
+        The header (token or idiom, then :attr:`status_label`) is pinned above
+        and the footer buttons below; the Grammar, Meaning and Review sections
+        sit between them in :attr:`body_scroll`, which scrolls instead of
+        letting the dialog grow past the screen.
+
+        Side Effects:
+            Sets the window title, builds every widget, and sizes the dialog
+            to fit the screen it is on.
 
         """
         title = "Remember Annotation" if self.remembered_annotation else "Annotate"
         self.setWindowTitle(f"{title}: {self.title_text}")
         self.setModal(True)
-        self.resize(self.DIALOG_WIDTH, self.DIALOG_HEIGHT)
 
         layout = QVBoxLayout(self)
-        # Header section
         self.build_header(layout)
         layout.addSpacing(10)
-
-        # Part of Speech Section
-        self.build_pos_section(layout)
-
-        # Dynamic fields section for specific POS types
-        self.build_pos_dynamic_section(layout)
-
-        # Metadata section
-        self.build_metadata_section(layout)
-
-        layout.addStretch()
-
-        # Action buttons
+        layout.addWidget(self.build_body_scroll(), 1)
         self.build_action_buttons(layout)
 
-        # Keyboard shortcuts will be set up in _setup_keyboard_shortcuts()
+        fit = ScreenFit.for_widget(self)
+        self.resize(
+            fit.dialog_size(
+                self.DIALOG_PREFERRED, ceiling_width=self.DIALOG_CEILING_WIDTH
+            )
+        )
+        self.setMinimumSize(fit.bound_minimum(self.minimumSizeHint()))
 
     def build_header(self, layout: QVBoxLayout) -> None:
         """
@@ -343,32 +345,105 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         tokens_layout.addStretch()
         layout.addLayout(tokens_layout)
 
-    def build_pos_section(self, container: QVBoxLayout) -> None:
+    def build_body_scroll(self) -> QScrollArea:
         """
-        Set up the Part of Speech section.
+        Build the scrolling body holding the Grammar, Meaning and Review sections.
+
+        This is where :attr:`body_scroll` is set up.
+
+        Returns:
+            The scroll area, for the caller to place between header and footer.
+
+        """
+        body = QWidget(self)
+        body_layout = QVBoxLayout(body)
+        self.build_grammar_section(body_layout)
+        body_layout.addSpacing(self.SECTION_SPACING)
+        self.build_meaning_section(body_layout)
+        body_layout.addSpacing(self.SECTION_SPACING)
+        self.build_review_section(body_layout)
+        body_layout.addStretch()
+
+        #: Scroll area holding the sections; the dialog never grows past it.
+        self.body_scroll = QScrollArea(self)
+        self.body_scroll.setWidgetResizable(True)
+        self.body_scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        self.body_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.body_scroll.setWidget(body)
+        return self.body_scroll
+
+    def _section_heading(self, text: str) -> QLabel:
+        """
+        Build a section heading label.
 
         Args:
-            container: Container layout to add the Part of Speech section to
+            text: Heading text.
+
+        Returns:
+            A label named :attr:`SECTION_HEADING`, in small bold capitals.
 
         """
-        pos_group = QGroupBox("Part of Speech", self)
-        pos_layout = QVBoxLayout()
-        self.build_pos_combo(pos_layout)
-        self.build_preset_selection(pos_layout)
-        pos_group.setLayout(pos_layout)
-        container.addWidget(pos_group)
+        heading = QLabel(text, self)
+        heading.setObjectName(self.SECTION_HEADING)
+        font = QFont(self.font())
+        font.setBold(True)
+        font.setCapitalization(QFont.Capitalization.AllUppercase)
+        font.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 108)
+        heading.setFont(font)
+        return heading
 
-    def build_pos_combo(self, container: QVBoxLayout) -> None:
+    @staticmethod
+    def _new_form() -> QFormLayout:
         """
-        Set up the POS selection section.
+        Build an empty form styled like the grammar forms.
 
-        This method adds the POS selection section to the given layout, and
+        Returns:
+            The configured form.
+
+        """
+        form = QFormLayout()
+        AnnotationPosFormManager.configure_form(form)
+        return form
+
+    def build_grammar_section(self, container: QVBoxLayout) -> None:
+        """
+        Set up the Grammar section: part of speech, preset and the POS form.
+
+        The per-POS form inside :attr:`fields_group` changes with the selected
+        part of speech; :meth:`_on_pos_changed` rebuilds it.
+
+        This is where :attr:`fields_group` is set up.
+
+        Args:
+            container: Body layout to add the section to.
+
+        """
+        container.addWidget(self._section_heading("Grammar"))
+        form = self._new_form()
+        self.build_pos_combo(form)
+        self.build_preset_selection(form)
+        AnnotationPosFormManager.pin_label_widths(form)
+        container.addLayout(form)
+
+        #: Holder of the part-of-speech form the form manager rebuilds.
+        self.fields_group = QWidget(self)
+        fields_layout = QVBoxLayout(self.fields_group)
+        fields_layout.setContentsMargins(0, 0, 0, 0)
+        container.addWidget(self.fields_group)
+
+    def build_pos_combo(self, form: QFormLayout) -> None:
+        """
+        Set up the POS selection row.
+
+        This method adds the POS selection row to the given form, and
         connects the currentIndexChanged signal to the _on_pos_changed method.
 
         This is where :attr:`pos_combo` is set up.
 
         Args:
-            container: Container layout to add the POS selection section to
+            form: Form to add the POS selection row to
 
         """
         self.pos_combo = QComboBox(self)
@@ -385,26 +460,25 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         self.pos_combo.setCurrentIndex(0)  # Empty selection
         self.pos_combo.blockSignals(False)  # noqa: FBT003
         self.pos_combo.currentIndexChanged.connect(self._on_pos_changed)
-        container.addWidget(self.pos_combo)
+        form.addRow("Part of speech", self.pos_combo)
 
-    def build_preset_selection(self, container: QVBoxLayout) -> None:
+    def build_preset_selection(self, form: QFormLayout) -> None:
         """
-        Set up the preset selection section.
+        Set up the preset selection row.
 
-        This method adds the preset selection section to the given layout, and
-        connects the currentIndexChanged signal to the _on_preset_apply method.
+        This method adds the preset selection row to the given form, and
+        connects the apply button's clicked signal to the _on_preset_apply method.
 
         This is where :attr:`preset_combo` and :attr:`apply_preset_button` are set up.
 
         Args:
-            container: Container layout to add the preset selection section to
+            form: Form to add the preset selection row to
 
         """
         layout = QHBoxLayout()
         self.preset_combo = QComboBox(self)
         self.preset_combo.setEnabled(False)
-        layout.addWidget(QLabel("Preset:", self))
-        layout.addWidget(self.preset_combo)
+        layout.addWidget(self.preset_combo, 1)
         self.apply_preset_button = QPushButton("Apply", self)
         self.apply_preset_button.setEnabled(False)
         self.apply_preset_button.clicked.connect(self._on_preset_apply)
@@ -412,54 +486,53 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         if self.remembered_annotation is not None:
             self.preset_combo.setEnabled(False)
             self.apply_preset_button.setEnabled(False)
-        container.addLayout(layout)
+        form.addRow("Preset", layout)
 
-    def build_pos_dynamic_section(self, container: QVBoxLayout) -> None:
+    def build_meaning_section(self, container: QVBoxLayout) -> None:
         """
-        Build the dynamic section for the POS.  The per-POS dynamic section
-        changes based on the selected POS, and is updated by the :meth:`_on_pos_changed`
-        method, which is called when :attr:`pos_combo` is changed.
+        Set up the Meaning section: root, root definition and sense.
 
-        This is where :attr:`fields_group` is set up.
+        This is where :attr:`meaning_form` is set up.
 
         Args:
-            container: Container layout to add the dynamic section to
+            container: Body layout to add the section to.
 
         """
-        self.fields_group = QGroupBox("Annotation Fields", self)
-        self.fields_group.setLayout(QVBoxLayout())
-        container.addWidget(self.fields_group)
+        container.addWidget(self._section_heading("Meaning"))
+        #: Form holding the Root, Root definition and Sense rows.
+        self.meaning_form = self._new_form()
+        self.build_root_edit(self.meaning_form)
+        self.build_modern_english_edit(self.meaning_form)
+        self.build_sense_edit(self.meaning_form)
+        AnnotationPosFormManager.pin_label_widths(self.meaning_form)
+        container.addLayout(self.meaning_form)
 
-    def build_metadata_section(self, container: QVBoxLayout) -> None:
+    def build_review_section(self, container: QVBoxLayout) -> None:
         """
-        Set up the metadata section.
+        Set up the Review section: confidence and the TODO toggle.
 
         Args:
-            container: Container layout to add the metadata section to
+            container: Body layout to add the section to.
 
         """
-        group = QGroupBox("Metadata", self)
-        layout = QVBoxLayout()
-        self.build_confidence_slider(layout)
-        self.build_todo_check(layout)
-        self.build_modern_english_edit(layout)
-        self.build_sense_edit(layout)
-        self.build_root_edit(layout)
-        group.setLayout(layout)
-        container.addWidget(group)
+        container.addWidget(self._section_heading("Review"))
+        form = self._new_form()
+        self.build_confidence_slider(form)
+        self.build_todo_check(form)
+        AnnotationPosFormManager.pin_label_widths(form)
+        container.addLayout(form)
 
-    def build_confidence_slider(self, container: QVBoxLayout) -> None:
+    def build_confidence_slider(self, form: QFormLayout) -> None:
         """
         Set up the confidence slider.
 
         This is where :attr:`confidence_slider` and :attr:`confidence_label` are set up.
 
         Args:
-            container: Container layout to add the confidence slider to
+            form: Form to add the confidence row to
 
         """
         layout = QHBoxLayout()
-        layout.addWidget(QLabel("Confidence:", self))
         self.confidence_slider = QSlider(Qt.Orientation.Horizontal, self)
         self.confidence_slider.setRange(0, 100)
         self.confidence_slider.setValue(100)
@@ -470,52 +543,47 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
         if self.remembered_annotation is not None:
             self.confidence_slider.setEnabled(False)
             self.confidence_label.setEnabled(False)
-        layout.addWidget(self.confidence_slider)
+        layout.addWidget(self.confidence_slider, 1)
         layout.addWidget(self.confidence_label)
-        container.addLayout(layout)
+        form.addRow("Confidence", layout)
 
-    def build_todo_check(self, container: QVBoxLayout) -> None:
+    def build_todo_check(self, form: QFormLayout) -> None:
         """
         Set up the TODO check box.
 
         Args:
-            container: Container layout to add the TODO check box to
+            form: Form to add the TODO check box to
 
         """
         self.todo_check = QCheckBox("TODO (needs review)", self)
         if self.remembered_annotation is not None:
             self.todo_check.setEnabled(False)
-        container.addWidget(self.todo_check)
+        form.addRow("", self.todo_check)
 
-    def build_modern_english_edit(self, container: QVBoxLayout) -> None:
+    def build_modern_english_edit(self, form: QFormLayout) -> None:
         """
         Set up the root-word definition edit.
 
         This is where :attr:`modern_english_edit` is set up.
 
         Args:
-            container: Container layout to add the definition edit to
+            form: Form to add the definition row to
 
         """
-        layout = QHBoxLayout()
-        layout.addWidget(QLabel("Definition of root word:", self))
         self.modern_english_edit = WrappedLineEdit(self)
         self.modern_english_edit.setPlaceholderText("e.g., time, season")
-        layout.addWidget(self.modern_english_edit)
-        container.addLayout(layout)
+        form.addRow("Root definition", self.modern_english_edit)
 
-    def build_sense_edit(self, container: QVBoxLayout) -> None:
+    def build_sense_edit(self, form: QFormLayout) -> None:
         """
         Set up the contextual sense edit.
 
         This is where :attr:`sense_edit` is set up.
 
         Args:
-            container: Container layout to add the contextual sense edit to
+            form: Form to add the contextual sense row to
 
         """
-        layout = QHBoxLayout()
-        layout.addWidget(QLabel("Meaning/Sense in this instance:", self))
         self.sense_edit = QLineEdit(self)
         self.sense_edit.setPlaceholderText("e.g., ruler in this passage")
         if self.remembered_annotation is not None:
@@ -523,61 +591,60 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
             self.sense_edit.setPlaceholderText(
                 "Sense is not stored for remembered annotations"
             )
-        layout.addWidget(self.sense_edit)
-        container.addLayout(layout)
+        form.addRow("Sense in this instance", self.sense_edit)
 
-    def build_root_edit(self, container: QVBoxLayout) -> None:
+    def build_root_edit(self, form: QFormLayout) -> None:
         """
         Set up the root edit.
 
         This is where :attr:`root_edit` is set up.
 
         Args:
-            container: Container layout to add the root edit to
+            form: Form to add the root row to
 
         """
-        layout = QHBoxLayout()
-        layout.addWidget(QLabel("Root:", self))
         self.root_edit = QLineEdit(self)
         self.root_edit.setPlaceholderText("e.g., bēon, hēof")
-        layout.addWidget(self.root_edit)
-        container.addLayout(layout)
+        form.addRow("Root", self.root_edit)
 
     def build_action_buttons(self, container: QVBoxLayout) -> None:
         """
-        Set up the action buttons.
+        Set up the footer buttons, pinned below the scrolling body.
 
-        This is where :attr:`clear_button`, :attr:`save_as_preset_button`,
-        :attr:`cancel_button`, and :attr:`apply_button` are set up.
+        This is where :attr:`footer_layout`, :attr:`clear_button`,
+        :attr:`save_as_preset_button`, :attr:`cancel_button`, and
+        :attr:`apply_button` are set up.
 
         Args:
-            container: Container layout to add the action buttons to
+            container: Container layout to add the footer to
 
         """
-        layout = QHBoxLayout()
-        self.clear_button = QPushButton("Clear All", self)
+        #: Footer row: Clear all, Save as preset, stretch, Cancel, Apply.
+        self.footer_layout = QHBoxLayout()
+        self.clear_button = QPushButton("Clear all", self)
+        self.clear_button.setProperty("variant", "danger-text")
         self.clear_button.clicked.connect(self._clear_all)
-        layout.addWidget(self.clear_button)
+        self.footer_layout.addWidget(self.clear_button)
 
-        self.save_as_preset_button = QPushButton("Save as Preset", self)
+        self.save_as_preset_button = QPushButton("Save as preset", self)
         self.save_as_preset_button.setEnabled(False)
         self.save_as_preset_button.clicked.connect(self._on_save_as_preset)
-        if self.remembered_annotation is not None:
-            self.save_as_preset_button.setEnabled(False)
-        layout.addWidget(self.save_as_preset_button)
+        self.footer_layout.addWidget(self.save_as_preset_button)
 
-        layout.addStretch()
+        self.footer_layout.addStretch()
 
         self.cancel_button = QPushButton("Cancel", self)
+        self.cancel_button.setProperty("variant", "secondary")
         self.cancel_button.clicked.connect(self.reject)
-        layout.addWidget(self.cancel_button)
+        self.footer_layout.addWidget(self.cancel_button)
 
         self.apply_button = QPushButton("Apply", self)
+        self.apply_button.setProperty("variant", "primary")
         self.apply_button.setDefault(True)
         self.apply_button.clicked.connect(self.save)
-        layout.addWidget(self.apply_button)
+        self.footer_layout.addWidget(self.apply_button)
 
-        container.addLayout(layout)
+        container.addLayout(self.footer_layout)
 
     def _update_status_label(self):
         """
@@ -904,7 +971,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
 
     def _on_save_as_preset(self) -> None:
         """
-        Signal callback for the ``clicked`` signal on the "Save as Preset" button.
+        Signal callback for the ``clicked`` signal on the "Save as preset" button.
 
         Open preset management dialog in save mode with current form values
         preloaded.
@@ -953,7 +1020,7 @@ class AnnotationModal(AnnotationLookupsMixin, QDialog):
 
     def _clear_all(self) -> None:
         """
-        Signal callback for the ``clicked`` signal on the "Clear All" button.
+        Signal callback for the ``clicked`` signal on the "Clear all" button.
 
         Clear all fields.
 

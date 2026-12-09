@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Final, cast
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QFormLayout,
@@ -351,6 +352,13 @@ class AnnotationPosFormManager:
         "L": NumberFields,
         None: NoneFields,
     }
+    #: Minimum width of every label in an annotation form, so the grammar
+    #: and meaning forms line their fields up in one column.
+    LABEL_COLUMN_WIDTH: Final[int] = 88
+    #: Space between a form's label column and its field column.
+    FORM_HORIZONTAL_SPACING: Final[int] = 12
+    #: Space between a form's rows.
+    FORM_VERTICAL_SPACING: Final[int] = 8
 
     def __init__(self, container_layout: QVBoxLayout, parent_widget: QWidget) -> None:
         """
@@ -391,10 +399,50 @@ class AnnotationPosFormManager:
                 self._clear_layout(item.layout())
 
         new_layout = QFormLayout()
+        self.configure_form(new_layout)
         self.container_layout.addLayout(new_layout)
 
         self.current = self.PARTS_OF_SPEECH[pos](new_layout, self.parent_widget)
         self.current.build()
+        self.pin_label_widths(new_layout)
+
+    @classmethod
+    def configure_form(cls, form: QFormLayout) -> None:
+        """
+        Give an annotation form its one-column spacing and alignment.
+
+        Args:
+            form: The form to configure.
+
+        Side Effects:
+            Sets the form's spacing, field growth, row wrap and label
+            alignment.
+
+        """
+        form.setHorizontalSpacing(cls.FORM_HORIZONTAL_SPACING)
+        form.setVerticalSpacing(cls.FORM_VERTICAL_SPACING)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.DontWrapRows)
+        form.setLabelAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
+
+    @classmethod
+    def pin_label_widths(cls, form: QFormLayout) -> None:
+        """
+        Give every label in a form at least the shared label column width.
+
+        Args:
+            form: The form whose labels to widen.
+
+        Side Effects:
+            Sets the minimum width of each label widget in ``form``.
+
+        """
+        for row in range(form.rowCount()):
+            item = form.itemAt(row, QFormLayout.ItemRole.LabelRole)
+            if item is not None and item.widget() is not None:
+                cast("QWidget", item.widget()).setMinimumWidth(cls.LABEL_COLUMN_WIDTH)
 
     def _clear_layout(self, layout: QLayout) -> None:
         """

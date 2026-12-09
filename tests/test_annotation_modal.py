@@ -25,8 +25,18 @@ from oeapp.ui.dialogs.annotation_modal import (
     VerbFields,
 )
 from oeapp.ui.pos_field_catalog import PosFieldCatalog
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QFormLayout, QVBoxLayout, QWidget
+from oeapp.ui.screen_fit import ScreenFit
+from PySide6.QtCore import QRect, QSize, Qt
+from PySide6.QtGui import QShortcut
+from PySide6.QtWidgets import (
+    QApplication,
+    QFormLayout,
+    QGroupBox,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from tests.conftest import create_test_project, create_test_sentence
 
@@ -848,3 +858,250 @@ class TestAnnotationModalVisualSystem:
         ]
         assert len(buttons) == len(tokens)
         assert all(b.styleSheet() == "" for b in buttons)
+
+
+class TestAnnotationModalLayout:
+    """Task 14: Grammar, Meaning, Review sections in a scrolling dialog."""
+
+    @pytest.fixture
+    def token(self, db_session):
+        """Create a test token."""
+        project = create_test_project(db_session, name="Layout Project")
+        sentence = create_test_sentence(
+            db_session, project_id=project.id, text="Se cyning"
+        )
+        return sentence.tokens[1]
+
+    @pytest.fixture
+    def modal_factory(self, qtbot, token):
+        """Build annotation modals for ``token``, registered with qtbot."""
+
+        def make(**kwargs):
+            dialog = AnnotationModal(token=token, **kwargs)
+            qtbot.addWidget(dialog)
+            return dialog
+
+        return make
+
+    @pytest.fixture
+    def modal(self, modal_factory):
+        """An annotation modal for ``token``."""
+        return modal_factory()
+
+    @staticmethod
+    def _footer_buttons(modal):
+        layout = modal.footer_layout
+        return [
+            layout.itemAt(i).widget()
+            for i in range(layout.count())
+            if isinstance(layout.itemAt(i).widget(), QPushButton)
+        ]
+
+    @staticmethod
+    def _shortcut(modal, key):
+        matches = [
+            s for s in modal.findChildren(QShortcut) if s.key().toString() == key
+        ]
+        assert len(matches) == 1, key
+        return matches[0]
+
+    def test_sections_are_grammar_meaning_review_without_group_boxes(self, modal):
+        headings = modal.findChildren(QLabel, "section_heading")
+        assert [label.text() for label in headings] == ["Grammar", "Meaning", "Review"]
+        assert modal.findChildren(QGroupBox) == []
+        body = modal.body_scroll.widget()
+        assert all(body.isAncestorOf(label) for label in headings)
+        assert modal.body_scroll.widgetResizable()
+        assert (
+            modal.body_scroll.horizontalScrollBarPolicy()
+            == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        assert body.isAncestorOf(modal.pos_combo)
+        assert body.isAncestorOf(modal.fields_group)
+        assert not body.isAncestorOf(modal.status_label)
+        assert not body.isAncestorOf(modal.apply_button)
+
+    def test_grammar_form_is_one_column_with_pinned_spacing(self, modal):
+        modal._select_pos_by_key("V")
+        form = modal.fields_group.layout().itemAt(0).layout()
+        assert isinstance(form, QFormLayout)
+        assert form.rowCount() > 0
+        assert (form.horizontalSpacing(), form.verticalSpacing()) == (12, 8)
+        assert (
+            form.fieldGrowthPolicy()
+            == QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow
+        )
+        assert form.rowWrapPolicy() == QFormLayout.RowWrapPolicy.DontWrapRows
+        assert form.labelAlignment() == (
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
+        assert all(
+            form.itemAt(i, QFormLayout.ItemRole.LabelRole).widget().minimumWidth()
+            >= AnnotationPosFormManager.LABEL_COLUMN_WIDTH
+            == 88
+            for i in range(form.rowCount())
+        )
+
+    def test_meaning_rows_order_and_labels(self, modal):
+        form = modal.meaning_form
+        rows = [
+            (
+                form.itemAt(i, QFormLayout.ItemRole.LabelRole).widget().text(),
+                form.itemAt(i, QFormLayout.ItemRole.FieldRole).widget(),
+            )
+            for i in range(form.rowCount())
+        ]
+        assert rows == [
+            ("Root", modal.root_edit),
+            ("Root definition", modal.modern_english_edit),
+            ("Sense in this instance", modal.sense_edit),
+        ]
+        assert modal.sense_edit.placeholderText() == "e.g., ruler in this passage"
+        assert modal.root_edit.placeholderText() == "e.g., bēon, hēof"
+
+    def test_review_has_slider_and_todo_toggle_bound_to_same_field(self, modal):
+        body = modal.body_scroll.widget()
+        for widget in (
+            modal.confidence_slider,
+            modal.confidence_label,
+            modal.todo_check,
+        ):
+            assert body.isAncestorOf(widget)
+        assert modal.todo_check.text() == "TODO (needs review)"
+        assert AnnotationFormState.from_modal(modal).todo is False
+        modal.todo_check.setChecked(True)
+        assert AnnotationFormState.from_modal(modal).todo is True
+        modal.confidence_slider.setValue(30)
+        assert AnnotationFormState.from_modal(modal).confidence == 30
+
+    def test_footer_buttons_order_and_variants(self, modal):
+        buttons = self._footer_buttons(modal)
+        assert [b.text() for b in buttons] == [
+            "Clear all",
+            "Save as preset",
+            "Cancel",
+            "Apply",
+        ]
+        assert buttons == [
+            modal.clear_button,
+            modal.save_as_preset_button,
+            modal.cancel_button,
+            modal.apply_button,
+        ]
+        assert modal.apply_button.property("variant") == "primary"
+        assert modal.apply_button.isDefault()
+        assert modal.cancel_button.property("variant") == "secondary"
+        assert modal.clear_button.property("variant") == "danger-text"
+        assert all(b.styleSheet() == "" for b in buttons)
+
+    def test_fits_a_1280x720_screen_and_scrolls_instead_of_growing(
+        self, modal_factory, monkeypatch
+    ):
+        monkeypatch.setattr(
+            ScreenFit,
+            "for_widget",
+            classmethod(lambda cls, w: ScreenFit(QRect(0, 0, 1280, 700))),
+        )
+        modal = modal_factory()
+        modal._select_pos_by_key("V")
+        modal.show()
+        QApplication.processEvents()
+        assert modal.height() <= 630
+        assert modal.body_scroll.verticalScrollBar().maximum() > 0
+        footer_bottom = modal.apply_button.mapTo(
+            modal, modal.apply_button.rect().bottomLeft()
+        ).y()
+        assert modal.apply_button.isVisible()
+        assert footer_bottom <= modal.height()
+
+    def test_width_never_exceeds_ceiling_on_a_wide_screen(
+        self, modal_factory, monkeypatch
+    ):
+        monkeypatch.setattr(AnnotationModal, "DIALOG_PREFERRED", QSize(3000, 760))
+        monkeypatch.setattr(
+            ScreenFit,
+            "for_widget",
+            classmethod(lambda cls, w: ScreenFit(QRect(0, 0, 5120, 2880))),
+        )
+        modal = modal_factory()
+        modal.show()
+        QApplication.processEvents()
+        assert AnnotationModal.DIALOG_CEILING_WIDTH == 820
+        assert modal.width() <= 820
+
+    def test_remember_mode_still_disables_confidence_todo_sense_and_presets(
+        self, qtbot, db_session
+    ):
+        from oeapp.models.remembered_annotation import RememberedAnnotation
+
+        del db_session
+        modal = AnnotationModal(
+            remembered_annotation=RememberedAnnotation(token_text="sæ")
+        )
+        qtbot.addWidget(modal)
+        modal._select_pos_by_key("N")
+        for widget in (
+            modal.confidence_slider,
+            modal.confidence_label,
+            modal.todo_check,
+            modal.sense_edit,
+            modal.preset_combo,
+            modal.apply_preset_button,
+            modal.save_as_preset_button,
+        ):
+            assert not widget.isEnabled(), widget
+        assert modal.findChildren(QLabel, "section_heading")
+
+    def test_idiom_header_status_summary_shortcuts_ctrl_s_and_pos_keys_still_work(
+        self, qtbot, token, db_session
+    ):
+        tokens = list(token.sentence.tokens)
+        idiom = Idiom(
+            sentence_id=token.sentence_id,
+            start_token_id=tokens[0].id,
+            end_token_id=tokens[-1].id,
+        )
+        idiom.save()
+        db_session.commit()
+
+        class DummyParent(QWidget):
+            def __init__(self, toks):
+                super().__init__()
+                self.oe_text_edit = MagicMock()
+                self.oe_text_edit.tokens = toks
+
+        parent = DummyParent(tokens)
+        qtbot.addWidget(parent)
+        modal = AnnotationModal(idiom=idiom, parent=parent)
+        links = [
+            b for b in modal.findChildren(QPushButton) if b.property("role") == "link"
+        ]
+        assert [b.text() for b in links] == [t.surface for t in tokens]
+        assert not modal.body_scroll.widget().isAncestorOf(modal.status_label)
+
+        self._shortcut(modal, "V").activated.emit()
+        assert isinstance(modal.part_of_speech_manager.current, VerbFields)
+        assert modal.status_label.text().startswith("POS: Verb")
+        assert modal.summary_text().splitlines()[0] == modal.status_label.text()
+        for key in ("Enter", "Esc"):
+            self._shortcut(modal, key)
+        with qtbot.waitSignal(modal.annotation_applied, timeout=1000):
+            self._shortcut(modal, "Ctrl+S").activated.emit()
+        assert modal.annotation.pos == "V"
+
+    def test_clear_all_resets_and_root_definition_is_cleared(self, modal):
+        modal._select_pos_by_key("N")
+        modal.root_edit.setText("cyning")
+        modal.modern_english_edit.setPlainText("king, ruler")
+        modal.sense_edit.setText("the ruler here")
+        modal.todo_check.setChecked(True)
+        modal.confidence_slider.setValue(20)
+
+        modal.clear_button.click()
+
+        assert modal.pos_combo.currentIndex() == 0
+        assert modal.root_edit.text() == ""
+        assert modal.modern_english_edit.toPlainText() == ""
+        assert modal.sense_edit.text() == ""
+        assert not modal.todo_check.isChecked()
+        assert modal.confidence_slider.value() == 100

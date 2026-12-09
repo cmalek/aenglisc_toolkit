@@ -4,14 +4,14 @@
 
 The Ænglisc Toolkit allows you to add detailed morphological annotations
 to tokens in your text. Annotations include Part of Speech (POS), grammatical
-features, and metadata.
+features, meaning, and review notes.
 
 For multi-token phrase annotation, see [Idioms Guide](idioms-guide.html).
 
 ## Starting an Annotation
 
 1. Select a word in the Old English Text box.
-2. Press **Enter** or double-click on the word to open the annotation modal
+2. Press **Enter** or double-click on the word to open the annotation dialog
 3. Select the Part of Speech from the dropdown or use keyboard shortcuts:
 
    - **N** - Noun
@@ -23,6 +23,22 @@ For multi-token phrase annotation, see [Idioms Guide](idioms-guide.html).
    - **C** - Conjunction
    - **E** - Preposition
    - **I** - Interjection
+
+## The Annotation Dialog
+
+The word (or idiom) and a one-line summary of its part of speech stay at the
+top of the dialog. The buttons stay at the bottom. In between are three
+sections:
+
+- **Grammar**: the part of speech, a preset, and the grammatical fields for
+  that part of speech (see Annotation Fields by POS below).
+- **Meaning**: the root, its definition, and the sense in this instance (see
+  Meaning and Review Fields below).
+- **Review**: your confidence and the TODO toggle.
+
+The dialog has no fixed size. It opens to fit your screen, and on a small
+screen the sections scroll while the word at the top and the buttons at the
+bottom stay in view. You can resize it.
 
 ## Highlighting a Sentence
 
@@ -111,15 +127,18 @@ When a phrase should be treated as one unit, annotate it as an idiom instead of 
 
 - **Degree**: Positive (p), Comparative (c), Superlative (s)
 
-## Metadata Fields
+## Meaning and Review Fields
 
-The following fields are available for all POS types in the Metadata section:
+The **Meaning** section is the same for every part of speech:
+
+- **Root**: Enter the root form of the word (e.g., "sumor")
+- **Root definition**: Enter the dictionary definition for the root word (e.g., "time, season"). Long definitions wrap onto more lines as you type, but the definition stays one line of text: pressing **Enter** applies the annotation instead of starting a new line.
+- **Sense in this instance**: Enter the contextual sense for this attested use (e.g., "season in this line")
+
+The **Review** section holds:
 
 - **Confidence**: Set confidence level from 0-100% using the slider
-- **TODO**: Mark annotation as needing review
-- **Definition of root word**: Enter the dictionary definition for the root word (e.g., "time, season")
-- **Meaning/Sense in this instance**: Enter the contextual sense for this attested use (e.g., "season in this line")
-- **Root**: Enter the root form of the word (e.g., "sumor")
+- **TODO (needs review)**: Mark annotation as needing review
 
 `Root` and word surface forms are also stored in normalized internal forms for grouping/search:
 
@@ -129,12 +148,13 @@ The following fields are available for all POS types in the Metadata section:
 - `ð` normalized to `þ`
 - OE letters like `æ` and `þ` preserved
 
-These metadata fields are displayed in the token table as "ModE" and "Root" columns.
+These meaning fields are displayed in the token table as "ModE" and "Root" columns.
 
 ## Applying Annotations
 
-- Click **Apply** or press **Enter** to save your annotation
-- Click **Clear** to remove all fields and start over
+- Click **Apply** or press **Enter** (or **Ctrl+S**) to save your annotation
+- Click **Clear all** to empty every field, in all three sections, and start over
+- Click **Save as preset** to keep the current grammatical fields as a preset
 - Click **Cancel** or press **Escape** to discard changes
 
 ## Incremental Annotation
