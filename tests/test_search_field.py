@@ -265,5 +265,5 @@ def test_focus_ring_property_follows_focus(window, qtbot):
 def test_search_field_is_capped_below_its_old_stretch_width(qtbot):
     field = SearchField()
     qtbot.addWidget(field)
-    assert field.maximumWidth() == SearchField.MAX_WIDTH == 460
+    assert field.maximumWidth() == SearchField.MAX_WIDTH == 330
     assert field.minimumWidth() == SearchField.MIN_WIDTH

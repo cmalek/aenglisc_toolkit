@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtCore import QEvent, QSize, Qt, Signal
 from PySide6.QtGui import QAction, QActionGroup, QKeyEvent
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -138,7 +138,9 @@ class SearchField(QWidget):
     #: Smallest width at which the control stays usable, in pixels.
     MIN_WIDTH = 260
     #: Widest the control grows, in pixels; the breadcrumb gets the rest.
-    MAX_WIDTH = 460
+    MAX_WIDTH = 330
+    #: Height of the control, in pixels; the toolbar centres it.
+    HEIGHT = 34
 
     #: Emitted with the new :class:`SearchScope` when the scope changes.
     scope_changed = Signal(object)
@@ -156,6 +158,7 @@ class SearchField(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)  # noqa: FBT003
         self.setMinimumWidth(self.MIN_WIDTH)
         self.setMaximumWidth(self.MAX_WIDTH)
+        self.setFixedHeight(self.HEIGHT)
         #: The selected scope.
         self._scope = SearchScope.OE_TEXT
         #: Drop-down chip choosing the scope.
@@ -206,6 +209,16 @@ class SearchField(QWidget):
         self._scope = scope
         self._show_scope()
         self.scope_changed.emit(scope)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        """
+        Prefer the widest width; the layout shrinks it down to the minimum.
+
+        Returns:
+            ``MAX_WIDTH`` by ``HEIGHT``.
+
+        """
+        return QSize(self.MAX_WIDTH, self.HEIGHT)
 
     def _build_scope_button(self) -> QToolButton:
         """

@@ -151,5 +151,5 @@ def test_no_project_shows_empty_segments_and_disabled_arrows(qtbot, qapp):
 
 
 def test_elision_budgets_were_raised_for_the_narrower_search():
-    assert BreadcrumbBar.PROJECT_MAX_WIDTH == 220
-    assert BreadcrumbBar.SEGMENT_MAX_WIDTH == 180
+    assert BreadcrumbBar.PROJECT_MAX_WIDTH == 260
+    assert BreadcrumbBar.SEGMENT_MAX_WIDTH == 220

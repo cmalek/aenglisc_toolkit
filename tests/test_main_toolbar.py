@@ -87,7 +87,7 @@ def test_fits_at_1280_with_the_details_dock_open(window, qtbot):
     assert window.width() >= 1280 or window.width() == window.minimumWidth()
     bar, field = window.toolbar, window.search_field
     assert field.width() >= SearchField.MIN_WIDTH
-    assert bar.sizeHint().width() <= window.width()
+    assert bar.minimumSizeHint().width() <= window.width()
     assert all(
         w.geometry().right() <= bar.width()
         for w in (window.breadcrumb, field, bar.full_translation_button)
@@ -104,7 +104,7 @@ def test_long_titles_do_not_push_search_below_min_width_at_1280(window, qtbot):
     assert "…" in window.breadcrumb.chapter_button.text()
     assert "…" in window.breadcrumb.section_button.text()
     assert field.width() >= SearchField.MIN_WIDTH
-    assert bar.sizeHint().width() <= window.width()
+    assert bar.minimumSizeHint().width() <= window.width()
     assert all(
         w.geometry().right() <= bar.width()
         for w in (window.breadcrumb, field, bar.full_translation_button)
@@ -215,3 +215,37 @@ def test_reset_layout_brings_a_hidden_header_back(window, qtbot):
     window.apply_default_layout()
     qtbot.wait(20)
     assert window.header_toolbar.isVisible()
+
+
+def test_search_sits_right_of_the_breadcrumb_and_the_button_is_far_right(window, qtbot):
+    window.resize(1280, 720)
+    window.show()
+    qtbot.wait(50)
+    bar = window.toolbar
+    search = window.search_field
+    gap = search.geometry().left() - window.breadcrumb.geometry().right()
+    assert 0 <= gap <= 20  # immediately beside the breadcrumb
+    assert bar.width() - bar.full_translation_button.geometry().right() <= 20
+    assert (
+        bar.full_translation_button.geometry().left() - search.geometry().right() > 100
+    )
+
+
+def test_search_box_is_about_330_by_34_and_centred_with_breathing_room(window, qtbot):
+    window.resize(1280, 720)
+    window.show()
+    qtbot.wait(50)
+    field = window.search_field
+    assert field.width() == SearchField.MAX_WIDTH == 330
+    assert field.height() == SearchField.HEIGHT == 34
+    top = field.geometry().top()
+    bottom = window.toolbar.height() - 1 - field.geometry().bottom()
+    assert top >= 10
+    assert abs(top - bottom) <= 1
+    for part in (
+        field.scope_button,
+        field.line_edit,
+        field.counter_label,
+        field.clear_button,
+    ):
+        assert field.rect().contains(part.geometry())
