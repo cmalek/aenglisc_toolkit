@@ -173,20 +173,40 @@ class NoteBadge:
             badges: ``(start, end, label)`` for each gap, in cursor positions.
 
         """
-        info = QFontInfo(edit.font())
-        em = float(info.pixelSize())
-        document = edit.document()
         for start, end, label in badges:
-            first = QTextCursor(document)
-            first.setPosition(start)
-            last = QTextCursor(document)
-            last.setPosition(end)
-            left, right = edit.cursorRect(first), edit.cursorRect(last)
-            if left.top() != right.top():
-                continue
-            block = document.findBlock(start)
-            line = block.layout().lineForTextPosition(start - block.position())
-            baseline = left.top() + line.ascent()
-            top = baseline - cls.RAISE_EM * em - cls.HEIGHT / 2
-            box = QRectF(left.left() + cls.GAP, top, cls.width_for(label), cls.HEIGHT)
-            cls.paint(painter, box, label)
+            box = cls.pill_rect(edit, start, end, label)
+            if box is not None:
+                cls.paint(painter, box, label)
+
+    @classmethod
+    def pill_rect(
+        cls, edit: QTextEdit, start: int, end: int, label: str
+    ) -> QRectF | None:
+        """
+        Return the rectangle a gap's pill is painted in.
+
+        Args:
+            edit: The editor holding the gap.
+            start: Cursor position where the gap starts.
+            end: Cursor position where the gap ends.
+            label: The note number(s) shown in the pill.
+
+        Returns:
+            The pill's rectangle in viewport coordinates, or ``None`` for a gap
+            split across two lines.
+
+        """
+        em = float(QFontInfo(edit.font()).pixelSize())
+        document = edit.document()
+        first = QTextCursor(document)
+        first.setPosition(start)
+        last = QTextCursor(document)
+        last.setPosition(end)
+        left, right = edit.cursorRect(first), edit.cursorRect(last)
+        if left.top() != right.top():
+            return None
+        block = document.findBlock(start)
+        line = block.layout().lineForTextPosition(start - block.position())
+        baseline = left.top() + line.ascent()
+        top = baseline - cls.RAISE_EM * em - cls.HEIGHT / 2
+        return QRectF(left.left() + cls.GAP, top, cls.width_for(label), cls.HEIGHT)

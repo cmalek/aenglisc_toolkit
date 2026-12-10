@@ -142,3 +142,20 @@ def test_gap_format_is_the_pill_font_transparent_with_properties(qapp):
     assert fmt.foreground().color().alpha() == 0
     assert fmt.property(1234) == 7
     assert NoteBadge.gap_format().foreground().color().alpha() == 0
+
+
+def test_pill_rect_equals_the_painted_pill(make_card_with_notes, qtbot):
+    card = make_card_with_notes()
+    card.resize(560, 220)
+    card.show()
+    edit = card.oe_text_edit
+    edit.render_readonly_text()
+    qtbot.wait(30)
+    start, end, label = edit.note_badges[0]
+    box = NoteBadge.pill_rect(edit, start, end, label)
+    assert box is not None
+    assert box.width() == NoteBadge.width_for(label)
+    assert box.height() == NoteBadge.HEIGHT
+    _left, rows, _label = _pill_rows(edit)
+    assert rows
+    assert box.top() - 1 <= rows[0] <= rows[-1] <= box.bottom() + 1
