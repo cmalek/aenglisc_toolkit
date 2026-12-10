@@ -2,7 +2,6 @@ from typing import TYPE_CHECKING, ClassVar, Final, cast
 
 from PySide6.QtCore import QEvent, QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import (
-    QColor,
     QContextMenuEvent,
     QHelpEvent,
     QKeyEvent,
@@ -1265,13 +1264,8 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
             Records the gap in :attr:`note_badges`.
 
         """
-        gap_format = QTextCharFormat()
-        gap_format.setFont(NoteBadge.font())
-        gap_format.setForeground(QColor(Qt.GlobalColor.transparent))
-        for key, value in (properties or {}).items():
-            gap_format.setProperty(key, value)
         start = cursor.position()
-        cursor.insertText(NoteBadge.gap_text(label), gap_format)
+        cursor.insertText(NoteBadge.gap_text(label), NoteBadge.gap_format(properties))
         self.note_badges.append((start, cursor.position(), label))
 
     # -------------------------------------------------------------------------

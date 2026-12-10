@@ -6,7 +6,15 @@ import math
 from typing import TYPE_CHECKING, Final
 
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetricsF, QPainter, QTextCursor
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontInfo,
+    QFontMetricsF,
+    QPainter,
+    QTextCharFormat,
+    QTextCursor,
+)
 
 from oeapp.ui.theming import theme, ui_font
 
@@ -90,6 +98,28 @@ class NoteBadge:
         )
         pad = "\u00a0" * pairs
         return f"{pad}{label}{pad}"
+
+    @classmethod
+    def gap_format(cls, properties: dict[int, object] | None = None) -> QTextCharFormat:
+        """
+        Build the character format of a gap: the pill's font, drawn transparent.
+
+        A text background would fill the whole line, and a superscript is too
+        small to read, so the gap is transparent text the pill is painted over.
+
+        Args:
+            properties: Extra character-format properties to set on the gap.
+
+        Returns:
+            The format to insert :meth:`gap_text` with.
+
+        """
+        fmt = QTextCharFormat()
+        fmt.setFont(cls.font())
+        fmt.setForeground(QColor(Qt.GlobalColor.transparent))
+        for key, value in (properties or {}).items():
+            fmt.setProperty(key, value)
+        return fmt
 
     @staticmethod
     def colors() -> tuple[QColor, QColor]:

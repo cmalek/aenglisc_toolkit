@@ -133,3 +133,12 @@ def test_notes_list_labels_carry_a_painted_pill(make_card_with_notes, qtbot):
             if image.pixelColor(NoteBadge.GAP + 2, y).rgb() == fill.rgb()
         ]
         assert painted, "no pill in the notes list"
+
+
+def test_gap_format_is_the_pill_font_transparent_with_properties(qapp):
+    fmt = NoteBadge.gap_format({1234: 7})
+    assert fmt.font().pixelSize() == NoteBadge.FONT_PIXELS
+    assert fmt.font().bold()
+    assert fmt.foreground().color().alpha() == 0
+    assert fmt.property(1234) == 7
+    assert NoteBadge.gap_format().foreground().color().alpha() == 0
