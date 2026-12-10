@@ -163,10 +163,88 @@ precomposed macron vowels, dotted c and g, combining marks) and covers all of
 them. ``DOE.ttf`` and its licence file are removed. The decisions above are
 kept as written for the record; wherever they say DOE, read Junicode. The space-advance figures quoted above were measured with DOE and are not re-measured; the caesura spacing formula does not depend on them.
 
+Amendment (2026-12-10): reconciled with Plans 1-4 as built
+==========================================================
+
+This ADR and its plan (``docs/superpowers/plans/2026-12-06-full-translation-table.md``)
+were written before the visual-system work of :ref:`adr_0026_visual_system`
+to :ref:`adr_0029_chrome_dock_dialogs` was built. Plans 1-4 are now committed
+on ``ui-redesign-visual-system`` (unmerged), and the plan has been reconciled
+with them. The decisions above are kept as written; this note corrects what is
+now wrong and records what the built code settles.
+
+Junicode figures. D3's parenthesis (every run of five or more spaces is wider
+than 1.25 em) and the spike in Context were measured with DOE, whose space
+advance is 6.27 px. With Junicode at 23 px the space advance is 5.578 px and
+1.25 em is 28.75 px. The letter spacing that makes a run total 1.25 em is
++4.005 px per character for three spaces, +1.609 for four, +0.172 for five,
+and negative from **six** spaces (-0.786 for six, -3.661 for fifteen, -4.841
+for thirty-nine); the first negative case is six, not five. Laid out, the
+runs measured 28.73 px (three), 28.75 (four and five), 28.78 (six), 28.83
+(fifteen) and 29.25 (thirty-nine) against the 28.75 px target, so the formula
+needs no clamp and the em-space fallback stays unbuilt unless a width test
+fails by more than 1 px. Junicode has U+2003 and U+2005. The real verse
+exports use runs of exactly five spaces, so they take the small positive
+spacing; only longer runs take the negative one. The rest of D3 is unchanged.
+
+Note markers are pills, not superscripts. D4 lists note highlighting among the
+things that move to the position map, and the plan first wrote note numbers as
+superscript runs. Since :ref:`adr_0029_chrome_dock_dialogs` (note pill) a note
+marker is transparent text (the number wrapped in no-break spaces, in the
+pill's own font) with a pill painted over it (``NoteBadge``,
+``oeapp/ui/note_badge.py``, 16 px high, ``accent`` fill, ``on_accent`` number),
+and this window uses the same gap and pill. For the table this means: the
+document builder writes the gap text and ``PositionMap`` reads the gaps back
+from the rendered document, so the editor's ``note_badges`` list is rebuilt
+with the document; gap text is not content, so search ranges, hit counts and
+the position map's content ranges exclude it; a pattern that would span a gap
+finds nothing, as in the card editor; a copy across a gap still holds the
+number; one pill is drawn per note number, as today's window does (the card
+joins several into one pill); a click inside a pill selects its note and a
+click on the word before it still selects the word; the notes footer shows the
+same pill before each note. Pills are painted from the palette at paint time,
+so a theme switch needs a repaint, not a rebuild.
+
+Highlighting and clicks. The selected word is the ring (``SELECTION_STYLE``);
+a note's tokens use ``SPAN_STYLE``, also for a one-token note, as in the card.
+The window is read-only: Shift+click (the two-click note span) and Cmd/Ctrl+click
+(idiom) belong to the main editor and are ordinary clicks here, as today.
+``TokenDecorations`` already takes block origins from
+``documentLayout().blockBoundingRect``, so D4's activation of decorations here
+needs no change to it; the part-of-speech, case and number mode layer is still
+not used in this window.
+
+Entry points and chrome. The window is opened by View > Full Translation
+(Ctrl+Shift+F) and by the main toolbar's Full translation button, both through
+``ViewMenu._show_full_translation``. Export PDF stays in this window's toolbar;
+File > Export has no PDF item. The details dock is built like the main window's
+(:ref:`adr_0029_chrome_dock_dialogs` D4), shares ``TokenDetailsSidebar`` with
+``show_actions=False``, and defaults to the main dock's 350 px. The old window
+sets Helvetica 16 on both editors; the plan pins the Old English face at 23 px
+for both columns, as the spike did.
+
+Edit-mode guard (:ref:`adr_0029_chrome_dock_dialogs`). Opening this window is
+not guarded, and double-click navigation to the main window only selects and
+focuses a card that is already loaded; it never loads a section, so it cannot
+delete a card being edited. If that ever changes to load a section it must call
+``EditModeGuard.blocked`` first.
+
+Theming (:ref:`adr_0026_visual_system`). New code sets no style sheet and no
+QSS font rule; the QSS selectors for the old note row, banner and toolbar are
+renamed with the classes, and the segmented switch is one new ``variant`` rule.
+The hook for theme changes is ``on_theme_changed(palette)`` on
+``ThemedWidgetMixin``, which ``OldEnglishTextEdit`` already is.
+
+Consequences. ``full_translation_window.py`` is 1918 lines (the figure in
+Consequences above is 1924). Tests to rebase include
+``tests/test_full_translation_window.py``, ``tests/test_highlight_layers.py``
+and ``tests/test_token_details_sidebar.py``, the last two because they import
+classes this work deletes.
+
 Related
 =======
 
 - :ref:`adr_0004_highlight_layers`, :ref:`adr_0018_details_dock_widget`,
   :ref:`adr_0025_current_match_and_aligned_reveal`.
-- :ref:`adr_0026_visual_system`, :ref:`adr_0028_inline_highlighting`,
-  :ref:`adr_0029_chrome_dock_dialogs`.
+- :ref:`adr_0026_visual_system`, :ref:`adr_0027_sentence_card`,
+  :ref:`adr_0028_inline_highlighting`, :ref:`adr_0029_chrome_dock_dialogs`.
