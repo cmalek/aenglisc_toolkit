@@ -331,6 +331,7 @@ class FullProjectOldEnglishTextEdit(OldEnglishTextEdit):
         Render the entire project's OE text.
         """
         self.clear()
+        self.note_badges.clear()
         self.token_positions.clear()
         self.sentence_positions.clear()
         self.tokens_by_id.clear()
@@ -401,15 +402,16 @@ class FullProjectOldEnglishTextEdit(OldEnglishTextEdit):
                 # Insert note superscripts if any
                 if token_id in token_to_note_numbers:
                     for note_num in token_to_note_numbers[token_id]:
-                        note_fmt = QTextCharFormat()
-                        note_fmt.setVerticalAlignment(
-                            QTextCharFormat.VerticalAlignment.AlignSuperScript
+                        # Not part of the token for selection, but part of
+                        # the sentence; painted as a pill over a gap.
+                        self.insert_note_gap(
+                            cursor,
+                            str(note_num),
+                            {
+                                SENTENCE_ID_PROPERTY: sentence_id,
+                                NOTE_ID_PROPERTY: note_num,
+                            },
                         )
-                        # We don't want the superscript to be part of the token
-                        # for selection but it should belong to the sentence
-                        note_fmt.setProperty(SENTENCE_ID_PROPERTY, sentence_id)
-                        note_fmt.setProperty(NOTE_ID_PROPERTY, note_num)
-                        cursor.insertText(str(note_num), note_fmt)
 
                 last_pos = token_end
 

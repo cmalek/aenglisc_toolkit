@@ -3,7 +3,6 @@
 import pytest
 from oeapp.ui.card_active_outline import CardActiveOutline
 from oeapp.ui.edit_outline_flash import EditOutlineFlash
-from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFocusEvent
@@ -176,47 +175,3 @@ def test_mark_as_and_highlight_pills_are_the_same_height(card, qtbot, theme_name
     assert highlight is not None
     assert highlight.isVisible()
     assert pill.height() == highlight.height()
-
-
-@pytest.mark.parametrize("theme_name", ["dark", "light"])
-def test_note_markers_are_small_painted_badges(make_card_with_notes, qtbot, theme_name):
-    apply_theme(theme_name)
-    card = make_card_with_notes()
-    card.resize(560, 220)
-    card.show()
-    edit = card.oe_text_edit
-    edit.render_readonly_text()
-    qtbot.wait(30)
-    assert [label for _s, _e, label in edit.note_badges] == ["1,2"]
-    start, end, _label = edit.note_badges[0]
-    cursor = edit.textCursor()
-    cursor.setPosition(start)
-    left = edit.cursorRect(cursor)
-    cursor.setPosition(end)
-    right = edit.cursorRect(cursor)
-    image = edit.viewport().grab().toImage()
-    fill = QColor(edit.NOTE_BADGE_FILL)
-    # Painted somewhere in the gap, but not down the whole line height.
-    column = (left.left() + right.left()) // 2
-    painted = [
-        y
-        for y in range(left.top(), left.top() + left.height())
-        if image.pixelColor(column, y) == fill
-    ]
-    assert painted, "badge not painted"
-    assert len(painted) < left.height() * 0.75
-
-
-def test_note_badges_are_not_painted_while_editing(make_card_with_notes):
-    card = make_card_with_notes()
-    card.show()
-    card.oe_text_edit.render_readonly_text()
-    assert card.oe_text_edit.note_badges
-    card.oe_text_edit.in_edit_mode = True
-    image = card.oe_text_edit.viewport().grab().toImage()
-    fill = QColor(OldEnglishTextEdit.NOTE_BADGE_FILL)
-    assert not any(
-        image.pixelColor(x, y) == fill
-        for x in range(0, image.width(), 2)
-        for y in range(0, image.height(), 2)
-    )

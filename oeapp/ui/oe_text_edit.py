@@ -1,11 +1,9 @@
 from typing import TYPE_CHECKING, ClassVar, Final, cast
 
-from PySide6.QtCore import QEvent, QPoint, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
     QContextMenuEvent,
-    QFont,
-    QFontMetrics,
     QHelpEvent,
     QKeyEvent,
     QKeySequence,
@@ -27,7 +25,8 @@ from oeapp.ui.highlighting import (
     WholeSentenceHighlighter,
 )
 from oeapp.ui.mixins import ThemedWidgetMixin
-from oeapp.ui.theming import Palette, ui_font
+from oeapp.ui.note_badge import NoteBadge
+from oeapp.ui.theming import Palette
 from oeapp.ui.token_decorations import TokenDecorations
 
 if TYPE_CHECKING:
@@ -496,10 +495,6 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
 
     #: Property ID for token index in QTextCharFormat
     TOKEN_INDEX_PROPERTY: Final[int] = 1000
-    #: Note badge background (the design's orange, the same in both themes).
-    NOTE_BADGE_FILL: Final[str] = "#f6a106"
-    #: Note badge number color: dark brown, which reads on the orange.
-    NOTE_BADGE_INK: Final[str] = "#2a1a00"
 
     def __init__(self, parent: QWidget | None = None) -> None:
         """
@@ -928,7 +923,7 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
         if self.note_badges and not self.in_edit_mode:
             painter = QPainter(self.viewport())
             painter.setClipRegion(event.region())
-            self.paint_note_badges(painter)
+            NoteBadge.paint_in_text(self, painter, self.note_badges)
             painter.end()
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
@@ -1222,57 +1217,37 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
             note_numbers: List of note numbers to render
 
         """
-        # The gap is reserved here in transparent text of the badge's own font;
-        # the badge is painted over it (a text background would fill the line).
-        gap_format = QTextCharFormat()
-        gap_format.setFont(self.note_badge_font())
-        gap_format.setForeground(QColor(Qt.GlobalColor.transparent))
-        label = ",".join(map(str, note_numbers))
-        start = cursor.position()
-        cursor.insertText(f"\u00a0{label}\u00a0", gap_format)
-        self.note_badges.append((start, cursor.position(), label))
+        self.insert_note_gap(cursor, ",".join(map(str, note_numbers)))
 
-    def note_badge_font(self) -> QFont:
+    def insert_note_gap(
+        self,
+        cursor: QTextCursor,
+        label: str,
+        properties: dict[int, object] | None = None,
+    ) -> None:
         """
-        Return the font of a note badge's number.
+        Insert the room for a note pill, which is painted over it.
 
-        Returns:
-            The sans-serif UI face, bold, sized to read at a glance.
-
-        """
-        font = ui_font(10, bold=True)
-        font.setPointSizeF(max(self.font().pointSizeF() * 0.6, 8.0))
-        return font
-
-    def paint_note_badges(self, painter: QPainter) -> None:
-        """
-        Paint each note marker as a small rounded badge with its number.
+        The gap is transparent text in the pill's own font (a text background
+        would fill the whole line, and a superscript is too small to read).
 
         Args:
-            painter: Painter on the viewport.
+            cursor: Cursor to insert at; left after the gap.
+            label: The note number(s) the pill shows.
+            properties: Extra character-format properties for the gap.
+
+        Side Effects:
+            Records the gap in :attr:`note_badges`.
 
         """
-        font = self.note_badge_font()
-        metrics = QFontMetrics(font)
-        height = metrics.height()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setFont(font)
-        for start, end, label in self.note_badges:
-            first = QTextCursor(self.document())
-            first.setPosition(start)
-            last = QTextCursor(self.document())
-            last.setPosition(end)
-            left, right = self.cursorRect(first), self.cursorRect(last)
-            if left.top() != right.top():
-                continue  # wrapped across lines: leave the gap unpainted
-            width = max(right.left() - left.left() - 1, height)
-            # Sit at the top of the line, where a superscript would.
-            box = QRectF(left.left() + 0.5, left.top(), width, height)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(self.NOTE_BADGE_FILL))
-            painter.drawRoundedRect(box, height / 2, height / 2)
-            painter.setPen(QColor(self.NOTE_BADGE_INK))
-            painter.drawText(box, Qt.AlignmentFlag.AlignCenter, label)
+        gap_format = QTextCharFormat()
+        gap_format.setFont(NoteBadge.font())
+        gap_format.setForeground(QColor(Qt.GlobalColor.transparent))
+        for key, value in (properties or {}).items():
+            gap_format.setProperty(key, value)
+        start = cursor.position()
+        cursor.insertText(NoteBadge.gap_text(label), gap_format)
+        self.note_badges.append((start, cursor.position(), label))
 
     # -------------------------------------------------------------------------
     # Token related methods

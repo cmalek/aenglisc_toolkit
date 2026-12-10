@@ -27,7 +27,9 @@ class TestNotesPanel:
         with pytest.raises(AssertionError):
             NotesPanel(parent=None)
 
-    def test_notes_panel_initializes_with_sentence(self, db_session, qapp, mock_main_window):
+    def test_notes_panel_initializes_with_sentence(
+        self, db_session, qapp, mock_main_window
+    ):
         """Test NotesPanel initializes with a sentence."""
         project = create_test_project(db_session, name="Test", text="Se cyning")
 
@@ -55,13 +57,13 @@ class TestNotesPanel:
             sentence_id=sentence.id,
             start_token=token.id,
             end_token=token.id,
-            note_text_md="First note"
+            note_text_md="First note",
         )
         note2 = Note(
             sentence_id=sentence.id,
             start_token=token.id,
             end_token=token.id,
-            note_text_md="Second note"
+            note_text_md="Second note",
         )
         note1.save()
         note2.save()
@@ -94,7 +96,9 @@ class TestNotesPanel:
         # Should have no note labels
         assert len(card.notes_panel.note_labels) == 0
 
-    def test_notes_panel_emits_note_clicked_signal(self, db_session, qapp, qtbot, mock_main_window):
+    def test_notes_panel_emits_note_clicked_signal(
+        self, db_session, qapp, qtbot, mock_main_window
+    ):
         """Test NotesPanel emits signal when note is clicked."""
         from oeapp.models.note import Note
 
@@ -107,7 +111,7 @@ class TestNotesPanel:
             sentence_id=sentence.id,
             start_token=token.id,
             end_token=token.id,
-            note_text_md="Test note"
+            note_text_md="Test note",
         )
         note.save()
         get_runtime_session().commit()  # setup: models flush, the test commits
@@ -124,9 +128,11 @@ class TestNotesPanel:
 
         # Connect signal
         clicked_note = None
+
         def on_clicked(note):
             nonlocal clicked_note
             clicked_note = note
+
         card.notes_panel.note_clicked.connect(on_clicked)
 
         # Use qtbot to simulate click on first note label
@@ -135,7 +141,9 @@ class TestNotesPanel:
             qtbot.mouseClick(label, Qt.MouseButton.LeftButton)
             assert clicked_note == note
 
-    def test_notes_panel_emits_note_double_clicked_signal(self, db_session, qapp, qtbot, mock_main_window, monkeypatch):
+    def test_notes_panel_emits_note_double_clicked_signal(
+        self, db_session, qapp, qtbot, mock_main_window, monkeypatch
+    ):
         """Test NotesPanel emits signal when note is double-clicked."""
         from oeapp.models.note import Note
         from oeapp.ui.dialogs.note_dialog import NoteDialog
@@ -152,7 +160,7 @@ class TestNotesPanel:
             sentence_id=sentence.id,
             start_token=token.id,
             end_token=token.id,
-            note_text_md="Test note"
+            note_text_md="Test note",
         )
         note.save()
         get_runtime_session().commit()  # setup: models flush, the test commits
@@ -169,9 +177,11 @@ class TestNotesPanel:
 
         # Connect signal
         double_clicked_note = None
+
         def on_double_clicked(note):
             nonlocal double_clicked_note
             double_clicked_note = note
+
         card.notes_panel.note_double_clicked.connect(on_double_clicked)
 
         # Use qtbot to simulate double-click on first note label
@@ -180,11 +190,15 @@ class TestNotesPanel:
             qtbot.mouseDClick(label, Qt.MouseButton.LeftButton)
             assert double_clicked_note == note
 
-    def test_notes_panel_updates_when_sentence_changes(self, db_session, qapp, mock_main_window):
+    def test_notes_panel_updates_when_sentence_changes(
+        self, db_session, qapp, mock_main_window
+    ):
         """Test NotesPanel updates when sentence changes."""
         from oeapp.models.note import Note
 
-        project = create_test_project(db_session, name="Test", text="Se cyning. Þæt scip.")
+        project = create_test_project(
+            db_session, name="Test", text="Se cyning. Þæt scip."
+        )
 
         sentence1 = project.sentences[0]
         sentence2 = project.sentences[1]
@@ -195,7 +209,7 @@ class TestNotesPanel:
             sentence_id=sentence1.id,
             start_token=token1.id,
             end_token=token1.id,
-            note_text_md="Note for sentence 1"
+            note_text_md="Note for sentence 1",
         )
         note.save()
         get_runtime_session().commit()  # setup: models flush, the test commits
@@ -232,7 +246,7 @@ class TestClickableNoteLabel:
             sentence_id=sentence.id,
             start_token=token.id,
             end_token=token.id,
-            note_text_md="Test note"
+            note_text_md="Test note",
         )
 
         label = ClickableNoteLabel(note, parent=None)
@@ -252,23 +266,24 @@ class TestClickableNoteLabel:
             sentence_id=sentence.id,
             start_token=token.id,
             end_token=token.id,
-            note_text_md="Test note"
+            note_text_md="Test note",
         )
 
         label = ClickableNoteLabel(note, parent=None)
 
         # Connect signal
         clicked_note = None
+
         def on_clicked(note):
             nonlocal clicked_note
             clicked_note = note
+
         label.clicked.connect(on_clicked)
 
         # Simulate click
         label.clicked.emit(note)
 
         assert clicked_note == note
-
 
 
 class TestNotesPanelCurrentMark:
@@ -363,8 +378,9 @@ def test_build_note_is_a_footnote_with_body_as_suffix(make_card_with_notes):
     panel = make_card_with_notes().notes_panel
     note = panel.sentence.sorted_notes[0]
     text = panel.build_note(1, note)
-    assert text.startswith("<sup>1</sup> ")
+    assert "<sup>" not in text  # the number is a painted pill, not text
     assert text.endswith(note.note_text_md)
+    assert panel.note_labels[0].number == 1
 
 
 def test_empty_panel_is_hidden_and_no_empty_state_text(make_card):
@@ -374,9 +390,7 @@ def test_empty_panel_is_hidden_and_no_empty_state_text(make_card):
     card.show()
     assert card.notes_panel.isHidden()
     assert not [
-        w
-        for w in card.findChildren(QLabel)
-        if w.text() in ("(No notes yet)", "Notes:")
+        w for w in card.findChildren(QLabel) if w.text() in ("(No notes yet)", "Notes:")
     ]
 
 
@@ -390,10 +404,10 @@ def test_footnote_labels_use_the_variant_and_no_inline_style(make_card_with_note
         assert label.styleSheet() == ""
 
 
-def test_search_highlight_leaves_the_sup_tags_alone(make_card_with_notes):
+def test_search_highlight_never_matches_the_number_pill(make_card_with_notes):
     panel = make_card_with_notes().notes_panel
     assert panel.highlight_search("sup") == 0
-    assert "<sup>1</sup>" in panel.note_labels[0].text()
+    assert panel.note_labels[0].number == 1
     body_word = panel.sentence.sorted_notes[0].note_text_md.split()[0]
     assert panel.highlight_search(body_word) >= 1
-    assert "<sup>1</sup>" in panel.note_labels[0].text()
+    assert panel.note_labels[0].number == 1

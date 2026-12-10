@@ -3,8 +3,8 @@
 import re
 from typing import TYPE_CHECKING, Final, cast
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QMouseEvent
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QFontMetricsF, QMouseEvent, QPainter
 from PySide6.QtWidgets import (
     QLabel,
     QLayout,
@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from oeapp.ui.dialogs.note_dialog import NoteDialog
+from oeapp.ui.note_badge import NoteBadge
 from oeapp.ui.theming import set_style_property, ui_font
 from oeapp.utils import clear_layout
 
@@ -49,7 +50,51 @@ class ClickableNoteLabel(QLabel):
         super().__init__(parent)
         #: Note.
         self.note = note
+        #: Number shown in the pill before the text (``None`` for no pill).
+        self.number: int | None = None
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def set_number(self, number: int) -> None:
+        """
+        Show the note's number in a pill before its text.
+
+        Args:
+            number: The note number (1-based).
+
+        Side Effects:
+            Reserves room for the pill at the left and repaints.
+
+        """
+        self.number = number
+        width = int(NoteBadge.width_for(str(number)))
+        self.setContentsMargins(width + 2 * NoteBadge.GAP, 0, 0, 0)
+        self.update()
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        """
+        Paint the text, then the number pill level with the first line.
+
+        Args:
+            event: The paint event.
+
+        """
+        super().paintEvent(event)
+        if self.number is None:
+            return
+        metrics = QFontMetricsF(self.font())
+        baseline = self.contentsRect().top() + metrics.ascent()
+        # The pill's center sits at about half the x-height above the baseline,
+        # so it reads as the marker for this line of text.
+        center = baseline - metrics.xHeight() / 2
+        box = QRectF(
+            0,
+            center - NoteBadge.HEIGHT / 2,
+            NoteBadge.width_for(str(self.number)),
+            NoteBadge.HEIGHT,
+        )
+        painter = QPainter(self)
+        NoteBadge.paint(painter, box, str(self.number))
+        painter.end()
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         """
@@ -153,6 +198,7 @@ class NotesPanel(QWidget):
         note_text = self.build_note(note_index, note)
         note_label = ClickableNoteLabel(note, self)
         note_label.setText(note_text)
+        note_label.set_number(note_index)
         note_label.setFont(ui_font(self.FONT_SIZE_IN_POINTS))
         note_label.setWordWrap(True)
         set_style_property(note_label, "role", "footnote")
@@ -336,7 +382,7 @@ class NotesPanel(QWidget):
 
         return total_matches
 
-    def build_note(self, note_number: int, note: "Note") -> str:
+    def build_note(self, note_number: int, note: "Note") -> str:  # noqa: ARG002
         """
         Format note for display.
 
@@ -344,10 +390,12 @@ class NotesPanel(QWidget):
 
             .. code-block:: text
 
-                <sup><note number></sup> <i>"<quoted tokens>"</i> - <note text>
+                <i>"<quoted tokens>"</i> - <note text>
+
+            The number is not part of the text: the label paints it as a pill.
 
         Args:
-            note_number: Note number (1-based)
+            note_number: Note number (1-based); shown by the label, not the text
             note: Note to format
 
         Returns:
@@ -358,10 +406,8 @@ class NotesPanel(QWidget):
         token_text = self.sentence.get_token_surfaces(note.start_token, note.end_token)
 
         if token_text:
-            return (
-                f'<sup>{note_number}</sup> <i>"{token_text}"</i> - {note.note_text_md}'
-            )
-        return f"<sup>{note_number}</sup> {note.note_text_md}"
+            return f'<i>"{token_text}"</i> - {note.note_text_md}'
+        return note.note_text_md
 
     # ========================================================================
     # Event handlers

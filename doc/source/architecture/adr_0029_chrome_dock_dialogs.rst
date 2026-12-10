@@ -425,3 +425,16 @@ about 0.6 of the text size, not in the Old English face; the gap in the text is
 reserved in that same font. This replaces the teal ``positive`` badge of the
 previous note, whose small serif digits were hard to read.
 
+
+Note pill (2026-12-09, supersedes the earlier note-badge notes). A note marker is
+a pill 16 px high, at least 16 px wide, with 3 px of padding and a bold Inter
+number at 11 px, in the palette's ``accent`` and ``on_accent`` (so the orange
+tried earlier is not used). It follows the design brief: 2 px after its word,
+its center about 0.7 em above the baseline, and no taller line. In the text the
+room is reserved as transparent text in the pill's own font (so a copy still
+holds the plain number and tokens are untouched) and the pill is painted over
+it (``NoteBadge``, ``oeapp/ui/note_badge.py``); the full translation window
+uses the same gap and pill. In the notes list under a card each note has the
+same pill before its text, painted by the label, so the number is no longer
+part of the note text. Not done: hover tooltips and click-to-scroll on the pills
+in the text.
