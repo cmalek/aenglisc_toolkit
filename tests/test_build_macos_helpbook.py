@@ -32,6 +32,11 @@ def _load_script() -> ModuleType:
     return module
 
 
+#: A ``Ctrl`` shortcut, including punctuation keys such as ``Ctrl+[``,
+#: ``Ctrl+Shift+]`` and ``Ctrl+,``; it ends at whitespace or markup.
+CTRL_SHORTCUT = re.compile(r"Ctrl\+[^\s<]+")
+
+
 @pytest.fixture
 def built(tmp_path: Path) -> Path:
     """Copy the pages into a temporary locale directory and return it."""
@@ -66,11 +71,25 @@ def test_keybindings_page_has_macos_shortcuts(built: Path) -> None:
 def test_no_ctrl_shortcut_remains(built: Path) -> None:
     """Qt's ``Ctrl`` is the Command key on macOS, so none may be left."""
     html = (built / "keybindings.html").read_text(encoding="utf-8")
-    remaining = sorted(set(re.findall(r"Ctrl\+\w+(?:\+\w+)*", html)))
+    remaining = sorted(set(CTRL_SHORTCUT.findall(html)))
     assert not remaining, (
         f"Unrewritten Ctrl shortcuts on the macOS keybindings page: {remaining}. "
         "Add them to MACOS_KEYBINDING_REWRITES in scripts/build_macos_helpbook.py."
     )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<strong>Ctrl+[</strong>",
+        "<strong>Ctrl+Shift+]</strong>",
+        "<code>Ctrl+,</code>",
+        "<strong>Ctrl+{</strong>",
+        "press Ctrl+Z to undo",
+    ],
+)
+def test_ctrl_pattern_finds_punctuation_shortcuts(text: str) -> None:
+    assert CTRL_SHORTCUT.findall(text), text
 
 
 def test_keybindings_page_matches_committed_macos_page(built: Path) -> None:

@@ -1,5 +1,7 @@
 """Tests for the Edit menu's sentence actions, Esc routing and the shortcut audit."""
 
+from types import SimpleNamespace
+
 import pytest
 from oeapp.ui.sentence_actions import SENTENCE_SHORTCUTS
 from oeapp.ui.sentence_actions import SentenceAction as A
@@ -131,14 +133,68 @@ def test_mark_as_menu_opens_selected_pill(loaded_window, monkeypatch):
 
 def test_window_shortcuts_are_unambiguous(loaded_window):
     seen: dict[str, str] = {}
+    scoped: list[QShortcut] = []
     for qa in loaded_window.findChildren(QAction):
         for ks in qa.shortcuts():
             if not ks.isEmpty():
                 _unique(seen, ks.toString(), qa.text())
     for sc in loaded_window.findChildren(QShortcut):
         if sc.context() == Qt.ShortcutContext.WidgetShortcut:
-            continue  # scoped to one widget (per-card token table "A")
+            scoped.append(sc)  # checked below, per widget
+            continue
         _unique(seen, sc.key().toString(), f"QShortcut:{id(sc)}")
+    _check_widget_shortcuts(seen, scoped)
+
+
+def _check_widget_shortcuts(window_keys: dict[str, str], scoped) -> None:
+    """
+    Check widget-scoped shortcuts against each other and the window keys.
+
+    A widget-scoped shortcut only fires on its own widget, so two token
+    tables may both bind "A". But one widget must not bind a key twice, and
+    a widget's key must not also be a window key, or Qt finds it ambiguous
+    whenever that widget has focus.
+    """
+    per_widget: dict[int, dict[str, str]] = {}
+    for sc in scoped:
+        key, who = sc.key().toString(), f"QShortcut:{id(sc)}"
+        assert key not in window_keys, (key, who, window_keys.get(key))
+        _unique(per_widget.setdefault(id(sc.parent()), {}), key, who)
+
+
+def test_widget_shortcuts_are_covered(loaded_window):
+    loaded_window.sentence_cards[0].perform_action(A.TOGGLE_TABLE)
+    scoped = [
+        sc
+        for sc in loaded_window.findChildren(QShortcut)
+        if sc.context() == Qt.ShortcutContext.WidgetShortcut
+    ]
+    assert "A" in {sc.key().toString() for sc in scoped}
+    test_window_shortcuts_are_unambiguous(loaded_window)
+    # A window key equal to a token table's "A" must now be caught.
+    clash = QAction("Clash", loaded_window)
+    clash.setShortcut(QKeySequence("A"))
+    loaded_window.addAction(clash)
+    try:
+        with pytest.raises(AssertionError):
+            test_window_shortcuts_are_unambiguous(loaded_window)
+    finally:
+        loaded_window.removeAction(clash)
+        clash.deleteLater()
+
+
+def test_widget_shortcut_check_rejects_collisions():
+    table, other = object(), object()
+
+    def shortcut(key: str, widget: object) -> SimpleNamespace:
+        return SimpleNamespace(key=lambda: QKeySequence(key), parent=lambda: widget)
+
+    ok = [shortcut("A", table), shortcut("A", other)]
+    _check_widget_shortcuts({"Ctrl+E": "Edit"}, ok)
+    with pytest.raises(AssertionError):
+        _check_widget_shortcuts({"A": "a window action"}, ok)
+    with pytest.raises(AssertionError):
+        _check_widget_shortcuts({}, [shortcut("A", table), shortcut("A", table)])
 
 
 def _unique(seen, key, who):

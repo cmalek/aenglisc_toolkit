@@ -159,6 +159,14 @@ def test_no_shortcut_is_bound_twice_in_the_window(window):
     ]
     duplicates = sorted({k for k in keys if keys.count(k) > 1})
     assert duplicates == []
+    # ...but a widget-scoped key must not also be a window key: Qt would find
+    # it ambiguous whenever that widget has focus.
+    widget_keys = {
+        sc.key().toString()
+        for sc in window.findChildren(QShortcut)
+        if sc.context() == scoped
+    }
+    assert widget_keys.isdisjoint(keys)
 
 
 # --- Navigator edges: empty leading/trailing chapters --------------------

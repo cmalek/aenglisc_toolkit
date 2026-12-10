@@ -290,16 +290,41 @@ def test_new_project_is_left_and_cancel_open_are_right(db_session, build) -> Non
 def test_columns_remain_sortable_by_name_modified_and_created(
     db_session, build
 ) -> None:
-    _make(db_session, ["Beta", "Alpha", "Gamma"])
+    ids = _make(db_session, ["Beta", "Alpha", "Gamma"])
+    # Month names sort Feb < Jan < Mar as text, so these dates only come out
+    # in the expected order if the columns sort by date, not by their text.
+    dates = {  # name: (modified, created)
+        "Beta": (_at(3, 1), _at(2, 2)),
+        "Alpha": (_at(1, 1), _at(3, 2)),
+        "Gamma": (_at(2, 1), _at(1, 2)),
+    }
+    session = get_runtime_session()
+    for name, (modified, created) in dates.items():
+        project = Project.get(ids[name], session=session)
+        project.updated_at, project.created_at = modified, created
+        project.save()
+        session.commit()
     dialog = build()
-    header = dialog.panel.table.horizontalHeader()
-    assert header.isSortIndicatorShown() or header.sectionsClickable()
-    model = dialog.panel.table.model()
-    for column in range(model.columnCount()):
-        dialog.panel.table.sortByColumn(column, Qt.SortOrder.AscendingOrder)
-        first = model.index(0, column).data()
-        dialog.panel.table.sortByColumn(column, Qt.SortOrder.DescendingOrder)
-        assert model.index(0, column).data() != first or model.rowCount() < 2
+    table = dialog.panel.table
+    assert table.isSortingEnabled()
+    assert table.horizontalHeader().sectionsClickable()
+    expected = {
+        0: ["Alpha", "Beta", "Gamma"],  # name
+        1: ["Alpha", "Gamma", "Beta"],  # last modified, oldest first
+        2: ["Gamma", "Beta", "Alpha"],  # created, oldest first
+    }
+    model = table.model()
+    assert model.columnCount() == len(expected)
+
+    def names() -> list[str]:
+        shown = [model.index(r, 0).data() for r in range(model.rowCount())]
+        return [n for n in shown if n in {"Alpha", "Beta", "Gamma"}]
+
+    for column, ascending in expected.items():
+        table.sortByColumn(column, Qt.SortOrder.AscendingOrder)
+        assert names() == ascending, column
+        table.sortByColumn(column, Qt.SortOrder.DescendingOrder)
+        assert names() == ascending[::-1], column
 
 
 def test_restyle_does_not_touch_the_shared_panel(db_session, build) -> None:
