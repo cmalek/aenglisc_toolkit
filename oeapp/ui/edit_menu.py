@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING
 
 from PySide6.QtGui import QAction, QKeySequence, QUndoStack
+from PySide6.QtWidgets import QApplication
 
 from oeapp.ui.dialogs import AppendTextDialog
 
@@ -13,6 +14,7 @@ if TYPE_CHECKING:
 
     from oeapp.ui.main_window import MainWindow
     from oeapp.ui.menus import MainMenu
+    from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 
 
 class EditMenu:
@@ -27,6 +29,11 @@ class EditMenu:
     ``AppContext.redo`` so the window refreshes and failures are reported.
     When the context replaces its stack, both actions are rebuilt on the new
     stack.
+
+    While a sentence is in Old English edit mode the application stack is
+    off limits: a step can reload the project and drop the edit. Undo and
+    Redo then act on the editor's own text when it has focus, and are
+    refused through the window's edit guard otherwise.
 
     Args:
         main_menu: Main menu.
@@ -99,10 +106,15 @@ class EditMenu:
         """
         Event handler for Append OE text: show the append text dialog.
 
+        Refused while a sentence is in Old English edit mode, because the
+        append reloads the project and would drop the edit.
+
         Side Effects:
             Ends the open Typed Run.
 
         """
+        if self.main_window.edit_guard.blocked("append text"):
+            return
         self.main_window.app_context.typed_run.end()
         AppendTextDialog(self.main_window).execute()
 
@@ -138,7 +150,7 @@ class EditMenu:
 
         """
         action = stack.createUndoAction(self.edit_menu)
-        self._route(action, self.main_window.app_context.undo)
+        self._route(action, self._undo)
         self._configure(action, QKeySequence.StandardKey.Undo)
         return action
 
@@ -154,9 +166,55 @@ class EditMenu:
 
         """
         action = stack.createRedoAction(self.edit_menu)
-        self._route(action, self.main_window.app_context.redo)
+        self._route(action, self._redo)
         self._configure(action, QKeySequence.StandardKey.Redo)
         return action
+
+    def _undo(self) -> None:
+        """
+        Undo, unless an Old English edit is in progress.
+
+        Side Effects:
+            Undoes typing in the focused Old English editor in edit mode,
+            refuses through the edit guard while another widget has focus
+            during an edit, and otherwise runs ``AppContext.undo``.
+
+        """
+        editor = self._focused_editor()
+        if editor is not None:
+            editor.undo()
+        elif not self.main_window.edit_guard.blocked("undo"):
+            self.main_window.app_context.undo()
+
+    def _redo(self) -> None:
+        """
+        Redo, unless an Old English edit is in progress.
+
+        Side Effects:
+            Redoes typing in the focused Old English editor in edit mode,
+            refuses through the edit guard while another widget has focus
+            during an edit, and otherwise runs ``AppContext.redo``.
+
+        """
+        editor = self._focused_editor()
+        if editor is not None:
+            editor.redo()
+        elif not self.main_window.edit_guard.blocked("redo"):
+            self.main_window.app_context.redo()
+
+    def _focused_editor(self) -> "OldEnglishTextEdit | None":
+        """
+        Return the Old English editor in edit mode that has keyboard focus.
+
+        Returns:
+            The focused editing editor, or ``None``.
+
+        """
+        focused = QApplication.focusWidget()
+        for card in self.main_window.edit_guard.editing_cards():
+            if card.oe_text_edit is focused:
+                return card.oe_text_edit
+        return None
 
     @staticmethod
     def _route(action: QAction, handler: "Callable[[], None]") -> None:
@@ -165,7 +223,7 @@ class EditMenu:
 
         Args:
             action: Action from ``createUndoAction`` or ``createRedoAction``.
-            handler: ``AppContext.undo`` or ``AppContext.redo``.
+            handler: :meth:`_undo` or :meth:`_redo`.
 
         Side Effects:
             Drops the stack's own ``triggered`` connection.

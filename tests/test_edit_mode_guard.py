@@ -13,6 +13,7 @@ from oeapp.ui.dialogs import EditModeNoticeDialog
 from oeapp.ui.edit_outline_flash import EditOutlineFlash
 from oeapp.ui.sentence_card_controller import SentenceCardController
 from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt
+from PySide6.QtGui import QKeySequence
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QMenu
 
@@ -429,4 +430,240 @@ def test_typing_n_in_the_editor_still_works_during_an_edit(
     assert editor.toPlainText().count("n") + editor.toPlainText().count("N") == (
         before.count("n") + before.count("N") + 2
     )
+    assert window.edit_guard.attempts == 0
+
+
+# --- Whole-project loads (ADR 0029 amendment, 2026-12-10) -----------------
+
+
+def _menu_action(menu, text: str):
+    return next(a for a in menu.actions() if a.text() == text)
+
+
+def _file(window, text: str):
+    return _menu_action(window.main_menu.file_menu, text)
+
+
+def _new(window):
+    _file(window, "&New Project...").trigger()
+
+
+def _open(window):
+    _file(window, "&Open Project...").trigger()
+
+
+def _delete(window):
+    _file(window, "&Delete Project...").trigger()
+
+
+def _import(window):
+    _file(window, "&Import...").trigger()
+
+
+def _restore(window):
+    _menu_action(window.main_menu.tools_menu.tools_menu, "&Restore...").trigger()
+
+
+def _append(window):
+    window.main_menu.edit_menu.append_text_action.trigger()
+
+
+#: (path, what it would open) for every whole-project load or replace path.
+PROJECT_LOADS = [
+    pytest.param(_new, "oeapp.ui.menus.NewProjectDialog", id="new"),
+    pytest.param(_open, "oeapp.ui.menus.OpenProjectDialog", id="open"),
+    pytest.param(_delete, "oeapp.ui.main_window.DeleteProjectDialog", id="delete"),
+    pytest.param(
+        _import, "oeapp.ui.main_window.QFileDialog.getOpenFileName", id="import"
+    ),
+    pytest.param(_restore, "oeapp.ui.main_window.RestoreDialog", id="restore"),
+    pytest.param(_append, "oeapp.ui.edit_menu.AppendTextDialog", id="append"),
+]
+
+
+def _opener(target: str) -> Any:
+    """Patch ``target``; the import file dialog answers "cancelled"."""
+    if target.endswith("getOpenFileName"):
+        return patch(target, return_value=("", ""))
+    return patch(target)
+
+
+@pytest.fixture
+def no_backup(window):
+    """Let Delete Project reach its dialog without writing a backup."""
+    with patch.object(
+        type(window.action_service), "_run_busy", return_value="backup.db"
+    ):
+        yield
+
+
+@pytest.mark.parametrize(("run", "target"), PROJECT_LOADS)
+def test_project_loads_are_refused_during_an_edit(
+    window, editing, no_backup, run, target
+):
+    cards = list(window.sentence_cards)
+    with _opener(target) as opened:
+        run(window)
+    opened.assert_not_called()
+    assert window.sentence_cards == cards
+    assert editing.oe_text_edit.in_edit_mode
+    assert _status(window) == window.EDITING_TEXT
+    assert editing.findChild(EditOutlineFlash).is_flashing
+    assert window.edit_guard.attempts == 1
+
+
+@pytest.mark.parametrize(("run", "target"), PROJECT_LOADS)
+def test_project_loads_run_when_not_editing(window, no_backup, run, target):
+    with _opener(target) as opened:
+        run(window)
+    opened.assert_called_once()
+    assert window.edit_guard.attempts == 0
+
+
+def test_third_refused_project_load_shows_the_notice(window, editing, notice, qapp):
+    with patch("oeapp.ui.menus.OpenProjectDialog") as opened:
+        for _ in range(3):
+            _open(window)
+    qapp.processEvents()
+    opened.assert_not_called()
+    notice.assert_called_once()
+
+
+def test_save_still_works_during_an_edit(window, editing):
+    with patch.object(window.project_ui, "save") as save:
+        _file(window, "&Save").trigger()
+    save.assert_called_once()
+    assert window.edit_guard.attempts == 0
+
+
+# --- Undo and Redo during an edit -----------------------------------------
+
+
+@pytest.fixture
+def stacked(window):
+    """Put one inert command on the stack so Undo and Redo are enabled."""
+    from PySide6.QtGui import QUndoCommand  # noqa: PLC0415
+
+    stack = window.app_context.undo_stack
+    stack.push(QUndoCommand("inert"))
+    yield stack
+    stack.clear()
+
+
+@pytest.mark.parametrize("step", ["undo", "redo"])
+def test_app_undo_and_redo_are_refused_when_the_editor_lacks_focus(
+    window, editing, stacked, step
+):
+    if step == "redo":
+        stacked.undo()
+    index = stacked.index()
+    editing.translation_edit.setFocus()
+    action = getattr(window.main_menu.edit_menu, f"{step}_action")
+    assert action.isEnabled()
+    with patch.object(window.app_context, step) as app_step:
+        action.trigger()
+    app_step.assert_not_called()
+    assert stacked.index() == index
+    assert _status(window) == window.EDITING_TEXT
+    assert window.edit_guard.attempts == 1
+
+
+@pytest.mark.parametrize("step", ["undo", "redo"])
+def test_app_undo_and_redo_run_when_not_editing(window, stacked, step):
+    if step == "redo":
+        stacked.undo()
+    action = getattr(window.main_menu.edit_menu, f"{step}_action")
+    with patch.object(window.app_context, step) as app_step:
+        action.trigger()
+    app_step.assert_called_once()
+
+
+def test_edit_menu_undo_undoes_typing_in_the_focused_editor(window, editing, stacked):
+    from PySide6.QtGui import QUndoCommand  # noqa: PLC0415
+
+    # Two entries, one undone, so the stack enables both Undo and Redo.
+    stacked.push(QUndoCommand("inert"))
+    stacked.undo()
+    editor = editing.oe_text_edit
+    editor.setFocus()
+    before = editor.toPlainText()
+    QTest.keyClicks(editor, "xy")
+    assert editor.toPlainText() != before
+    edit_menu = window.main_menu.edit_menu
+    with patch.object(window.app_context, "undo") as app_undo:
+        edit_menu.undo_action.trigger()
+    assert editor.toPlainText() == before
+    with patch.object(window.app_context, "redo") as app_redo:
+        edit_menu.redo_action.trigger()
+    assert editor.toPlainText() != before
+    app_undo.assert_not_called()
+    app_redo.assert_not_called()
+    assert stacked.index() == 1
+    assert stacked.count() == 2
+    assert window.edit_guard.attempts == 0
+
+
+def test_undo_key_in_the_editor_is_text_undo_not_app_undo(window, editing, stacked):
+    editor = editing.oe_text_edit
+    window.activateWindow()
+    editor.setFocus()
+    before = editor.toPlainText()
+    QTest.keyClicks(editor, "xy")
+    with patch.object(window.app_context, "undo") as app_undo:
+        QTest.keySequence(editor, QKeySequence(QKeySequence.StandardKey.Undo))
+    app_undo.assert_not_called()
+    assert editor.toPlainText() == before
+    assert stacked.index() == 1
+    assert window.edit_guard.attempts == 0
+
+
+# --- Annotating another card during an edit -------------------------------
+
+
+def _token_point(card) -> QPoint:
+    editor = card.oe_text_edit
+    cursor = editor.textCursor()
+    cursor.setPosition(1)
+    return editor.cursorRect(cursor).center()
+
+
+def test_double_click_on_another_card_is_refused(window, editing):
+    other = window.sentence_cards[1]
+    with (
+        patch.object(SentenceCardController, "open_token_modal") as opened,
+        patch.object(SentenceCardController, "open_idiom_modal") as idiom,
+    ):
+        other.oe_text_edit.annotate_token(_token_point(other))
+    opened.assert_not_called()
+    idiom.assert_not_called()
+    assert _status(window) == window.EDITING_TEXT
+    assert editing.findChild(EditOutlineFlash).is_flashing
+    assert window.edit_guard.attempts == 1
+    assert editing.oe_text_edit.in_edit_mode
+
+
+def test_enter_on_a_selected_token_of_another_card_is_refused(window, editing):
+    other = window.sentence_cards[1]
+    editor = other.oe_text_edit
+    editor.set_selected_token_index(0, emit=False)
+    assert editor.current_token_index() is not None
+    with patch.object(SentenceCardController, "open_token_modal") as opened:
+        QTest.keyClick(editor, Qt.Key.Key_Return)
+    opened.assert_not_called()
+    assert _status(window) == window.EDITING_TEXT
+    assert window.edit_guard.attempts == 1
+
+
+def test_double_click_on_a_card_opens_the_modal_when_nothing_edits(window):
+    other = window.sentence_cards[1]
+    with patch.object(SentenceCardController, "open_token_modal") as opened:
+        other.oe_text_edit.annotate_token(_token_point(other))
+    opened.assert_called_once()
+    assert window.edit_guard.attempts == 0
+
+
+def test_the_editing_card_itself_is_not_refused(window, editing):
+    with patch.object(SentenceCardController, "open_token_modal") as opened:
+        editing.controller.open_annotation_modal()
+    opened.assert_called_once()
     assert window.edit_guard.attempts == 0

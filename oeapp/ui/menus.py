@@ -488,10 +488,15 @@ class FileMenu:
         """
         Event handler for New Project: show the new project dialog.
 
+        Refused while a sentence is in Old English edit mode, because the new
+        project replaces the loaded one and would drop the edit.
+
         Side Effects:
             Ends the open Typed Run.
 
         """
+        if self.main_window.edit_guard.blocked("new project"):
+            return
         self.main_window.app_context.typed_run.end()
         NewProjectDialog(self.main_window).execute()
 
@@ -499,10 +504,15 @@ class FileMenu:
         """
         Event handler for Open Project: show the open project dialog.
 
+        Refused while a sentence is in Old English edit mode, because opening
+        a project replaces the loaded one and would drop the edit.
+
         Side Effects:
             Ends the open Typed Run.
 
         """
+        if self.main_window.edit_guard.blocked("open project"):
+            return
         self.main_window.app_context.typed_run.end()
         OpenProjectDialog(self.main_window).execute()
 

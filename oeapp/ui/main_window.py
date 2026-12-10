@@ -1361,7 +1361,12 @@ class MainWindow(QMainWindow):
     def show_restore_dialog(self) -> None:
         """
         Show restore dialog.
+
+        Refused while a sentence is in Old English edit mode: a restore
+        reloads the open project and would drop the edit.
         """
+        if self.edit_guard.blocked("restore"):
+            return
         session = get_runtime_session()
         dialog = RestoreDialog(self)
         dialog.execute()
@@ -1815,7 +1820,12 @@ class MainWindowActions:
     def import_project_json(self) -> None:
         """
         Import project from JSON format.
+
+        Refused while a sentence is in Old English edit mode: the import can
+        open the imported project in place of the loaded one.
         """
+        if self.main_window.edit_guard.blocked("import"):
+            return
         # Get file path from user
         file_path, _ = QFileDialog.getOpenFileName(
             self.main_window,
@@ -2095,7 +2105,11 @@ class MainWindowActions:
         Delete a project from the database.
 
         Creates a backup before deletion and opens DeleteProjectDialog.
+        Refused while a sentence is in Old English edit mode: deleting the
+        open project clears the screen and would drop the edit.
         """
+        if self.main_window.edit_guard.blocked("delete project"):
+            return
         try:
             backup_path = self._run_busy(
                 "Backing up…",

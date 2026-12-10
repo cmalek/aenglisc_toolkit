@@ -567,11 +567,38 @@ class SentenceCardController:
             MergeChapterCommand(section_id=card.sentence.paragraph.section.id)
         )
 
+    def _refused_by_other_edit(self) -> bool:
+        """
+        Say whether another card's Old English edit refuses an annotation.
+
+        Returns:
+            ``True`` when some other card is in edit mode and the window's
+            edit guard has answered the attempt.
+
+        Side Effects:
+            When refused, the guard flashes the editing card and shows its
+            status message (and, on the third attempt, its notice).
+
+        """
+        main_window = self.card.main_window
+        if main_window is None:
+            return False
+        guard = main_window.edit_guard
+        editing = guard.editing_cards()
+        others = [c for c in editing if c is not self.card]
+        return bool(others) and guard.blocked("annotate")
+
     def open_annotation_modal(self) -> None:
         """
         Resolve the current selection and open the appropriate annotation modal.
+
+        Opens nothing while another card is in Old English edit mode; the
+        window's edit guard answers instead, as it does for the right-click
+        token actions.
         """
         card = self.card
+        if self._refused_by_other_edit():
+            return
         current_range = card.oe_text_edit.current_range()
         if current_range:
             start_order, end_order = current_range

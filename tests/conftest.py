@@ -84,6 +84,7 @@ from oeapp.models.project import Project
 from oeapp.models.sentence import Sentence
 from oeapp.models.token import Token
 from oeapp.services.migration import MigrationService
+from oeapp.ui.edit_mode_guard import EditModeGuard
 from oeapp.ui.section_navigator import SectionNavigator
 from oeapp.ui.token_actions import TokenActionMenu
 from sqlalchemy import select
@@ -359,6 +360,10 @@ class MockMainWindow(QWidget):
         self.sentence_cards = []
         self.clear_selected_tokens = MagicMock()
         self.project_ui = _MockProjectUI()
+        # The real guard over this window's cards, as MainWindow builds it.
+        self.edit_guard = EditModeGuard(
+            lambda: self.sentence_cards, MagicMock(), MagicMock(), "Finish editing"
+        )
 
         self.messages = MagicMock()
         self.messages.show_information = MagicMock()
