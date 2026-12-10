@@ -492,3 +492,38 @@ def test_theme_guessing_helpers_are_gone():
     pattern = r"ThemeMixin|is_dark_theme|\.reddish|theme_base_color|darken_color"
     hits = [p.name for p in root.rglob("*.py") if re.search(pattern, p.read_text())]
     assert hits == []
+
+
+def _ring_pixel(widget: QWidget) -> QColor:
+    """Return the color of the middle of the widget's top border row."""
+    image = widget.grab().toImage()
+    return image.pixelColor(image.width() // 2, 0)
+
+
+@pytest.mark.parametrize("palette", [DARK_PALETTE, LIGHT_PALETTE])
+@pytest.mark.parametrize("variant", ["icon", "ghost"])
+def test_header_buttons_show_an_accent_focus_ring(
+    qtbot, tmp_path, palette, variant
+):
+    from PySide6.QtWidgets import QHBoxLayout, QToolButton  # noqa: PLC0415
+
+    css = StyleSheetRenderer(TEMPLATE, ThemeAssets(tmp_path)).render(palette)
+    host = QWidget()
+    qtbot.addWidget(host)
+    host.setStyleSheet(css)
+    layout = QHBoxLayout(host)
+    button = QToolButton() if variant == "icon" else QPushButton("⋯")
+    button.setProperty("variant", variant)
+    button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+    other = QPushButton("other")
+    layout.addWidget(button)
+    layout.addWidget(other)
+    host.show()
+    host.activateWindow()
+    qtbot.waitExposed(host)
+    other.setFocus()
+    qtbot.waitUntil(other.hasFocus)
+    assert _ring_pixel(button) != QColor(palette.accent)
+    button.setFocus(Qt.FocusReason.TabFocusReason)
+    qtbot.waitUntil(button.hasFocus)
+    assert _ring_pixel(button) == QColor(palette.accent)

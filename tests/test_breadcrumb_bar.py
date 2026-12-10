@@ -92,8 +92,33 @@ def test_choosing_the_current_section_or_chapter_changes_nothing(bar, nav):
 
 
 def test_segment_buttons_have_accessible_names(bar):
-    assert bar.chapter_button.accessibleName() == "Chapter"
-    assert bar.section_button.accessibleName() == "Section"
+    assert bar.chapter_button.accessibleName() == "Chapter: Chapter 1"
+    assert bar.section_button.accessibleName() == "Section: Section 11"
+
+
+def test_segment_accessible_names_follow_the_location(bar, nav):
+    nav.select_section(22)
+    assert bar.chapter_button.accessibleName() == "Chapter: Chapter 2"
+    assert bar.section_button.accessibleName() == "Section: Section 22"
+
+
+def test_accessible_names_carry_full_titles_while_the_text_elides(bar, nav):
+    nav.set_project([_chapter(1, "X" * 200, [11])])
+    nav.show(1, 11)
+    bar.set_project_name("P" * 200)
+    bar.resize(900, 56)
+    bar.show()
+    assert "…" in bar.chapter_button.text()
+    assert bar.chapter_button.accessibleName() == "Chapter: " + "X" * 200
+    assert bar.section_button.accessibleName() == "Section: Section 11"
+    assert bar.project_label.text() != "P" * 200
+    assert bar.project_label.accessibleName() == "P" * 200
+
+
+def test_project_label_accessible_name_follows_a_rename(bar):
+    assert bar.project_label.accessibleName() == "Project"
+    bar.set_project_name("Beowulf")
+    assert bar.project_label.accessibleName() == "Beowulf"
 
 
 def test_arrows_step_and_disable_at_the_ends(bar, nav):

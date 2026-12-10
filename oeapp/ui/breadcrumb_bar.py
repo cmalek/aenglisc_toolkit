@@ -121,7 +121,8 @@ class BreadcrumbBar(QWidget):
         Create a drop-down segment button with an empty menu.
 
         Args:
-            name: Accessible name of the segment.
+            name: Accessible name of the segment until :meth:`_refresh` adds
+                its title.
 
         Returns:
             The configured button.
@@ -280,7 +281,7 @@ class BreadcrumbBar(QWidget):
         return next((t for i, t in entries if i == entry_id), "")
 
     def _refresh(self) -> None:
-        """Update titles, tooltips and arrow state from the navigator."""
+        """Update titles, tooltips, accessible names and arrow state."""
         nav = self._navigator
         self._chapter = self._title_of(nav.chapters, nav.current_chapter_id)
         self._section = self._title_of(nav.sections, nav.current_section_id)
@@ -289,6 +290,10 @@ class BreadcrumbBar(QWidget):
         self.project_label.setToolTip(self._project_name)
         self.chapter_button.setToolTip(self._chapter)
         self.section_button.setToolTip(self._section)
+        # Screen readers get the full titles, never the elided text.
+        self.project_label.setAccessibleName(self._project_name)
+        self.chapter_button.setAccessibleName(f"Chapter: {self._chapter}")
+        self.section_button.setAccessibleName(f"Section: {self._section}")
         self._elide()
         self.updateGeometry()
 

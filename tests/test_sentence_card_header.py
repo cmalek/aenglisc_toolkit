@@ -244,10 +244,14 @@ def _selected(header):
     )
 
 
-def _grab_has_color(button, hexcolor):
+def _grab_has_color(button, hexcolor, inset=0):
     from PySide6.QtGui import QColor
 
     image = button.grab().toImage()
+    # ``inset`` leaves out the button's border (where a focus ring is drawn).
+    image = image.copy(
+        inset, inset, image.width() - 2 * inset, image.height() - 2 * inset
+    )
     want = QColor(hexcolor)
     return any(
         image.pixelColor(x, y).alpha() > 0
@@ -310,7 +314,12 @@ def test_keyboard_focus_does_not_tint_the_icon_accent(header, qtbot):
     qtbot.wait(20)
     assert not header._icon_tinter.is_hovered(button)
     assert _pixel_color(button, QIcon.Mode.Normal) == DARK_PALETTE.muted
-    assert not _grab_has_color(button, DARK_PALETTE.accent)
+    # The focus cue is the accent ring in the rounded border (default.qss);
+    # inside the corner radius only the icon is drawn, and it stays muted.
+    radius = 6
+    assert _grab_has_color(button, DARK_PALETTE.accent)
+    assert _grab_has_color(button, DARK_PALETTE.muted, inset=radius)
+    assert not _grab_has_color(button, DARK_PALETTE.accent, inset=radius)
 
 
 def test_icons_render_at_the_screen_device_pixel_ratio(monkeypatch):

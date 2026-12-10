@@ -557,6 +557,13 @@ QToolButton[variant="icon"] {
     padding: 4px 6px;
 }
 
+/* Keyboard focus cue for the header's pen, note and overflow buttons; the
+   border is already reserved above, so the ring never moves the icon. */
+QToolButton[variant="icon"]:focus,
+QPushButton[variant="ghost"]:focus {
+    border: 1px solid $accent;
+}
+
 QLabel[role="mark"] {
     color: $accent;
 }
