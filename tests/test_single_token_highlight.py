@@ -211,3 +211,87 @@ def test_has_selection_counts_a_range_without_a_single_index(loaded_window):
     editor.selector.selected_token_range = (0, 1)
     assert editor.selector.selected_token_index is None
     assert editor.has_selection()
+
+
+def _shift_click_token(card, order):
+    QTest.mouseClick(
+        card.oe_text_edit.viewport(),
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.ShiftModifier,
+        pos=_token_pos(card, order),
+    )
+
+
+def _range(card):
+    return card.oe_text_edit.current_range()
+
+
+def test_a_note_span_is_two_shift_clicks_and_ignores_a_selected_token(
+    loaded_window, qtbot
+):
+    card = loaded_window.sentence_cards[0]
+    _click_token(card, 0)
+    qtbot.wait(150)
+    assert _sidebar_word(loaded_window) is not None
+    _shift_click_token(card, 1)
+    qtbot.wait(50)
+    # The first Shift+click starts a fresh span: the clicked token is not part
+    # of a range yet, token 0 is not its start, and the panel is empty.
+    assert _range(card) is None
+    assert _sidebar_word(loaded_window) is None
+    assert card.oe_text_edit.selected_tokens is not None
+    assert card.oe_text_edit.selected_tokens[0].order_index == 1
+    _shift_click_token(card, 2)
+    qtbot.wait(50)
+    assert _range(card) == (1, 2)
+    assert _sidebar_word(loaded_window) is None
+
+
+def test_the_note_dialog_gets_the_whole_span(loaded_window, qtbot):
+    card = loaded_window.sentence_cards[0]
+    _click_token(card, 0)
+    _shift_click_token(card, 1)
+    _shift_click_token(card, 2)
+    qtbot.wait(50)
+    with patch("oeapp.ui.sentence_card.NoteDialog") as dialog:
+        card._on_add_note_clicked()
+    kwargs = dialog.call_args.kwargs
+    tokens = card.oe_text_edit.tokens_by_index
+    assert kwargs["start_token_id"] == tokens[1].id
+    assert kwargs["end_token_id"] == tokens[2].id
+
+
+def test_a_third_shift_click_starts_a_new_span(loaded_window, qtbot):
+    card = loaded_window.sentence_cards[0]
+    _shift_click_token(card, 0)
+    _shift_click_token(card, 1)
+    assert _range(card) == (0, 1)
+    _shift_click_token(card, 2)
+    assert _range(card) is None
+    assert card.oe_text_edit.selected_tokens[0].order_index == 2
+
+
+def test_a_plain_click_ends_a_pending_note_span(loaded_window, qtbot):
+    card = loaded_window.sentence_cards[0]
+    _shift_click_token(card, 0)
+    _click_token(card, 1)
+    qtbot.wait(150)
+    _shift_click_token(card, 2)
+    qtbot.wait(50)
+    assert _range(card) is None  # a new span started; token 1 was not its start
+
+
+def test_a_one_token_note_highlights_as_a_span_not_the_selection_ring(
+    loaded_window, qtbot
+):
+    from oeapp.ui.highlighting import SELECTION_STYLE, SPAN_STYLE
+    from oeapp.ui.highlight_layers import HighlightLayer
+
+    card = loaded_window.sentence_cards[0]
+    edit = card.oe_text_edit
+    token = edit.tokens_by_index[1]
+    edit.highlight_span_by_token_ids(token.id, token.id)
+    entries = edit.highlight_layers._entries[HighlightLayer.SPAN]
+    assert entries
+    assert all(e.style is SPAN_STYLE for e in entries)
+    assert all(e.style is not SELECTION_STYLE for e in entries)

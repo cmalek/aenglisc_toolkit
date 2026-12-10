@@ -438,3 +438,14 @@ uses the same gap and pill. In the notes list under a card each note has the
 same pill before its text, painted by the label, so the number is no longer
 part of the note text. Not done: hover tooltips and click-to-scroll on the pills
 in the text.
+
+Note spans and note highlight (2026-12-09). A note span is always two Shift+clicks
+of its own. The first drops any selection (a token open in the details panel
+included), empties the panel and anchors the span on the clicked token; the
+second, anywhere inside any token, ends it and the whole span is the note's
+basis. A third Shift+click starts a new span; a plain or Cmd/Ctrl click abandons
+a pending one. Before, a token left selected by a plain click became the span's
+start, so the second click often produced a one-token span. Clicking a note in
+the notes list highlights its tokens with the span tint, also for a one-token
+note, instead of the outline ring that marks the token open in the details
+panel.

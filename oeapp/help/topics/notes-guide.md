@@ -8,9 +8,10 @@ The Notes system allows you to attach explanatory notes to ranges of words in yo
 
 ### Selecting Word Ranges
 
-- Click on the first word you want to include
+- Hold down **Shift** and click on the first word you want to include (this clears any word you had clicked, and the Word details panel empties)
 - Hold down **Shift** and click on the last word (if you simply want a note for one word, Shift-Click twice on the same word)
-- All words between the two points will be selected and highlighted
+- All words between the two points will be selected and highlighted; it does not matter where inside a word you click
+- A third Shift-Click starts a new range
 
 ### Creating the Note
 
@@ -90,7 +91,7 @@ The system automatically handles note associations when words change:
 
 | Action | Shortcut |
 |--------|----------|
-| Select words range | Click first words, then **Shift+Click** last words |
+| Select words range | **Shift+Click** first word, then **Shift+Click** last word |
 | Add note | Click the **Add Note** icon in the header (after selecting words), or **Cmd+Shift+N** / **Ctrl+Shift+N** |
 | Edit note | **Double-click** the footnote under the card |
 | Highlight note words | **Click** the footnote under the card |

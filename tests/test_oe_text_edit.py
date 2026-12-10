@@ -8,6 +8,7 @@ from PySide6.QtGui import QUndoStack
 from oeapp.ui.sentence_card import SentenceCard
 from tests.conftest import create_test_project
 
+
 class TestTokenSelector:
     @pytest.fixture
     def text_edit(self, db_session, qapp, mock_main_window):
@@ -56,8 +57,8 @@ class TestTokenSelector:
     def test_range_selection(self, selector, text_edit):
         # Populate positions
         text_edit.render_readonly_text()
-        # Select first token then shift-click second
-        selector.set_selected_token_index(0)
+        # Shift-click the first token, then the second
+        selector.range_selection(0)
         selector.range_selection(1)
         assert selector.selected_token_range == (0, 1)
         assert selector.selected_token_index is None
@@ -84,6 +85,7 @@ class TestTokenSelector:
         # Wait for timer
         qtbot.wait(150)
         assert selector.selected_token_index is None
+
 
 class TestOldEnglishTextEdit:
     @pytest.fixture
@@ -168,7 +170,13 @@ class TestOldEnglishTextEdit:
         text_edit.clicked.connect(lambda pos, mod: clicked_args.append((pos, mod)))
 
         # Simulate mouse press
-        event = QMouseEvent(QMouseEvent.Type.MouseButtonPress, QPoint(5, 5), Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton, Qt.NoModifier)
+        event = QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            QPoint(5, 5),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.NoModifier,
+        )
         text_edit.mousePressEvent(event)
 
         assert len(clicked_args) == 1

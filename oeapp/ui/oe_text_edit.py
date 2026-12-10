@@ -87,6 +87,8 @@ class OldEnglishTextSelector:
         self.selected_token_index: int | None = None
         #: The selected token range
         self.selected_token_range: tuple[int, int] | None = None
+        #: First Shift+click of a note span still waiting for its second
+        self._note_anchor: int | None = None
 
     def refresh_token_views(self) -> None:
         """
@@ -191,6 +193,7 @@ class OldEnglishTextSelector:
         self.stop_deselect_timer()
         self.selected_token_index = index
         self.selected_token_range = None
+        self._note_anchor = None
 
     def reset_selection(self) -> None:
         """
@@ -203,6 +206,7 @@ class OldEnglishTextSelector:
         self.stop_deselect_timer()
         self.selected_token_index = None
         self.selected_token_range = None
+        self._note_anchor = None
 
     def select_tokens(self, position: QPoint, modifiers: Qt.KeyboardModifier) -> None:
         """
@@ -238,12 +242,14 @@ class OldEnglishTextSelector:
             Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.MetaModifier
         ):
             # Cmd/Ctrl+Click for idiom selection
+            self._note_anchor = None
             self.idiom_selection(order_index)
         elif modifiers & Qt.KeyboardModifier.ShiftModifier:
             # Shift+click for range selection (notes)
             self.range_selection(order_index)
         else:
             # Normal click
+            self._note_anchor = None
             self.token_selection(order_index)
 
     def idiom_selection(self, order_index: int) -> None:
@@ -291,39 +297,56 @@ class OldEnglishTextSelector:
     def range_selection(self, order_index: int) -> None:
         """
         Handle Shift+Click for range selection for Note creation and management.
-        This will start a new range selection or extend the existing range
-        selection.
+
+        A note span always starts with a Shift+click of its own: the first one
+        drops whatever was selected (a token open in the details panel
+        included), empties the panel and anchors the span there; the second
+        ends it. Either click may land anywhere inside a token.
 
         Args:
             order_index: Order index of the token that was clicked
 
+        Side Effects:
+            Emits ``range_selection`` and, on a start, ``token_selected_for_details``
+            so the details panel empties.
+
         """
         if not self.sentence_card:
             return
-        # Clear any active idiom selection/highlight
-        self.selected_token_range = None
-        self.span_highlighter.unhighlight()
+        anchor = self._note_anchor
+        if anchor is None:
+            self._start_note_span(order_index)
+            return
+        start_order, end_order = min(anchor, order_index), max(anchor, order_index)
+        self._note_anchor = None
+        self.selected_token_range = (start_order, end_order)
+        self.selected_token_index = None
+        self.span_highlighter.highlight(start_order, end_order)
+        self.text_edit.range_selection.emit(start_order, end_order)
 
-        start_order = None
-        end_order = None
+    def _start_note_span(self, order_index: int) -> None:
+        """
+        Begin a note span at a token, dropping any earlier selection.
 
-        if self.selected_token_index is not None:
-            start_order = min(self.selected_token_index, order_index)
-            end_order = max(self.selected_token_index, order_index)
-            self.selected_token_range = (start_order, end_order)
-            self.stop_deselect_timer()
-            self.selected_token_index = None
-            self.span_highlighter.highlight(start_order, end_order)
-        else:
-            self.token_selection(order_index)
-            # If token_selection set a selected_token_index, we use it as both
-            # start and end
-            if self.selected_token_index is not None:
-                start_order = self.selected_token_index
-                end_order = self.selected_token_index
+        Args:
+            order_index: Order index of the token the span starts on.
 
-        if start_order is not None and end_order is not None:
-            self.text_edit.range_selection.emit(start_order, end_order)
+        Side Effects:
+            Clears the highlight and selection, empties the details panel and
+            highlights the anchor token.
+
+        """
+        shown = self.tokens_by_index.get(self.selected_token_index or order_index)
+        self.text_edit.reset_selection()
+        if shown is not None:
+            # Nothing is selected now, so the workspace empties the panel.
+            self.sentence_card.token_selected_for_details.emit(
+                shown, self.sentence, self.sentence_card
+            )
+        self._note_anchor = order_index
+        self.selected_token_index = order_index
+        self.span_highlighter.highlight(order_index, color_name="note")
+        self.text_edit.range_selection.emit(order_index, order_index)
 
     def token_selection(self, order_index: int) -> None:
         """
@@ -757,8 +780,10 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
             msg = f"End token {end_token_id} is not in this sentence"
             raise ValueError(msg)
         if self.span_highlighter:
+            # "note", not "default": a one-token note must show the span tint,
+            # not the outline ring that marks the token open in the details panel.
             self.span_highlighter.highlight(
-                start_token.order_index, end_token.order_index
+                start_token.order_index, end_token.order_index, color_name="note"
             )
 
     def highlight_note(self, note: "Note") -> None:

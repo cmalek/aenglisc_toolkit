@@ -562,6 +562,7 @@ class SingleInstanceHighlighter(SelectTokensMixin):
     STYLES: ClassVar[dict[str, HighlightStyle]] = {
         "default": SPAN_STYLE,
         "idiom": SPAN_STYLE,
+        "note": SPAN_STYLE,
     }
 
     def __init__(self, card: "SentenceCard"):
