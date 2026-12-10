@@ -138,3 +138,65 @@ def test_card_padding_is_20_16_20_18_left_top_right_bottom_and_clears_the_outlin
     assert card.header.geometry().left() >= 20
     last = card.layout().itemAt(card.layout().count() - 1).geometry()
     assert last.bottom() <= card.height() - 18
+
+
+def test_clicking_the_read_only_old_english_text_outlines_the_card(card):
+    _focus(card.oe_text_edit, gain=True)
+    assert card.outline.isVisible()
+    _focus(card.oe_text_edit, gain=False)
+    assert not card.outline.isVisible()
+
+
+def test_the_dialog_taking_focus_does_not_drop_the_outline(card):
+    _focus(card.oe_text_edit, gain=True)
+    QApplication.sendEvent(
+        card.oe_text_edit,
+        QFocusEvent(QFocusEvent.Type.FocusOut, Qt.FocusReason.ActiveWindowFocusReason),
+    )
+    assert card.outline.isVisible()
+
+
+@pytest.mark.parametrize("theme_name", ["dark", "light"])
+def test_mark_as_and_highlight_pills_are_the_same_height(card, qtbot, theme_name):
+    from oeapp.ui.highlight_control import HighlightControl
+
+    apply_theme(theme_name)
+    card.header.apply(
+        selected=True,
+        editing=False,
+        pill_label="Chapter heading",
+        add_note_enabled=True,
+        table_open=False,
+    )
+    qtbot.wait(20)
+    pill = card.header.pill_button
+    highlight = card.findChild(HighlightControl)
+    assert pill.isVisible()
+    assert highlight is not None
+    assert highlight.isVisible()
+    assert pill.height() == highlight.height()
+
+
+def test_note_markers_are_accent_badges(make_card_with_notes):
+    card = make_card_with_notes()
+    card.oe_text_edit.render_readonly_text()
+    doc = card.oe_text_edit.document()
+    badge = None
+    block = doc.begin()
+    while block.isValid():
+        for fragment in (f for it in [block.begin()] for f in [it]):
+            pass
+        it = block.begin()
+        while not it.atEnd():
+            frag = it.fragment()
+            if frag.isValid() and "1,2" in frag.text():
+                badge = frag.charFormat()
+            it += 1
+        block = block.next()
+    assert badge is not None
+    assert badge.background().color().name() == DARK_PALETTE.accent
+    assert badge.foreground().color().name() == DARK_PALETTE.on_accent
+    assert badge.fontWeight() >= 600
+    apply_theme("light")
+    card.oe_text_edit.on_theme_changed(LIGHT_PALETTE)
+    assert LIGHT_PALETTE.accent.lower() in doc.toHtml().lower()

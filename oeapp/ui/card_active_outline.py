@@ -18,8 +18,9 @@ class CardActiveOutline(QWidget):
     """
     Transparent overlay that outlines its card while the card is being edited.
 
-    The card counts as edited while its Old English editor is in edit mode or
-    its Modern English box has the cursor. The outline is painted at paint
+    The card counts as being worked in while its Old English editor is in edit
+    mode or has the cursor (a click in the read-only text counts), or its
+    Modern English box has the cursor. The outline is painted at paint
     time from ``Palette.card_active_outline`` (no style sheet, ADR 0026 D3),
     so it follows the theme. It sits under the edit-guard flash, which is
     raised above it when it plays.
@@ -52,7 +53,8 @@ class CardActiveOutline(QWidget):
             translation_edit: The card's Modern English box.
 
         Side Effects:
-            Installs event filters on ``card`` and ``translation_edit``,
+            Installs event filters on ``card``, ``oe_edit`` and
+            ``translation_edit``,
             connects to the editor and theme signals, and sets the card's
             layout margins to :attr:`PADDING` (the card must already have
             its layout).
@@ -66,6 +68,10 @@ class CardActiveOutline(QWidget):
         self._oe_editing = False
         #: Whether the Modern English box has the cursor.
         self._translation_focused = False
+        #: Whether the Old English editor has the cursor (read-only clicks).
+        self._oe_focused = False
+        #: The Old English editor, watched for focus.
+        self._oe_edit = oe_edit
         oe_edit.edit_mode_changed.connect(self._on_oe_edit_mode)  # type: ignore[attr-defined]
         theme().changed.connect(self._on_theme_changed)
         card_layout = card.layout()
@@ -73,6 +79,7 @@ class CardActiveOutline(QWidget):
             card_layout.setContentsMargins(*self.PADDING)
         card.installEventFilter(self)
         translation_edit.installEventFilter(self)
+        oe_edit.installEventFilter(self)
         self.hide()
 
     @property
@@ -81,10 +88,10 @@ class CardActiveOutline(QWidget):
         Return whether the outline is showing.
 
         Returns:
-            ``True`` while either editor counts as being edited.
+            ``True`` while either editor counts as being worked in.
 
         """
-        return self._oe_editing or self._translation_focused
+        return self._oe_editing or self._oe_focused or self._translation_focused
 
     def _on_oe_edit_mode(self, editing: bool) -> None:
         """
@@ -141,8 +148,17 @@ class CardActiveOutline(QWidget):
             popup = isinstance(event, QFocusEvent) and (
                 event.reason() == Qt.FocusReason.PopupFocusReason
             )
-            if not popup:
-                self._translation_focused = kind == QEvent.Type.FocusIn
+            # Switching to the annotation dialog is not leaving the card.
+            away = isinstance(event, QFocusEvent) and (
+                event.reason() == Qt.FocusReason.ActiveWindowFocusReason
+            )
+            gained = kind == QEvent.Type.FocusIn
+            if watched is self._oe_edit:
+                if not (popup or (away and not gained)):
+                    self._oe_focused = gained
+                    self._sync()
+            elif not popup:
+                self._translation_focused = gained
                 self._sync()
         return super().eventFilter(watched, event)
 

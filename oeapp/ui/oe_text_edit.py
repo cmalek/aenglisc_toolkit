@@ -2,7 +2,9 @@ from typing import TYPE_CHECKING, ClassVar, Final, cast
 
 from PySide6.QtCore import QEvent, QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import (
+    QColor,
     QContextMenuEvent,
+    QFont,
     QHelpEvent,
     QKeyEvent,
     QKeySequence,
@@ -24,7 +26,7 @@ from oeapp.ui.highlighting import (
     WholeSentenceHighlighter,
 )
 from oeapp.ui.mixins import ThemedWidgetMixin
-from oeapp.ui.theming import Palette
+from oeapp.ui.theming import Palette, theme
 from oeapp.ui.token_decorations import TokenDecorations
 
 if TYPE_CHECKING:
@@ -961,6 +963,9 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
             palette: The newly active palette.
 
         """
+        if not self.in_edit_mode and self.sentence_card and self.tokens:
+            # Note badges are baked into the text in the palette's colors.
+            self.render_readonly_text()
         if self.uses_highlight_layers:
             self.recompose_highlights()
         self.viewport().update()
@@ -1204,13 +1209,17 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
             note_numbers: List of note numbers to render
 
         """
+        palette = theme().current()
         super_format = QTextCharFormat()
         super_format.setVerticalAlignment(
             QTextCharFormat.VerticalAlignment.AlignSuperScript
         )
-        font = super_format.font()
-        super_format.setFont(font)
-        cursor.insertText(",".join(map(str, note_numbers)), super_format)
+        super_format.setFontWeight(QFont.Weight.Bold)
+        # A small accent badge, so a note marker stands out from the word.
+        super_format.setForeground(QColor(palette.on_accent))
+        super_format.setBackground(QColor(palette.accent))
+        label = ",".join(map(str, note_numbers))
+        cursor.insertText(f"\u00a0{label}\u00a0", super_format)
 
     # -------------------------------------------------------------------------
     # Token related methods

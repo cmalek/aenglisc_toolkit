@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from oeapp.ui.header_icons import HeaderIconTinter
+from oeapp.ui.highlight_control import HighlightControl
 from oeapp.ui.sentence_actions import SENTENCE_SHORTCUTS, SentenceAction
 from oeapp.ui.theming import set_style_property
 
@@ -217,6 +218,7 @@ class SentenceCardHeader(QWidget):
         }
         for button, variant in variants.items():
             self._set(button, "variant", variant)
+        self.pill_button.setFixedHeight(HighlightControl.PILL_HEIGHT)
         self.edit_oe_button.setAccessibleName("Edit Old English")
         self.edit_oe_button.setToolTip(with_shortcut(EDIT_TIP, SentenceAction.EDIT_OE))
         self.add_note_button.setAccessibleName("Add Note")

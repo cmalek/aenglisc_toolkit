@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import QMenu, QToolButton, QWidget
@@ -19,6 +21,9 @@ class HighlightControl(QToolButton):
 
     """
 
+    #: Height shared with the "Mark as" pill, so the two sit level.
+    PILL_HEIGHT: ClassVar[int] = 24
+
     #: Emitted with the chosen :class:`HighlightMode` when the user picks one.
     mode_selected = Signal(object)
 
@@ -34,6 +39,7 @@ class HighlightControl(QToolButton):
         self.setText("Highlight ▾")
         # The same pill look as the card's "Mark as" button, in both themes.
         set_style_property(self, "variant", "pill")
+        self.setFixedHeight(self.PILL_HEIGHT)
         self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         #: The current highlight mode.
         self._mode: HighlightMode = HighlightMode.NONE

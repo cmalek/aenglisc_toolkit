@@ -404,3 +404,10 @@ selection now collapses that too (outside Old English edit mode, where the
 selection is the user's own), so annotating several tokens no longer leaves
 amber words behind in other cards.
 
+Card polish (2026-12-09). Note markers in the Old English text are small accent
+badges (``on_accent`` text on ``accent``, bold), re-rendered on a theme change
+because the colors are part of the text. The "Mark as" and Highlight pills share
+one fixed height (``HighlightControl.PILL_HEIGHT``). The card outline also
+shows while the read-only Old English text has the cursor (a click in it), and
+stays when focus only moves to the annotation dialog.
+
