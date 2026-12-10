@@ -3,6 +3,7 @@
 import pytest
 from oeapp.ui.card_active_outline import CardActiveOutline
 from oeapp.ui.edit_outline_flash import EditOutlineFlash
+from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFocusEvent
@@ -180,7 +181,6 @@ def test_mark_as_and_highlight_pills_are_the_same_height(card, qtbot, theme_name
 @pytest.mark.parametrize("theme_name", ["dark", "light"])
 def test_note_markers_are_small_painted_badges(make_card_with_notes, qtbot, theme_name):
     apply_theme(theme_name)
-    palette = DARK_PALETTE if theme_name == "dark" else LIGHT_PALETTE
     card = make_card_with_notes()
     card.resize(560, 220)
     card.show()
@@ -195,7 +195,7 @@ def test_note_markers_are_small_painted_badges(make_card_with_notes, qtbot, them
     cursor.setPosition(end)
     right = edit.cursorRect(cursor)
     image = edit.viewport().grab().toImage()
-    fill = QColor(palette.positive)
+    fill = QColor(edit.NOTE_BADGE_FILL)
     # Painted somewhere in the gap, but not down the whole line height.
     column = (left.left() + right.left()) // 2
     painted = [
@@ -214,7 +214,7 @@ def test_note_badges_are_not_painted_while_editing(make_card_with_notes):
     assert card.oe_text_edit.note_badges
     card.oe_text_edit.in_edit_mode = True
     image = card.oe_text_edit.viewport().grab().toImage()
-    fill = QColor(DARK_PALETTE.positive)
+    fill = QColor(OldEnglishTextEdit.NOTE_BADGE_FILL)
     assert not any(
         image.pixelColor(x, y) == fill
         for x in range(0, image.width(), 2)

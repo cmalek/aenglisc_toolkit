@@ -418,3 +418,10 @@ over it (``OldEnglishTextEdit.paint_note_badges``). A marker that wraps across
 two lines is left as plain space. This replaces the amber badge of the previous
 note, which also read as the selected-token color.
 
+Note badge color and face (2026-12-09). The badge is the design's orange
+(``OldEnglishTextEdit.NOTE_BADGE_FILL``, ``#f6a106``, the same in both themes)
+with dark brown numbers, and the number is set in the bold sans-serif UI face at
+about 0.6 of the text size, not in the Old English face; the gap in the text is
+reserved in that same font. This replaces the teal ``positive`` badge of the
+previous note, whose small serif digits were hard to read.
+

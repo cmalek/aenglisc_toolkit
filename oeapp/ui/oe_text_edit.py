@@ -27,7 +27,7 @@ from oeapp.ui.highlighting import (
     WholeSentenceHighlighter,
 )
 from oeapp.ui.mixins import ThemedWidgetMixin
-from oeapp.ui.theming import Palette, theme
+from oeapp.ui.theming import Palette, ui_font
 from oeapp.ui.token_decorations import TokenDecorations
 
 if TYPE_CHECKING:
@@ -496,6 +496,10 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
 
     #: Property ID for token index in QTextCharFormat
     TOKEN_INDEX_PROPERTY: Final[int] = 1000
+    #: Note badge background (the design's orange, the same in both themes).
+    NOTE_BADGE_FILL: Final[str] = "#f6a106"
+    #: Note badge number color: dark brown, which reads on the orange.
+    NOTE_BADGE_INK: Final[str] = "#2a1a00"
 
     def __init__(self, parent: QWidget | None = None) -> None:
         """
@@ -1218,18 +1222,27 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
             note_numbers: List of note numbers to render
 
         """
-        # The gap is reserved here in transparent text; the badge itself is
-        # painted over it (a text background would fill the whole line).
-        super_format = QTextCharFormat()
-        super_format.setVerticalAlignment(
-            QTextCharFormat.VerticalAlignment.AlignSuperScript
-        )
-        super_format.setFontWeight(QFont.Weight.Bold)
-        super_format.setForeground(QColor(Qt.GlobalColor.transparent))
+        # The gap is reserved here in transparent text of the badge's own font;
+        # the badge is painted over it (a text background would fill the line).
+        gap_format = QTextCharFormat()
+        gap_format.setFont(self.note_badge_font())
+        gap_format.setForeground(QColor(Qt.GlobalColor.transparent))
         label = ",".join(map(str, note_numbers))
         start = cursor.position()
-        cursor.insertText(f"\u00a0{label}\u00a0", super_format)
+        cursor.insertText(f"\u00a0{label}\u00a0", gap_format)
         self.note_badges.append((start, cursor.position(), label))
+
+    def note_badge_font(self) -> QFont:
+        """
+        Return the font of a note badge's number.
+
+        Returns:
+            The sans-serif UI face, bold, sized to read at a glance.
+
+        """
+        font = ui_font(10, bold=True)
+        font.setPointSizeF(max(self.font().pointSizeF() * 0.6, 8.0))
+        return font
 
     def paint_note_badges(self, painter: QPainter) -> None:
         """
@@ -1239,13 +1252,9 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
             painter: Painter on the viewport.
 
         """
-        colors = theme().current()
-        fill, ink = QColor(colors.positive), QColor(colors.on_accent)
-        font = QFont(self.font())
-        font.setPointSizeF(max(font.pointSizeF() * 0.5, 6.0))
-        font.setBold(True)
+        font = self.note_badge_font()
         metrics = QFontMetrics(font)
-        height = metrics.height() + 2
+        height = metrics.height()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setFont(font)
         for start, end, label in self.note_badges:
@@ -1256,15 +1265,13 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
             left, right = self.cursorRect(first), self.cursorRect(last)
             if left.top() != right.top():
                 continue  # wrapped across lines: leave the gap unpainted
-            width = right.left() - left.left() - 1
+            width = max(right.left() - left.left() - 1, height)
             # Sit at the top of the line, where a superscript would.
-            box = QRectF(
-                left.left() + 0.5, left.top() + left.height() * 0.12, width, height
-            )
+            box = QRectF(left.left() + 0.5, left.top(), width, height)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(fill)
+            painter.setBrush(QColor(self.NOTE_BADGE_FILL))
             painter.drawRoundedRect(box, height / 2, height / 2)
-            painter.setPen(ink)
+            painter.setPen(QColor(self.NOTE_BADGE_INK))
             painter.drawText(box, Qt.AlignmentFlag.AlignCenter, label)
 
     # -------------------------------------------------------------------------
