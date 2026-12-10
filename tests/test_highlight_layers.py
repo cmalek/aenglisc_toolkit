@@ -23,7 +23,7 @@ from oeapp.ui.search_controller import normalized_oe_query
 from oeapp.ui.sentence_card import SentenceCard
 from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme, theme
 from PySide6.QtCore import QCoreApplication, QEvent
-from PySide6.QtGui import QColor, QTextCharFormat, QTextFormat, QUndoStack
+from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor, QTextFormat, QUndoStack
 from PySide6.QtWidgets import QLineEdit
 from PySide6.QtWidgets import QTextEdit as PlainTextEdit
 
@@ -778,3 +778,29 @@ def test_decoration_runs_exclude_search_and_flag_current_match(highlight_card):
     assert [
         (r.start, r.end, r.low_confidence, r.over_current_match, r.label) for r in runs
     ] == [(0, 2, True, False, "Noun"), (3, 9, False, True, "")]
+
+
+def test_card_editor_search_ranges_are_unchanged(card):
+    edit = card.oe_text_edit
+    text = edit.document().toPlainText()
+    assert text
+    expected = []
+    cursor = QTextCursor(edit.document())
+    while True:
+        cursor = edit.document().find("e", cursor)
+        if cursor.isNull():
+            break
+        expected.append((cursor.selectionStart(), cursor.selectionEnd()))
+    assert edit.find_pattern_ranges("e") == expected
+    edit.set_search_pattern("e")
+    assert edit.highlight_layers._pattern_ranges() == expected
+
+
+def test_range_selection_builds_a_styled_extra_selection(card):
+    layers = card.oe_text_edit.highlight_layers
+    selection = layers.range_selection(0, 2, HighlightStyle("constant", "SPAN_COLOR"))
+    assert (selection.cursor.selectionStart(), selection.cursor.selectionEnd()) == (
+        0,
+        2,
+    )
+    assert selection.format.background().color() == AnnotationLookupsMixin.SPAN_COLOR

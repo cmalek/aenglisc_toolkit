@@ -930,6 +930,27 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
         self.highlight_layers.set_search_pattern(pattern)
         self.recompose_highlights()
 
+    def find_pattern_ranges(self, pattern: str) -> "list[tuple[int, int]]":
+        """
+        Find a text pattern in the rendered document.
+
+        Args:
+            pattern: Text to match case-insensitively.
+
+        Returns:
+            ``(start, end)`` offsets of each match, in document order.
+
+        """
+        document = self.document()
+        cursor = QTextCursor(document)
+        ranges: list[tuple[int, int]] = []
+        while True:
+            cursor = document.find(pattern, cursor)
+            if cursor.isNull():
+                break
+            ranges.append((cursor.selectionStart(), cursor.selectionEnd()))
+        return ranges
+
     def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
         """
         Paint the native text, then the editor-drawn decorations over it.

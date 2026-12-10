@@ -5,20 +5,30 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING, ClassVar, cast
 
-from PySide6.QtCore import QPoint, QPointF, Qt, QTimer, Signal
-from PySide6.QtGui import QKeySequence, QTextCursor, QTextDocument
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QKeySequence, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (
     QAbstractScrollArea,
     QApplication,
     QFrame,
     QSizePolicy,
+    QTextEdit,
     QWidget,
 )
 
 from oeapp.ui.full_translation.chapter_table_builder import ChapterTableBuilder
 from oeapp.ui.full_translation.position_map import PositionMap
+from oeapp.ui.full_translation.properties import GUTTER_PROPERTY
 from oeapp.ui.full_translation.reading_selection import ReadingSelection
 from oeapp.ui.full_translation.view_mode import Column
+from oeapp.ui.highlight_layers import (
+    CURRENT_SEARCH_STYLE,
+    SELECTION_STYLE,
+    SPAN_STYLE,
+    HighlightEntry,
+    HighlightLayer,
+    HighlightStyle,
+)
 from oeapp.ui.note_badge import NoteBadge
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 
@@ -26,6 +36,7 @@ if TYPE_CHECKING:
     from PySide6.QtGui import QKeyEvent, QMouseEvent, QResizeEvent, QWheelEvent
 
     from oeapp.models.token import Token
+    from oeapp.ui.theming import Palette
 
 #: How long a second click on the selected token waits before it deselects.
 DESELECT_DELAY_MS = 100
@@ -80,6 +91,15 @@ class ChapterTextEdit(OldEnglishTextEdit):
         self.position_map: PositionMap = PositionMap(QTextDocument())
         #: The reading selection this editor reads and updates.
         self.selection: ReadingSelection = ReadingSelection(self)
+        #: Whether :attr:`selection` is this editor's own (not the window's).
+        self._owns_selection: bool = True
+        self.selection.changed.connect(self.recompose_highlights)
+        #: Note number to the ids of its first and last token.
+        self.note_spans: dict[int, tuple[int, int]] = {}
+        #: How the context sentence is tinted (the open point's colour).
+        self.context_style: HighlightStyle = HighlightStyle("accent")
+        #: The current search hit, painted over everything else.
+        self._current_hit: tuple[int, int] | None = None
         #: The shown document, kept alive here.
         self._chapter_document: QTextDocument | None = None
         #: The text width the columns were last fitted to.
@@ -100,6 +120,7 @@ class ChapterTextEdit(OldEnglishTextEdit):
         document: QTextDocument,
         position_map: PositionMap,
         tokens: dict[int, Token],
+        note_spans: dict[int, tuple[int, int]] | None = None,
     ) -> None:
         """
         Show a built chapter document.
@@ -108,10 +129,14 @@ class ChapterTextEdit(OldEnglishTextEdit):
             document: The chapter document built by ``ChapterTableBuilder``.
             position_map: The map read from the document.
             tokens: Token id to token for the chapter's sentences.
+            note_spans: Note number to the ids of its first and last token;
+                keeps the previous spans when omitted.
 
         Side Effects:
-            Replaces the document, reconnects the layout's size signal,
-            fits the columns to the width and repaints.
+            Replaces the document, forgets the hover and an own selection
+            that no longer belongs to the chapter, reconnects the layout's
+            size signal, fits the columns to the width and repaints. A shared
+            window selection is left alone.
 
         """
         previous = self._chapter_document
@@ -126,10 +151,47 @@ class ChapterTextEdit(OldEnglishTextEdit):
             self._on_document_size_changed
         )
         self.tokens_by_id = dict(tokens)
+        if note_spans is not None:
+            self.note_spans = dict(note_spans)
         self._install_map(position_map)
+        self._reset_state()
         self._fitted_width = -1.0
         self._refit()
-        self.viewport().update()
+        self.recompose_highlights()
+
+    def _reset_state(self) -> None:
+        """
+        Forget the hover and an own selection the new chapter does not hold.
+
+        Side Effects:
+            May emit :attr:`token_hovered` with ``None`` and clear the
+            editor's own selection.
+        """
+        self._clear_hover()
+        selection = self.selection
+        if not self._owns_selection:
+            return
+        stale_token = (
+            selection.token_id is not None
+            and selection.token_id not in self.tokens_by_id
+        )
+        stale_sentence = (
+            selection.context_sentence_id is not None
+            and selection.context_sentence_id not in self.position_map.sentence_ids
+        )
+        if stale_token or stale_sentence:
+            selection.clear()
+
+    def _clear_hover(self) -> None:
+        """
+        Report that no token is hovered any more.
+
+        Side Effects:
+            Emits :attr:`token_hovered` with ``None`` when one was hovered.
+        """
+        if self._hovered_id is not None:
+            self._hovered_id = None
+            self.token_hovered.emit(None)
 
     def apply_selection(self, selection: ReadingSelection) -> None:
         """
@@ -138,8 +200,178 @@ class ChapterTextEdit(OldEnglishTextEdit):
         Args:
             selection: The shared reading selection.
 
+        Side Effects:
+            Follows the new selection's changes and repaints the highlights.
+
         """
+        if selection is self.selection:
+            self.recompose_highlights()
+            return
+        self.selection.changed.disconnect(self.recompose_highlights)
         self.selection = selection
+        self._owns_selection = False
+        selection.changed.connect(self.recompose_highlights)
+        self.recompose_highlights()
+
+    def set_current_hit(self, hit: tuple[int, int] | None) -> None:
+        """
+        Paint the current search hit, or none.
+
+        Args:
+            hit: ``(start, end)`` document offsets, or ``None``.
+
+        """
+        self._current_hit = hit
+        self.recompose_highlights()
+
+    def find_pattern_ranges(self, pattern: str) -> list[tuple[int, int]]:
+        """
+        Find a pattern inside the searchable cell text only.
+
+        Gutter numbers, note-pill gaps and joiner spaces never match, and a
+        hit never spans two cells or a note gap.
+
+        Args:
+            pattern: Text to match case-insensitively.
+
+        Returns:
+            ``(start, end)`` offsets of each hit, in document order.
+
+        """
+        content = self.position_map.content_ranges()
+        return [
+            (start, end)
+            for start, end in super().find_pattern_ranges(pattern)
+            if any(c_start <= start and end <= c_end for c_start, c_end, *_ in content)
+        ]
+
+    def recompose_highlights(self) -> None:
+        """
+        Write the span layer, the context tint and the current hit.
+
+        Side Effects:
+            Replaces the span layer and the editor's extra selections and
+            repaints the viewport.
+        """
+        self.highlight_layers.set_layer(HighlightLayer.SPAN, self._span_entries())
+        layers = self.highlight_layers
+        selections = layers.compose()
+        selections.extend(self._tint_selections())
+        if self._current_hit is not None:
+            selections.append(
+                layers.range_selection(*self._current_hit, CURRENT_SEARCH_STYLE)
+            )
+        self.decorations.invalidate()
+        self.setExtraSelections(selections)
+        self.viewport().update()
+
+    def _span_entries(self) -> list[HighlightEntry]:
+        """
+        Build the span layer from the selection.
+
+        Returns:
+            One note-span entry per token of the selected note, then the
+            selected token's ring entry.
+
+        """
+        selection = self.selection
+        entries: list[HighlightEntry] = []
+        spans = self.note_spans.get(selection.note_number or -1)
+        if spans is not None:
+            entries.extend(
+                HighlightEntry(token_id, token_id, SPAN_STYLE)
+                for token_id in self._note_token_ids(*spans)
+            )
+        if selection.token_id in self.tokens_by_id:
+            token_id = cast("int", selection.token_id)
+            entries.append(HighlightEntry(token_id, token_id, SELECTION_STYLE))
+        return entries
+
+    def _note_token_ids(self, first_id: int, last_id: int) -> list[int]:
+        """
+        List the tokens a note covers, in order.
+
+        Args:
+            first_id: The note's first token id.
+            last_id: The note's last token id.
+
+        Returns:
+            The ids of the shown tokens of that sentence between the two.
+
+        """
+        first = self.tokens_by_id.get(first_id)
+        last = self.tokens_by_id.get(last_id)
+        if first is None or last is None:
+            return []
+        covered = [
+            token
+            for token in self.tokens_by_id.values()
+            if token.sentence_id == first.sentence_id
+            and first.order_index <= token.order_index <= last.order_index
+        ]
+        covered.sort(key=lambda token: token.order_index)
+        return [cast("int", token.id) for token in covered]
+
+    def _tint_selections(self) -> list[QTextEdit.ExtraSelection]:
+        """
+        Tint the context sentence in every column it is shown in.
+
+        Returns:
+            One selection per column range of the context sentence.
+
+        """
+        sentence_id = self.selection.context_sentence_id
+        if sentence_id is None:
+            return []
+        return [
+            self.highlight_layers.range_selection(start, end, self.context_style)
+            for start, end in sorted(
+                self.position_map.sentence_spans(sentence_id).values()
+            )
+        ]
+
+    def on_theme_changed(self, palette: Palette) -> None:
+        """
+        Recolour the baked gutter text, then recompose the highlights.
+
+        Args:
+            palette: The newly active palette.
+
+        Side Effects:
+            Changes the foreground of the document's gutter fragments.
+
+        """
+        self._recolor_gutter(QColor(palette.muted))
+        super().on_theme_changed(palette)
+        self.recompose_highlights()
+
+    def _recolor_gutter(self, color: QColor) -> None:
+        """
+        Give every gutter fragment a new foreground colour in place.
+
+        Args:
+            color: The colour to use.
+
+        """
+        document = self.document()
+        block = document.begin()
+        while block.isValid():
+            it = block.begin()
+            while not it.atEnd():
+                fragment = it.fragment()
+                it += 1
+                if not fragment.charFormat().hasProperty(GUTTER_PROPERTY):
+                    continue
+                cursor = QTextCursor(document)
+                cursor.setPosition(fragment.position())
+                cursor.setPosition(
+                    fragment.position() + fragment.length(),
+                    QTextCursor.MoveMode.KeepAnchor,
+                )
+                fmt = fragment.charFormat()
+                fmt.setForeground(color)
+                cursor.setCharFormat(fmt)
+            block = block.next()
 
     def find_token_at_position(self, position: int) -> int | None:
         """
@@ -406,13 +638,16 @@ class ChapterTextEdit(OldEnglishTextEdit):
 
     def _click_note(self, number: int) -> None:
         """
-        Select a note.
+        Select a note, or clear it when it is already selected.
 
         Args:
             number: The clicked pill's note number.
 
         """
         self._deselect_timer.stop()
+        if self.selection.note_number == number:
+            self.selection.select_note(None)
+            return
         self.selection.select_note(number)
         self.note_clicked.emit(number)
 
@@ -463,6 +698,32 @@ class ChapterTextEdit(OldEnglishTextEdit):
                 self.tokens_by_id.get(token_id) if token_id is not None else None
             )
         super().mouseMoveEvent(event)
+
+    def viewportEvent(self, event: QEvent) -> bool:  # noqa: N802
+        """
+        Report no hover when the pointer leaves the viewport.
+
+        Args:
+            event: The viewport event.
+
+        Returns:
+            Whether the event was handled.
+
+        """
+        if event.type() == QEvent.Type.Leave:
+            self._clear_hover()
+        return super().viewportEvent(event)
+
+    def leaveEvent(self, event: QEvent) -> None:  # noqa: N802
+        """
+        Report that the pointer left, so no token is hovered.
+
+        Args:
+            event: The leave event.
+
+        """
+        self._clear_hover()
+        super().leaveEvent(event)
 
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         """

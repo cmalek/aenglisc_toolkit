@@ -5,12 +5,20 @@ from types import SimpleNamespace
 import pytest
 from oeapp.ui.full_translation.chapter_text_edit import ChapterTextEdit
 from oeapp.ui.full_translation.position_map import PositionMap
+from oeapp.ui.full_translation.properties import GUTTER_PROPERTY
 from oeapp.ui.full_translation.reading_selection import ReadingSelection
 from oeapp.ui.full_translation.view_mode import Column
+from oeapp.ui.highlight_layers import (
+    SELECTION_STYLE,
+    SPAN_STYLE,
+    HighlightLayer,
+    HighlightStyle,
+)
+from oeapp.ui.mixins import AnnotationLookupsMixin
 from oeapp.ui.note_badge import NoteBadge
 from oeapp.ui.theming import apply_theme, theme
-from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtGui import QTextCursor, QWheelEvent
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QMouseEvent, QTextCursor, QWheelEvent
 from PySide6.QtWidgets import QApplication, QScrollArea, QWidget
 
 from tests.test_chapter_table_builder import _build, _Spec, fonts  # noqa: F401
@@ -113,6 +121,7 @@ def test_click_on_note_pill_emits_note_clicked_not_token(qtbot, chapter_edit):
     box = _pill(chapter_edit)
     mid = int(box.center().y())
     for x in (box.left() + 1, box.center().x(), box.right() - 1):
+        edit.selection.select_note(None)  # a second click on a pill clears it
         log = _Log(edit)
         _click(qtbot, edit, QPoint(int(x), mid))
         assert log.events == [("note_clicked", 1)]
@@ -317,3 +326,301 @@ def test_selection_state_object_tracks_context_sentence():
     count = len(fired)
     selection.clear()
     assert len(fired) == count
+
+
+# ----------------------------------------------------------------------
+# Task 9: highlights, search ranges and decorations on the map
+# ----------------------------------------------------------------------
+
+
+def _make_edit(qtbot, db_session, fonts, specs, notes, width=900, selection=None):  # noqa: F811
+    doc, _chapter, sentences = _build(db_session, fonts, specs, notes=notes)
+    tokens = {t.id: t for s in sentences for t in s.sorted_tokens[0]}
+    edit = ChapterTextEdit()
+    qtbot.addWidget(edit)
+    if selection is not None:
+        edit.apply_selection(selection)
+    edit.resize(width, 300)
+    edit.show_chapter(doc, PositionMap.from_document(doc), tokens)
+    edit.show()
+    qtbot.wait(30)
+    return SimpleNamespace(edit=edit, doc=doc, sentences=sentences, tokens=tokens)
+
+
+def _fills(edit):
+    return [
+        (
+            (s.cursor.selectionStart(), s.cursor.selectionEnd()),
+            s.format.background().color(),
+        )
+        for s in edit.extraSelections()
+    ]
+
+
+def _runs(edit):
+    return [(r.start, r.end, r.style) for r in edit.highlight_layers.decoration_runs()]
+
+
+def test_search_layer_ignores_gutter_digits_and_note_gaps(qtbot, chapter_edit):
+    edit = chapter_edit.edit
+    assert edit.document().toPlainText().count("1") >= 2  # gutter and note gap
+    edit.set_search_pattern("1")
+    assert edit.highlight_layers.match_count(HighlightLayer.SEARCH) == 0
+    edit.set_search_pattern("end")
+    assert edit.highlight_layers.match_count(HighlightLayer.SEARCH) == 2  # OE, ME
+
+
+def test_search_hits_never_span_cells(qtbot, chapter_edit):
+    edit = chapter_edit.edit
+    content = edit.position_map.content_ranges()
+    for pattern in ("e", " ", "a"):
+        hits = edit.find_pattern_ranges(pattern)
+        assert hits
+        for start, end in hits:
+            assert any(c[0] <= start and end <= c[1] for c in content)
+    # A pattern crossing the joiner between two sentences in one cell finds nothing.
+    assert edit.find_pattern_ranges("gardena in") == []
+
+
+def test_selected_token_is_a_span_layer_entry_and_replaces_the_old_selection(
+    qtbot, chapter_edit
+):
+    edit = chapter_edit.edit
+    first, second = _tok(chapter_edit, 0, 0), _tok(chapter_edit, 3, 0)
+    edit.selection.select_token(first)
+    assert _runs(edit) == [(*edit.token_to_position[first.id], SELECTION_STYLE)]
+    edit.selection.select_token(second)
+    assert _runs(edit) == [(*edit.token_to_position[second.id], SELECTION_STYLE)]
+    edit.selection.clear()
+    assert _runs(edit) == []
+
+
+def test_context_sentence_is_tinted_in_both_columns(qtbot, chapter_edit):
+    edit = chapter_edit.edit
+    token = _tok(chapter_edit, 0, 0)
+    edit.selection.select_token(token)
+    spans = sorted(edit.position_map.sentence_spans(token.sentence_id).values())
+    assert len(spans) == 2
+    tint = QColor(theme().current().tint(QColor(theme().current().accent)))
+    tints = [(r, c) for r, c in _fills(edit) if r in spans]
+    assert sorted(r for r, _c in tints) == spans
+    assert all(c == tint for _r, c in tints)
+
+
+def test_context_sentence_follows_the_open_points_colour(qtbot, chapter_edit):
+    edit = chapter_edit.edit
+    edit.context_style = HighlightStyle("constant", "SPAN_COLOR")
+    edit.selection.select_token(_tok(chapter_edit, 0, 0))
+    assert AnnotationLookupsMixin.SPAN_COLOR in [c for _r, c in _fills(edit)]
+
+
+def test_note_span_highlight_covers_start_to_end_token_and_clears(qtbot, chapter_edit):
+    edit = chapter_edit.edit
+    start, end = _tok(chapter_edit, 0, 0), _tok(chapter_edit, 0, 2)
+    edit.note_spans = {1: (start.id, end.id)}
+    edit.selection.select_note(1)
+    runs = _runs(edit)
+    expected = [
+        (*edit.token_to_position[_tok(chapter_edit, 0, i).id], SPAN_STYLE)
+        for i in range(3)
+    ]
+    assert runs == expected
+    gap_start, gap_end, _label = edit.note_badges[0]
+    assert not any(r[0] < gap_end and gap_start < r[1] for r in runs)
+    edit.selection.select_note(None)
+    assert _runs(edit) == []
+    # A one-token note is a span entry, not the selection ring.
+    one = _tok(chapter_edit, 0, 1)
+    edit.note_spans = {1: (one.id, one.id)}
+    edit.selection.select_note(1)
+    assert _runs(edit) == [(*edit.token_to_position[one.id], SPAN_STYLE)]
+
+
+def test_clicking_a_selected_pill_again_clears_the_note(qtbot, chapter_edit):
+    edit = chapter_edit.edit
+    box = _pill(chapter_edit)
+    point = QPoint(int(box.center().x()), int(box.center().y()))
+    _click(qtbot, edit, point)
+    assert edit.selection.note_number == 1
+    log = _Log(edit)
+    _click(qtbot, edit, point)
+    assert edit.selection.note_number is None
+    assert "note_clicked" not in log.names()
+    _click(qtbot, edit, point)
+    assert edit.selection.note_number == 1
+
+
+def _assert_pills_inside_their_cells(edit):
+    document = edit.document()
+    seen = 0
+    for start, end, label in edit.note_badges:
+        box = NoteBadge.pill_rect(edit, start, end, label)
+        if box is None:
+            continue
+        cursor = QTextCursor(document)
+        cursor.setPosition(start)
+        cell = document.documentLayout().blockBoundingRect(cursor.block())
+        assert cell.left() <= box.left() <= box.right() <= cell.right() + 1
+        assert cell.top() - 2 <= box.top() <= box.bottom() <= cell.bottom() + 2
+        seen += 1
+    return seen
+
+
+def test_pill_rect_lies_inside_its_own_cell_in_prose_and_stanza_rows(
+    qtbot,
+    db_session,
+    fonts,  # noqa: F811
+):
+    specs = [
+        _Spec("Hwæt we gardena", "Listen we", paragraph=1),
+        _Spec("in geardagum", "in days", paragraph=1),
+        _Spec("swa ende wyrd", "so end", paragraph=2, verse=(1, 1)),
+    ]
+    ctx = _make_edit(qtbot, db_session, fonts, specs, notes=[(0, 1), (2, 1)])
+    assert len(ctx.edit.note_badges) == 2
+    assert _assert_pills_inside_their_cells(ctx.edit) == 2
+    ctx.edit.resize(160, 300)  # wrapped gaps are not painted, the rest stay inside
+    qtbot.wait(30)
+    _assert_pills_inside_their_cells(ctx.edit)
+
+
+def test_selection_in_another_chapter_leaves_this_editor_unhighlighted(
+    qtbot,
+    db_session,
+    fonts,  # noqa: F811
+):
+    shared = ReadingSelection()
+    spec_a = [_Spec("Hwæt we gardena", "Listen we")]
+    spec_b = [_Spec("Se cyning", "The king")]
+    one = _make_edit(qtbot, db_session, fonts, spec_a, None, selection=shared)
+    two = _make_edit(qtbot, db_session, fonts, spec_b, None, selection=shared)
+    shared.select_token(one.sentences[0].sorted_tokens[0][0])
+    assert one.edit.extraSelections()
+    assert _runs(one.edit)
+    assert two.edit.extraSelections() == []
+    assert _runs(two.edit) == []
+
+
+def test_current_hit_is_orange_and_underlined_in_both_themes(qtbot, chapter_edit):
+    edit = chapter_edit.edit
+    start, end = edit.find_pattern_ranges("king")[0]
+    for name in ("dark", "light"):
+        apply_theme(name)
+        edit.set_current_hit((start, end))
+        last = edit.extraSelections()[-1]
+        assert (last.cursor.selectionStart(), last.cursor.selectionEnd()) == (
+            start,
+            end,
+        )
+        assert last.format.background().color() == (
+            AnnotationLookupsMixin.CURRENT_SEARCH_COLOR
+        )
+        assert last.format.fontUnderline()
+    edit.set_current_hit(None)
+    assert all(
+        s.format.background().color() != AnnotationLookupsMixin.CURRENT_SEARCH_COLOR
+        for s in edit.extraSelections()
+    )
+
+
+def test_highlights_survive_a_document_rebuild(qtbot, chapter_edit):
+    edit = chapter_edit.edit
+    token = _tok(chapter_edit, 0, 0)
+    edit.selection.select_token(token)
+    before = (_runs(edit), _fills(edit))
+    edit.show_chapter(
+        chapter_edit.doc,
+        PositionMap.from_document(chapter_edit.doc),
+        chapter_edit.tokens,
+    )
+    assert edit.selection.token_id == token.id
+    assert (_runs(edit), _fills(edit)) == before
+    assert before[0] and before[1]
+
+
+def test_show_chapter_resets_hover_and_a_stale_own_selection(qtbot, chapter_edit):
+    edit = chapter_edit.edit
+    log = _Log(edit)
+    _token, point = _token_point(chapter_edit, 0, 0)
+    qtbot.mouseMove(edit.viewport(), point)
+    assert edit._hovered_id is not None
+    edit.show_chapter(
+        chapter_edit.doc,
+        PositionMap.from_document(chapter_edit.doc),
+        chapter_edit.tokens,
+    )
+    assert edit._hovered_id is None
+    assert log.events[-1] == ("token_hovered", None)
+
+
+def test_leave_event_reports_no_hover(qtbot, chapter_edit):
+    edit = chapter_edit.edit
+    _token, point = _token_point(chapter_edit, 0, 0)
+    qtbot.mouseMove(edit.viewport(), point)
+    qtbot.wait(30)
+    edit.mouseMoveEvent(
+        QMouseEvent(
+            QEvent.Type.MouseMove,
+            QPointF(point),
+            Qt.MouseButton.NoButton,
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+    assert edit._hovered_id is not None
+    log = _Log(edit)
+    QApplication.sendEvent(edit.viewport(), QEvent(QEvent.Type.Leave))
+    assert log.events == [("token_hovered", None)]
+    assert edit._hovered_id is None
+
+
+def test_decoration_rect_for_a_token_lies_inside_its_own_cell(qtbot, chapter_edit):
+    edit = chapter_edit.edit
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    area.setWidget(edit)
+    area.resize(900, 120)
+    area.show()
+    qtbot.wait(30)
+    token = _tok(chapter_edit, 3, 0)  # the last row
+    edit.selection.select_token(token)
+    pieces = edit.decorations.pieces()
+    assert pieces
+    cursor = QTextCursor(edit.document())
+    cursor.setPosition(edit.token_to_position[token.id][0])
+    cell = edit.document().documentLayout().blockBoundingRect(cursor.block())
+    rect = pieces[0].rect
+    assert cell.left() <= rect.left() and rect.right() <= cell.right() + 1
+    # The piece follows the glyph line, which sits ``line.y()`` below the block.
+    line_y = cursor.block().layout().lineAt(0).y()
+    assert rect.top() == pytest.approx(cell.top() + line_y)
+    assert cell.top() <= rect.top() < cell.bottom()
+    before = QRectF(rect)
+    area.verticalScrollBar().setValue(area.verticalScrollBar().maximum())
+    qtbot.wait(30)
+    assert edit.decorations.pieces()[0].rect == before
+    area.takeWidget()  # the edit is owned by the chapter_edit fixture
+    area.close()
+
+
+@pytest.mark.parametrize("name", ["dark", "light"])
+def test_live_theme_switch_recolors_tint_and_gutter(qtbot, chapter_edit, name):
+    edit = chapter_edit.edit
+    edit.selection.select_token(_tok(chapter_edit, 0, 0))
+    apply_theme(name)
+    qtbot.wait(30)
+    palette = theme().current()
+    tint = palette.tint(QColor(palette.accent))
+    assert any(c == tint for _r, c in _fills(edit))
+    gutters = 0
+    block = edit.document().begin()
+    while block.isValid():
+        it = block.begin()
+        while not it.atEnd():
+            fmt = it.fragment().charFormat()
+            if fmt.hasProperty(GUTTER_PROPERTY):
+                assert fmt.foreground().color() == QColor(palette.muted)
+                gutters += 1
+            it += 1
+        block = block.next()
+    assert gutters

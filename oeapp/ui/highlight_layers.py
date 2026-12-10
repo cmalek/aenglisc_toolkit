@@ -369,15 +369,7 @@ class HighlightLayers:
         if not self._search_pattern:
             return []
         if self._search_ranges is None:
-            document = self.editor.document()
-            cursor = QTextCursor(document)
-            ranges: list[tuple[int, int]] = []
-            while True:
-                cursor = document.find(self._search_pattern, cursor)
-                if cursor.isNull():
-                    break
-                ranges.append((cursor.selectionStart(), cursor.selectionEnd()))
-            self._search_ranges = ranges
+            self._search_ranges = self.editor.find_pattern_ranges(self._search_pattern)
         return self._search_ranges
 
     def _color(self, style: HighlightStyle) -> QColor:
@@ -416,6 +408,23 @@ class HighlightLayers:
         if style.foreground is not None:
             return QColor(getattr(AnnotationLookupsMixin, style.foreground))
         return None
+
+    def range_selection(
+        self, start: int, end: int, style: HighlightStyle
+    ) -> QTextEdit.ExtraSelection:
+        """
+        Build one ExtraSelection for a document range, in the current palette.
+
+        Args:
+            start: Start offset in the document.
+            end: End offset in the document.
+            style: How to colour the run.
+
+        Returns:
+            The selection.
+
+        """
+        return self._selection(start, end, style)
 
     def _selection(
         self, start: int, end: int, style: HighlightStyle
