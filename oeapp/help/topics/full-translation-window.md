@@ -7,7 +7,7 @@ The Full Translation Window is a focused reading and export view for a single pr
 ## How to Open It
 
 1. Open a project.
-2. Use **Window → Full Translation**.
+2. Use **View → Full Translation**.
 
 The window title is `Full Translation - <project name>`.
 
@@ -46,7 +46,7 @@ Chapter, section, and subsection headings are sentences in that flow. They are n
 
 ### Navigate Back to Main Editor Context
 
-- Double-clicking OE text scrolls the main window to the corresponding sentence and selects its card, so the header buttons and the Sentence menu act on it straight away.
+- Double-clicking OE text scrolls the main window to the corresponding sentence and selects its card, so the header buttons and the sentence actions in the Edit menu act on it straight away.
 
 ## Exporting PDF from Full Translation Window
 

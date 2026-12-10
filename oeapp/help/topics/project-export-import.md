@@ -12,13 +12,13 @@ Project Export JSON is Toolkit interchange format — not a **Backup** (whole-da
 
 ## Three Types of Export
 
-The application offers three main export paths: File-menu DOCX, Full Translation PDF, and **Project → Export** (three items).
+The application offers three main export paths: DOCX, Full Translation PDF, and the project file and reading-text items. All except the PDF are in the **File → Export** submenu.
 
 DOCX export, project export, project import, reading-text export, and Backup Now show a progress dialog and wait until the job finishes. The application does not freeze. Automatic backup does not show a dialog.
 
-### DOCX Export (File Menu)
+### DOCX Export
 
-- **Location**: File → Export... (or **Ctrl+Shift+E**)
+- **Location**: **File → Export → DOCX...** (or **Ctrl+Shift+E**)
 - **Format**: Microsoft Word document (.docx)
 - **Purpose**: Creating formatted documents for reading, printing, or sharing
 - **Content**: Formatted text with annotations displayed as superscripts/subscripts
@@ -39,14 +39,14 @@ DOCX export, project export, project import, reading-text export, and Backup Now
 
 - **Use when**: You want a polished publication-style copy
 
-### Project Export submenu (Project Menu)
+### Project file and reading-text export
 
-- **Location**: Project → Export
+- **Location**: **File → Export**
 - **Items**:
   - **Project file...** — JSON (optionally `.json.gz`). Complete project data for sharing between Toolkit installations or archiving that project. This is a Project Export; it can be imported. Default name: `my_project.json`.
   - **Old English...** — UTF-8 `.txt` reading copy of the Old English text (official titles, verse indent, a line number every five verse lines). No notes or annotations. Default name: `my_project-oe.txt`. Disabled when the project has no sentences. A sentence whose Old English text is blank still counts.
   - **Translation...** — UTF-8 `.txt` reading copy of the Modern English translation (same layout rules; empty sentences stay empty). Default name: `my_project-translation.txt`. Disabled when no sentence has a Modern English translation. A translation that is only spaces does not count.
-- **Not for**: side-by-side reading (use File → DOCX Export or Full Translation → Export PDF).
+- **Not for**: side-by-side reading (use **File → Export → DOCX...** or Full Translation → Export PDF).
 - **Import**: only Project file JSON / `.json.gz`. Old English and Translation `.txt` files cannot recreate a project.
 
 ## Exporting a Project
@@ -54,7 +54,7 @@ DOCX export, project export, project import, reading-text export, and Backup Now
 ### Project file export
 
 1. Open the project you want to export
-2. Go to **Project → Export → Project file...**
+2. Go to **File → Export → Project file...**
 3. Choose a location to save the file
 4. The default filename is based on your project name (e.g., `my_project.json`)
 5. Optionally save as `my_project.json.gz` for a much smaller compressed file
@@ -90,7 +90,7 @@ The JSON export is optimized for size while remaining machine-readable:
 
 ### Step-by-Step Instructions
 
-1. Go to **Project → Import...**
+1. Go to **File → Import...**
 2. Select the Project Export file you want to import (`.json` or `.json.gz`)
 3. Click **Open**
 4. The project will be imported into your database
@@ -135,14 +135,14 @@ If you see a compatibility error, you may need to:
 
 1. Export your project to JSON
 2. Share the JSON file with another person
-3. They import it using Project → Import...
+3. They import it using **File → Import...**
 4. Both of you now have identical copies
 
 ### Archiving projects outside the database
 
 Database **Backup** (whole-database recovery) is separate from Project Export. To keep a portable copy of one project:
 
-1. Export important projects with **Project → Export → Project file...**
+1. Export important projects with **File → Export → Project file...**
 2. Store the JSON files in a safe location (cloud storage, external drive, etc.)
 3. Import them later if needed
 
@@ -168,7 +168,7 @@ Database **Backup** (whole-database recovery) is separate from Project Export. T
 - **One Project Per File**: Each JSON file contains exactly one project
 - **Conflicting remembered spellings**: If the file contains two remembered annotations that match (for example `ðæt` and `þæt`), both are imported. The import dialog names them. Delete one of them. **Apply Remembered Annotations** will not use that spelling until you do.
 - **Readable Format**: JSON remains text-based and language-agnostic; use `.json` for readability and `.json.gz` for the smallest Project Export files
-- **Reading-text exports**: Old English and Translation `.txt` files from Project → Export are for sharing plain text only; they cannot be imported back into the Toolkit
+- **Reading-text exports**: Old English and Translation `.txt` files from **File → Export** are for sharing plain text only; they cannot be imported back into the Toolkit
 
 ## Troubleshooting
 

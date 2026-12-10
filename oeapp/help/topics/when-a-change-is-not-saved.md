@@ -52,7 +52,7 @@ The report is designed to leave out your project name, your Old English and Mode
 
 ## Sending the Log
 
-If the maintainer asks for more detail, open **Window → View Logs**. The log shows the same Error ID next to the full error.
+If the maintainer asks for more detail, open **View → View Logs**. The log shows the same Error ID next to the full error.
 
 The log is not filtered like the report. It can contain project names and sentence text. Send it only if you are happy to share that.
 

@@ -95,7 +95,7 @@
 
 ### Log Viewer
 
-Open it with **Window -> View Logs**. It shows the application log, newest entries first.
+Open it with **View -> View Logs**. It shows the application log, newest entries first.
 
 - **Filter** narrows the list to messages that contain your text. Capitalization does not matter, and it also searches the extra details after the message.
 - **Level** shows entries at that level or higher. The default is INFO, so debug messages are hidden until you choose DEBUG.

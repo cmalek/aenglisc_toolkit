@@ -36,7 +36,7 @@
 
 ## Sentence
 
-These shortcuts act on the **selected sentence** (the card with the full header). They are also in the **Sentence** menu in the menu bar, which shows the same choices in this order: Edit Old English, Save OE, Cancel Edit, Add Note, Add Sentence After, Add Sentence Before, Merge with Next, Toggle Token Table, Mark as..., Delete Sentence. A choice that cannot be used right now is greyed out.
+These shortcuts act on the **selected sentence** (the card with the full header). They are also at the bottom of the **Edit** menu in the menu bar, which shows the same choices in this order: Edit Old English, Save OE, Cancel Edit, Add Note, Add Sentence After, Add Sentence Before, Merge with Next, Toggle Token Table, Mark as..., Delete Sentence. A choice that cannot be used right now is greyed out.
 
 | Action | Shortcut |
 |--------|----------|
@@ -49,7 +49,7 @@ These shortcuts act on the **selected sentence** (the card with the full header)
 | Merge with Next | **Cmd+Shift+M** / **Ctrl+Shift+M** |
 | Toggle Token Table | **Cmd+T** / **Ctrl+T** |
 | Mark as... (opens the structure pill menu) | **Cmd+Shift+P** / **Ctrl+Shift+P** |
-| Delete Sentence | none (use the **...** menu or the Sentence menu) |
+| Delete Sentence | none (use the **...** menu or **Edit > Delete Sentence**) |
 
 **Note:** **Escape** does one thing at a time. If you are editing Old English it cancels the edit. Otherwise it clears the selected sentence. (If the search box has text, or your cursor is in it, **Escape** clears the search first.)
 

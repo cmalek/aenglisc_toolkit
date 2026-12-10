@@ -56,7 +56,7 @@ The selected card shows the full header:
 
 The Modern English translation is plain text on a card you are not working on, and sits in a framed box on the selected card. Your first click on another card's translation selects that card and puts the cursor in the box in one step.
 
-**Escape** cancels an Old English edit if you are in one. Otherwise it clears the selection. Every card action is also in the **Sentence** menu, with shortcuts listed in [Keyboard Shortcuts](keybindings.html).
+**Escape** cancels an Old English edit if you are in one. Otherwise it clears the selection. Every card action is also at the bottom of the **Edit** menu, with shortcuts listed in [Keyboard Shortcuts](keybindings.html).
 
 ## Data Safety Model
 

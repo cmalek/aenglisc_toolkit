@@ -2,14 +2,14 @@
 
 The application has two formatted document exports:
 
-- **DOCX Export (File menu)** for Word workflows.
+- **DOCX Export (File → Export → DOCX...)** for Word workflows.
 - **PDF Export (Full Translation window)** for publication-style layout.
 
 ## PDF Export (Full Translation Window)
 
 ### Accessing Export
 
-1. Open **Window → Full Translation**
+1. Open **View → Full Translation**
 2. Click **Export PDF**
 3. Choose a save location
 
@@ -52,7 +52,7 @@ A progress dialog stays open while the PDF compiles. **Cancel** stops the compil
     - `(+ dat)` (requires dative object)
     - etc.
 
-## DOCX Export (File Menu)
+## DOCX Export (File → Export → DOCX...)
 
 The File menu export creates a Microsoft Word (.docx) document with annotated
 sentence formatting. A heading sentence is the heading text only: no sentence
@@ -64,7 +64,7 @@ translation.
 
 ## Accessing Export
 
-1. Press **Ctrl+Shift+E** or go to File → Export
+1. Press **Ctrl+Shift+E** or go to **File → Export → DOCX...**
 2. Choose a save location
 3. The document is generated automatically
 
