@@ -220,8 +220,8 @@ Entry points and chrome. The window is opened by View > Full Translation
 File > Export has no PDF item. The details dock is built like the main window's
 (:ref:`adr_0029_chrome_dock_dialogs` D4), shares ``TokenDetailsSidebar`` with
 ``show_actions=False``, and defaults to the main dock's 350 px. The old window
-sets Helvetica 16 on both editors; the plan pins the Old English face at 23 px
-for both columns, as the spike did.
+sets Helvetica 16 on both editors; the Old English column is Junicode at 23 px
+and the Modern English column is Inter (see the user decisions below).
 
 Edit-mode guard (:ref:`adr_0029_chrome_dock_dialogs`). Opening this window is
 not guarded, and double-click navigation to the main window only selects and
@@ -234,6 +234,58 @@ QSS font rule; the QSS selectors for the old note row, banner and toolbar are
 renamed with the classes, and the segmented switch is one new ``variant`` rule.
 The hook for theme changes is ``on_theme_changed(palette)`` on
 ``ThemedWidgetMixin``, which ``OldEnglishTextEdit`` already is.
+
+User decisions and the mockups (2026-12-10). The user chose, and the plan
+records as decided: the Modern English column is Inter in the ``text_modern``
+colour (the Old English column stays Junicode); the sentence tint stays the
+accent tint, checked against a note span in the manual check; a selected note
+in the footer uses an accent tint with normal text so its pill stays visible; a
+search hit is a result (one stop per sentence column or per note, the first
+occurrence is the Current Match), as in the main window; UI-state dataclasses
+(``ChapterSlot``, ``StackHit``, ``Hit``) stay in ``oeapp/ui/full_translation/``
+(:ref:`adr_0026_visual_system` D1 precedent); Esc clears the toolbar search
+field; double-click navigation stays as today (loaded cards only). The two real
+exports became tracked test fixtures, ``tests/fixtures/The_Battle_of_Maldon.json``
+and ``tests/fixtures/The_Institutes_of_Polity_2.json``; the gate script and the
+parity tests require them.
+
+Column-match requirement. The two columns must present as one typeset page:
+every Old English and Modern English block, prose and verse, takes the same
+fixed line height (29 px), so the per-line pitch is identical, paragraph and
+stanza tops align across the gutter and both columns, and a stanza's lines share
+one grid. Inter's x-height at 18 px (9.81 px) is the closest match to Junicode
+at 23 px (9.53 px), so the Modern English size is pinned at 18 px and may be
+retuned only in the manual check. A rendered test compares the pitch for real
+exports. D3's caesura treatment applies to the Modern English column too, the
+gap computed from that column's own font.
+
+Notes section. The design shows a bar below the text, 44 px high, that
+expands to the per-sentence notes; the plan builds it as a Notes section:
+collapsed by default, toggled from the bar and from the toolbar Notes button,
+capped at 160 px with the rows scrolling inside, remembered across sessions in
+``QSettings``, keyboard operable with accessible names. The mockups draw only
+the collapsed bar, so the expanded look is derived from it.
+
+Differences between the mockups and this ADR, none of them adopted unless
+stated. (a) The mockups set text in Gentium Book Plus, this application in
+Junicode (amendment 2026-12-08). (b) The prose mockup sets Modern English at
+15 px with line height 1.7 beside Old English at 20 px with line height 1.55;
+the column-match requirement overrides that, and the verse mockup already uses
+one 29 px line height for both columns. (c) The search counter reads "1 of 2"
+with the previous and next buttons inside the field, adopted; the main window's
+counter reads ``n / m``. (d) The Notes toolbar button carries the note count
+badge, adopted. (e) The document header has an "Edit details" link and a column
+header strip ("Line" or a paragraph sign, Old English, Modern English); the
+strip is adopted, the link is not (the window is read-only) and needs a
+decision. (f) The mockup notes dock is 300 px wide, the plan keeps the main
+dock's 350 px, a decision for the user. (g) The mockup fills the current search
+hit with the accent; ADR 0025's current-match style is kept. (h) Heading rows
+are italic 12 px muted in the mockup; the heading roles of
+:ref:`adr_0014_heading_sentences` govern. (i) Gutter 44 px and column gap 32 px
+follow the verse mockup (the prose mockup has 34 px and 28 px); row spacing is
+tuned in the manual check. (j) The verse mockup labels every fifth line; this
+window labels the first line of each stanza, which coincides for five-line
+stanzas such as Maldon.
 
 Consequences. ``full_translation_window.py`` is 1918 lines (the figure in
 Consequences above is 1924). Tests to rebase include
