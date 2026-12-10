@@ -496,8 +496,12 @@ def test_token_on_different_sentence_ends_run(main_window, card, qtbot):
         ),
         ("file_menu_obj", "_show_new_project_dialog", "NewProjectDialog"),
         ("file_menu_obj", "_show_open_project_dialog", "OpenProjectDialog"),
-        ("project_menu", "_show_append_text_dialog", "AppendTextDialog"),
-        ("window_menu_obj", "_show_log_viewer", "LogViewerDialog"),
+        (
+            "edit_menu",
+            "_show_append_text_dialog",
+            "oeapp.ui.edit_menu.AppendTextDialog",
+        ),
+        ("view_menu_obj", "_show_log_viewer", "LogViewerDialog"),
     ],
 )
 def test_menu_dialogs_end_run(  # noqa: PLR0913
@@ -506,7 +510,7 @@ def test_menu_dialogs_end_run(  # noqa: PLR0913
     _type(card, "ab", qtbot)
     menu = getattr(main_window.main_menu, menu_attr)
     with (
-        patch(f"oeapp.ui.menus.{dialog_path}"),
+        patch(dialog_path if "." in dialog_path else f"oeapp.ui.menus.{dialog_path}"),
         patch.object(
             main_window.action_service, "show_project_remembered_annotations_dialog"
         ),

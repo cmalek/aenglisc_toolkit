@@ -144,8 +144,15 @@ def test_edit_menu_roles_and_standard_keys(main_window):
         for action in edit.actions()
         if not action.isSeparator()
     ]
-    assert titles == ["Undo", "Redo", "Find"]
-    undo, redo, find = edit.actions()[0], edit.actions()[1], edit.actions()[2]
+    assert titles[:5] == [
+        "Undo",
+        "Redo",
+        "Find",
+        "&Edit Project...",
+        "Append &OE text...",
+    ]
+    assert edit.actions()[2].isSeparator()
+    undo, redo, find = edit.actions()[0], edit.actions()[1], edit.actions()[3]
     assert undo.menuRole() == QAction.MenuRole.NoRole
     assert redo.menuRole() == QAction.MenuRole.NoRole
     assert find.menuRole() == QAction.MenuRole.NoRole
@@ -159,8 +166,8 @@ def test_edit_menu_sits_between_file_and_view(main_window):
         action.text().replace("&", "") for action in main_window.menuBar().actions()
     ]
     assert titles.index("Edit") == titles.index("File") + 1
-    assert titles.index("Sentence") == titles.index("Edit") + 1
-    assert titles.index("View") == titles.index("Sentence") + 1
+    assert titles.index("View") == titles.index("Edit") + 1
+    assert "Sentence" not in titles
 
 
 def test_undo_action_shows_plain_command_name(main_window):
@@ -186,7 +193,7 @@ def test_find_focuses_search_input(main_window, qapp):
     main_window.show()
     main_window.activateWindow()
     qapp.processEvents()
-    find = _edit_menu(main_window).actions()[2]
+    find = _edit_menu(main_window).actions()[3]
     find.trigger()
     qapp.processEvents()
     assert QApplication.focusWidget() is main_window.search_input
@@ -194,11 +201,14 @@ def test_find_focuses_search_input(main_window, qapp):
 
 def test_actions_follow_the_new_stack_after_reset(main_window, qapp):
     context = main_window.app_context
+    before = [a.text() for a in _edit_menu(main_window).actions()]
     context.reset()
     context.set_main_window(main_window)
     qapp.processEvents()
+    actions = _edit_menu(main_window).actions()
+    assert [a.text() for a in actions][2:] == before[2:]
     push_command(context.undo_stack, _OkCommand())
-    undo, redo, find = _edit_menu(main_window).actions()
+    undo, redo, find = actions[0], actions[1], actions[3]
     assert undo.text() == "Undo Edit translation"
     assert undo.isEnabled()
     assert undo.shortcut() == QKeySequence(QKeySequence.StandardKey.Undo)

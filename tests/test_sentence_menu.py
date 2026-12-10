@@ -1,4 +1,4 @@
-"""Tests for the Sentence menu, Esc routing and the window shortcut audit."""
+"""Tests for the Edit menu's sentence actions, Esc routing and the shortcut audit."""
 
 import pytest
 from oeapp.ui.sentence_actions import SENTENCE_SHORTCUTS
@@ -12,16 +12,21 @@ def _menu(w):
     return w.main_menu.sentence_menu
 
 
-def test_menu_sits_after_edit(loaded_window):
+def test_actions_live_in_the_edit_menu(loaded_window):
     titles = [a.text().replace("&", "") for a in loaded_window.menuBar().actions()]
-    assert titles.index("Sentence") == titles.index("Edit") + 1
+    assert "Sentence" not in titles
+    edit = loaded_window.main_menu.edit_menu.edit_menu
+    assert _menu(loaded_window).menu is edit
+    assert edit.objectName() == "edit_menu"
+    for qa in _menu(loaded_window).actions.values():
+        assert qa in edit.actions()
 
 
 def test_item_order_and_texts(loaded_window):
-    texts = [
-        "|" if a.isSeparator() else a.text()
-        for a in _menu(loaded_window).sentence_menu.actions()
-    ]
+    actions = _menu(loaded_window).menu.actions()
+    start = actions.index(_menu(loaded_window).actions[A.EDIT_OE])
+    assert actions[start - 1].isSeparator()
+    texts = ["|" if a.isSeparator() else a.text() for a in actions[start:]]
     assert texts == [
         "Edit Old English", "Save OE", "Cancel Edit", "|", "Add Note", "|",
         "Add Sentence After", "Add Sentence Before", "Merge with Next",

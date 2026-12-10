@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 class AppendTextDialog(TextInputMixin):
     """
     Append OE text dialog.  This gets opened when the user clicks the "Append OE
-    text..." menu item from the Project menu.
+    text..." menu item from the Edit menu.
 
     This dialog allows the user to select an input method to import Old English text
     and append it to the end of the current project.  The user can either paste in text

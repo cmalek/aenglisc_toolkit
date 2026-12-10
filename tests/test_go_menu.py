@@ -67,10 +67,10 @@ def go(window) -> GoMenu:
     return window.main_menu.go_menu
 
 
-def test_go_menu_exists_between_view_and_window_with_four_actions(window, go):
+def test_go_menu_exists_between_view_and_tools_with_four_actions(window, go):
     titles = [a.text().replace("&", "") for a in window.menuBar().actions()]
     assert titles.index("View") + 1 == titles.index("Go")
-    assert titles.index("Go") < titles.index("Window")
+    assert titles.index("Go") + 1 == titles.index("Tools")
     texts = [a.text() for a in go.go_menu.actions() if not a.isSeparator()]
     assert texts == [
         "Previous Section",

@@ -74,7 +74,7 @@ def test_layout_order_is_breadcrumb_search_button(window, qtbot):
 
 
 def test_full_translation_button_opens_the_same_window_as_the_menu(window):
-    menu = window.main_menu.window_menu_obj
+    menu = window.main_menu.view_menu_obj
     with patch.object(type(menu), "_show_full_translation") as handler:
         window.toolbar.full_translation_button.click()
     handler.assert_called_once_with()

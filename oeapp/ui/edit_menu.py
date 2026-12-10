@@ -1,8 +1,10 @@
-"""The Edit menu: Undo, Redo, and Find."""
+"""The Edit menu: Undo, Redo, Find, project editing and the sentence actions."""
 
 from typing import TYPE_CHECKING
 
 from PySide6.QtGui import QAction, QKeySequence, QUndoStack
+
+from oeapp.ui.dialogs import AppendTextDialog
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -15,7 +17,9 @@ if TYPE_CHECKING:
 
 class EditMenu:
     """
-    An "Edit" menu with Undo, Redo, and Find.
+    An "Edit" menu with Undo, Redo, Find, Edit Project... and Append OE
+    text...; :class:`~oeapp.ui.sentence_menu.SentenceMenu` then appends the
+    sentence actions below them.
 
     Undo and Redo come from :meth:`QUndoStack.createUndoAction` and
     :meth:`QUndoStack.createRedoAction`, so their text and enabled state follow
@@ -52,27 +56,55 @@ class EditMenu:
         self.redo_action: QAction
         #: Find action.
         self.find_action: QAction
+        #: Opens the Edit Project dialog.
+        self.edit_project_action: QAction
+        #: Opens the Append OE text dialog.
+        self.append_text_action: QAction
         self.populate()
         self.main_window.app_context.undo_stack_replaced.connect(self.rebind)
 
     def populate(self) -> None:
         """
-        Add Undo, Redo, and Find to the menu.
+        Add Undo, Redo, Find, Edit Project... and Append OE text....
 
         Side Effects:
-            Adds three actions to :attr:`edit_menu`.
+            Adds the actions and their separators to :attr:`edit_menu`,
+            ending with a separator before the sentence actions.
 
         """
         stack = self.main_window.app_context.undo_stack
         self.undo_action = self._undo_action(stack)
         self.redo_action = self._redo_action(stack)
         self.find_action = QAction("Find", self.edit_menu)
-        self.find_action.triggered.connect(
-            self.main_window.focus_search_input
-        )
+        self.find_action.triggered.connect(self.main_window.focus_search_input)
         self._configure(self.find_action, QKeySequence.StandardKey.Find)
-        for action in (self.undo_action, self.redo_action, self.find_action):
-            self.edit_menu.addAction(action)
+        self.edit_project_action = QAction("&Edit Project...", self.edit_menu)
+        self.edit_project_action.setMenuRole(QAction.MenuRole.NoRole)
+        self.edit_project_action.triggered.connect(
+            self.main_window.action_service.edit_project
+        )
+        self.append_text_action = QAction("Append &OE text...", self.edit_menu)
+        self.append_text_action.setMenuRole(QAction.MenuRole.NoRole)
+        self.append_text_action.triggered.connect(self._show_append_text_dialog)
+        self.edit_menu.addAction(self.undo_action)
+        self.edit_menu.addAction(self.redo_action)
+        self.edit_menu.addSeparator()
+        self.edit_menu.addAction(self.find_action)
+        self.edit_menu.addSeparator()
+        self.edit_menu.addAction(self.edit_project_action)
+        self.edit_menu.addAction(self.append_text_action)
+        self.edit_menu.addSeparator()
+
+    def _show_append_text_dialog(self) -> None:
+        """
+        Event handler for Append OE text: show the append text dialog.
+
+        Side Effects:
+            Ends the open Typed Run.
+
+        """
+        self.main_window.app_context.typed_run.end()
+        AppendTextDialog(self.main_window).execute()
 
     def rebind(self, stack: QUndoStack) -> None:
         """

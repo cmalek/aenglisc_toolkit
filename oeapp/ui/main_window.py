@@ -515,7 +515,7 @@ class MainWindow(QMainWindow):
         return MainToolbar(
             self.breadcrumb,
             self.search_field,
-            lambda: self.main_menu.window_menu_obj._show_full_translation(),  # noqa: PLW0108
+            lambda: self.main_menu.view_menu_obj._show_full_translation(),  # noqa: PLW0108
         )
 
     @property
@@ -1371,7 +1371,7 @@ class MainWindow(QMainWindow):
             project = Project.get(project_id, session=session)
             if project:
                 self.project_ui.load(project)
-                self.main_menu.project_menu.update_reading_export_enabled(project)
+                self.main_menu.file_menu_obj.update_reading_export_enabled(project)
 
     def show_backups_dialog(self) -> None:
         """
@@ -1396,7 +1396,7 @@ class MainWindow(QMainWindow):
         """
         self.project_ui.load(project)
         self.token_details_sidebar.show_empty()
-        self.main_menu.project_menu.update_reading_export_enabled(project)
+        self.main_menu.file_menu_obj.update_reading_export_enabled(project)
 
     def reload_project(self, sentence_id: int | None = None) -> None:
         """
@@ -1420,7 +1420,7 @@ class MainWindow(QMainWindow):
         if project_id is not None:
             project = Project.get(project_id, session=session)
             if project:
-                self.main_menu.project_menu.update_reading_export_enabled(project)
+                self.main_menu.file_menu_obj.update_reading_export_enabled(project)
 
     def refresh_project(self) -> None:
         """
@@ -1859,7 +1859,7 @@ class MainWindowActions:
             if dialog.execute():
                 # User chose to open the project
                 self.main_window.project_ui.load(imported_project)
-                self.main_window.main_menu.project_menu.update_reading_export_enabled(
+                self.main_window.main_menu.file_menu_obj.update_reading_export_enabled(
                     imported_project
                 )
                 self.main_window.setWindowTitle(
@@ -1888,7 +1888,8 @@ class MainWindowActions:
 
         Side Effects:
             Updates the Old English/Translation ``QAction`` enabled state on
-            :attr:`ProjectMenu`. Does nothing when no project is open.
+            the File menu (:class:`~oeapp.ui.menus.FileMenu`). Does nothing
+            when no project is open.
 
         """
         session = get_runtime_session()
@@ -1896,7 +1897,7 @@ class MainWindowActions:
         if current_project_id is None:
             return
         current_project = Project.get(current_project_id, session=session)
-        self.main_window.main_menu.project_menu.update_reading_export_enabled(
+        self.main_window.main_menu.file_menu_obj.update_reading_export_enabled(
             current_project
         )
 

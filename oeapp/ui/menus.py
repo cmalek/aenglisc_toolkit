@@ -10,7 +10,6 @@ from oeapp.help.topics import HELP_TOPICS
 from oeapp.models.project import Project
 from oeapp.ui.dialogs import (
     AnnotationPresetManagementDialog,
-    AppendTextDialog,
     NewProjectDialog,
     OpenProjectDialog,
     RememberedAnnotationsDialog,
@@ -80,18 +79,32 @@ class MainMenu:
         return self.menu.addMenu(menu)
 
     def build(self) -> None:
-        """Build the main menu."""
+        """
+        Build the main menu: File, Edit, View, Go, Tools and Help.
+
+        Side Effects:
+            Adds every top-level menu to the menu bar. The sentence actions
+            are appended to the Edit menu rather than getting a menu of their
+            own.
+
+        """
         # Save a reference to the file menu so PreferencesMenu can find it,
         # if needed.
+        #: File menu: projects, saving, import and export.
         self.file_menu_obj = FileMenu(self, self.main_window)
+        #: The File menu widget.
         self.file_menu = self.file_menu_obj.file_menu
+        #: Edit menu: undo, find, project editing and the sentence actions.
         self.edit_menu = EditMenu(self, self.main_window)
+        #: Adds the sentence actions to the Edit menu.
         self.sentence_menu = SentenceMenu(self, self.main_window)
+        #: View menu: docks, full translation, logs and layout.
         self.view_menu_obj = ViewMenu(self, self.main_window)
+        #: Go menu: section and chapter navigation.
         self.go_menu = GoMenu(self, self.main_window)
-        self.project_menu = ProjectMenu(self, self.main_window)
+        #: Tools menu.
         self.tools_menu = ToolsMenu(self, self.main_window)
-        self.window_menu_obj = WindowMenu(self, self.main_window)
+        #: Help menu.
         self.help_menu = HelpMenu(self, self.main_window)
         # This must come after the file menu so we can find the right place for
         # the menu entry based on OS; on macOS, it goes in the application menu,
@@ -122,6 +135,10 @@ class ViewMenu:
         self.main_window = main_window
         #: Main menu.
         self.main_menu = main_menu
+        #: Full translation window, once shown.
+        self._full_window: FullTranslationWindow
+        #: Log viewer, once shown.
+        self._log_viewer: LogViewerDialog
         self.populate()
 
     def populate(self) -> None:
@@ -129,6 +146,8 @@ class ViewMenu:
         Populate the view menu with the following actions:
 
         - Word Details (the dock's own toggle, Ctrl+Shift+D)
+        - Full Translation (Ctrl+Shift+F)
+        - View Logs
         - Clear Highlighting
         - Reset Layout
         """
@@ -140,6 +159,18 @@ class ViewMenu:
         self.details_action = self.main_window.token_details_dock.toggleViewAction()
         self.details_action.setShortcut(QKeySequence("Ctrl+Shift+D"))
         self.view_menu.addAction(self.details_action)
+        self.view_menu.addSeparator()
+
+        #: Opens the full translation window.
+        self.full_translation_action = QAction("&Full Translation", self.view_menu)
+        self.full_translation_action.setShortcut(QKeySequence("Ctrl+Shift+F"))
+        self.full_translation_action.triggered.connect(self._show_full_translation)
+        self.view_menu.addAction(self.full_translation_action)
+
+        #: Opens the log viewer.
+        self.view_logs_action = QAction("&View Logs", self.view_menu)
+        self.view_logs_action.triggered.connect(self._show_log_viewer)
+        self.view_menu.addAction(self.view_logs_action)
         self.view_menu.addSeparator()
 
         #: Returns every sentence to no highlighting. Bound lazily: the
@@ -160,6 +191,44 @@ class ViewMenu:
         Event handler for Reset Layout: forget the saved window layout.
         """
         self.main_window.window_state.reset()
+
+    def _show_full_translation(self) -> None:
+        """
+        Event handler for full translation menu item: Show the full translation window.
+        """
+        session = get_runtime_session()
+        project_id = self.main_window.app_context.current_project_id
+        if not project_id:
+            self.main_window.messages.show_warning("No project open")
+            return
+
+        project = Project.get(project_id, session=session)
+        if not project:
+            self.main_window.messages.show_error("Could not load project")
+            return
+
+        if not hasattr(self, "_full_window") or not self._full_window.isVisible():
+            self._full_window = FullTranslationWindow(project, self.main_window)
+            self._full_window.show()
+        else:
+            self._full_window.raise_()
+            self._full_window.activateWindow()
+
+    def _show_log_viewer(self) -> None:
+        """
+        Event handler for log viewer menu item: Show the log viewer dialog.
+
+        Side Effects:
+            Ends the open Typed Run.
+
+        """
+        self.main_window.app_context.typed_run.end()
+        if not hasattr(self, "_log_viewer") or not self._log_viewer.isVisible():
+            self._log_viewer = LogViewerDialog(self.main_window)
+            self._log_viewer.show()
+        else:
+            self._log_viewer.raise_()
+            self._log_viewer.activateWindow()
 
 
 class GoMenu:
@@ -265,104 +334,21 @@ class GoMenu:
         self.next_chapter_action.setEnabled(bool(navigator.has_next_chapter))
 
 
-class WindowMenu:
-    """
-    A "Window" menu to be added to the main menu bar.
-
-    Args:
-        main_menu: Main menu.
-        main_window: Main window.
-
-    """
-
-    def __init__(self, main_menu: MainMenu, main_window: "MainWindow") -> None:
-        """
-        Initialize the instance.
-
-        Args:
-            main_menu: Main menu.
-            main_window: Main window.
-
-        """
-        #: Main window.
-        self.main_window = main_window
-        #: Main menu.
-        self.main_menu = main_menu
-        #: Full window.
-        self._full_window: FullTranslationWindow
-        #: Log viewer.
-        self._log_viewer: LogViewerDialog
-        self.populate()
-
-    def populate(self) -> None:
-        """
-        Populate the window menu with the following actions:
-
-        - Full Translation
-        """
-        self.window_menu = self.main_menu.add_menu("&Window")
-
-        full_translation_action = QAction("&Full Translation", self.window_menu)
-        full_translation_action.setShortcut(QKeySequence("Ctrl+Shift+F"))
-        full_translation_action.triggered.connect(self._show_full_translation)
-        self.window_menu.addAction(full_translation_action)
-
-        view_logs_action = QAction("&View Logs", self.window_menu)
-        view_logs_action.triggered.connect(self._show_log_viewer)
-        self.window_menu.addAction(view_logs_action)
-
-    # ------------------------------------------------------------
-    # Event handlers
-    # ------------------------------------------------------------
-
-    def _show_full_translation(self) -> None:
-        """
-        Event handler for full translation menu item: Show the full translation window.
-        """
-        session = get_runtime_session()
-        project_id = self.main_window.app_context.current_project_id
-        if not project_id:
-            self.main_window.messages.show_warning("No project open")
-            return
-
-        project = Project.get(project_id, session=session)
-        if not project:
-            self.main_window.messages.show_error("Could not load project")
-            return
-
-        if not hasattr(self, "_full_window") or not self._full_window.isVisible():
-            self._full_window = FullTranslationWindow(project, self.main_window)
-            self._full_window.show()
-        else:
-            self._full_window.raise_()
-            self._full_window.activateWindow()
-
-    def _show_log_viewer(self) -> None:
-        """
-        Event handler for log viewer menu item: Show the log viewer dialog.
-
-        Side Effects:
-            Ends the open Typed Run.
-
-        """
-        self.main_window.app_context.typed_run.end()
-        if not hasattr(self, "_log_viewer") or not self._log_viewer.isVisible():
-            self._log_viewer = LogViewerDialog(self.main_window)
-            self._log_viewer.show()
-        else:
-            self._log_viewer.raise_()
-            self._log_viewer.activateWindow()
-
-
 class FileMenu:
     """
     A "File" menu to be added to the main menu bar with the following actions:
 
     - New Project...
     - Open Project...
+    - Delete Project...
     - Save
-    - Export...
-    - Filter Annotations...
+    - Import...
+    - Export (submenu): Project file..., Old English..., Translation...,
+      DOCX...
+
+    The Old English and Translation export actions are enabled only when
+    the current project has something to export; see
+    :meth:`update_reading_export_enabled`.
 
     Args:
         main_menu: Main menu instance
@@ -379,27 +365,32 @@ class FileMenu:
             main_window: Main window.
 
         """
+        session = get_runtime_session()
         #: Main window instance
         self.main_window = main_window
         #: Main menu instance
         self.main_menu = main_menu
         self.populate()
+        project_id = main_window.app_context.current_project_id
+        current_project = (
+            Project.get(project_id, session=session) if project_id else None
+        )
+        self.update_reading_export_enabled(current_project)
 
     def populate(self) -> None:
         """
-        Populate the file menu with the following actions:
-
-        This means adding a "File" menu to the main menu bar, with the following
-        actions: with the following actions:
+        Add the "File" menu to the main menu bar with the following actions:
 
         - New Project...
         - Open Project...
+        - Delete Project...
         - Save
-        - Export...
-        - Filter Annotations...
+        - Import...
+        - Export (submenu)
 
         """
         # Store reference for preferences menu
+        #: The File menu widget.
         self.file_menu = self.main_menu.add_menu("&File")
         self.main_menu.file_menu = self.file_menu
 
@@ -424,12 +415,74 @@ class FileMenu:
         save_action.triggered.connect(self.main_window.save_project)
         self.file_menu.addAction(save_action)
 
-        export_action = QAction("&DOCX Export...", self.file_menu)
-        export_action.setShortcut(QKeySequence("Ctrl+Shift+E"))
-        export_action.triggered.connect(
-            self.main_window.action_service.export_project_docx
+        self.file_menu.addSeparator()
+
+        import_action = QAction("&Import...", self.file_menu)
+        import_action.triggered.connect(
+            self.main_window.action_service.import_project_json
         )
-        self.file_menu.addAction(export_action)
+        self.file_menu.addAction(import_action)
+
+        self._add_export_submenu()
+
+    def _add_export_submenu(self) -> None:
+        """
+        Add the "Export" submenu with the project file, Old English,
+        translation and DOCX export actions.
+        """
+        actions = self.main_window.action_service
+        #: "Export" submenu holding the project file, Old English,
+        #: translation and DOCX export actions.
+        self.export_submenu = self.file_menu.addMenu("&Export")
+
+        #: Exports the current project as Project Export JSON (optionally
+        #: gzip-compressed).
+        self.export_project_file_action = QAction(
+            "&Project file...", self.export_submenu
+        )
+        self.export_project_file_action.triggered.connect(actions.export_project_json)
+        self.export_submenu.addAction(self.export_project_file_action)
+
+        #: Exports the current project's Old English reading text as UTF-8
+        #: ``.txt``. Disabled when the project has no sentences.
+        self.export_old_english_action = QAction("&Old English...", self.export_submenu)
+        self.export_old_english_action.triggered.connect(
+            actions.export_old_english_text
+        )
+        self.export_submenu.addAction(self.export_old_english_action)
+
+        #: Exports the current project's translation reading text as UTF-8
+        #: ``.txt``. Disabled when the project has no translated sentences.
+        self.export_translation_action = QAction("&Translation...", self.export_submenu)
+        self.export_translation_action.triggered.connect(
+            actions.export_translation_text
+        )
+        self.export_submenu.addAction(self.export_translation_action)
+
+        #: Exports the current project as a Word document.
+        self.export_docx_action = QAction("&DOCX...", self.export_submenu)
+        self.export_docx_action.setShortcut(QKeySequence("Ctrl+Shift+E"))
+        self.export_docx_action.triggered.connect(actions.export_project_docx)
+        self.export_submenu.addAction(self.export_docx_action)
+
+    def update_reading_export_enabled(self, project: Project | None) -> None:
+        """
+        Enable or disable the Old English and Translation export actions.
+
+        The Old English action requires at least one sentence. The
+        Translation action additionally requires at least one sentence with
+        non-blank ``text_modern``. The Project file and DOCX export actions
+        are always enabled (they warn on click when no project is open).
+
+        Args:
+            project: Current project, or ``None`` when no project is open.
+
+        """
+        has_sentences = bool(project and project.has_sentences())
+        self.export_old_english_action.setEnabled(has_sentences)
+        self.export_translation_action.setEnabled(
+            bool(project and project.has_modern_english_translation())
+        )
 
     def _show_new_project_dialog(self) -> None:
         """
@@ -638,139 +691,6 @@ class PreferencesMenu:
             settings_action = QAction("&Settings...", self.main_menu.file_menu)
             settings_action.triggered.connect(self.main_window.show_settings_dialog)
             self.main_menu.file_menu.addAction(settings_action)
-
-
-class ProjectMenu:
-    """
-    A "Project" menu to be added to the main menu bar with the following actions:
-
-    - Append OE text...
-    - Export (submenu): Project file..., Old English..., Translation...
-    - Import...
-
-    Args:
-        main_menu: Main menu.
-        main_window: Main window.
-
-    """
-
-    def __init__(self, main_menu: MainMenu, main_window: "MainWindow") -> None:
-        """
-        Initialize the instance.
-
-        Args:
-            main_menu: Main menu.
-            main_window: Main window.
-
-        """
-        session = get_runtime_session()
-        #: Main window instance
-        self.main_window = main_window
-        #: Main menu instance
-        self.main_menu = main_menu
-        self.populate()
-        project_id = main_window.app_context.current_project_id
-        current_project = (
-            Project.get(project_id, session=session) if project_id else None
-        )
-        self.update_reading_export_enabled(current_project)
-
-    def populate(self) -> None:
-        """
-        Populate the project menu with the following actions:
-
-        This means adding a "Project" menu to the main menu bar, with the
-        following actions: with the following actions:
-
-        - Edit Project...
-        - Append OE text...
-        - Export (submenu): Project file..., Old English..., Translation...
-        - Import...
-        """
-        self.project_menu = self.main_menu.add_menu("&Project")
-
-        edit_action = QAction("&Edit Project...", self.project_menu)
-        edit_action.triggered.connect(self.main_window.action_service.edit_project)
-        self.project_menu.addAction(edit_action)
-
-        append_action = QAction("Append &OE text...", self.project_menu)
-        append_action.triggered.connect(self._show_append_text_dialog)
-        self.project_menu.addAction(append_action)
-
-        self.project_menu.addSeparator()
-
-        self._add_export_submenu()
-
-        import_action = QAction("&Import...", self.project_menu)
-        import_action.triggered.connect(
-            self.main_window.action_service.import_project_json
-        )
-        self.project_menu.addAction(import_action)
-
-    def _show_append_text_dialog(self) -> None:
-        """
-        Event handler for Append OE text: show the append text dialog.
-
-        Side Effects:
-            Ends the open Typed Run.
-
-        """
-        self.main_window.app_context.typed_run.end()
-        AppendTextDialog(self.main_window).execute()
-
-    def _add_export_submenu(self) -> None:
-        """
-        Add the "Export" submenu with the project file, Old English, and
-        translation reading-text export actions.
-        """
-        #: "Export" submenu holding the project file, Old English, and
-        #: translation reading-text export actions.
-        self.export_submenu = self.project_menu.addMenu("&Export")
-
-        #: Exports the current project as Project Export JSON (optionally
-        #: gzip-compressed).
-        self.export_project_file_action = QAction(
-            "&Project file...", self.export_submenu
-        )
-        self.export_project_file_action.triggered.connect(
-            self.main_window.action_service.export_project_json
-        )
-        self.export_submenu.addAction(self.export_project_file_action)
-
-        #: Exports the current project's Old English reading text as UTF-8
-        #: ``.txt``. Disabled when the project has no sentences.
-        self.export_old_english_action = QAction("&Old English...", self.export_submenu)
-        self.export_old_english_action.triggered.connect(
-            self.main_window.action_service.export_old_english_text
-        )
-        self.export_submenu.addAction(self.export_old_english_action)
-
-        #: Exports the current project's translation reading text as UTF-8
-        #: ``.txt``. Disabled when the project has no translated sentences.
-        self.export_translation_action = QAction("&Translation...", self.export_submenu)
-        self.export_translation_action.triggered.connect(
-            self.main_window.action_service.export_translation_text
-        )
-        self.export_submenu.addAction(self.export_translation_action)
-
-    def update_reading_export_enabled(self, project: Project | None) -> None:
-        """
-        Enable or disable the Old English and Translation export actions.
-
-        The Old English action requires at least one sentence. The
-        Translation action additionally requires at least one sentence with
-        non-blank ``text_modern``. The Project file export action is always
-        enabled (it warns on click when no project is open).
-
-        Args:
-            project: Current project, or ``None`` when no project is open.
-
-        """
-        has_sentences = bool(project and project.has_sentences())
-        self.export_old_english_action.setEnabled(has_sentences)
-        self.export_translation_action.setEnabled(
-            bool(project and project.has_modern_english_translation())
-        )
 
 
 class HelpMenu:

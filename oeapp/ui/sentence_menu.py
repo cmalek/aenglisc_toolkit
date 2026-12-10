@@ -1,4 +1,9 @@
-"""The Sentence menu: card actions on the current selection (ADR 0027 D6)."""
+"""
+The sentence actions of the Edit menu: card actions on the current selection.
+
+ADR 0027 D6 gave these actions a top-level Sentence menu; ADR 0029's
+2026-12-09 amendment moved them to the end of the Edit menu.
+"""
 
 from __future__ import annotations
 
@@ -36,7 +41,11 @@ _LAYOUT: Final[tuple[tuple[SentenceAction, str] | None, ...]] = (
 
 class SentenceMenu:
     """
-    A "Sentence" menu acting on the current sentence selection.
+    The sentence actions of the Edit menu, acting on the current sentence
+    selection.
+
+    The actions are appended to the Edit menu built by
+    :class:`~oeapp.ui.edit_menu.EditMenu`, so that menu must exist first.
 
     Enabled states mirror :meth:`SentenceCard.action_enabled` and every
     action runs through :meth:`SentenceCard.perform_action`, so the menu,
@@ -51,7 +60,7 @@ class SentenceMenu:
 
     def __init__(self, main_menu: MainMenu, main_window: MainWindow) -> None:
         """
-        Initialize the instance and populate the menu.
+        Initialize the instance and add the actions to the Edit menu.
 
         Args:
             main_menu: Main menu.
@@ -62,9 +71,8 @@ class SentenceMenu:
         self.main_window = main_window
         #: Main menu.
         self.main_menu = main_menu
-        #: The Sentence menu widget.
-        self.sentence_menu: QMenu = main_menu.add_menu("&Sentence")
-        self.sentence_menu.setObjectName("sentence_menu")
+        #: The Edit menu widget the sentence actions are added to.
+        self.menu: QMenu = main_menu.edit_menu.edit_menu
         #: Menu action per sentence action.
         self.actions: dict[SentenceAction, QAction] = {}
         #: Card whose ``actions_changed`` we are listening to.
@@ -76,18 +84,18 @@ class SentenceMenu:
 
     def populate(self) -> None:
         """
-        Add the actions to the menu.
+        Add the sentence actions to the end of the Edit menu.
 
         Side Effects:
-            Adds actions and separators to :attr:`sentence_menu`.
+            Adds actions and separators to :attr:`menu`.
 
         """
         for entry in _LAYOUT:
             if entry is None:
-                self.sentence_menu.addSeparator()
+                self.menu.addSeparator()
                 continue
             action, text = entry
-            qa = QAction(text, self.sentence_menu)
+            qa = QAction(text, self.menu)
             qa.setMenuRole(QAction.MenuRole.NoRole)
             key = SENTENCE_SHORTCUTS[action]
             if key:
@@ -95,7 +103,7 @@ class SentenceMenu:
             if action is SentenceAction.TOGGLE_TABLE:
                 qa.setCheckable(True)
             qa.triggered.connect(lambda _checked=False, a=action: self._perform(a))
-            self.sentence_menu.addAction(qa)
+            self.menu.addAction(qa)
             self.actions[action] = qa
 
     def sync(self) -> None:

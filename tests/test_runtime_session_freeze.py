@@ -442,8 +442,8 @@ ALLOWLIST: dict[str, dict[str, dict[str, int]]] = {
         "_write_reading_text": {"get_runtime_session": 1},
     },
     "oeapp/ui/menus.py": {
-        "ProjectMenu.__init__": {"get_runtime_session": 1},
-        "WindowMenu._show_full_translation": {"get_runtime_session": 1},
+        "FileMenu.__init__": {"get_runtime_session": 1},
+        "ViewMenu._show_full_translation": {"get_runtime_session": 1},
     },
     "oeapp/ui/notes_panel.py": {
         "NotesPanel._on_note_saved": {"app_context.session": 1},

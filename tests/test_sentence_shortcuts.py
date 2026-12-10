@@ -35,7 +35,7 @@ def test_pinned_values():
 def test_export_shortcut_moved(db_session, mock_main_window, qapp):
     file_menu = FileMenu(MainMenu(mock_main_window), mock_main_window)
     export = next(
-        a for a in file_menu.file_menu.actions() if "DOCX Export" in a.text()
+        a for a in file_menu.export_submenu.actions() if a.text() == "&DOCX..."
     )
     assert export.shortcut() == QKeySequence("Ctrl+Shift+E")
     mock_main_window.close()

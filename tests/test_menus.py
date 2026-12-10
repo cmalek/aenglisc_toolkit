@@ -10,7 +10,6 @@ from oeapp.ui.menus import (
     HelpMenu,
     MainMenu,
     PreferencesMenu,
-    ProjectMenu,
     ToolsMenu,
     ViewMenu,
 )
@@ -93,43 +92,85 @@ class TestFileMenu:
         assert len(actions) > 0
 
 
-class TestProjectMenu:
-    """Test cases for ProjectMenu."""
+class TestFileMenuProjectActions:
+    """The File menu holds the project file actions and the Export submenu."""
 
-    def test_project_menu_creates_menu(self, db_session, mock_main_window, qapp):
-        """Test ProjectMenu creates menu."""
+    def test_file_menu_top_level_order(self, db_session, mock_main_window, qapp):
+        """File lists project actions, Save, Import and the Export submenu."""
         main_menu = MainMenu(mock_main_window)
+        file_menu = FileMenu(main_menu, mock_main_window)
 
-        # ProjectMenu creates menu when instantiated
-        project_menu = ProjectMenu(main_menu, mock_main_window)
-
-        # Should not raise error
-        assert project_menu is not None
-
-    def test_project_menu_has_edit_project_action(
-        self, db_session, mock_main_window, qapp
-    ):
-        """Test ProjectMenu has Edit Project action."""
-        main_menu = MainMenu(mock_main_window)
-        project_menu = ProjectMenu(main_menu, mock_main_window)
-
-        actions = project_menu.project_menu.actions()
-        texts = [a.text() for a in actions]
-        assert "&Edit Project..." in texts
-
-    def test_project_menu_export_submenu_items(
-        self, db_session, mock_main_window, qapp
-    ):
-        """Project menu should expose an Export submenu with three items."""
-        main_menu = MainMenu(mock_main_window)
-        project_menu = ProjectMenu(main_menu, mock_main_window)
         texts = [
-            a.text() for a in project_menu.project_menu.actions() if not a.isSeparator()
+            "|" if a.isSeparator() else a.text() for a in file_menu.file_menu.actions()
         ]
+        assert texts == [
+            "&New Project...",
+            "&Open Project...",
+            "&Delete Project...",
+            "|",
+            "&Save",
+            "|",
+            "&Import...",
+            "&Export",
+        ]
+        assert file_menu.file_menu.actions()[-1].menu() is file_menu.export_submenu
+
+    def test_file_menu_has_no_top_level_docx_export(
+        self, db_session, mock_main_window, qapp
+    ):
+        """The old top-level "DOCX Export..." entry moved into Export."""
+        file_menu = FileMenu(MainMenu(mock_main_window), mock_main_window)
+        texts = _non_separator_action_texts(file_menu.file_menu)
+        assert "&DOCX Export..." not in texts
         assert "&Export..." not in texts
-        assert "&Export" in texts
-        child_texts = [a.text() for a in project_menu.export_submenu.actions()]
-        assert child_texts == ["&Project file...", "&Old English...", "&Translation..."]
+
+    def test_export_submenu_items(self, db_session, mock_main_window, qapp):
+        """Export holds Project file, Old English, Translation and DOCX."""
+        file_menu = FileMenu(MainMenu(mock_main_window), mock_main_window)
+        child_texts = [a.text() for a in file_menu.export_submenu.actions()]
+        assert child_texts == [
+            "&Project file...",
+            "&Old English...",
+            "&Translation...",
+            "&DOCX...",
+        ]
+
+    def test_docx_export_keeps_shortcut_and_handler(
+        self, db_session, mock_main_window, qapp
+    ):
+        """File > Export > DOCX... keeps Ctrl+Shift+E and its handler."""
+        file_menu = FileMenu(MainMenu(mock_main_window), mock_main_window)
+        action = file_menu.export_docx_action
+        assert action.shortcut() == QKeySequence("Ctrl+Shift+E")
+        action.trigger()
+        mock_main_window.action_service.export_project_docx.assert_called_once()
+
+    @pytest.mark.parametrize(
+        ("attr", "handler"),
+        [
+            ("export_project_file_action", "export_project_json"),
+            ("export_old_english_action", "export_old_english_text"),
+            ("export_translation_action", "export_translation_text"),
+        ],
+    )
+    def test_export_actions_call_their_handlers(
+        self, db_session, mock_main_window, qapp, attr, handler
+    ):
+        """Each Export item calls its action-service handler."""
+        file_menu = FileMenu(MainMenu(mock_main_window), mock_main_window)
+        action = getattr(file_menu, attr)
+        action.setEnabled(True)
+        action.trigger()
+        getattr(mock_main_window.action_service, handler).assert_called_once()
+
+    def test_import_calls_import_project_json(self, db_session, mock_main_window, qapp):
+        """File > Import... runs the project import."""
+        file_menu = FileMenu(MainMenu(mock_main_window), mock_main_window)
+        action = next(
+            a for a in file_menu.file_menu.actions() if a.text() == "&Import..."
+        )
+        action.trigger()
+        mock_main_window.action_service.import_project_json.assert_called_once()
 
     def test_reading_export_disabled_without_sentences(
         self, db_session, mock_main_window, qapp
@@ -141,20 +182,91 @@ class TestProjectMenu:
         from tests.conftest import create_test_project
 
         main_menu = MainMenu(mock_main_window)
-        project_menu = ProjectMenu(main_menu, mock_main_window)
+        file_menu = FileMenu(main_menu, mock_main_window)
+        assert not file_menu.export_old_english_action.isEnabled()
+        assert file_menu.export_docx_action.isEnabled()
         empty = create_test_project(db_session, name="EmptyMenu", text="")
-        project_menu.update_reading_export_enabled(empty)
-        assert not project_menu.export_old_english_action.isEnabled()
-        assert not project_menu.export_translation_action.isEnabled()
+        file_menu.update_reading_export_enabled(empty)
+        assert not file_menu.export_old_english_action.isEnabled()
+        assert not file_menu.export_translation_action.isEnabled()
 
         filled = Project.create(name="FilledMenu", text="Hwæt.", session=session)
-        project_menu.update_reading_export_enabled(filled)
-        assert project_menu.export_old_english_action.isEnabled()
-        assert not project_menu.export_translation_action.isEnabled()
+        file_menu.update_reading_export_enabled(filled)
+        assert file_menu.export_old_english_action.isEnabled()
+        assert not file_menu.export_translation_action.isEnabled()
         filled.sentences[0].text_modern = "Lo."
         db_session.commit()
-        project_menu.update_reading_export_enabled(filled)
-        assert project_menu.export_translation_action.isEnabled()
+        file_menu.update_reading_export_enabled(filled)
+        assert file_menu.export_translation_action.isEnabled()
+
+
+class TestMenuBarLayout:
+    """The menu bar is File, Edit, View, Go, Tools, Help."""
+
+    @staticmethod
+    def _built(mock_main_window) -> MainMenu:
+        mock_main_window.window_state = MagicMock()
+        menu = MainMenu(mock_main_window)
+        menu.build()
+        return menu
+
+    def test_top_level_titles(self, db_session, mock_main_window, qapp):
+        """Exactly six top-level menus, in order; no Sentence/Project/Window."""
+        self._built(mock_main_window)
+        titles = [
+            a.text().replace("&", "") for a in mock_main_window.menuBar().actions()
+        ]
+        assert titles == ["File", "Edit", "View", "Go", "Tools", "Help"]
+        for gone in ("Sentence", "Project", "Window"):
+            assert gone not in titles
+
+    def test_edit_menu_layout(self, db_session, mock_main_window, qapp):
+        """Edit: Undo, Redo, Find, project actions, then the sentence actions."""
+        menu = self._built(mock_main_window)
+        texts = [
+            "|" if a.isSeparator() else a.text().split("\t")[0]
+            for a in menu.edit_menu.edit_menu.actions()
+        ]
+        assert texts == [
+            "Undo", "Redo", "|", "Find", "|",
+            "&Edit Project...", "Append &OE text...", "|",
+            "Edit Old English", "Save OE", "Cancel Edit", "|", "Add Note", "|",
+            "Add Sentence After", "Add Sentence Before", "Merge with Next",
+            "Toggle Token Table", "Mark as…", "|", "Delete Sentence",
+        ]  # fmt: skip
+
+    def test_edit_project_action_calls_service(
+        self, db_session, mock_main_window, qapp
+    ):
+        """Edit > Edit Project... opens the project editor."""
+        menu = self._built(mock_main_window)
+        menu.edit_menu.edit_project_action.trigger()
+        mock_main_window.action_service.edit_project.assert_called_once()
+
+    def test_view_menu_layout(self, db_session, mock_main_window, qapp):
+        """View: Word Details, Full Translation, View Logs, highlighting, layout."""
+        menu = self._built(mock_main_window)
+        texts = [
+            "|" if a.isSeparator() else a.text()
+            for a in menu.view_menu_obj.view_menu.actions()
+        ]
+        assert texts == [
+            "Word Details", "|", "&Full Translation", "&View Logs", "|",
+            "Clear &Highlighting", "&Reset Layout",
+        ]  # fmt: skip
+        assert menu.view_menu_obj.full_translation_action.shortcut() == (
+            QKeySequence("Ctrl+Shift+F")
+        )
+
+    def test_full_translation_warns_without_project(
+        self, db_session, mock_main_window, qapp
+    ):
+        """View > Full Translation warns when no project is open."""
+        menu = self._built(mock_main_window)
+        menu.view_menu_obj.full_translation_action.trigger()
+        mock_main_window.messages.show_warning.assert_called_once_with(
+            "No project open"
+        )
 
 
 class TestToolsMenu:
@@ -325,6 +437,8 @@ class TestViewMenu:
 
         assert _non_separator_action_texts(view_menu.view_menu) == [
             "Word Details",
+            "&Full Translation",
+            "&View Logs",
             "Clear &Highlighting",
             "&Reset Layout",
         ]
@@ -396,10 +510,10 @@ class TestViewMenu:
 
         mock_main_window.window_state.reset.assert_called_once_with()
 
-    def test_view_menu_sits_between_edit_and_project(
+    def test_view_menu_sits_between_edit_and_go(
         self, db_session, mock_main_window, qapp
     ):
-        """View comes right after Edit and before Project."""
+        """View comes right after Edit and before Go."""
         mock_main_window.window_state = MagicMock()
         menu = MainMenu(mock_main_window)
 
@@ -408,7 +522,7 @@ class TestViewMenu:
         titles = [
             a.text().replace("&", "") for a in mock_main_window.menuBar().actions()
         ]
-        assert titles[:6] == ["File", "Edit", "Sentence", "View", "Go", "Project"]
+        assert titles[:4] == ["File", "Edit", "View", "Go"]
 
 
 def test_view_menu_clear_highlighting_clears_the_store(loaded_window):

@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 class EditProjectDialog:
     """
     Edit project dialog. This gets opened when the user clicks the "Edit Project..."
-    menu item from the Project menu.
+    menu item from the Edit menu.
 
     This dialog allows the user to edit the project title, source, translator,
     and notes.

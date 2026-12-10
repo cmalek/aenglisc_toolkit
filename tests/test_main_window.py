@@ -148,7 +148,7 @@ class TestMainWindowInitialization:
         )
         warn = MagicMock()
         monkeypatch.setattr(main_window.messages, "show_warning", warn)
-        menu = main_window.main_menu.project_menu
+        menu = main_window.main_menu.file_menu_obj
         menu.export_old_english_action.setEnabled(True)
         monkeypatch.setattr(
             menu,
@@ -219,7 +219,7 @@ class TestMainWindowInitialization:
         )
         warn = MagicMock()
         monkeypatch.setattr(main_window.messages, "show_warning", warn)
-        menu = main_window.main_menu.project_menu
+        menu = main_window.main_menu.file_menu_obj
         menu.export_translation_action.setEnabled(True)
         monkeypatch.setattr(
             menu,
@@ -242,14 +242,14 @@ class TestMainWindowInitialization:
         main_window.app_context.current_project_id = project.id
         main_window.load_project(project)
 
-        project_menu = main_window.main_menu.project_menu
-        assert not project_menu.export_translation_action.isEnabled()
+        file_menu = main_window.main_menu.file_menu_obj
+        assert not file_menu.export_translation_action.isEnabled()
 
         sentence.text_modern = "Lo."
         db_session.flush()
         main_window.action_service.autosave()
 
-        assert project_menu.export_translation_action.isEnabled()
+        assert file_menu.export_translation_action.isEnabled()
 
     def test_export_project_json_enablement_uses_current_project_not_target(
         self, main_window, db_session, tmp_path, monkeypatch
@@ -264,8 +264,8 @@ class TestMainWindowInitialization:
         main_window.app_context.current_project_id = current.id
         main_window.load_project(current)
 
-        project_menu = main_window.main_menu.project_menu
-        assert project_menu.export_old_english_action.isEnabled()
+        file_menu = main_window.main_menu.file_menu_obj
+        assert file_menu.export_old_english_action.isEnabled()
 
         export_path = tmp_path / "other.json"
         monkeypatch.setattr(
@@ -284,7 +284,7 @@ class TestMainWindowInitialization:
 
         # The current project still has sentences; enablement must reflect
         # it, not the (empty) export target.
-        assert project_menu.export_old_english_action.isEnabled()
+        assert file_menu.export_old_english_action.isEnabled()
 
     def test_reload_project_refreshes_reading_export_enablement(
         self, main_window, db_session
@@ -294,15 +294,15 @@ class TestMainWindowInitialization:
         main_window.app_context.current_project_id = project.id
         main_window.load_project(project)
 
-        project_menu = main_window.main_menu.project_menu
-        assert not project_menu.export_old_english_action.isEnabled()
+        file_menu = main_window.main_menu.file_menu_obj
+        assert not file_menu.export_old_english_action.isEnabled()
 
         create_test_sentence(db_session, project.id, "Hwæt.")
         db_session.commit()
 
         main_window.reload_project()
 
-        assert project_menu.export_old_english_action.isEnabled()
+        assert file_menu.export_old_english_action.isEnabled()
 
 
 class TestMainWindowActions:

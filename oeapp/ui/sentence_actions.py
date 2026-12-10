@@ -7,7 +7,7 @@ from typing import Final
 
 
 class SentenceAction(StrEnum):
-    """Actions available on a sentence card and in the Sentence menu."""
+    """Actions available on a sentence card and in the Edit menu."""
 
     #: Begin editing the Old English text.
     EDIT_OE = "edit_oe"
