@@ -411,3 +411,10 @@ one fixed height (``HighlightControl.PILL_HEIGHT``). The card outline also
 shows while the read-only Old English text has the cursor (a click in it), and
 stays when focus only moves to the annotation dialog.
 
+Note badge shape (2026-12-09). A text background fills the whole line height, so
+the note marker is drawn instead: the gap is reserved in transparent
+superscript text and a small rounded badge in the ``positive`` color is painted
+over it (``OldEnglishTextEdit.paint_note_badges``). A marker that wraps across
+two lines is left as plain space. This replaces the amber badge of the previous
+note, which also read as the selected-token color.
+

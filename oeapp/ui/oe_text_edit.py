@@ -1,10 +1,11 @@
 from typing import TYPE_CHECKING, ClassVar, Final, cast
 
-from PySide6.QtCore import QEvent, QPoint, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
     QContextMenuEvent,
     QFont,
+    QFontMetrics,
     QHelpEvent,
     QKeyEvent,
     QKeySequence,
@@ -529,6 +530,8 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
         self.order_to_list_index: dict[int, int] = {}
         #: Token to position in the text editor
         self.token_to_position: dict[int, tuple[int, int]] = {}
+        #: Note badges drawn over their reserved gaps: (start, end, label)
+        self.note_badges: list[tuple[int, int, str]] = []
         #: Layered highlight state; composed into this editor's ExtraSelections
         self.highlight_layers = HighlightLayers(self)
         #: Painted decoration layer
@@ -918,6 +921,11 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
             painter.setClipRegion(event.region())
             self.decorations.paint(painter)
             painter.end()
+        if self.note_badges and not self.in_edit_mode:
+            painter = QPainter(self.viewport())
+            painter.setClipRegion(event.region())
+            self.paint_note_badges(painter)
+            painter.end()
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
         """
@@ -1117,6 +1125,7 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
             return
 
         self.token_to_position.clear()
+        self.note_badges.clear()
         self.clear()
         cursor = QTextCursor(self.document())
 
@@ -1209,17 +1218,54 @@ class OldEnglishTextEdit(ThemedWidgetMixin, QTextEdit):
             note_numbers: List of note numbers to render
 
         """
-        palette = theme().current()
+        # The gap is reserved here in transparent text; the badge itself is
+        # painted over it (a text background would fill the whole line).
         super_format = QTextCharFormat()
         super_format.setVerticalAlignment(
             QTextCharFormat.VerticalAlignment.AlignSuperScript
         )
         super_format.setFontWeight(QFont.Weight.Bold)
-        # A small accent badge, so a note marker stands out from the word.
-        super_format.setForeground(QColor(palette.on_accent))
-        super_format.setBackground(QColor(palette.accent))
+        super_format.setForeground(QColor(Qt.GlobalColor.transparent))
         label = ",".join(map(str, note_numbers))
+        start = cursor.position()
         cursor.insertText(f"\u00a0{label}\u00a0", super_format)
+        self.note_badges.append((start, cursor.position(), label))
+
+    def paint_note_badges(self, painter: QPainter) -> None:
+        """
+        Paint each note marker as a small rounded badge with its number.
+
+        Args:
+            painter: Painter on the viewport.
+
+        """
+        colors = theme().current()
+        fill, ink = QColor(colors.positive), QColor(colors.on_accent)
+        font = QFont(self.font())
+        font.setPointSizeF(max(font.pointSizeF() * 0.5, 6.0))
+        font.setBold(True)
+        metrics = QFontMetrics(font)
+        height = metrics.height() + 2
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setFont(font)
+        for start, end, label in self.note_badges:
+            first = QTextCursor(self.document())
+            first.setPosition(start)
+            last = QTextCursor(self.document())
+            last.setPosition(end)
+            left, right = self.cursorRect(first), self.cursorRect(last)
+            if left.top() != right.top():
+                continue  # wrapped across lines: leave the gap unpainted
+            width = right.left() - left.left() - 1
+            # Sit at the top of the line, where a superscript would.
+            box = QRectF(
+                left.left() + 0.5, left.top() + left.height() * 0.12, width, height
+            )
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(fill)
+            painter.drawRoundedRect(box, height / 2, height / 2)
+            painter.setPen(ink)
+            painter.drawText(box, Qt.AlignmentFlag.AlignCenter, label)
 
     # -------------------------------------------------------------------------
     # Token related methods

@@ -177,26 +177,46 @@ def test_mark_as_and_highlight_pills_are_the_same_height(card, qtbot, theme_name
     assert pill.height() == highlight.height()
 
 
-def test_note_markers_are_accent_badges(make_card_with_notes):
+@pytest.mark.parametrize("theme_name", ["dark", "light"])
+def test_note_markers_are_small_painted_badges(make_card_with_notes, qtbot, theme_name):
+    apply_theme(theme_name)
+    palette = DARK_PALETTE if theme_name == "dark" else LIGHT_PALETTE
     card = make_card_with_notes()
+    card.resize(560, 220)
+    card.show()
+    edit = card.oe_text_edit
+    edit.render_readonly_text()
+    qtbot.wait(30)
+    assert [label for _s, _e, label in edit.note_badges] == ["1,2"]
+    start, end, _label = edit.note_badges[0]
+    cursor = edit.textCursor()
+    cursor.setPosition(start)
+    left = edit.cursorRect(cursor)
+    cursor.setPosition(end)
+    right = edit.cursorRect(cursor)
+    image = edit.viewport().grab().toImage()
+    fill = QColor(palette.positive)
+    # Painted somewhere in the gap, but not down the whole line height.
+    column = (left.left() + right.left()) // 2
+    painted = [
+        y
+        for y in range(left.top(), left.top() + left.height())
+        if image.pixelColor(column, y) == fill
+    ]
+    assert painted, "badge not painted"
+    assert len(painted) < left.height() * 0.75
+
+
+def test_note_badges_are_not_painted_while_editing(make_card_with_notes):
+    card = make_card_with_notes()
+    card.show()
     card.oe_text_edit.render_readonly_text()
-    doc = card.oe_text_edit.document()
-    badge = None
-    block = doc.begin()
-    while block.isValid():
-        for fragment in (f for it in [block.begin()] for f in [it]):
-            pass
-        it = block.begin()
-        while not it.atEnd():
-            frag = it.fragment()
-            if frag.isValid() and "1,2" in frag.text():
-                badge = frag.charFormat()
-            it += 1
-        block = block.next()
-    assert badge is not None
-    assert badge.background().color().name() == DARK_PALETTE.accent
-    assert badge.foreground().color().name() == DARK_PALETTE.on_accent
-    assert badge.fontWeight() >= 600
-    apply_theme("light")
-    card.oe_text_edit.on_theme_changed(LIGHT_PALETTE)
-    assert LIGHT_PALETTE.accent.lower() in doc.toHtml().lower()
+    assert card.oe_text_edit.note_badges
+    card.oe_text_edit.in_edit_mode = True
+    image = card.oe_text_edit.viewport().grab().toImage()
+    fill = QColor(DARK_PALETTE.positive)
+    assert not any(
+        image.pixelColor(x, y) == fill
+        for x in range(0, image.width(), 2)
+        for y in range(0, image.height(), 2)
+    )
