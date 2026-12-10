@@ -622,6 +622,7 @@ def mock_migration_services():
 UOW_GUARDED_MODULES: Final[frozenset[str]] = frozenset(
     {
         "test_annotation_commands",
+        "test_full_translation_rows",
         "test_commands",
         "test_edit_mode_guard",
         "test_single_token_highlight",
