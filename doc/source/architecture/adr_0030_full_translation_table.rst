@@ -266,19 +266,28 @@ capped at 160 px with the rows scrolling inside, remembered across sessions in
 ``QSettings``, keyboard operable with accessible names. The mockups draw only
 the collapsed bar, so the expanded look is derived from it.
 
+Project info. In place of the link and of the old Project notes item, the
+header has a Project info button that opens a read-only, non-modal dialog with
+title, source, translator, project notes, and the created and last-modified
+dates in a humanized form ("Created 3 days ago · Dec 7, 2026"). The project
+record already has ``created_at`` and ``updated_at``, so there is no schema
+change. The dialog is the single place for project notes; the Notes section
+lists sentence notes only.
+
 Differences between the mockups and this ADR, none of them adopted unless
 stated. (a) The mockups set text in Gentium Book Plus, this application in
 Junicode (amendment 2026-12-08). (b) The prose mockup sets Modern English at
 15 px with line height 1.7 beside Old English at 20 px with line height 1.55;
 the column-match requirement overrides that, and the verse mockup already uses
-one 29 px line height for both columns. (c) The search counter reads "1 of 2"
-with the previous and next buttons inside the field, adopted; the main window's
-counter reads ``n / m``. (d) The Notes toolbar button carries the note count
-badge, adopted. (e) The document header has an "Edit details" link and a column
-header strip ("Line" or a paragraph sign, Old English, Modern English); the
-strip is adopted, the link is not (the window is read-only) and needs a
-decision. (f) The mockup notes dock is 300 px wide, the plan keeps the main
-dock's 350 px, a decision for the user. (g) The mockup fills the current search
+one 29 px line height for both columns. (c) The search counter sits inside the field
+with the previous and next buttons, as drawn, but keeps the main window's
+``n / m`` form rather than "1 of 2". (d) The Notes toolbar button carries a
+count badge, adopted; it always shows the total number of sentence notes in the
+project. (e) The document header has an "Edit details" link and a column header
+strip ("Line" or a paragraph sign, Old English, Modern English); the strip is
+adopted, the link is dropped because the window is view-only. (f) The mockup
+notes dock is 300 px wide; the plan keeps the main dock's 350 px (approved).
+(g) The mockup fills the current search
 hit with the accent; ADR 0025's current-match style is kept. (h) Heading rows
 are italic 12 px muted in the mockup; the heading roles of
 :ref:`adr_0014_heading_sentences` govern. (i) Gutter 44 px and column gap 32 px
