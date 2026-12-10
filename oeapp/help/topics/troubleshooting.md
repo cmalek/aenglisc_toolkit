@@ -123,7 +123,7 @@ Open it with **View -> View Logs**. It shows the application log, newest entries
 **Annotating a token:**
 
 1. Use arrow keys to select a token
-2. Press **A**
+2. Press **Enter** (or **A** in the token table)
 3. Select POS (use keyboard shortcuts: N, V, A, etc.)
 4. Fill in fields
 5. Press **Enter** to apply
@@ -137,9 +137,8 @@ Open it with **View -> View Logs**. It shows the application log, newest entries
 
 **Undoing changes:**
 
-- **Ctrl+Z** = Undo
-- **Ctrl+R** = Redo
-- **Ctrl+Shift+R** = Redo
+- **Ctrl+Z** or **Alt+Backspace** = Undo
+- **Ctrl+Y**, **Ctrl+Shift+Z** or **Alt+Shift+Backspace** = Redo
 
 ## Reporting Issues
 
@@ -165,7 +164,7 @@ If you encounter bugs or issues:
 
 ## Undo Support
 
-> **Undo support:** Many in-editor operations are undoable with `Ctrl+Z` (and redo with `Ctrl+R` / `Ctrl+Shift+R`), but project-level destructive actions are not always undoable. When in doubt, create a backup or JSON export first.
+> **Undo support:** Many in-editor operations are undoable with `Ctrl+Z` or `Alt+Backspace` (and redo with `Ctrl+Y`, `Ctrl+Shift+Z`, or `Alt+Shift+Backspace`), but project-level destructive actions are not always undoable. When in doubt, create a backup or JSON export first.
 
 ## Back to Start Here
 

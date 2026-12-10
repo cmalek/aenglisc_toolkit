@@ -57,7 +57,7 @@ These shortcuts act on the **selected sentence** (the card with the full header)
 
 ## Leaving Edit Mode
 
-While a sentence is in **Old English edit mode** (you clicked **Edit Old English**), the app protects your unsaved changes. Moving to another section or chapter (the breadcrumb, its arrows, and the Go menu with its shortcuts), searching (the search box and the Find shortcut), and the **Edit annotation** button and **...** menu in the details dock are paused. These controls are not greyed out; if you use one, the sentence's outline flashes and the status bar says "Finish editing the sentence first". If you try three times in a row, a message explains how to get out.
+While a sentence is in **Old English edit mode** (you clicked **Edit Old English**), the app protects your unsaved changes. Moving to another section or chapter (the breadcrumb, its arrows, and the Go menu with its shortcuts), searching (the search box and the Find shortcut), the **Edit annotation** button and **...** menu in the details dock, opening the annotation dialog on another sentence (double-click, **Enter**, or the right-click menu), **File > New Project**, **Open Project**, **Delete Project** and **Import**, **Edit > Append OE text**, **Tools > Restore**, and **Edit > Undo** and **Redo** are paused. Undo and Redo still work on the text you are typing: with the cursor in the sentence being edited, the Undo and Redo shortcuts and the Edit menu undo and redo your typing there. **Save** keeps working. These controls are not greyed out; if you use one, the sentence's outline flashes and the status bar says "Finish editing the sentence first". If you try three times in a row, a message explains how to get out.
 
 To leave edit mode:
 
@@ -104,7 +104,7 @@ Everything works as usual again as soon as the sentence is saved or cancelled.
 
 1. Use **J** and **K** to quickly navigate between sentences
 2. Use **→** and **←** to move between tokens within a sentence
-3. Press **A** when a token is selected to open the annotation modal (works even when token table has focus)
+3. Press **Enter** when a word is selected in the Old English text, or **A** when a row is selected in the token table, to open the annotation modal
 4. Use letter keys (like **N**, **V**, etc.) in the token table for incremental search to find tokens starting with that letter
 5. In the annotation modal, use single-letter shortcuts (N, V, A, etc.) to quickly select Part of Speech
 6. Press **Enter** to apply annotations and return to editing

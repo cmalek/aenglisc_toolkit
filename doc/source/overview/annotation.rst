@@ -14,13 +14,17 @@ Annotating a single token
 
 .. TODO: screenshot shot-annotation-modal, see doc/screenshot_shotlist.md
 .. thumbnail:: /_static/screenshot-annotation-modal.png
-   :alt: The annotation modal open for a selected token, showing POS field
+   :alt: The Annotate dialog open for a selected token, showing POS field
          selection.
 
 1. Select a word in the Old English text.
-2. Press **Enter** or double-click the word to open the annotation modal.
-3. Choose a part of speech, either from the dropdown or with a keyboard
-   shortcut:
+2. Press **Enter** or double-click the word to open the **Annotate**
+   dialog. It is a single column: the word and a one-line summary stay at
+   the top, the buttons stay at the bottom, and in between are three
+   sections, **Grammar**, **Meaning** and **Review**. On a small screen the
+   sections scroll.
+3. In **Grammar**, choose a part of speech, either from the dropdown or
+   with a keyboard shortcut:
 
    ========  =================
    Key       Part of Speech
@@ -36,21 +40,30 @@ Annotating a single token
    ``I``     Interjection
    ========  =================
 
-4. Fill in the grammatical fields that appear for that part of speech
-   (case, number, gender, declension, verb class, and so on — see the
-   in-app **Morphological Tag Reference** for the full set of codes).
-5. Fill in the metadata fields, common to every part of speech:
+4. Fill in the grammatical fields that appear under **Grammar** for that
+   part of speech (case, number, gender, declension, verb class, and so on
+   — see the in-app **Morphological Tag Reference** for the full set of
+   codes).
+5. Fill in **Meaning**, the same for every part of speech:
+
+   - **Root** — the dictionary headword (e.g. ``sumor``)
+   - **Root definition** — the dictionary meaning (e.g. "time, season")
+   - **Sense in this instance** — the contextual sense (e.g. "season in
+     this line")
+
+6. Fill in **Review**:
 
    - **Confidence** — a 0–100% slider for how certain you are
-   - **TODO** — flag the annotation as needing further review
-   - **Definition of root word** — the dictionary Meaning (e.g. "time,
-     season")
-   - **Meaning/Sense in this instance** — the contextual Sense (e.g.
-     "season in this line")
-   - **Root** — the dictionary headword (e.g. ``sumor``)
+   - **TODO (needs review)** — flag the annotation for later review
 
-6. Click **Apply** or press **Enter** to save. **Clear** empties the
-   form; **Cancel** or **Escape** discards your changes.
+7. Click **Apply** or press **Enter** to save. **Clear all** empties every
+   field in all three sections; **Cancel** or **Escape** discards your
+   changes. However the dialog closes (Apply, Cancel, Escape or the
+   window's close button), the word is no longer selected afterwards, so
+   select a word again before pressing **Enter**.
+
+**Shift+click** does not select words for annotation: it starts a word
+range for a note (see the in-app **Notes Guide**).
 
 You don't have to fill in every field at once — see
 :ref:`annotation-incremental` below.
@@ -69,7 +82,7 @@ Annotation is iterative by design:
 3. For a genuinely ambiguous form, lower **Confidence** and set the
    **TODO** flag for later review, rather than guessing.
 
-The annotation modal remembers your last-used values per part of speech,
+The Annotate dialog remembers your last-used values per part of speech,
 so annotating a run of similar words (a string of nouns, say) gets faster
 as you go — fill in the first fully, then adjust only what differs on the
 rest.
@@ -96,32 +109,35 @@ whole, not to one head word.
 1. In the Old English text (not edit mode), **Cmd/Ctrl+Click** a word to
    start an idiom range selection.
 2. **Cmd/Ctrl+Click** additional words to extend the span.
-3. Press **A** to open the annotation modal for that span, and annotate it
-   the same way as a single token — choose the part of speech that matches
-   the *phrase's* role in the sentence, not just its head word.
+3. Press **Enter** (or double-click a word in the span) to open the
+   Annotate dialog for that span, and annotate it the same way as a single
+   token — choose the part of speech that matches the *phrase's* role in
+   the sentence, not just its head word.
 4. Click **Apply** (or press **Enter**) to save.
 
 Clicking any word that belongs to a saved idiom selects the whole idiom
-span. To inspect an idiom's individual words, open the idiom's annotation
-modal — the words are shown as clickable labels at the top — or select the
+span. To inspect an idiom's individual words, open the idiom's Annotate
+dialog — the words are shown as clickable labels at the top — or select the
 word's row directly in the token table.
 
 If a phrase is genuinely ambiguous, the idioms guide's advice is the same
 as above: lower **Confidence** and mark **TODO**.
 
-The Annotation sidebar
-========================
+The Word details dock
+=====================
 
 .. TODO: screenshot shot-annotation-sidebar, see doc/screenshot_shotlist.md
 .. thumbnail:: /_static/screenshot-annotation-sidebar.png
-   :alt: The Annotation (details) sidebar showing the full annotation for
-         a selected token.
+   :alt: The Word details dock showing the full annotation for a selected
+         token.
 
 Selecting a token (in the text or in the token table) shows its full
 annotation — every grammatical field, the root, meaning, sense, and
-metadata — in the sidebar alongside the sentence you're working on. Use it
-to check a word's morphology at a glance without re-opening the annotation
-modal, especially useful while reviewing an idiom's individual words.
+metadata — in the **Word details** dock beside the sentences
+(**View → Word Details** shows or hides it). Use it to check a word's
+morphology at a glance without re-opening the Annotate dialog, especially
+useful while reviewing an idiom's individual words. **Edit annotation…**
+at the bottom of the dock opens the same dialog.
 
 Bosworth-Toller's Anglo-Saxon Dictionary Online
 -----------------------------------------------

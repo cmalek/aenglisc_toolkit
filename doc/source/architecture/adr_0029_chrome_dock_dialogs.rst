@@ -232,7 +232,8 @@ edit mode ends, when a guarded action succeeds, and after the notice. The
 notice opens on the next event-loop turn so closing it does not count as a new
 attempt. Double-click and right-click inside the editor are ordinary editing
 and give no feedback. Not guarded: File > Open,
-project switching and other whole-project loads. ``load_section`` now releases
+project switching and other whole-project loads (guarded since the 2026-12-10
+note at the end). ``load_section`` now releases
 the edit count of cards it deletes.
 
 Amendment (2026-12-08): full-width header, bottom action row, Highlight pill
@@ -461,3 +462,38 @@ with the same shortcuts and enabled states (``SentenceMenu`` now adds them to
 the Edit menu). View holds Word Details, Full Translation (Ctrl+Shift+F), View
 Logs, Clear Highlighting and Reset Layout. The Project, Sentence and Window
 menus are gone.
+
+Edit-mode guard: whole-project loads, Undo, annotating other cards and
+accessibility (2026-12-10, extends the 2026-12-08 OE edit-mode guard). The
+paths that amendment left out are now guarded with ``EditModeGuard.blocked``,
+with the same flash, status line and third-attempt notice: File > New
+Project..., Open Project..., Delete Project... and Import..., Edit > Append OE
+text... and Tools > Restore.... Each is refused at its entry point, before any
+dialog, backup or file chooser opens, so the user does no work that is then
+thrown away. Project switching goes through Open Project (and New Project from
+its dialog), so it is covered there. Save, the sentence's Cancel and Escape are
+not guarded. A double-click or Enter on a word in any card other than the one
+being edited, and the token table's ``A``, now refuse through the guard the way
+that card's right-click actions already did, so no Annotate dialog opens
+(``SentenceCardController.open_annotation_modal``); inside the editing card
+nothing changes. Ruling: while a card is in edit mode, the application undo
+stack is off limits. Cmd+Z and Cmd+Shift+Z in the focused editor stay plain
+text undo and redo (the editable ``QTextEdit`` claims them through
+``ShortcutOverride``), and Edit > Undo and Redo chosen with the editor focused
+are forwarded to the editor; from anywhere else (a translation box, the menu
+with focus elsewhere) they are refused through the guard (``EditMenu._undo`` and
+``_redo``) — why: a stack step can reload the whole project (``needs_full_reload``)
+and delete the editing card, and telling safe steps from reloading ones in
+advance needs the command, which the menu does not inspect — cost if wrong: a
+user typing a translation in another card during an Old English edit cannot
+undo that translation until they Save or Cancel the edit. Ruling: Delete
+Project... is refused whichever project the user would pick — why: the dialog
+can delete the open project and then opens Open or New Project itself, and
+refusing at the menu costs no backup and no half-made choice — cost if wrong:
+deleting some other project waits until the edit is saved or cancelled.
+Accessibility: ``QToolButton[variant="icon"]`` and ``QPushButton[variant="ghost"]``
+(the header's pen, note and ``⋯`` buttons) draw a 1 px ``$accent`` border on
+``:focus`` in both themes, in the border they already reserve; the breadcrumb's
+project label has the full project name as its accessible name, and its
+segment buttons are named "Chapter: <full title>" and "Section: <full title>",
+all kept current on every refresh and rename.

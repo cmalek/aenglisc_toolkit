@@ -159,8 +159,9 @@ difference is intentional.
 D10 — Structure of the code
 ---------------------------
 
-``sentence_card.py`` (1254 lines at the base of this work, 1198 after it) is
-not grown. The plan extracts a
+``sentence_card.py`` (1254 lines at the base of this work) is not grown by
+it; its length after later work is whatever ``wc -l`` reports, so no
+after-count is kept here. The plan extracts a
 ``SentenceCardHeader`` widget (reference label, pill, action buttons), the
 ``SentenceSelection`` state, and the ⋯ and Mark-as menu builders as
 collaborators, each with methods of at most 60 lines.

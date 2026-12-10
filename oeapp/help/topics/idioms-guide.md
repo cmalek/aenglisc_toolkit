@@ -12,14 +12,14 @@ In Ænglisc Toolkit, an idiom is a multi-word span that you treat as one annotat
 
 1. In the Old English text area (not edit mode), start idiom range selection with **Cmd/Ctrl+Click** on a word.
 2. Extend the idiom range with additional **Cmd/Ctrl+Click** actions until the full span is selected.
-3. Press **A** to open the annotation modal for that span.
+3. Press **Enter** (or double-click a word in the span) to open the annotation modal for that span.
 4. Set Part of Speech and other fields for the idiom.
 5. Click **Apply** (or press **Enter**) to save.
 
 Notes:
 
 - Idioms are made only this way, with **Cmd/Ctrl+Click**. Idioms always show in italics; **Highlight ▾** has no idiom choice.
-- If the selected range already matches an existing idiom, pressing **A** opens that idiom for editing.
+- If the selected range already matches an existing idiom, pressing **Enter** opens that idiom for editing.
 - Clicking a word that belongs to a saved idiom selects the whole idiom span.
 - With a saved idiom selected, the **Word details** dock shows the idiom's words; click **Edit annotation…** at the bottom of the panel to open the same idiom modal. The **⋯** menu stays disabled for an idiom: its remember and propagate actions apply to single words.
 
@@ -47,7 +47,7 @@ Practical approach:
 
 ## Undo Support
 
-> **Undo support:** Many in-editor operations are undoable with `Ctrl+Z` (and redo with `Ctrl+R` / `Ctrl+Shift+R`), but project-level destructive actions are not always undoable. When in doubt, create a backup or JSON export first.
+> **Undo support:** Many in-editor operations are undoable with `Ctrl+Z` or `Alt+Backspace` (and redo with `Ctrl+Y`, `Ctrl+Shift+Z`, or `Alt+Shift+Backspace`), but project-level destructive actions are not always undoable. When in doubt, create a backup or JSON export first.
 
 ## Back to Start Here
 

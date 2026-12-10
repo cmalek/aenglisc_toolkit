@@ -19,7 +19,7 @@ Start by identifying the Part of Speech for each word:
 Later, return to word and add morphological details:
 
 - Select the word again
-- Press **A**
+- Press **Enter** (or **A** in the token table)
 - The modal remembers your previous POS selection
 - Add gender, number, case, etc.
 - Press **Enter** to update
@@ -77,7 +77,7 @@ This makes annotating similar words much faster!
 
 ## Undo Support
 
-> **Undo support:** Many in-editor operations are undoable with `Ctrl+Z` (and redo with `Ctrl+R` / `Ctrl+Shift+R`), but project-level destructive actions are not always undoable. When in doubt, create a backup or JSON export first.
+> **Undo support:** Many in-editor operations are undoable with `Ctrl+Z` or `Alt+Backspace` (and redo with `Ctrl+Y`, `Ctrl+Shift+Z`, or `Alt+Shift+Backspace`), but project-level destructive actions are not always undoable. When in doubt, create a backup or JSON export first.
 
 ## Back to Start Here
 
