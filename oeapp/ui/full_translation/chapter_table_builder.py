@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtGui import QFont, QTextCursor, QTextLength, QTextTableFormat
 
 from oeapp.models.full_translation_rows import RowKind
+from oeapp.ui.full_translation.caesura import CaesuraSpacer
 from oeapp.ui.full_translation.constants import GUTTER_WIDTH_PX
 from oeapp.ui.full_translation.row_writers import (
     ColumnStyles,
@@ -14,7 +15,9 @@ from oeapp.ui.full_translation.row_writers import (
     ParagraphRowWriter,
     RowWriter,
     SentenceRunWriter,
+    StanzaRowWriter,
 )
+from oeapp.ui.full_translation.view_mode import Column
 
 if TYPE_CHECKING:
     from PySide6.QtGui import QTextDocument
@@ -70,10 +73,19 @@ class ChapterTableBuilder:
             chapter: The chapter's planned rows.
             mode: Which content columns to show.
 
+        Raises:
+            NotImplementedError: A row has a kind no writer handles; the
+                document is left untouched.
+
         Side Effects:
             Clears the document and sets its default font.
 
         """
+        writers = self._writers()
+        for row in chapter.rows:
+            if row.kind not in writers:
+                msg = f"No row writer for {row.kind}"
+                raise NotImplementedError(msg)
         document.clear()
         document.setDefaultFont(self._oe_font)
         columns = 1 + len(mode.columns)
@@ -84,7 +96,6 @@ class ChapterTableBuilder:
         for index, row in enumerate(chapter.rows):
             if row.kind is RowKind.HEADING:
                 table.mergeCells(index, 0, 1, columns)
-        writers = self._writers()
         for index, row in enumerate(chapter.rows):
             writers[row.kind].write(table, index, row, mode)
         if document.textWidth() > 0:
@@ -135,6 +146,14 @@ class ChapterTableBuilder:
         return {
             RowKind.HEADING: HeadingRowWriter(styles, runs),
             RowKind.PARAGRAPH: ParagraphRowWriter(styles, runs),
+            RowKind.STANZA: StanzaRowWriter(
+                styles,
+                runs,
+                {
+                    Column.OLD_ENGLISH: CaesuraSpacer(self._oe_font),
+                    Column.MODERN_ENGLISH: CaesuraSpacer(self._me_font),
+                },
+            ),
         }
 
     @staticmethod

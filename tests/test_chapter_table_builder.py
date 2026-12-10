@@ -5,6 +5,7 @@ from itertools import count
 
 import pytest
 from oeapp.models.chapter import Chapter
+from oeapp.models.full_translation_rows import ChapterRows, RowKind, TableRow
 from oeapp.models.headings import HeadingRole
 from oeapp.models.note import Note
 from oeapp.models.paragraph import Paragraph
@@ -16,12 +17,15 @@ from oeapp.services.note_numbering import NoteNumbering
 from oeapp.ui.application import apply_ui_font, register_fonts
 from oeapp.ui.full_translation.chapter_table_builder import ChapterTableBuilder
 from oeapp.ui.full_translation.constants import (
+    B_ONLY_INDENT_EM,
+    CAESURA_EM,
     COLUMN_GAP_PX,
     GUTTER_WIDTH_PX,
     ME_FONT_PX,
     OE_FONT_PX,
     PROSE_LINE_HEIGHT_PX,
     ROW_GAP_PX,
+    VERSE_LINE_HEIGHT_PX,
 )
 from oeapp.ui.full_translation.fonts import ColumnFonts
 from oeapp.ui.full_translation.properties import (
@@ -35,7 +39,15 @@ from oeapp.ui.full_translation.view_mode import Column, ViewMode
 from oeapp.ui.note_badge import NoteBadge
 from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 from oeapp.ui.theming import OE_FAMILY, theme
-from PySide6.QtGui import QFont, QFontInfo, QTextCharFormat, QTextDocument, QTextTable
+from PySide6.QtGui import (
+    QFont,
+    QFontInfo,
+    QFontMetricsF,
+    QTextBlockFormat,
+    QTextCharFormat,
+    QTextDocument,
+    QTextTable,
+)
 
 NBSP = chr(0xA0)
 
@@ -48,6 +60,7 @@ class _Spec:
     modern: str = ""
     role: HeadingRole | None = None
     paragraph: int = 1
+    verse: tuple[int, int] | None = None
 
 
 @pytest.fixture
@@ -80,6 +93,8 @@ def _project(session, specs):
             display_order=index + 1,
             text_oe=spec.oe,
             paragraph_id=paragraphs[spec.paragraph],
+            verse_line_start=spec.verse[0] if spec.verse else None,
+            verse_line_end=spec.verse[1] if spec.verse else None,
             session=session,
         )
         sentence.text_modern = spec.modern
@@ -466,3 +481,235 @@ def test_row_gap_is_six_pixels_above_and_below_each_row(db_session, fonts):
             fmt = table.cellAt(row, col).format().toTableCellFormat()
             assert fmt.topPadding() == ROW_GAP_PX / 2
             assert fmt.bottomPadding() == ROW_GAP_PX / 2
+
+
+# ---- stanza rows (ADR 0030 D3) ----
+
+A5 = " " * 5
+A15 = " " * 15
+STANZA = {"verse": (1, 3)}
+
+
+def _stanza(session, fonts, oe, modern, width=800, notes=None):
+    doc, chapter, sentences = _build(
+        session,
+        fonts,
+        [_Spec(oe, modern, **STANZA)],
+        notes=notes,
+    )
+    if width:
+        doc.setTextWidth(width)
+        doc.size()
+    return doc, _table(doc), sentences
+
+
+def _cell_blocks(table, row, col):
+    block = _cell_block(table, row, col)
+    end = table.cellAt(row, col).lastCursorPosition().block()
+    out = [block]
+    while block != end:
+        block = block.next()
+        out.append(block)
+    return out
+
+
+def _x_of(block, offset):
+    layout = block.layout()
+    line = layout.lineForTextPosition(offset)
+    return line.cursorToX(offset)[0]
+
+
+def _gap_width(block, start, length):
+    return _x_of(block, start + length) - _x_of(block, start)
+
+
+def test_stanza_blocks_have_fixed_29px_line_height_in_both_columns(db_session, fonts):
+    doc, table, _ = _stanza(
+        db_session, fonts, f"Hwæt we{A5}Gar-Dena\nin geardagum{A5}þeodcyninga", "m1\nm2"
+    )
+    for col in (1, 2):
+        blocks = _cell_blocks(table, 0, col)
+        assert len(blocks) == 2
+        for block in blocks:
+            fmt = block.blockFormat()
+            assert fmt.lineHeight() == VERSE_LINE_HEIGHT_PX
+            assert (
+                fmt.lineHeightType()
+                == QTextBlockFormat.LineHeightTypes.FixedHeight.value
+            )
+    assert [b.text() for b in _cell_blocks(table, 0, 2)] == ["m1", "m2"]
+
+
+def test_stanza_line_pitch_is_29px_in_both_columns_even_when_a_line_wraps(
+    db_session, fonts
+):
+    long_oe = " ".join(["Se cyning cwom to þam ham and"] * 3)
+    long_me = " ".join(["The king came to the home and then"] * 3)
+    doc, table, _ = _stanza(
+        db_session, fonts, f"a{A5}b\n{long_oe}\nc{A5}d", f"x\n{long_me}\ny", width=420
+    )
+    for col in (1, 2):
+        blocks = _cell_blocks(table, 0, col)
+        assert len(blocks) == 3
+        assert blocks[1].layout().lineCount() > 1
+        tops = [_top(doc, b) for b in blocks]
+        wrapped = blocks[1].layout().lineCount()
+        assert tops[1] - tops[0] == VERSE_LINE_HEIGHT_PX
+        assert tops[2] - tops[1] == VERSE_LINE_HEIGHT_PX * wrapped
+        assert _pitches(blocks[1]) == {float(VERSE_LINE_HEIGHT_PX)}
+
+
+def test_gutter_labels_first_line_only_with_verse_line_start(db_session, fonts):
+    doc, _, _ = _build(
+        db_session,
+        fonts,
+        [_Spec(f"a{A5}b\nc{A5}d\ne{A5}f", "x\ny\nz", verse=(6, 8))],
+    )
+    table = _table(doc)
+    gutter = _cell_blocks(table, 0, 0)
+    assert [b.text() for b in gutter] == ["6"]
+    assert gutter[0].blockFormat().lineHeight() == VERSE_LINE_HEIGHT_PX
+    assert _top(doc, gutter[0]) == _top(doc, _cell_block(table, 0, 1))
+
+
+def test_stanza_tops_align_when_oe_and_me_have_different_line_counts(db_session, fonts):
+    doc, _, _ = _build(
+        db_session,
+        fonts,
+        [
+            _Spec(f"a{A5}b\nc{A5}d\ne{A5}f", "one", verse=(1, 3)),
+            _Spec(f"g{A5}h", "x\ny\nz\nw", verse=(4, 4), paragraph=2),
+        ],
+    )
+    doc.setTextWidth(500)
+    doc.size()
+    table = _table(doc)
+    for row in (0, 1):
+        tops = [_top(doc, _cell_block(table, row, c)) for c in (0, 1, 2)]
+        assert tops[0] == tops[1] == tops[2]
+    pitch = _top(doc, _cell_block(table, 1, 1)) - _top(doc, _cell_block(table, 0, 1))
+    assert pitch - ROW_GAP_PX == 3 * VERSE_LINE_HEIGHT_PX
+    pitch2 = len(_cell_blocks(table, 1, 2)) * VERSE_LINE_HEIGHT_PX
+    assert pitch2 == 4 * VERSE_LINE_HEIGHT_PX
+
+
+def test_me_font_is_inter_in_text_modern_colour_at_the_pinned_size_for_stanzas(
+    db_session, fonts
+):
+    doc, table, _ = _stanza(db_session, fonts, f"a{A5}b", f"x{A5}y")
+    for frag in _cell_fragments(table, 0, 2):
+        fmt = frag.charFormat()
+        assert QFontInfo(fmt.font()).family() == "Inter"
+        assert fmt.font().pixelSize() == ME_FONT_PX
+        assert fmt.foreground().color().name() == theme().current().text_modern
+        assert fmt.property(COLUMN_PROPERTY) == Column.MODERN_ENGLISH.value
+
+
+def test_caesura_run_keeps_its_characters_and_has_letter_spacing(db_session, fonts):
+    doc, table, _ = _stanza(db_session, fonts, f"ab{A15}cd", f"ab{A15}cd")
+    assert A15 in doc.toPlainText()
+    for col in (1, 2):
+        spaced = [f for f in _cell_fragments(table, 0, col) if f.text() == A15]
+        assert len(spaced) == 1
+        assert spaced[0].charFormat().fontLetterSpacing() != 0
+
+
+def test_oe_caesura_gap_is_1_25_em_of_junicode(db_session, fonts):
+    doc, table, _ = _stanza(db_session, fonts, f"ab{A5}cd", "x")
+    block = _cell_block(table, 0, 1)
+    width = _gap_width(block, 2, 5)
+    assert width == pytest.approx(CAESURA_EM * OE_FONT_PX, abs=1.0)
+
+
+def test_me_caesura_gap_is_1_25_em_of_inter_in_real_layout(db_session, fonts):
+    doc, table, _ = _stanza(db_session, fonts, f"ab{A5}cd", f"ab{A5}cd")
+    block = _cell_block(table, 0, 2)
+    width = _gap_width(block, 2, 5)
+    assert width == pytest.approx(CAESURA_EM * ME_FONT_PX, abs=1.0)
+    # Letter spacing comes from Inter's own space advance, not Junicode's.
+    inter = QFontMetricsF(fonts[1]).horizontalAdvance(" ")
+    junicode = QFontMetricsF(fonts[0]).horizontalAdvance(" ")
+    spaced = next(f for f in _cell_fragments(table, 0, 2) if f.text() == A5)
+    assert spaced.charFormat().fontLetterSpacing() == pytest.approx(
+        (CAESURA_EM * ME_FONT_PX - 5 * inter) / 5
+    )
+    assert inter != junicode
+
+
+def test_me_b_verse_only_line_is_indented_by_the_fixed_amount(db_session, fonts):
+    doc, table, _ = _stanza(db_session, fonts, f"{A5}cd", f"{A5}cd")
+    for col, px in ((1, OE_FONT_PX), (2, ME_FONT_PX)):
+        block = _cell_block(table, 0, col)
+        assert block.text() == f"{A5}cd"
+        assert _gap_width(block, 0, 5) == pytest.approx(B_ONLY_INDENT_EM * px, abs=1.0)
+
+
+def test_b_verses_are_not_column_aligned(db_session, fonts):
+    doc, table, _ = _stanza(
+        db_session, fonts, f"ab{A5}cd\nabcdefgh{A5}cd", "x", width=800
+    )
+    first, second = _cell_blocks(table, 0, 1)
+    assert _x_of(first, 7) != _x_of(second, 13)
+    assert _x_of(first, 7) - _x_of(first, 0) < _x_of(second, 13) - _x_of(second, 0)
+
+
+def test_five_space_runs_of_real_data_are_one_gap_per_line(db_session, fonts):
+    text = f"Hwæt we Gardena{A5}in geardagum"
+    doc, table, _ = _stanza(db_session, fonts, text, "x")
+    assert [f.text() for f in _cell_fragments(table, 0, 1)].count(A5) == 1
+    assert _cell_block(table, 0, 1).text() == text
+
+
+def test_wrapped_stanza_run_really_wraps_and_copy_returns_original_characters(
+    db_session, fonts
+):
+    text = f"Se cyning cwom to þam ham{A5}and se eorl cwom to þam ham"
+    doc, table, _ = _stanza(db_session, fonts, text, "x", width=300)
+    block = _cell_block(table, 0, 1)
+    assert block.layout().lineCount() > 1
+    cursor = table.cellAt(0, 1).firstCursorPosition()
+    cursor.movePosition(cursor.MoveOperation.EndOfBlock, cursor.MoveMode.KeepAnchor)
+    assert cursor.selectedText() == text
+
+
+def test_stanza_keeps_note_gaps_and_token_properties(db_session, fonts):
+    text = f"Se cyning{A5}cwom to\nþam ham"
+    doc, table, sentences = _stanza(db_session, fonts, text, "x", notes=[(0, 1)])
+    gaps = _gaps(table, 0, 1)
+    assert [g.text().strip(NBSP) for g in gaps] == ["1"]
+    first = _cell_block(table, 0, 1)
+    before = first.text()[: gaps[0].position() - first.position()]
+    assert before.endswith("cyning")
+    spaced = [f for f in _cell_fragments(table, 0, 1) if f.text() == A5]
+    assert spaced and gaps[0].position() < spaced[0].position()
+    assert spaced[0].charFormat().property(NOTE_ID_PROPERTY) is None
+    seen = {}
+    for block in _cell_blocks(table, 0, 1):
+        for frag in _fragments(block):
+            fmt = frag.charFormat()
+            if fmt.property(TOKEN_ID_PROPERTY):
+                seen[fmt.property(TOKEN_ID_PROPERTY)] = frag.text()
+                assert fmt.property(SENTENCE_ID_PROPERTY) == sentences[0].id
+                assert fmt.property(COLUMN_PROPERTY) == Column.OLD_ENGLISH.value
+                assert isinstance(
+                    fmt.property(OldEnglishTextEdit.TOKEN_INDEX_PROPERTY), int
+                )
+    assert set(seen) == {t.id for t in sentences[0].tokens}
+    assert "þam" in seen.values()
+    doc.setTextWidth(300)
+    doc.size()
+    for block in _cell_blocks(table, 0, 1):
+        assert _pitches(block) <= {float(VERSE_LINE_HEIGHT_PX)}
+
+
+def test_unknown_row_kind_raises_and_leaves_the_document_untouched(db_session, fonts):
+    doc, chapter, sentences = _build(db_session, fonts, [_Spec("Se cyning.", "K.")])
+    before = doc.toPlainText()
+    bogus = ChapterRows(
+        chapter.chapter_id,
+        (TableRow(RowKind.PARAGRAPH, (sentences[0],), "1"), TableRow("bogus", (), "")),  # type: ignore[arg-type]
+    )
+    builder = ChapterTableBuilder(fonts[0], fonts[1], NoteNumbering(Project(name="x")))
+    with pytest.raises(NotImplementedError, match="No row writer for bogus"):
+        builder.build(doc, bogus, ViewMode.SIDE_BY_SIDE)
+    assert doc.toPlainText() == before

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, Protocol
 
 from PySide6.QtGui import (
@@ -14,6 +15,7 @@ from PySide6.QtGui import (
 )
 
 from oeapp.ui.full_translation.constants import (
+    CAESURA_MIN_RUN,
     COLUMN_GAP_PX,
     PROSE_LINE_HEIGHT_PX,
     ROW_GAP_PX,
@@ -32,14 +34,20 @@ from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 from oeapp.ui.theming import theme
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from PySide6.QtGui import QTextTable
 
     from oeapp.models.full_translation_rows import TableRow
     from oeapp.models.sentence import Sentence
     from oeapp.services.note_numbering import NoteNumbering
+    from oeapp.ui.full_translation.caesura import CaesuraSpacer
 
 #: Pixel size of the gutter number.
 _GUTTER_FONT_PX = 12
+
+#: A span of text, ``(start, end, format)``, whose format is merged into its run.
+Span = tuple[int, int, QTextCharFormat]
 
 
 class RowWriter(Protocol):
@@ -209,23 +217,59 @@ class SentenceRunWriter:
             Inserts text at the cursor.
 
         """
+        self.write_old_english_range(
+            cursor, sentence, (0, len(sentence.text_oe)), extra=extra
+        )
+
+    def write_old_english_range(
+        self,
+        cursor: QTextCursor,
+        sentence: Sentence,
+        bounds: tuple[int, int],
+        *,
+        extra: QTextCharFormat | None = None,
+        spans: Sequence[Span] = (),
+    ) -> None:
+        """
+        Write part of a sentence's Old English text as token, gap and note runs.
+
+        A token never spans the range's ends. Note gaps follow their end token
+        and so sit outside any span.
+
+        Args:
+            cursor: Cursor to write at; left after the text.
+            sentence: The sentence to write.
+            bounds: ``(start, end)`` offsets in ``text_oe``.
+
+        Keyword Args:
+            extra: A format merged into every text run, such as a heading's.
+            spans: Offset ranges of ``text_oe`` whose format is merged into
+                the plain text runs they cover, such as caesura gaps.
+
+        Side Effects:
+            Inserts text at the cursor.
+
+        """
         text = sentence.text_oe
         tokens, starts = sentence.sorted_tokens
         note_numbers = self._notes.end_token_numbers(sentence.id)
-        done = 0
+        plain = self._run_format(self._styles.oe, sentence, Column.OLD_ENGLISH, extra)
+        start, end = bounds
+        done = start
         for token in tokens:
-            start = starts[token.id]
-            if start > done:
-                self._insert(cursor, text[done:start], sentence, extra=extra)
-            fmt = self._run_format(self._styles.oe, sentence, Column.OLD_ENGLISH, extra)
+            token_start = starts[token.id]
+            token_end = token_start + len(token.surface)
+            if token_start < start or token_end > end:
+                continue
+            self._insert_spanned(cursor, text, (done, token_start), plain, spans)
+            fmt = QTextCharFormat(plain)
             fmt.setProperty(TOKEN_ID_PROPERTY, token.id)
             fmt.setProperty(OldEnglishTextEdit.TOKEN_INDEX_PROPERTY, token.order_index)
             cursor.insertText(token.surface, fmt)
             for number in note_numbers.get(token.id, []):
                 self._insert_gap(cursor, sentence, number)
-            done = start + len(token.surface)
-        if done < len(text):
-            self._insert(cursor, text[done:], sentence, extra=extra)
+            done = token_end
+        self._insert_spanned(cursor, text, (done, end), plain, spans)
 
     def write_modern_english(
         self,
@@ -233,22 +277,34 @@ class SentenceRunWriter:
         sentence: Sentence,
         text: str,
         extra: QTextCharFormat | None = None,
+        spans: Sequence[Span] = (),
     ) -> None:
         """
-        Write a sentence's Modern English text as one run.
+        Write a sentence's Modern English text as one run, or split at spans.
 
         Args:
             cursor: Cursor to write at; left after the text.
             sentence: The sentence the text belongs to.
             text: The text to write.
             extra: A format merged into the run, such as a heading's.
+            spans: Offset ranges of ``text`` whose format is merged into the
+                run they cover, such as caesura gaps.
 
         Side Effects:
             Inserts text at the cursor.
 
         """
-        fmt = self._run_format(self._styles.me, sentence, Column.MODERN_ENGLISH, extra)
-        cursor.insertText(text, fmt)
+        base = self._run_format(self._styles.me, sentence, Column.MODERN_ENGLISH, extra)
+        pos = 0
+        for span_start, span_end, span_fmt in spans:
+            if span_start > pos:
+                cursor.insertText(text[pos:span_start], base)
+            fmt = QTextCharFormat(base)
+            fmt.merge(span_fmt)
+            cursor.insertText(text[span_start:span_end], fmt)
+            pos = span_end
+        if pos < len(text) or not text:
+            cursor.insertText(text[pos:], base)
 
     def write_joiner(self, cursor: QTextCursor, column: Column) -> None:
         """
@@ -294,29 +350,37 @@ class SentenceRunWriter:
         fmt.setProperty(COLUMN_PROPERTY, column.value)
         return fmt
 
-    def _insert(
+    def _insert_spanned(
         self,
         cursor: QTextCursor,
         text: str,
-        sentence: Sentence,
-        *,
-        extra: QTextCharFormat | None,
+        bounds: tuple[int, int],
+        base: QTextCharFormat,
+        spans: Sequence[Span],
     ) -> None:
         """
         Insert non-token Old English text, tagged with the sentence only.
 
         Args:
             cursor: Cursor to write at.
-            text: The text.
-            sentence: The sentence the text belongs to.
-
-        Keyword Args:
-            extra: A format merged into the run, or ``None``.
+            text: The sentence's whole Old English text.
+            bounds: ``(start, end)`` offsets of the part to insert.
+            base: The runs' format, carrying the sentence id and column.
+            spans: Ranges whose format is merged into the runs they cover.
 
         """
-        cursor.insertText(
-            text, self._run_format(self._styles.oe, sentence, Column.OLD_ENGLISH, extra)
-        )
+        pos, end = bounds
+        for span_start, span_end, span_fmt in spans:
+            if span_end <= pos or span_start >= end:
+                continue
+            if span_start > pos:
+                cursor.insertText(text[pos:span_start], base)
+            fmt = QTextCharFormat(base)
+            fmt.merge(span_fmt)
+            cursor.insertText(text[max(span_start, pos) : min(span_end, end)], fmt)
+            pos = min(span_end, end)
+        if pos < end:
+            cursor.insertText(text[pos:end], base)
 
     @staticmethod
     def _insert_gap(cursor: QTextCursor, sentence: Sentence, number: int) -> None:
@@ -492,3 +556,140 @@ class HeadingRowWriter(_RowWriterBase):
                 self._runs.write_old_english(cursor, sentence, extra)
             else:
                 self._runs.write_modern_english(cursor, sentence, modern, extra)
+
+
+class StanzaRowWriter(_RowWriterBase):
+    """
+    Writes a stanza row: one block per source line in each content column.
+
+    Every block uses the shared fixed line height, so lines keep the same
+    pitch in both columns. A caesura (a run of spaces between words) becomes
+    a letter-spaced gap sized from its own column's font; a line that begins
+    with spaces (a b-verse alone) gets a fixed indent. The gutter holds the
+    row's label on the first line only.
+
+    Args:
+        styles: The shared formats.
+        runs: The sentence run writer.
+        spacers: The caesura spacer of each content column.
+
+    """
+
+    #: A run of leading spaces, which marks a b-verse written without its a-verse.
+    _LEADING = re.compile(rf" {{{CAESURA_MIN_RUN},}}(?=\S)")
+
+    def __init__(
+        self,
+        styles: ColumnStyles,
+        runs: SentenceRunWriter,
+        spacers: dict[Column, CaesuraSpacer],
+    ) -> None:
+        """
+        Store the collaborators.
+
+        Args:
+            styles: The shared formats.
+            runs: The sentence run writer.
+            spacers: The caesura spacer of each content column.
+
+        """
+        super().__init__(styles, runs)
+        #: Caesura spacer per content column.
+        self._spacers = spacers
+
+    def write(
+        self, table: QTextTable, index: int, row: TableRow, mode: ViewMode
+    ) -> None:
+        """
+        Fill the gutter and content cells of a stanza row.
+
+        Args:
+            table: The chapter table.
+            index: Zero-based table row index.
+            row: The planned row.
+            mode: Which content columns the table shows.
+
+        Side Effects:
+            Inserts text and blocks into the table's cells.
+
+        """
+        gutter = self._cursor(table, index, 0, merged=False)
+        if row.gutter_label:
+            gutter.insertText(row.gutter_label, self._styles.gutter)
+        sentence = row.sentences[0]
+        for offset, column in enumerate(mode.columns, start=1):
+            cursor = self._cursor(table, index, offset, merged=False)
+            if column is Column.OLD_ENGLISH:
+                self._write_old_english(cursor, sentence)
+            else:
+                self._write_modern_english(cursor, sentence)
+
+    def _write_old_english(self, cursor: QTextCursor, sentence: Sentence) -> None:
+        """
+        Write each Old English source line as its own block.
+
+        Args:
+            cursor: Cursor at the start of the cell.
+            sentence: The verse sentence.
+
+        """
+        spacer = self._spacers[Column.OLD_ENGLISH]
+        start = 0
+        for position, line in enumerate(sentence.text_oe.split("\n")):
+            if position:
+                cursor.insertBlock(ColumnStyles.block(), QTextCharFormat())
+            spans = self._spans(spacer, line, start)
+            self._runs.write_old_english_range(
+                cursor, sentence, (start, start + len(line)), spans=spans
+            )
+            start += len(line) + 1
+
+    def _write_modern_english(self, cursor: QTextCursor, sentence: Sentence) -> None:
+        """
+        Write each Modern English source line as its own block.
+
+        Args:
+            cursor: Cursor at the start of the cell.
+            sentence: The verse sentence.
+
+        """
+        spacer = self._spacers[Column.MODERN_ENGLISH]
+        for position, line in enumerate(HeadingStyle.modern_text(sentence).split("\n")):
+            if position:
+                cursor.insertBlock(ColumnStyles.block(), QTextCharFormat())
+            self._runs.write_modern_english(
+                cursor, sentence, line, spans=self._spans(spacer, line, 0)
+            )
+
+    @classmethod
+    def _spans(cls, spacer: CaesuraSpacer, line: str, offset: int) -> list[Span]:
+        """
+        Find the gap spans of one line.
+
+        Args:
+            spacer: The column's caesura spacer.
+            line: The line's text.
+            offset: Offset of the line in the text the spans refer to.
+
+        Returns:
+            The leading indent span, if any, and one span per caesura.
+
+        """
+        spans: list[Span] = []
+        lead = cls._LEADING.match(line)
+        if lead:
+            spans.append(
+                (offset, offset + lead.end(), spacer.leading_format(lead.end()))
+            )
+        pos = 0
+        for text, is_gap in spacer.split(line):
+            if is_gap:
+                spans.append(
+                    (
+                        offset + pos,
+                        offset + pos + len(text),
+                        spacer.gap_format(len(text)),
+                    )
+                )
+            pos += len(text)
+        return spans
