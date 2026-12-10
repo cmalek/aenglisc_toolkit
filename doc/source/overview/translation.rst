@@ -61,7 +61,7 @@ The Full Translation window
    :alt: The Full Translation window, showing synchronized Old English
          and Modern English columns with the details sidebar open.
 
-**Window → Full Translation** (**Ctrl+Shift+F**) opens a focused,
+**View → Full Translation** (**Ctrl+Shift+F**) opens a focused,
 project-wide reading view:
 
 - Old English and Modern English side by side, with synchronized
@@ -90,7 +90,7 @@ There are three exports, each for a different purpose:
      - Where
      - Use it for
    * - DOCX
-     - File → DOCX Export... (**Ctrl+Shift+E**)
+     - File → Export → DOCX... (**Ctrl+Shift+E**)
      - A formatted Word document — annotations as superscripts/subscripts
        on the Old English text, translation below.  This is meant for exporting to a word processor for further editing.
    * - PDF
@@ -99,7 +99,7 @@ There are three exports, each for a different purpose:
        footnotes and an auto-generated glossary. Built with a bundled
        LaTeX (Tectonic) pipeline.
    * - JSON
-     - Project → Export...
+     - File → Export → Project file...
      - A complete, re-importable copy of one project — for sharing,
        backing up a specific project, or moving it between machines. See
        :doc:`/overview/backups` for the difference between
@@ -111,7 +111,7 @@ merging duplicate senses and showing verb classifiers like ``[impers]``,
 your annotations, so a more complete annotation pass produces a richer
 glossary.
 
-To bring a JSON export back in, use **Project → Import...**; the app
+To bring a JSON export back in, use **File → Import...**; the app
 handles both plain ``.json`` and gzip-compressed ``.json.gz`` files, and
 resolves a project-name collision by renaming the import.
 

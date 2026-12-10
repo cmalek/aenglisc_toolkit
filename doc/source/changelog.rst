@@ -26,6 +26,12 @@ Enhancements
   Chapter and Section drop-downs are gone.
 - New Go menu with Previous and Next Section and Chapter. Stepping crosses
   chapter boundaries; stepping by section skips empty chapters.
+- The menu bar is now File, Edit, View, Go, Tools, Help. **File → Import...**
+  and **File → Export** (Project file..., Old English..., Translation...,
+  DOCX... with **Ctrl+Shift+E**) replace the Project menu's Import and Export
+  and File's DOCX Export.... **Edit** gains Edit Project..., Append OE
+  text... and all the former Sentence menu actions. **View** gains Full
+  Translation and View Logs. The Project, Sentence and Window menus are gone.
 - **Shift+Enter** in the search field steps back to the previous match.
 - The details dock has an **Edit annotation** button and a menu of token actions.
 - The Annotate dialog is a single scrolling form (Grammar, Meaning, Review)

@@ -449,3 +449,15 @@ start, so the second click often produced a one-token span. Clicking a note in
 the notes list highlights its tokens with the span tint, also for a one-token
 note, instead of the outline ring that marks the token open in the details
 panel.
+
+Menu bar layout (2026-12-09, supersedes ADR 0027 D6's separate Sentence menu).
+The menu bar is File, Edit, View, Go, Tools, Help (the macOS application menu
+is unchanged). File holds New Project..., Open Project..., Delete Project...,
+Save, Import... and an Export submenu with Project file..., Old English...,
+Translation... and DOCX... (which keeps Ctrl+Shift+E), then Preferences or
+Settings as before. Edit holds Undo, Redo, Find, Edit Project..., Append OE
+text..., and at its end every former Sentence menu action in the same order,
+with the same shortcuts and enabled states (``SentenceMenu`` now adds them to
+the Edit menu). View holds Word Details, Full Translation (Ctrl+Shift+F), View
+Logs, Clear Highlighting and Reset Layout. The Project, Sentence and Window
+menus are gone.

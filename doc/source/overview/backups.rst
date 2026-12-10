@@ -62,8 +62,8 @@ to continue.
 Per-project backups
 ====================
 
-Use **Project → Export...** and **Project → Import...** to save or load a
-single project as a standalone file, independent of the automatic/manual
+Use **File → Export → Project file...** and **File → Import...** to save or
+load a single project as a standalone file, independent of the automatic/manual
 database backups above. This is useful for archiving a finished project,
 sharing one project with someone else, or moving a project between
 machines without copying the whole database.

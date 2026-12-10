@@ -35,7 +35,7 @@ Are the database files backed up automatically?
 
 Yes. Automatic backups are performed every 24 hours, and written to the same directory as the database file, with a filename like ``backups/default-2026-09-06-12-00-00.db.gz``.
 
-You can also manually trigger a backup by pressing **Project → Tools → Backup ow**
+You can also manually trigger a backup by choosing **Tools → Backup Now**
 
 How can I backup the database files?
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

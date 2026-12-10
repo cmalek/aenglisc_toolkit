@@ -37,14 +37,14 @@ sentences and tokenized, ready for annotation.
 Adding more text to an existing project
 ==========================================
 
-Use **Project → Append OE text...** to open the same paste-or-file input
+Use **Edit → Append OE text...** to open the same paste-or-file input
 (the **Append OE Text** dialog) and add more text onto the end of the
 current project without starting over.
 
 Editing project metadata later
 ==================================
 
-Use **Project → Edit Project...** to change the title, source, translator,
+Use **Edit → Edit Project...** to change the title, source, translator,
 or notes after creation.
 
 Next steps
