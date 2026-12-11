@@ -6,6 +6,7 @@ ADR 0021: Back the project lists with a model and a proxy
 
 :Status: Accepted
 :Date: 2026-11-29
+:Amended: 2026-12-11 by :ref:`adr_0032_open_dialog_and_breadcrumb_amendments` (Open Project uses its own picker)
 
 Context
 =======

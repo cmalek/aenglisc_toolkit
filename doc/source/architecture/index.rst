@@ -43,3 +43,4 @@ writing instructions.
    adr_0028_inline_highlighting
    adr_0029_chrome_dock_dialogs
    adr_0030_full_translation_table
+   adr_0032_open_dialog_and_breadcrumb_amendments

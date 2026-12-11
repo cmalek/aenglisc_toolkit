@@ -6,6 +6,7 @@ ADR 0029: Main window chrome, details dock and dialogs
 
 :Status: Accepted
 :Date: 2026-12-06
+:Amended: 2026-12-11 by :ref:`adr_0032_open_dialog_and_breadcrumb_amendments` (breadcrumb hides a lone chapter)
 
 Context
 =======
