@@ -624,3 +624,19 @@ def test_live_theme_switch_recolors_tint_and_gutter(qtbot, chapter_edit, name):
             it += 1
         block = block.next()
     assert gutters
+
+
+def test_context_tint_is_the_base_layer_below_search_and_ring(qtbot, chapter_edit):
+    edit = chapter_edit.edit
+    edit.set_search_pattern("Hwæt")
+    edit.set_current_hit(edit.find_pattern_ranges("Hwæt")[0])
+    edit.selection.select_token(_tok(chapter_edit, 0, 0))
+    palette = theme().current()
+    tint = QColor(palette.tint(QColor(palette.accent)))
+    fills = _fills(edit)
+    tint_at = [i for i, (_r, c) in enumerate(fills) if c == tint]
+    others = [i for i, (_r, c) in enumerate(fills) if c != tint]
+    assert len(tint_at) == 2  # both columns of the context sentence
+    assert others
+    assert max(tint_at) < min(others)
+    assert max(tint_at) == len(tint_at) - 1

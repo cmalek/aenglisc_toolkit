@@ -116,6 +116,22 @@ Measured 2026-12-10 (offscreen, Junicode 23 px / Inter 18 px, 29 px fixed line h
 
 **Verdict: T11 mandatory.** The literal rule passes on the largest real project (Institutes first_paint 0.635 s <= 1.0, visible relayout 0.068 s <= 0.3), but every large input fails a non-lazy stack by a wide margin (Beowulf 2.9 s, Chronicle 14.8 s, synthetic 5,000 rows 18.8 s, Bede 31.0 s), consistent with the linear spike cost; the Step 3a simulated projects are the scale ceiling, so lazy chapter widgets (T11) are required. Visible-chapter relayout is fine everywhere except the single 1,000-row chapter. **Concern for the user:** that worst-case single chapter (350-char columns, 215 px/row) fails both first paint (3.3 s) and relayout (0.60 s); laziness cannot help inside one chapter. The largest real chapter is 230 rows (Institutes) and passes, so this is reported, not blocked on; no section-level split was invented.
 
+**T10 re-gate (real `ChapterStack`, real widgets, real viewport resize; measured 2026-12-10, offscreen, 1100 px viewport narrowed by 100 px).** `--real` builds the production `ChapterStack` (planner, `ChapterTableBuilder`, one `ChapterTextEdit` per chapter, every word a token, notes on about 10 percent of annotated words, one paragraph per input row). `first_paint_s` is the whole wait: constructor, `show()`, layout of every chapter. `relayout_s` is the worst visible chapter editor resized 100 px narrower; `relayout_all_s` is `ChapterStack.relayout_now()` over every chapter (debounce delay excluded).
+
+| input | rows | chapters | build_s (ctor) | first_paint_s | relayout_s per visible chapter | relayout_all_s | verdict |
+|---|---|---|---|---|---|---|---|
+| Institutes of Polity (2) | 230 | 1 | 0.795 | 1.016 | 0.219 | 0.223 | FAIL marginal (first paint 1.016 vs 1.0) |
+| Maldon | 66 | 1 | 0.344 | 0.447 | 0.097 | 0.101 | PASS |
+| Cædmon | 45 | 1 | 0.198 | 0.256 | 0.053 | 0.054 | PASS |
+| Seafarer | 15 | 1 | 0.070 | 0.094 | 0.019 | 0.022 | PASS |
+| Beowulf | 3138 | 63 | 3.875 | 5.013 | 0.028 | 1.100 | FAIL non-lazy |
+| Bede, simulated | 10400 | 400 | 52.923 | 66.098 | 0.034 | 12.901 | FAIL non-lazy |
+| Chronicle, simulated | 6000 | 1000 | 27.972 | 34.679 | 0.008 | 6.399 | FAIL non-lazy |
+| synthetic 5,000 / 50 ch | 5000 | 50 | 45.431 | 56.647 | 0.223 | 11.119 | FAIL non-lazy |
+| single chapter, 1,000 rows | 1000 | 1 | 9.335 | 11.768 | 2.482 | 2.322 | FAIL (worst case, as in T1) |
+
+**Re-gate verdict: T11 (lazy chapter widgets) remains mandatory.** Real widgets cost about 3.5 to 9 ms per row (T1's throwaway: 0.6 to 3.7 ms), so every large input fails a non-lazy stack by a wide margin (Bede 66 s, synthetic 57 s, Chronicle 35 s, Beowulf 5.0 s). The largest real project (Institutes, 230 rows) is now a marginal FAIL on first paint (1.016 s against 1.0 s; visible relayout 0.219 s passes), which T1 had at 0.635 s; the plan says a marginal result is reported, not blocked on, and the cost is dominated by per-token run insertion in the builder, so T11 must also budget for building a chapter's document lazily (documents are built eagerly here). Relayout of the visible chapter is within 0.3 s everywhere except the single 1,000-row chapter (2.5 s; known limit accepted in the T1 ruling; real maximum chapter is 230 rows).
+
 - [ ] **Step 5: Commit** — `git add scripts/gate_full_translation_table.py docs/superpowers/plans/2026-12-06-full-translation-table.md && git commit -m "chore(full-translation): performance gate for the chapter-table design (ADR 0030 D6)"`
 
 ---

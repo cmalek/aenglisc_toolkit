@@ -4,6 +4,9 @@ Performance gate for the Full Translation chapter-table design (ADR 0030 D6).
 
 Builds one ``QTextTable`` per chapter from plain rows (no database), shows the
 stack in a scroll area and prints first-paint and relayout timings per input.
+With ``--real`` the production ``ChapterStack`` (planner, ``ChapterTableBuilder``,
+one ``ChapterTextEdit`` per chapter) is measured instead, with real widgets and
+a real viewport resize.
 
 Usage::
 
@@ -20,9 +23,10 @@ import random
 import re
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Final
+from types import SimpleNamespace
+from typing import Any, Final
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import (
@@ -649,6 +653,252 @@ def measure(
     )
 
 
+# ------------------------------------------------------------- real stack
+
+
+@dataclass
+class FakeToken:
+    """
+    A token stand-in with the attributes the row writers read.
+
+    Args:
+        id: Token id.
+        surface: Token text.
+        order_index: Position in the sentence.
+        sentence_id: Owning sentence id.
+
+    """
+
+    id: int
+    surface: str
+    order_index: int
+    sentence_id: int
+
+
+@dataclass
+class FakeNote:
+    """
+    A note stand-in.
+
+    Args:
+        start_token: First token id.
+        end_token: Last token id.
+
+    """
+
+    start_token: int
+    end_token: int
+
+
+@dataclass
+class FakeSentence:
+    """
+    A sentence stand-in with what the planner and writers read.
+
+    Args:
+        id: Sentence id.
+        text_oe: Old English text.
+        text_modern: Modern English text.
+        heading_role: Heading role value, or ``None``.
+        verse_line_start: First verse line, or ``None`` for prose.
+        paragraph: Paragraph stand-in.
+        tokens: One token per Old English word.
+
+    """
+
+    id: int
+    text_oe: str
+    text_modern: str
+    heading_role: str | None
+    verse_line_start: int | None
+    paragraph: Any
+    tokens: list[FakeToken] = field(default_factory=list)
+
+    @property
+    def is_verse(self) -> bool:
+        """
+        Whether the sentence is verse.
+
+        Returns:
+            ``True`` when it has a first verse line.
+
+        """
+        return self.verse_line_start is not None
+
+    @property
+    def sorted_tokens(self) -> tuple[list[FakeToken], dict[int, int]]:
+        """
+        Return the tokens and where each starts in the text.
+
+        Returns:
+            The tokens in text order and a token id to start offset map.
+
+        """
+        starts: dict[int, int] = {}
+        pos = 0
+        for token in self.tokens:
+            found = self.text_oe.find(token.surface, pos)
+            starts[token.id] = found
+            pos = found + len(token.surface)
+        return self.tokens, starts
+
+
+class FakeNumbering:
+    """
+    A ``NoteNumbering`` stand-in.
+
+    Args:
+        numbered: ``(number, note)`` pairs.
+        by_sentence: Sentence id to ``{end token id: [numbers]}``.
+
+    """
+
+    def __init__(
+        self,
+        numbered: list[tuple[int, FakeNote]],
+        by_sentence: dict[int, dict[int, list[int]]],
+    ) -> None:
+        #: ``(number, note)`` pairs.
+        self.numbered = numbered
+        #: Sentence id to note numbers by end token.
+        self._by_sentence = by_sentence
+
+    def end_token_numbers(self, sentence_id: int) -> dict[int, list[int]]:
+        """
+        Group a sentence's note numbers by end token.
+
+        Args:
+            sentence_id: The sentence id.
+
+        Returns:
+            End token id to note numbers.
+
+        """
+        return self._by_sentence.get(sentence_id, {})
+
+
+def fake_project(
+    chapters: list[list[Row]],
+) -> tuple[SimpleNamespace, FakeNumbering]:
+    """
+    Turn chapters of rows into a project stand-in with tokens and notes.
+
+    Every Old English word becomes a token; each mark that carries a note
+    puts a note on its word. Every row is its own paragraph, so the real
+    planner emits one table row per input row.
+
+    Args:
+        chapters: Chapters of rows.
+
+    Returns:
+        A project with ``sentences`` and the matching note numbering.
+
+    """
+    sentences: list[FakeSentence] = []
+    numbered: list[tuple[int, FakeNote]] = []
+    by_sentence: dict[int, dict[int, list[int]]] = {}
+    ids = iter(range(1, 10**9))
+    verse_line = 1
+    for number, rows in enumerate(chapters, 1):
+        chapter = SimpleNamespace(id=number)
+        section = SimpleNamespace(chapter=chapter)
+        for order, row in enumerate(rows, 1):
+            sid = next(ids)
+            paragraph = SimpleNamespace(id=sid, order=order, section=section)
+            line = verse_line if row.is_verse and not row.role else None
+            sentence = FakeSentence(sid, row.oe, row.me, row.role, line, paragraph)
+            if line is not None:
+                verse_line += row.oe.count("\n") + 1
+            for index, match in enumerate(re.finditer(r"\S+", row.oe)):
+                token = FakeToken(next(ids), match.group(), index, sid)
+                sentence.tokens.append(token)
+                mark = row.marks[index] if index < len(row.marks) else None
+                if mark is not None and mark.note:
+                    note_number = len(numbered) + 1
+                    numbered.append((note_number, FakeNote(token.id, token.id)))
+                    by_sentence.setdefault(sid, {}).setdefault(token.id, []).append(
+                        note_number
+                    )
+            sentences.append(sentence)
+    return SimpleNamespace(sentences=sentences), FakeNumbering(numbered, by_sentence)
+
+
+def measure_real(label: str, chapters: list[list[Row]]) -> Result:
+    """
+    Time the production stack: construction, first paint and a real resize.
+
+    The first paint is the whole wait: planning, building every chapter
+    document, creating every editor, ``show()`` and laying every chapter out.
+    The relayout narrows the stack by ``NARROW_PX`` and times
+    ``ChapterStack.relayout_now`` over every chapter (the debounce delay itself
+    is excluded); the visible chapters' editors are also resized one by one so
+    the per-visible-chapter figure of the pass rule is real.
+
+    Args:
+        label: Input name.
+        chapters: Chapters of rows.
+
+    Returns:
+        The timings; ``build_s`` is the stack constructor alone.
+
+    """
+    from oeapp.ui.full_translation.chapter_stack import ChapterStack  # noqa: PLC0415
+    from oeapp.ui.full_translation.fonts import ColumnFonts  # noqa: PLC0415
+    from oeapp.ui.full_translation.reading_selection import (  # noqa: PLC0415
+        ReadingSelection,
+    )
+
+    project, numbering = fake_project(chapters)
+    t0 = time.perf_counter()
+    stack = ChapterStack(
+        project,  # type: ignore[arg-type]
+        numbering,  # type: ignore[arg-type]
+        ColumnFonts.old_english(),
+        ColumnFonts.modern_english(),
+        ReadingSelection(),
+    )
+    build_s = time.perf_counter() - t0
+    stack.resize(VIEW_W, VIEW_H)
+    stack.show()
+    QApplication.processEvents()
+    stack.relayout_now()
+    heights = [slot.document.size().height() for slot in stack.chapters]
+    first_paint_s = time.perf_counter() - t0
+    visible = [
+        slot.widget
+        for slot in stack.chapters
+        if slot.widget is not None and slot.widget.y() < VIEW_H
+    ]
+    wide = stack.viewport().width()
+    per_visible = []
+    for widget in visible:
+        t = time.perf_counter()
+        widget.resize(wide - NARROW_PX, widget.height())
+        widget.document().size()
+        per_visible.append(time.perf_counter() - t)
+        widget.resize(wide, widget.height())
+    stack.resize(VIEW_W - NARROW_PX, VIEW_H)
+    t0 = time.perf_counter()
+    stack.relayout_now()
+    QApplication.processEvents()
+    relayout_all_s = time.perf_counter() - t0
+    relayout_s = max(per_visible, default=0.0)
+    n_rows = sum(len(slot.rows.rows) for slot in stack.chapters)
+    result = Result(
+        label,
+        n_rows,
+        len(stack.chapters),
+        build_s,
+        first_paint_s,
+        relayout_s,
+        relayout_all_s,
+        sum(heights) / max(n_rows, 1),
+    )
+    stack.close()
+    stack.deleteLater()
+    return result
+
+
 def format_result(result: Result) -> str:
     """
     Format a result as one table row.
@@ -688,7 +938,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--chronicle", action="store_true")
     p.add_argument("--synthetic", type=int)
     p.add_argument("--chapters", type=int, default=50)
-    p.add_argument("--real", action="store_true")
+    p.add_argument(
+        "--real",
+        action="store_true",
+        help="measure the production ChapterStack instead of the throwaway builder",
+    )
     return p.parse_args(argv)
 
 
@@ -732,22 +986,29 @@ def main(argv: list[str] | None = None) -> int:
 
     """
     args = parse_args(argv)
-    if args.real:
-        print("--real needs T10 (ChapterTableBuilder is not built yet)")
-        return 2
     app = QApplication.instance() or QApplication(sys.argv[:1])
-    from oeapp.ui.application import register_fonts  # noqa: PLC0415
+    from oeapp.ui.application import apply_ui_font, register_fonts  # noqa: PLC0415
 
     register_fonts()
-    oe_font = make_font(OE_FAMILY, OE_FONT_PX)
-    me_font = make_font(ME_FAMILY, ME_FONT_PX)
+    if args.real:
+        from oeapp.ui.full_translation.fonts import ColumnFonts  # noqa: PLC0415
+
+        apply_ui_font(app)  # type: ignore[arg-type]
+        oe_font, me_font = ColumnFonts.old_english(), ColumnFonts.modern_english()
+    else:
+        oe_font = make_font(OE_FAMILY, OE_FONT_PX)
+        me_font = make_font(ME_FAMILY, ME_FONT_PX)
     oe_got, me_got = QFontInfo(oe_font).family(), QFontInfo(me_font).family()
     print(f"fonts: OE={oe_got} ME={me_got}")
     if oe_got != OE_FAMILY or me_got != ME_FAMILY:
         print("fallback family: run invalid")
         return 1
     for label, chapters in collect_inputs(args):
-        print(format_result(measure(label, chapters, oe_font, me_font)), flush=True)
+        if args.real:
+            result = measure_real(label, chapters)
+        else:
+            result = measure(label, chapters, oe_font, me_font)
+        print(format_result(result), flush=True)
     del app
     return 0
 

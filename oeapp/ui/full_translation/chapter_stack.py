@@ -1,0 +1,476 @@
+"""One scroll area holding every chapter table of the Full Translation view."""
+
+from __future__ import annotations
+
+from bisect import bisect_right
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QTimer, Signal
+from PySide6.QtGui import QTextCursor, QTextDocument
+from PySide6.QtWidgets import QApplication, QFrame, QScrollArea, QVBoxLayout, QWidget
+
+from oeapp.services.full_translation_rows import FullTranslationRowPlanner
+from oeapp.ui.full_translation.chapter_table_builder import ChapterTableBuilder
+from oeapp.ui.full_translation.chapter_text_edit import ChapterTextEdit
+from oeapp.ui.full_translation.constants import GUTTER_WIDTH_PX, RELAYOUT_DELAY_MS
+from oeapp.ui.full_translation.position_map import PositionMap
+from oeapp.ui.full_translation.view_mode import Column, ViewMode
+
+if TYPE_CHECKING:
+    from PySide6.QtGui import QFont, QResizeEvent, QShowEvent
+
+    from oeapp.models.full_translation_rows import ChapterRows
+    from oeapp.models.project import Project
+    from oeapp.models.token import Token
+    from oeapp.services.note_numbering import NoteNumbering
+    from oeapp.ui.full_translation.reading_selection import ReadingSelection
+
+#: Distance below the viewport top at which :meth:`ChapterStack.top_sentence_id`
+#: looks for the sentence at the top (inside the first line of a sentence that
+#: :meth:`ChapterStack.scroll_to_sentence` placed with its default padding).
+TOP_PROBE_PX = 18
+
+#: Most layout passes :meth:`ChapterStack._settle` makes.
+SETTLE_PASSES = 4
+
+
+@dataclass
+class ChapterSlot:
+    """
+    One chapter: its rows, its document, its positions and its widget.
+
+    The document and map belong to the slot, not to the widget, so a chapter
+    can lose its widget and get one back without being rebuilt.
+
+    Args:
+        rows: The chapter's planned rows.
+        document: The chapter's table document.
+        position_map: Where tokens, sentences and notes sit in the document.
+        widget: The chapter's editor, or ``None`` when it has none.
+
+    """
+
+    #: The chapter's planned rows.
+    rows: ChapterRows
+    #: The chapter's table document.
+    document: QTextDocument
+    #: Where tokens, sentences and notes sit in the document.
+    position_map: PositionMap
+    #: The chapter's editor, or ``None``.
+    widget: ChapterTextEdit | None
+
+
+@dataclass(frozen=True)
+class StackHit:
+    """
+    One search occurrence in the stack.
+
+    Args:
+        chapter_index: Index of the chapter in :attr:`ChapterStack.chapters`.
+        sentence_id: The sentence holding the occurrence.
+        column: The column the occurrence is in.
+        start: Start offset in the chapter document.
+        end: End offset in the chapter document.
+
+    """
+
+    #: Index of the chapter in the stack.
+    chapter_index: int
+    #: The sentence holding the occurrence.
+    sentence_id: int
+    #: The column the occurrence is in.
+    column: Column
+    #: Start offset in the chapter document.
+    start: int
+    #: End offset in the chapter document.
+    end: int
+
+
+class ChapterStack(QScrollArea):
+    """
+    Every chapter of a project as a table, stacked in one scroll area.
+
+    The stack owns the only scrollbar, forwards the chapters' reading signals,
+    shares one :class:`ReadingSelection` with every chapter and keeps the
+    chapters' last width while a resize burst is under way, so the tables
+    relayout once, after :data:`RELAYOUT_DELAY_MS`.
+
+    Args:
+        project: The project to show.
+        notes: Project-wide note numbering.
+        oe_font: Pixel-sized Old English font.
+        me_font: Pixel-sized Modern English font.
+        selection: The window's reading selection.
+        parent: Parent widget.
+
+    """
+
+    #: Emitted with the token when a token is selected.
+    token_selected = Signal(object)
+    #: Emitted when the selected token is deselected.
+    token_deselected = Signal()
+    #: Emitted with the sentence id when a sentence is selected.
+    sentence_clicked = Signal(int)
+    #: Emitted when the selected sentence is unselected.
+    sentence_unselected = Signal()
+    #: Emitted with the note number when a note pill is clicked.
+    note_clicked = Signal(int)
+    #: Emitted with the token under the pointer, else ``None``.
+    token_hovered = Signal(object)
+    #: Emitted with the sentence id when a token is double-clicked.
+    sentence_activated = Signal(int)
+
+    def __init__(  # noqa: PLR0913, PLR0917
+        self,
+        project: Project,
+        notes: NoteNumbering,
+        oe_font: QFont,
+        me_font: QFont,
+        selection: ReadingSelection,
+        parent: QWidget | None = None,
+    ) -> None:
+        """
+        Plan the project and build a table and an editor for every chapter.
+
+        Args:
+            project: The project to show.
+            notes: Project-wide note numbering.
+            oe_font: Pixel-sized Old English font.
+            me_font: Pixel-sized Modern English font.
+            selection: The window's reading selection.
+            parent: Parent widget.
+
+        """
+        super().__init__(parent)
+        #: Writes chapter rows into documents.
+        self._builder = ChapterTableBuilder(oe_font, me_font, notes)
+        #: The window's reading selection.
+        self._selection = selection
+        #: Note number to the ids of its first and last token.
+        self._note_spans: dict[int, tuple[int, int]] = {
+            number: (note.start_token, note.end_token)
+            for number, note in notes.numbered
+            if note.start_token and note.end_token
+        }
+        #: The shown view mode.
+        self._mode = ViewMode.SIDE_BY_SIDE
+        #: The width the chapter widgets currently follow.
+        self._applied_width: int | None = None
+        #: Chapter index of every sentence.
+        self._sentence_chapter: dict[int, int] = {}
+        #: The chapters, in order.
+        self.chapters: list[ChapterSlot] = []
+        #: Runs the relayout once a resize burst is over.
+        self._relayout_timer = QTimer(self)
+        self._relayout_timer.setSingleShot(True)
+        self._relayout_timer.setInterval(RELAYOUT_DELAY_MS)
+        self._relayout_timer.timeout.connect(self.relayout_now)
+        #: The widget that holds the chapter editors.
+        self._body = QWidget()
+        #: The vertical layout of the chapter editors.
+        self._column = QVBoxLayout(self._body)
+        self._column.setContentsMargins(0, 0, 0, 0)
+        self._column.setSpacing(0)
+        # Spare height goes below the chapters, never between or above them.
+        self._column.addStretch(1)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        # Always on, so the viewport width never changes when the content grows.
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+        self.setWidget(self._body)
+        for rows in FullTranslationRowPlanner(project).plan():
+            self._add_chapter(rows)
+
+    # ------------------------------------------------------------------
+    # Building
+    # ------------------------------------------------------------------
+
+    def _add_chapter(self, rows: ChapterRows) -> None:
+        """
+        Build one chapter's document and editor and stack it at the end.
+
+        Args:
+            rows: The chapter's planned rows.
+
+        Side Effects:
+            Appends a slot and its editor.
+
+        """
+        document = QTextDocument()
+        self._builder.build(document, rows, self._mode)
+        slot = ChapterSlot(rows, document, PositionMap.from_document(document), None)
+        index = len(self.chapters)
+        for sentence_id in slot.position_map.sentence_ids:
+            self._sentence_chapter[sentence_id] = index
+        edit = ChapterTextEdit(self._body)
+        edit.apply_selection(self._selection)
+        self._forward_signals(edit)
+        self._show_in(edit, slot)
+        slot.widget = edit
+        self.chapters.append(slot)
+        self._column.insertWidget(index, edit)
+
+    def _show_in(self, edit: ChapterTextEdit, slot: ChapterSlot) -> None:
+        """
+        Show a slot's document in an editor.
+
+        Args:
+            edit: The editor.
+            slot: The chapter slot.
+
+        """
+        tokens: dict[int, Token] = {
+            token.id: token
+            for row in slot.rows.rows
+            for sentence in row.sentences
+            for token in sentence.sorted_tokens[0]
+            if token.id is not None
+        }
+        edit.show_chapter(slot.document, slot.position_map, tokens, self._note_spans)
+
+    def _forward_signals(self, edit: ChapterTextEdit) -> None:
+        """
+        Re-emit an editor's reading signals from the stack.
+
+        Args:
+            edit: The chapter editor.
+
+        """
+        edit.token_selected.connect(self.token_selected)
+        edit.token_deselected.connect(self.token_deselected)
+        edit.sentence_clicked.connect(self.sentence_clicked)
+        edit.sentence_unselected.connect(self.sentence_unselected)
+        edit.note_clicked.connect(self.note_clicked)
+        edit.token_hovered.connect(self.token_hovered)
+        edit.sentence_activated.connect(self.sentence_activated)
+
+    def set_mode(self, mode: ViewMode) -> None:
+        """
+        Rebuild every chapter for a view mode, keeping the top sentence.
+
+        Args:
+            mode: The view mode to show.
+
+        Side Effects:
+            Rebuilds every chapter document and position map and scrolls so
+            the sentence that was at the top stays there. The selection is
+            the window's and is not touched.
+
+        """
+        top = self.top_sentence_id()
+        self._mode = mode
+        for slot in self.chapters:
+            self._builder.build(slot.document, slot.rows, mode)
+            slot.position_map = PositionMap.from_document(slot.document)
+            if slot.widget is not None:
+                self._show_in(slot.widget, slot)
+        self._settle()
+        if top is not None:
+            self.scroll_to_sentence(top)
+
+    def apply_selection(self) -> None:
+        """
+        Repaint every chapter's highlights from the shared selection.
+
+        Side Effects:
+            Recomposes each chapter editor's highlights.
+
+        """
+        for slot in self.chapters:
+            if slot.widget is not None:
+                slot.widget.apply_selection(self._selection)
+
+    # ------------------------------------------------------------------
+    # Width
+    # ------------------------------------------------------------------
+
+    @property
+    def relayout_pending(self) -> bool:
+        """
+        Whether a resize is waiting for its debounced relayout.
+
+        Returns:
+            ``True`` while the relayout timer is running.
+
+        """
+        return self._relayout_timer.isActive()
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
+        """
+        Follow the viewport width at once the first time, later after a delay.
+
+        Args:
+            event: The resize event.
+
+        """
+        super().resizeEvent(event)
+        if self._applied_width is None:
+            self.relayout_now()
+        else:
+            self._relayout_timer.start()
+
+    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802
+        """
+        Lay the chapters out at the shown width, once the viewport has its size.
+
+        Args:
+            event: The show event.
+
+        Side Effects:
+            Makes the chapters follow the viewport width at once.
+
+        """
+        super().showEvent(event)
+        self._applied_width = None
+        self.relayout_now()
+
+    def relayout_now(self) -> None:
+        """
+        Make every chapter follow the viewport width.
+
+        Side Effects:
+            Stops a pending relayout and resizes the chapter column, which
+            re-fits every chapter's columns; a scrolled view keeps its top
+            sentence.
+        """
+        self._relayout_timer.stop()
+        width = self.viewport().width()
+        if width == self._applied_width:
+            return
+        scrolled = self.verticalScrollBar().value() > 0
+        top = self.top_sentence_id() if scrolled else None
+        self._applied_width = width
+        self._body.setFixedWidth(width)
+        self._settle()
+        if top is not None:
+            self.scroll_to_sentence(top)
+
+    def _settle(self) -> None:
+        """
+        Lay the chapter column out now, so geometry queries are current.
+
+        Side Effects:
+            Evaluates every chapter's layout and the column's geometry.
+        """
+        # Widths first, so each document lays out at its real width; then the
+        # heights those layouts give. Heights can change the columns' fit, so
+        # repeat until the column height is stable.
+        height = -1
+        for _ in range(SETTLE_PASSES):
+            self._column.setGeometry(self._body.rect())
+            for slot in self.chapters:
+                slot.document.size()
+            self._column.invalidate()
+            self._column.activate()
+            new = max(self._column.sizeHint().height(), self.viewport().height())
+            self._body.resize(self._body.width(), new)
+            if new == height:
+                break
+            height = new
+        self._column.setGeometry(self._body.rect())
+        QApplication.sendPostedEvents(self._body, QEvent.Type.LayoutRequest)
+
+    # ------------------------------------------------------------------
+    # Navigation
+    # ------------------------------------------------------------------
+
+    def edit_for_sentence(self, sentence_id: int) -> ChapterTextEdit | None:
+        """
+        Find the editor that shows a sentence.
+
+        Args:
+            sentence_id: The sentence id.
+
+        Returns:
+            The chapter's editor, or ``None`` if the sentence is not shown.
+
+        """
+        index = self._sentence_chapter.get(sentence_id)
+        return None if index is None else self.chapters[index].widget
+
+    def scroll_to_sentence(self, sentence_id: int, *, padding: int = 8) -> None:
+        """
+        Scroll so a sentence starts a little below the viewport top.
+
+        Args:
+            sentence_id: The sentence id.
+
+        Keyword Args:
+            padding: Pixels between the viewport top and the sentence.
+
+        Side Effects:
+            Moves the vertical scrollbar.
+
+        """
+        edit = self.edit_for_sentence(sentence_id)
+        if edit is None:
+            return
+        spans = edit.position_map.sentence_spans(sentence_id)
+        if not spans:
+            return
+        cursor = QTextCursor(edit.document())
+        cursor.setPosition(min(start for start, _end in spans.values()))
+        # Cursor rectangles are in viewport coordinates, which a theme may
+        # inset from the editor's own.
+        point = QPoint(0, edit.cursorRect(cursor).top())
+        top = edit.viewport().mapTo(self._body, point).y()
+        self.verticalScrollBar().setValue(top - padding)
+
+    def top_sentence_id(self) -> int | None:
+        """
+        Find the sentence at the top of the viewport.
+
+        Returns:
+            The sentence id, or ``None`` when nothing is shown there.
+
+        """
+        probe = self.verticalScrollBar().value() + TOP_PROBE_PX
+        for slot in self.chapters:
+            edit = slot.widget
+            if edit is None or probe >= edit.y() + edit.height():
+                continue
+            layout = edit.document().documentLayout()
+            margin = edit.document().documentMargin()
+            inset = edit.viewport().pos()
+            for x in (GUTTER_WIDTH_PX + margin + 10, margin + 10):
+                point = QPointF(x, max(probe - edit.y() - inset.y(), 0))
+                position = layout.hitTest(point, Qt.HitTestAccuracy.FuzzyHit)
+                found = slot.position_map.sentence_at(position)
+                if found is not None:
+                    return found
+        return None
+
+    # ------------------------------------------------------------------
+    # Search
+    # ------------------------------------------------------------------
+
+    def search_ranges(self, pattern: str) -> list[StackHit]:
+        """
+        Find every occurrence of a pattern in the searchable cell text.
+
+        Args:
+            pattern: Text to match case-insensitively.
+
+        Returns:
+            The occurrences in document order, chapter by chapter.
+
+        """
+        if not pattern:
+            return []
+        hits: list[StackHit] = []
+        for index, slot in enumerate(self.chapters):
+            content = slot.position_map.content_ranges()
+            starts = [item[0] for item in content]
+            cursor = QTextCursor(slot.document)
+            while True:
+                cursor = slot.document.find(pattern, cursor)
+                if cursor.isNull():
+                    break
+                start, end = cursor.selectionStart(), cursor.selectionEnd()
+                at = bisect_right(starts, start) - 1
+                if at >= 0 and end <= content[at][1]:
+                    _s, _e, column, sentence_id = content[at]
+                    hits.append(StackHit(index, sentence_id, column, start, end))
+        return hits

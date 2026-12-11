@@ -247,7 +247,7 @@ class ChapterTextEdit(OldEnglishTextEdit):
 
     def recompose_highlights(self) -> None:
         """
-        Write the span layer, the context tint and the current hit.
+        Write the context tint, the layers and the current hit, in paint order.
 
         Side Effects:
             Replaces the span layer and the editor's extra selections and
@@ -255,8 +255,10 @@ class ChapterTextEdit(OldEnglishTextEdit):
         """
         self.highlight_layers.set_layer(HighlightLayer.SPAN, self._span_entries())
         layers = self.highlight_layers
-        selections = layers.compose()
-        selections.extend(self._tint_selections())
+        # The translucent context tint is the base; every other layer paints
+        # above it.
+        selections = self._tint_selections()
+        selections.extend(layers.compose())
         if self._current_hit is not None:
             selections.append(
                 layers.range_selection(*self._current_hit, CURRENT_SEARCH_STYLE)
