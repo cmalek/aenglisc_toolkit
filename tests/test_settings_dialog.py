@@ -460,3 +460,24 @@ class TestBackupsLayout:
         )
         assert items[idx - 1].spacerItem().sizeHint().height() == 22
         assert items[1].spacerItem().sizeHint().height() == 18
+
+
+@pytest.mark.parametrize("mode", ["dark", "light"])
+def test_stepper_numbers_have_room(mock_main_window, qapp, mode):
+    """The stepper line edit is wide enough to show a four-digit number."""
+    from PySide6.QtGui import QFontMetrics
+
+    apply_theme(mode)
+    d = SettingsDialog(mock_main_window)
+    d.build()
+    d.dialog.show()
+    qapp.processEvents()
+    try:
+        for stepper in (d.interval_stepper, d.num_backups_stepper):
+            edit = stepper.spin.lineEdit()
+            need = QFontMetrics(edit.font()).horizontalAdvance("1440")
+            assert edit.width() >= need
+            assert stepper.width() >= need + 2 * 34
+    finally:
+        d.dialog.close()
+        qapp.processEvents()

@@ -805,10 +805,22 @@ QDialog#preferences_dialog QFrame#stepper[focused="true"] {
 QDialog#preferences_dialog QSpinBox#stepper_spin {
     background-color: transparent;
     color: $text_body;
+    padding: 0px;
     border-top: none;
     border-bottom: none;
     border-left: 1px solid $divider;
     border-right: 1px solid $divider;
+}
+
+QDialog#preferences_dialog QSpinBox#stepper_spin::up-button {
+    subcontrol-origin: border;
+    width: 0px;
+    border: none;
+}
+
+QDialog#preferences_dialog QSpinBox#stepper_spin::down-button {
+    width: 0px;
+    border: none;
 }
 
 QDialog#preferences_dialog QToolButton#stepper_button {
