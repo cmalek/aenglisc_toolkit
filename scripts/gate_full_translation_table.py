@@ -156,7 +156,10 @@ class Result:
         first_paint_s: Seconds to create, show and lay out every chapter.
         relayout_s: Worst relayout seconds over the visible chapters.
         relayout_all_s: Relayout seconds summed over every chapter.
-        row_px: Mean laid-out pixels per row.
+        row_px: Mean laid-out pixels per row (built chapters only with ``--real``).
+        built: Chapters built at first paint (``--real``; else every chapter).
+        scroll_far_s: Seconds to ``scroll_to_sentence`` into the last chapter
+            and build what that brings near (``--real``).
 
     """
 
@@ -168,6 +171,8 @@ class Result:
     relayout_s: float
     relayout_all_s: float
     row_px: float
+    built: int = 0
+    scroll_far_s: float = 0.0
 
     @property
     def passed(self) -> bool:
@@ -827,8 +832,10 @@ def measure_real(label: str, chapters: list[list[Row]]) -> Result:
     """
     Time the production stack: construction, first paint and a real resize.
 
-    The first paint is the whole wait: planning, building every chapter
-    document, creating every editor, ``show()`` and laying every chapter out.
+    The first paint is the whole wait: planning, ``show()`` and building and
+    laying out the chapters near the viewport (the stack builds lazily). After
+    the relayout the last chapter's middle sentence is scrolled to, timing the
+    scroll to a far chapter.
     The relayout narrows the stack by ``NARROW_PX`` and times
     ``ChapterStack.relayout_now`` over every chapter (the debounce delay itself
     is excluded); the visible chapters' editors are also resized one by one so
@@ -862,7 +869,9 @@ def measure_real(label: str, chapters: list[list[Row]]) -> Result:
     stack.show()
     QApplication.processEvents()
     stack.relayout_now()
-    heights = [slot.document.size().height() for slot in stack.chapters]
+    built_slots = [slot for slot in stack.chapters if slot.document is not None]
+    heights = [slot.document.size().height() for slot in built_slots]  # type: ignore[union-attr]
+    built_rows = sum(len(slot.rows.rows) for slot in built_slots)
     first_paint_s = time.perf_counter() - t0
     visible = [
         slot.widget
@@ -884,6 +893,11 @@ def measure_real(label: str, chapters: list[list[Row]]) -> Result:
     relayout_all_s = time.perf_counter() - t0
     relayout_s = max(per_visible, default=0.0)
     n_rows = sum(len(slot.rows.rows) for slot in stack.chapters)
+    far = stack.chapters[-1].rows.rows
+    t0 = time.perf_counter()
+    stack.scroll_to_sentence(far[len(far) // 2].sentences[0].id)
+    QApplication.processEvents()
+    scroll_far_s = time.perf_counter() - t0
     result = Result(
         label,
         n_rows,
@@ -892,7 +906,9 @@ def measure_real(label: str, chapters: list[list[Row]]) -> Result:
         first_paint_s,
         relayout_s,
         relayout_all_s,
-        sum(heights) / max(n_rows, 1),
+        sum(heights) / max(built_rows, 1),
+        len(built_slots),
+        scroll_far_s,
     )
     stack.close()
     stack.deleteLater()
@@ -915,7 +931,8 @@ def format_result(result: Result) -> str:
         f"build_s={result.build_s:.3f} | first_paint_s={result.first_paint_s:.3f} | "
         f"relayout_s={result.relayout_s:.3f} | "
         f"relayout_all_s={result.relayout_all_s:.3f} | "
-        f"row_px={result.row_px:.1f} | "
+        f"row_px={result.row_px:.1f} | built={result.built} | "
+        f"scroll_far_s={result.scroll_far_s:.3f} | "
         f"{'PASS' if result.passed else 'FAIL'}"
     )
 

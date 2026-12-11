@@ -1,6 +1,9 @@
 """Pinned layout, timing and typography constants for the Full Translation table."""
 
+from types import MappingProxyType
 from typing import Final
+
+from oeapp.models.full_translation_rows import RowKind
 
 #: Width in pixels of the paragraph-number gutter column.
 GUTTER_WIDTH_PX: Final[int] = 44
@@ -60,3 +63,18 @@ FIRST_PAINT_BUDGET_S: Final[float] = 1.0
 
 #: Relayout budget in seconds (ADR 0030 D6).
 RELAYOUT_BUDGET_S: Final[float] = 0.3
+
+#: Debounce delay in milliseconds before building the chapters a scroll brought
+#: near the viewport.
+SCROLL_BUILD_DELAY_MS: Final[int] = 50
+
+#: Estimated height in pixels of one planned row, by kind, used for the
+#: placeholder of a chapter that is not built yet. Measured by the T1/T10 gate
+#: (``row_px``: about 130 px for prose, 42 px for a single-line stanza).
+ROW_ESTIMATE_PX: Final[MappingProxyType[RowKind, int]] = MappingProxyType(
+    {RowKind.HEADING: 130, RowKind.PARAGRAPH: 130, RowKind.STANZA: 42}
+)
+
+#: Estimated height in pixels of each source line of a stanza row (about 177 px
+#: for the five-line stanzas of Maldon).
+STANZA_LINE_ESTIMATE_PX: Final[int] = 35

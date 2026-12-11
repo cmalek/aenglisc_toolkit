@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 from oeapp.models.chapter import Chapter
+from oeapp.models.full_translation_rows import RowKind
 from oeapp.models.note import Note
 from oeapp.models.paragraph import Paragraph
 from oeapp.models.project import Project
@@ -17,7 +18,11 @@ from oeapp.ui.full_translation.chapter_stack import (
     StackHit,
 )
 from oeapp.ui.full_translation.chapter_table_builder import ChapterTableBuilder
-from oeapp.ui.full_translation.constants import RELAYOUT_DELAY_MS
+from oeapp.ui.full_translation.constants import (
+    RELAYOUT_DELAY_MS,
+    ROW_ESTIMATE_PX,
+    SCROLL_BUILD_DELAY_MS,
+)
 from oeapp.ui.full_translation.reading_selection import ReadingSelection
 from oeapp.ui.full_translation.view_mode import Column, ViewMode
 from PySide6.QtCore import QPoint, QPointF, Qt
@@ -90,9 +95,35 @@ def _stack(qtbot, session, fonts, register=True, **kwargs):  # noqa: F811
     return SimpleNamespace(stack=stack, selection=selection, sentences=sentences)
 
 
+def _build_all(ctx):
+    """Build every chapter, as an eager stack would have."""
+    for index in range(len(ctx.stack.chapters)):
+        ctx.stack.ensure_built(index)
+    return ctx
+
+
 @pytest.fixture
 def stack(qtbot, db_session, fonts):  # noqa: F811
-    return _stack(qtbot, db_session, fonts)
+    return _build_all(_stack(qtbot, db_session, fonts))
+
+
+@pytest.fixture
+def lazy(qtbot, db_session, fonts):  # noqa: F811
+    """Five chapters of ten prose rows; only the first is near the viewport."""
+    return _stack(qtbot, db_session, fonts, chapters=5)
+
+
+def _view_y(ctx, sentence):
+    """Viewport y of a sentence's first line."""
+    edit = ctx.stack.edit_for_sentence(sentence.id)
+    start = min(s for s, _e in edit.position_map.sentence_spans(sentence.id).values())
+    cursor = QTextCursor(edit.document())
+    cursor.setPosition(start)
+    return (
+        edit.viewport()
+        .mapTo(ctx.stack.viewport(), QPoint(0, edit.cursorRect(cursor).top()))
+        .y()
+    )
 
 
 def test_chapter_widgets_stack_vertically_in_one_scroll_area(qtbot, stack):
@@ -205,9 +236,15 @@ def test_search_ranges_come_back_in_document_order_across_chapters(qtbot, stack)
     only_oe = stack.stack.search_ranges("gardena")
     assert len(only_oe) == 30
     assert {hit.column for hit in only_oe} == {Column.OLD_ENGLISH}
-    assert stack.stack.search_ranges("1") == [] or all(
-        hit.column in (Column.OLD_ENGLISH, Column.MODERN_ENGLISH)
-        for hit in stack.stack.search_ranges("1")
+    ones = stack.stack.search_ranges("1")
+    expected = sum(
+        sentence.text_oe.count("1") + sentence.text_modern.count("1")
+        for sentence in stack.sentences
+    )
+    assert expected > 0
+    assert len(ones) == expected
+    assert [(h.chapter_index, h.start) for h in ones] == sorted(
+        (h.chapter_index, h.start) for h in ones
     )
 
 
@@ -273,3 +310,178 @@ def test_signals_from_chapters_are_re_emitted(qtbot, stack):
     edit = stack.stack.chapters[1].widget
     edit.sentence_clicked.emit(42)
     assert seen == [42]
+
+
+# ----------------------------------------------------------------------
+# T10 review: showEvent, trailing stretch, relayout while scrolled
+# ----------------------------------------------------------------------
+
+
+def test_show_event_lays_the_chapters_out_at_the_shown_width(
+    qtbot,
+    db_session,
+    fonts,  # noqa: F811
+):
+    project, _sentences = _project(db_session, chapters=1, per_chapter=3)
+    stack = ChapterStack(project, NoteNumbering(project), *fonts, ReadingSelection())
+    qtbot.addWidget(stack)
+    stack.resize(700, 400)
+    stack.show()
+    qtbot.wait(20)
+    assert stack.chapters[0].widget.width() == stack.viewport().width()
+    stack.hide()
+    stack.resize(640, 400)
+    stack.show()
+    qtbot.wait(20)
+    assert not stack.relayout_pending
+    assert stack.chapters[0].widget.width() == stack.viewport().width()
+
+
+def test_spare_height_goes_below_the_chapters(qtbot, db_session, fonts):  # noqa: F811
+    ctx = _build_all(_stack(qtbot, db_session, fonts, chapters=1, per_chapter=1))
+    stack = ctx.stack
+    stack.resize(800, 900)
+    stack.relayout_now()
+    qtbot.wait(20)
+    edit = stack.chapters[0].widget
+    assert edit.y() == 0
+    assert edit.height() < stack.viewport().height()
+    last = stack.widget().layout().itemAt(stack.widget().layout().count() - 1)
+    assert last.spacerItem() is not None
+
+
+def test_relayout_while_scrolled_keeps_the_top_sentence(qtbot, stack):
+    target = stack.sentences[15]
+    stack.stack.scroll_to_sentence(target.id)
+    qtbot.wait(20)
+    assert stack.stack.top_sentence_id() == target.id
+    stack.stack.resize(620, 400)
+    stack.stack.relayout_now()
+    qtbot.wait(20)
+    assert stack.stack.top_sentence_id() == target.id
+
+
+# ----------------------------------------------------------------------
+# T11: lazy documents and widgets
+# ----------------------------------------------------------------------
+
+
+def test_only_near_viewport_chapters_get_widgets(qtbot, lazy):
+    chapters = lazy.stack.chapters
+    assert chapters[0].widget is not None
+    assert chapters[0].document is not None
+    for slot in chapters[2:]:
+        assert slot.widget is None
+        assert slot.document is None
+        assert slot.position_map is None
+        assert slot.placeholder is not None
+
+
+def test_placeholder_height_comes_from_the_row_estimate(qtbot, lazy):
+    slot = lazy.stack.chapters[4]
+    assert slot.placeholder.height() == 10 * ROW_ESTIMATE_PX[RowKind.PARAGRAPH]
+
+
+def test_building_a_chapter_above_the_viewport_does_not_move_the_visible_text(
+    qtbot, lazy
+):
+    target = lazy.sentences[42]  # chapter index 4
+    lazy.stack.scroll_to_sentence(target.id)
+    qtbot.wait(SCROLL_BUILD_DELAY_MS * 3)
+    assert lazy.stack.chapters[1].widget is None
+    before = _view_y(lazy, target)
+    lazy.stack.ensure_built(1)
+    qtbot.wait(SCROLL_BUILD_DELAY_MS * 3)
+    assert lazy.stack.chapters[1].widget is not None
+    assert _view_y(lazy, target) == before == 8
+    assert lazy.stack.top_sentence_id() == target.id
+
+
+def test_scrolling_builds_chapters_as_they_come_near(qtbot, lazy):
+    bar = lazy.stack.verticalScrollBar()
+    bar.setValue(bar.maximum())
+    qtbot.waitUntil(lambda: lazy.stack.chapters[4].widget is not None, timeout=3000)
+    assert lazy.stack.chapters[1].widget is None
+
+
+def test_search_hit_in_an_unbuilt_chapter_is_found_and_scrolled_to(qtbot, lazy):
+    target = lazy.sentences[42]  # chapter 4
+    assert lazy.stack.chapters[4].widget is None
+    hits = lazy.stack.search_ranges("c5s2")
+    assert {h.sentence_id for h in hits} == {target.id}
+    assert lazy.stack.chapters[4].widget is None
+    lazy.stack.scroll_to_sentence(hits[0].sentence_id)
+    qtbot.wait(SCROLL_BUILD_DELAY_MS * 3)
+    assert lazy.stack.chapters[4].widget is not None
+    assert lazy.stack.top_sentence_id() == target.id
+    assert _view_y(lazy, target) == 8
+
+
+def test_lazy_search_equals_eager_search(qtbot, lazy):
+    patterns = ["c", "c3s4", "gardena", "of the kings", "LISTEN", "1", "zzz", " "]
+    lazy_hits = {p: lazy.stack.search_ranges(p) for p in patterns}
+    assert lazy.stack.chapters[4].widget is None  # searching built no widget
+    assert lazy.stack.chapters[4].document is None
+    _build_all(lazy)
+    for pattern in patterns:
+        assert lazy.stack.search_ranges(pattern) == lazy_hits[pattern], pattern
+    assert lazy_hits["zzz"] == []
+
+
+def test_search_without_a_hit_builds_nothing(qtbot, lazy, monkeypatch):
+    calls = []
+    real = ChapterTableBuilder.build
+
+    def spy(self, document, rows, mode):
+        calls.append(rows.chapter_id)
+        return real(self, document, rows, mode)
+
+    monkeypatch.setattr(ChapterTableBuilder, "build", spy)
+    assert lazy.stack.search_ranges("nowhere in these chapters") == []
+    assert calls == []
+    assert len(lazy.stack.search_ranges("c5s2")) == 2
+    assert len(calls) == 1
+
+
+def test_selection_survives_a_widget_being_built_later(qtbot, lazy):
+    sentence = lazy.sentences[42]
+    token = sentence.sorted_tokens[0][0]
+    lazy.selection.select_token(token)
+    assert lazy.stack.chapters[4].widget is None
+    edit = lazy.stack.edit_for_sentence(sentence.id)
+    assert edit is not None
+    assert edit.selection is lazy.selection
+    assert edit.extraSelections()
+
+
+def test_edit_for_sentence_builds_on_demand(qtbot, lazy):
+    assert lazy.stack.chapters[3].widget is None
+    edit = lazy.stack.edit_for_sentence(lazy.sentences[32].id)
+    assert edit is lazy.stack.chapters[3].widget
+    assert lazy.stack.edit_for_sentence(-1) is None
+
+
+def test_relayout_skips_unbuilt_slots(qtbot, lazy):
+    lazy.stack.resize(640, 400)
+    lazy.stack.relayout_now()
+    qtbot.wait(20)
+    assert all(slot.widget is None for slot in lazy.stack.chapters[2:])
+    assert all(slot.document is None for slot in lazy.stack.chapters[2:])
+    placeholder = lazy.stack.chapters[4].placeholder
+    assert placeholder.width() == lazy.stack.viewport().width()
+
+
+def test_mode_switch_rebuilds_only_built_slots(qtbot, lazy):
+    lazy.stack.set_mode(ViewMode.MODERN_ENGLISH)
+    assert lazy.stack.chapters[4].document is None
+    edit = lazy.stack.edit_for_sentence(lazy.sentences[42].id)
+    columns = {c for _s, _e, c, _i in edit.position_map.content_ranges()}
+    assert columns == {Column.MODERN_ENGLISH}
+
+
+def test_top_sentence_over_a_placeholder_comes_from_the_row_plan(qtbot, lazy):
+    slot = lazy.stack.chapters[4]
+    bar = lazy.stack.verticalScrollBar()
+    bar.setValue(slot.placeholder.y() + 1)
+    found = lazy.stack.top_sentence_id()
+    assert found in {s.id for s in lazy.sentences[40:50]}

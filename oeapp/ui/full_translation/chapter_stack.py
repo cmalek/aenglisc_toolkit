@@ -10,17 +10,24 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QTimer, Signal
 from PySide6.QtGui import QTextCursor, QTextDocument
 from PySide6.QtWidgets import QApplication, QFrame, QScrollArea, QVBoxLayout, QWidget
 
+from oeapp.models.full_translation_rows import RowKind
 from oeapp.services.full_translation_rows import FullTranslationRowPlanner
 from oeapp.ui.full_translation.chapter_table_builder import ChapterTableBuilder
 from oeapp.ui.full_translation.chapter_text_edit import ChapterTextEdit
-from oeapp.ui.full_translation.constants import GUTTER_WIDTH_PX, RELAYOUT_DELAY_MS
+from oeapp.ui.full_translation.constants import (
+    GUTTER_WIDTH_PX,
+    RELAYOUT_DELAY_MS,
+    ROW_ESTIMATE_PX,
+    SCROLL_BUILD_DELAY_MS,
+    STANZA_LINE_ESTIMATE_PX,
+)
 from oeapp.ui.full_translation.position_map import PositionMap
 from oeapp.ui.full_translation.view_mode import Column, ViewMode
 
 if TYPE_CHECKING:
     from PySide6.QtGui import QFont, QResizeEvent, QShowEvent
 
-    from oeapp.models.full_translation_rows import ChapterRows
+    from oeapp.models.full_translation_rows import ChapterRows, TableRow
     from oeapp.models.project import Project
     from oeapp.models.token import Token
     from oeapp.services.note_numbering import NoteNumbering
@@ -34,31 +41,48 @@ TOP_PROBE_PX = 18
 #: Most layout passes :meth:`ChapterStack._settle` makes.
 SETTLE_PASSES = 4
 
+#: Most passes :meth:`ChapterStack._build_near_viewport` makes; each pass builds
+#: the chapters near the viewport and may move others into range when real
+#: heights replace estimated ones.
+BUILD_PASSES = 4
+
 
 @dataclass
 class ChapterSlot:
     """
-    One chapter: its rows, its document, its positions and its widget.
+    One chapter: its rows and, once built, its document, positions and widget.
 
-    The document and map belong to the slot, not to the widget, so a chapter
-    can lose its widget and get one back without being rebuilt.
+    A slot starts unbuilt: ``document``, ``position_map`` and ``widget`` are
+    ``None`` and a placeholder of estimated height stands in. Building fills
+    all three; the document and map belong to the slot, not to the widget.
 
     Args:
         rows: The chapter's planned rows.
-        document: The chapter's table document.
-        position_map: Where tokens, sentences and notes sit in the document.
-        widget: The chapter's editor, or ``None`` when it has none.
+        document: The chapter's table document, or ``None`` until built.
+        position_map: Where tokens, sentences and notes sit in the document,
+            or ``None`` until built.
+        widget: The chapter's editor, or ``None`` until built.
+        placeholder: The stand-in of estimated height, or ``None`` once built.
+        row_estimates: The estimated height in pixels of each planned row.
+        search_text: Case-folded text of the chapter's sentences, filled by
+            the first search.
 
     """
 
     #: The chapter's planned rows.
     rows: ChapterRows
-    #: The chapter's table document.
-    document: QTextDocument
-    #: Where tokens, sentences and notes sit in the document.
-    position_map: PositionMap
+    #: The chapter's table document, or ``None`` until built.
+    document: QTextDocument | None = None
+    #: Where tokens, sentences and notes sit in the document, or ``None``.
+    position_map: PositionMap | None = None
     #: The chapter's editor, or ``None``.
-    widget: ChapterTextEdit | None
+    widget: ChapterTextEdit | None = None
+    #: The stand-in of estimated height while unbuilt.
+    placeholder: QWidget | None = None
+    #: The estimated height in pixels of each planned row.
+    row_estimates: tuple[int, ...] = ()
+    #: Case-folded sentence text used to skip chapters a search cannot match.
+    search_text: str | None = None
 
 
 @dataclass(frozen=True)
@@ -131,7 +155,10 @@ class ChapterStack(QScrollArea):
         parent: QWidget | None = None,
     ) -> None:
         """
-        Plan the project and build a table and an editor for every chapter.
+        Plan the project and stack a placeholder for every chapter.
+
+        Chapters are built (document, map and editor) when they scroll near
+        the viewport, not here.
 
         Args:
             project: The project to show.
@@ -161,6 +188,11 @@ class ChapterStack(QScrollArea):
         self._sentence_chapter: dict[int, int] = {}
         #: The chapters, in order.
         self.chapters: list[ChapterSlot] = []
+        #: Builds the chapters a scroll brought near the viewport.
+        self._scroll_timer = QTimer(self)
+        self._scroll_timer.setSingleShot(True)
+        self._scroll_timer.setInterval(SCROLL_BUILD_DELAY_MS)
+        self._scroll_timer.timeout.connect(self._build_near_viewport)
         #: Runs the relayout once a resize burst is over.
         self._relayout_timer = QTimer(self)
         self._relayout_timer.setSingleShot(True)
@@ -182,6 +214,9 @@ class ChapterStack(QScrollArea):
         self.setWidget(self._body)
         for rows in FullTranslationRowPlanner(project).plan():
             self._add_chapter(rows)
+        self.verticalScrollBar().valueChanged.connect(
+            lambda _value: self._scroll_timer.start()
+        )
 
     # ------------------------------------------------------------------
     # Building
@@ -189,28 +224,147 @@ class ChapterStack(QScrollArea):
 
     def _add_chapter(self, rows: ChapterRows) -> None:
         """
-        Build one chapter's document and editor and stack it at the end.
+        Stack an unbuilt chapter, a placeholder of estimated height.
 
         Args:
             rows: The chapter's planned rows.
 
         Side Effects:
-            Appends a slot and its editor.
+            Appends a slot and its placeholder and records its sentences.
+
+        """
+        index = len(self.chapters)
+        estimates = tuple(self._estimate_row(row) for row in rows.rows)
+        placeholder = QWidget(self._body)
+        placeholder.setFixedHeight(max(sum(estimates), 1))
+        for row in rows.rows:
+            for sentence in row.sentences:
+                self._sentence_chapter[sentence.id] = index
+        slot = ChapterSlot(rows, placeholder=placeholder, row_estimates=estimates)
+        self.chapters.append(slot)
+        self._column.insertWidget(index, placeholder)
+
+    @staticmethod
+    def _estimate_row(row: TableRow) -> int:
+        """
+        Estimate a row's height before it is laid out.
+
+        Args:
+            row: The planned row.
+
+        Returns:
+            The estimated height in pixels.
+
+        """
+        base = ROW_ESTIMATE_PX[row.kind]
+        if row.kind is RowKind.STANZA:
+            lines = max(sentence.text_oe.count("\n") + 1 for sentence in row.sentences)
+            return max(base, STANZA_LINE_ESTIMATE_PX * lines)
+        return base
+
+    def ensure_built(self, index: int) -> ChapterSlot:
+        """
+        Build a chapter's document, map and editor if it has none.
+
+        Args:
+            index: Index of the chapter in :attr:`chapters`.
+
+        Returns:
+            The built slot.
+
+        Side Effects:
+            Replaces the placeholder with the editor; when it was above the
+            viewport the scroll value follows the height change.
+
+        """
+        self._build_slots([index])
+        return self.chapters[index]
+
+    def _build_slots(self, indices: list[int]) -> None:
+        """
+        Build the unbuilt chapters among some indices, keeping the view still.
+
+        Args:
+            indices: Chapter indices.
+
+        Side Effects:
+            Builds the chapters, lays the column out and adds the height change
+            of every chapter that sat wholly above the viewport top to the
+            scroll value, so the visible text does not move.
+
+        """
+        top = self.verticalScrollBar().value()
+        above: list[tuple[ChapterSlot, int]] = []
+        built = False
+        for index in indices:
+            slot = self.chapters[index]
+            placeholder = slot.placeholder
+            if slot.widget is not None or placeholder is None:
+                continue
+            if placeholder.y() + placeholder.height() <= top:
+                above.append((slot, placeholder.height()))
+            self._materialize(slot)
+            built = True
+        if not built:
+            return
+        self._settle()
+        delta = sum(slot.widget.height() - old for slot, old in above if slot.widget)
+        if delta:
+            self.verticalScrollBar().setValue(top + delta)
+
+    def _materialize(self, slot: ChapterSlot) -> None:
+        """
+        Build one slot's document and map and swap its placeholder for an editor.
+
+        Args:
+            slot: The unbuilt slot.
+
+        Side Effects:
+            Fills the slot and replaces the placeholder in the column.
 
         """
         document = QTextDocument()
-        self._builder.build(document, rows, self._mode)
-        slot = ChapterSlot(rows, document, PositionMap.from_document(document), None)
-        index = len(self.chapters)
-        for sentence_id in slot.position_map.sentence_ids:
-            self._sentence_chapter[sentence_id] = index
+        self._builder.build(document, slot.rows, self._mode)
+        slot.document = document
+        slot.position_map = PositionMap.from_document(document)
         edit = ChapterTextEdit(self._body)
+        edit.resize(self._applied_width or self.viewport().width(), edit.height())
         edit.apply_selection(self._selection)
         self._forward_signals(edit)
         self._show_in(edit, slot)
         slot.widget = edit
-        self.chapters.append(slot)
-        self._column.insertWidget(index, edit)
+        placeholder = slot.placeholder
+        if placeholder is not None:
+            self._column.insertWidget(self._column.indexOf(placeholder), edit)
+            self._column.removeWidget(placeholder)
+            placeholder.hide()
+            placeholder.deleteLater()
+        slot.placeholder = None
+        edit.show()
+
+    def _build_near_viewport(self) -> None:
+        """
+        Build every unbuilt chapter within one viewport height of the view.
+
+        Side Effects:
+            Builds chapters; bounded by :data:`BUILD_PASSES` because real
+            heights replacing estimates can bring more chapters into range.
+        """
+        self._scroll_timer.stop()
+        for _ in range(BUILD_PASSES):
+            height = self.viewport().height()
+            top = self.verticalScrollBar().value()
+            low, high = top - height, top + 2 * height
+            wanted = [
+                index
+                for index, slot in enumerate(self.chapters)
+                if slot.placeholder is not None
+                and slot.placeholder.y() + slot.placeholder.height() > low
+                and slot.placeholder.y() < high
+            ]
+            if not wanted:
+                return
+            self._build_slots(wanted)
 
     def _show_in(self, edit: ChapterTextEdit, slot: ChapterSlot) -> None:
         """
@@ -228,6 +382,8 @@ class ChapterStack(QScrollArea):
             for token in sentence.sorted_tokens[0]
             if token.id is not None
         }
+        if slot.document is None or slot.position_map is None:
+            return
         edit.show_chapter(slot.document, slot.position_map, tokens, self._note_spans)
 
     def _forward_signals(self, edit: ChapterTextEdit) -> None:
@@ -248,20 +404,24 @@ class ChapterStack(QScrollArea):
 
     def set_mode(self, mode: ViewMode) -> None:
         """
-        Rebuild every chapter for a view mode, keeping the top sentence.
+        Rebuild every built chapter for a view mode, keeping the top sentence.
 
         Args:
             mode: The view mode to show.
 
         Side Effects:
-            Rebuilds every chapter document and position map and scrolls so
-            the sentence that was at the top stays there. The selection is
-            the window's and is not touched.
+            Rebuilds every built chapter document and position map and
+            scrolls so the sentence that was at the top stays there. Unbuilt
+            chapters are stale by construction: they build in the new mode
+            when they come near. The selection is the window's and is not
+            touched.
 
         """
         top = self.top_sentence_id()
         self._mode = mode
         for slot in self.chapters:
+            if slot.document is None:
+                continue
             self._builder.build(slot.document, slot.rows, mode)
             slot.position_map = PositionMap.from_document(slot.document)
             if slot.widget is not None:
@@ -328,12 +488,13 @@ class ChapterStack(QScrollArea):
 
     def relayout_now(self) -> None:
         """
-        Make every chapter follow the viewport width.
+        Make every built chapter follow the viewport width.
 
         Side Effects:
             Stops a pending relayout and resizes the chapter column, which
-            re-fits every chapter's columns; a scrolled view keeps its top
-            sentence.
+            re-fits every built chapter's columns (placeholders just follow
+            the width), builds the chapters now near the viewport; a scrolled
+            view keeps its top sentence.
         """
         self._relayout_timer.stop()
         width = self.viewport().width()
@@ -344,6 +505,7 @@ class ChapterStack(QScrollArea):
         self._applied_width = width
         self._body.setFixedWidth(width)
         self._settle()
+        self._build_near_viewport()
         if top is not None:
             self.scroll_to_sentence(top)
 
@@ -352,7 +514,7 @@ class ChapterStack(QScrollArea):
         Lay the chapter column out now, so geometry queries are current.
 
         Side Effects:
-            Evaluates every chapter's layout and the column's geometry.
+            Evaluates every built chapter's layout and the column's geometry.
         """
         # Widths first, so each document lays out at its real width; then the
         # heights those layouts give. Heights can change the columns' fit, so
@@ -361,7 +523,8 @@ class ChapterStack(QScrollArea):
         for _ in range(SETTLE_PASSES):
             self._column.setGeometry(self._body.rect())
             for slot in self.chapters:
-                slot.document.size()
+                if slot.document is not None:
+                    slot.document.size()
             self._column.invalidate()
             self._column.activate()
             new = max(self._column.sizeHint().height(), self.viewport().height())
@@ -378,7 +541,7 @@ class ChapterStack(QScrollArea):
 
     def edit_for_sentence(self, sentence_id: int) -> ChapterTextEdit | None:
         """
-        Find the editor that shows a sentence.
+        Find the editor that shows a sentence, building its chapter if needed.
 
         Args:
             sentence_id: The sentence id.
@@ -386,9 +549,12 @@ class ChapterStack(QScrollArea):
         Returns:
             The chapter's editor, or ``None`` if the sentence is not shown.
 
+        Side Effects:
+            Builds the sentence's chapter when it is not built yet.
+
         """
         index = self._sentence_chapter.get(sentence_id)
-        return None if index is None else self.chapters[index].widget
+        return None if index is None else self.ensure_built(index).widget
 
     def scroll_to_sentence(self, sentence_id: int, *, padding: int = 8) -> None:
         """
@@ -401,15 +567,36 @@ class ChapterStack(QScrollArea):
             padding: Pixels between the viewport top and the sentence.
 
         Side Effects:
-            Moves the vertical scrollbar.
+            Builds the sentence's chapter and, afterwards, the chapters near
+            the new view; moves the vertical scrollbar. Chapters built above
+            the view keep the target where it is, and the position is set once
+            more at the end, so estimated heights replaced by real ones never
+            leave the sentence off its place.
+
+        """
+        if not self._place_sentence(sentence_id, padding):
+            return
+        self._build_near_viewport()
+        self._place_sentence(sentence_id, padding)
+
+    def _place_sentence(self, sentence_id: int, padding: int) -> bool:
+        """
+        Put a sentence ``padding`` pixels below the viewport top.
+
+        Args:
+            sentence_id: The sentence id.
+            padding: Pixels between the viewport top and the sentence.
+
+        Returns:
+            Whether the sentence has a position.
 
         """
         edit = self.edit_for_sentence(sentence_id)
         if edit is None:
-            return
+            return False
         spans = edit.position_map.sentence_spans(sentence_id)
         if not spans:
-            return
+            return False
         cursor = QTextCursor(edit.document())
         cursor.setPosition(min(start for start, _end in spans.values()))
         # Cursor rectangles are in viewport coordinates, which a theme may
@@ -417,19 +604,27 @@ class ChapterStack(QScrollArea):
         point = QPoint(0, edit.cursorRect(cursor).top())
         top = edit.viewport().mapTo(self._body, point).y()
         self.verticalScrollBar().setValue(top - padding)
+        return True
 
     def top_sentence_id(self) -> int | None:
         """
         Find the sentence at the top of the viewport.
 
         Returns:
-            The sentence id, or ``None`` when nothing is shown there.
+            The sentence id, or ``None`` when nothing is shown there. Over an
+            unbuilt chapter it is the first sentence of the row the estimated
+            heights put there.
 
         """
         probe = self.verticalScrollBar().value() + TOP_PROBE_PX
         for slot in self.chapters:
             edit = slot.widget
-            if edit is None or probe >= edit.y() + edit.height():
+            if edit is None:
+                holder = slot.placeholder
+                if holder is not None and probe < holder.y() + holder.height():
+                    return self._planned_sentence_at(slot, probe - holder.y())
+                continue
+            if probe >= edit.y() + edit.height():
                 continue
             layout = edit.document().documentLayout()
             margin = edit.document().documentMargin()
@@ -437,10 +632,32 @@ class ChapterStack(QScrollArea):
             for x in (GUTTER_WIDTH_PX + margin + 10, margin + 10):
                 point = QPointF(x, max(probe - edit.y() - inset.y(), 0))
                 position = layout.hitTest(point, Qt.HitTestAccuracy.FuzzyHit)
+                if slot.position_map is None:
+                    continue
                 found = slot.position_map.sentence_at(position)
                 if found is not None:
                     return found
         return None
+
+    @staticmethod
+    def _planned_sentence_at(slot: ChapterSlot, offset: int) -> int | None:
+        """
+        Find the sentence a placeholder offset falls on, from the row plan.
+
+        Args:
+            slot: An unbuilt slot.
+            offset: Pixels below the placeholder's top.
+
+        Returns:
+            The first sentence of the row at that estimated height, if any.
+
+        """
+        edge = 0
+        for row, height in zip(slot.rows.rows, slot.row_estimates, strict=True):
+            edge += height
+            if offset < edge:
+                return row.sentences[0].id
+        return slot.rows.rows[-1].sentences[0].id if slot.rows.rows else None
 
     # ------------------------------------------------------------------
     # Search
@@ -449,6 +666,11 @@ class ChapterStack(QScrollArea):
     def search_ranges(self, pattern: str) -> list[StackHit]:
         """
         Find every occurrence of a pattern in the searchable cell text.
+
+        Built chapters are searched in place. An unbuilt chapter is skipped
+        when its sentence text cannot contain the pattern; otherwise it is
+        built into a throwaway document (no widget, nothing kept), so the
+        offsets and cell tags are exactly those an eager build gives.
 
         Args:
             pattern: Text to match case-insensitively.
@@ -459,18 +681,72 @@ class ChapterStack(QScrollArea):
         """
         if not pattern:
             return []
+        needles = pattern.casefold().split()
         hits: list[StackHit] = []
         for index, slot in enumerate(self.chapters):
-            content = slot.position_map.content_ranges()
-            starts = [item[0] for item in content]
-            cursor = QTextCursor(slot.document)
-            while True:
-                cursor = slot.document.find(pattern, cursor)
-                if cursor.isNull():
-                    break
-                start, end = cursor.selectionStart(), cursor.selectionEnd()
-                at = bisect_right(starts, start) - 1
-                if at >= 0 and end <= content[at][1]:
-                    _s, _e, column, sentence_id = content[at]
-                    hits.append(StackHit(index, sentence_id, column, start, end))
+            if slot.document is not None and slot.position_map is not None:
+                document, position_map = slot.document, slot.position_map
+            elif self._may_contain(slot, needles):
+                document = QTextDocument()
+                self._builder.build(document, slot.rows, self._mode)
+                position_map = PositionMap.from_document(document)
+            else:
+                continue
+            hits.extend(self._hits_in(index, document, position_map, pattern))
         return hits
+
+    @staticmethod
+    def _may_contain(slot: ChapterSlot, needles: list[str]) -> bool:
+        """
+        Tell whether a chapter's sentence text can hold every word of a pattern.
+
+        The test is a superset of the real search: cell text is the sentences'
+        Old and Modern English text, and a pattern spanning spaces or lines
+        only needs each of its words to occur.
+
+        Args:
+            slot: An unbuilt slot.
+            needles: The case-folded words of the pattern.
+
+        Returns:
+            ``False`` only when the chapter cannot match.
+
+        """
+        if slot.search_text is None:
+            slot.search_text = "\n".join(
+                f"{sentence.text_oe}\n{sentence.text_modern}"
+                for row in slot.rows.rows
+                for sentence in row.sentences
+            ).casefold()
+        return all(needle in slot.search_text for needle in needles)
+
+    @staticmethod
+    def _hits_in(
+        index: int, document: QTextDocument, position_map: PositionMap, pattern: str
+    ) -> list[StackHit]:
+        """
+        Find a pattern's occurrences in one chapter document.
+
+        Args:
+            index: Index of the chapter.
+            document: The chapter document.
+            position_map: The map read from the document.
+            pattern: Text to match case-insensitively.
+
+        Returns:
+            The occurrences that lie inside one searchable cell.
+
+        """
+        hits: list[StackHit] = []
+        content = position_map.content_ranges()
+        starts = [item[0] for item in content]
+        cursor = QTextCursor(document)
+        while True:
+            cursor = document.find(pattern, cursor)
+            if cursor.isNull():
+                return hits
+            start, end = cursor.selectionStart(), cursor.selectionEnd()
+            at = bisect_right(starts, start) - 1
+            if at >= 0 and end <= content[at][1]:
+                _s, _e, column, sentence_id = content[at]
+                hits.append(StackHit(index, sentence_id, column, start, end))

@@ -132,6 +132,22 @@ Measured 2026-12-10 (offscreen, Junicode 23 px / Inter 18 px, 29 px fixed line h
 
 **Re-gate verdict: T11 (lazy chapter widgets) remains mandatory.** Real widgets cost about 3.5 to 9 ms per row (T1's throwaway: 0.6 to 3.7 ms), so every large input fails a non-lazy stack by a wide margin (Bede 66 s, synthetic 57 s, Chronicle 35 s, Beowulf 5.0 s). The largest real project (Institutes, 230 rows) is now a marginal FAIL on first paint (1.016 s against 1.0 s; visible relayout 0.219 s passes), which T1 had at 0.635 s; the plan says a marginal result is reported, not blocked on, and the cost is dominated by per-token run insertion in the builder, so T11 must also budget for building a chapter's document lazily (documents are built eagerly here). Relayout of the visible chapter is within 0.3 s everywhere except the single 1,000-row chapter (2.5 s; known limit accepted in the T1 ruling; real maximum chapter is 230 rows).
 
+**T11 re-gate (lazy documents and widgets; measured 2026-12-10, same inputs and setup as the T10 table).** `first_paint_s` is now constructor, `show()` and the build and layout of the chapters near the viewport only; `built` is how many chapters that was; `scroll_far_s` is `scroll_to_sentence` into the middle of the last chapter (builds it and what comes near, includes the layout).
+
+| input | rows | chapters | built | first_paint_s | relayout_s per visible chapter | relayout_all_s (built chapters) | scroll_far_s | verdict |
+|---|---|---|---|---|---|---|---|---|
+| Institutes of Polity (2) | 230 | 1 | 1 | 0.720 | 0.221 | 0.217 | 0.003 | PASS |
+| Maldon | 66 | 1 | 1 | 0.309 | 0.093 | 0.097 | 0.003 | PASS |
+| Cædmon | 45 | 1 | 1 | 0.172 | 0.050 | 0.057 | 0.003 | PASS |
+| Seafarer | 15 | 1 | 1 | 0.068 | 0.019 | 0.022 | 0.003 | PASS |
+| Beowulf | 3138 | 63 | 1 | 0.107 | 0.028 | 0.033 | 0.043 | PASS |
+| Bede, simulated | 10400 | 400 | 1 | 0.159 | 0.033 | 0.042 | 0.120 | PASS |
+| Chronicle, simulated | 6000 | 1000 | 2 | 0.104 | 0.009 | 0.023 | 0.050 | PASS |
+| synthetic 5,000 / 50 ch | 5000 | 50 | 1 | 0.784 | 0.223 | 0.220 | 0.771 | PASS |
+| single chapter, 1,000 rows | 1000 | 1 | 1 | 8.073 | 2.332 | 2.332 | 0.003 | FAIL (known limit; laziness cannot help inside one chapter) |
+
+**T11 verdict:** every real input and every simulated input passes first paint within 1.0 s with lazy construction (Institutes 0.72 s against 1.016 s in T10; its 230 rows are one chapter, so the difference is run-to-run and measurement variance, not laziness). The only FAIL is the single 1,000-row chapter (8.1 s first paint, 2.3 s relayout), the known limit accepted in the T1 ruling; the real maximum chapter is 230 rows. A scroll to a far chapter costs 0.003 to 0.12 s except the 50-chapter synthetic (0.77 s, 100 rows of 215 px per chapter, one chapter of the worst-case size).
+
 - [ ] **Step 5: Commit** — `git add scripts/gate_full_translation_table.py docs/superpowers/plans/2026-12-06-full-translation-table.md && git commit -m "chore(full-translation): performance gate for the chapter-table design (ADR 0030 D6)"`
 
 ---
@@ -446,14 +462,16 @@ def test_orphan_sentences_render_in_the_flow(qtbot, stack): ...
 
 ---
 
-### Task 11: Lazy chapter widgets (only if T1 or T10 recorded FAIL on the chapter split)
+### Task 11: Lazy chapter documents and widgets (mandatory: T1 and T10 recorded FAIL on the chapter split)
 
 **Files:**
-- Modify: `oeapp/ui/full_translation/chapter_stack.py`
+- Modify: `oeapp/ui/full_translation/chapter_stack.py`, `oeapp/ui/full_translation/constants.py`, `scripts/gate_full_translation_table.py`
 - Test: `tests/test_chapter_stack.py`
 
 **Interfaces:**
-- Produces: `ChapterStack` creates a placeholder of estimated height for a slot whose `widget is None` and builds the `ChapterTextEdit` when the slot is within one viewport height of the visible area (debounced 50 ms on scroll). `ROW_ESTIMATE_PX` is measured in T1. When a widget above the viewport is built, the scroll value is corrected by the height delta so the visible text does not jump. Search and `scroll_to_sentence` work from the slot documents, so they never require a widget.
+- Produces: laziness covers the chapter **documents** as well as the widgets, because the T10 re-gate showed the per-token `ChapterTableBuilder` cost (3.5 to 9 ms per row) dominates. `ChapterSlot(rows, document=None, position_map=None, widget=None, placeholder=None, row_estimates=(), search_text=None)`: `document`, `position_map` and `widget` are optional and built on demand; an unbuilt slot is a placeholder `QWidget` of fixed estimated height, the sum of `ROW_ESTIMATE_PX[row.kind]` over its planned rows (`ROW_ESTIMATE_PX` in `constants.py`, from the measured `row_px`: about 130 px per prose or heading row, 42 px for a single-line stanza row plus `STANZA_LINE_ESTIMATE_PX` = 35 px per source line for multi-line stanzas, about 177 px for Maldon's). Chapters build (document, map, editor, in that order) when they come within one viewport height of the visible area: synchronously at first show and relayout, debounced by `SCROLL_BUILD_DELAY_MS` = 50 ms on scroll, in at most `BUILD_PASSES` passes. `ensure_built(index) -> ChapterSlot` builds one chapter. When a chapter wholly above the viewport top is built, the scroll value is corrected by the height delta so the visible text does not jump.
+- `_sentence_chapter` is filled from the row plan, so `scroll_to_sentence`, `search_ranges`, `edit_for_sentence` and `top_sentence_id` work on unbuilt slots: `edit_for_sentence` and `scroll_to_sentence` build the target chapter on demand (`scroll_to_sentence` then builds the chapters now near the view and sets the position a second time, once, so replaced estimates never leave the sentence off its place; no loop); `top_sentence_id` over a placeholder answers from the row plan and the estimated heights. `search_ranges` skips an unbuilt chapter whose sentence text (case-folded) cannot hold every word of the pattern (a superset test), and builds every other unbuilt chapter into a throwaway document (no widget, nothing kept), so its hits equal an eager build's offsets, columns and order; the choice is justified in the T11 report. `_settle` and `relayout_now` skip unbuilt slots (placeholders only follow the width). `set_mode` rebuilds only built slots; unbuilt chapters are stale by construction and build in the new mode.
+- Also in T11: the T10 review's missing tests (`showEvent` relayout, trailing stretch, relayout-while-scrolled keeps the top sentence) and a non-vacuous document-order search test. First paint in the gate now means construction plus the visible chapters only; the `--real` gate also prints `built` (chapters built at first paint) and `scroll_far_s` (scroll to the last chapter).
 
 - [ ] **Step 1: Write the failing tests** — `test_only_near_viewport_chapters_get_widgets`; `test_building_a_chapter_above_the_viewport_does_not_move_the_visible_text`; `test_search_hit_in_an_unbuilt_chapter_is_found_and_scrolled_to`; `test_selection_survives_a_widget_being_built_later`.
 - [ ] **Step 2: Run and verify they fail** — `.venv/bin/pytest tests/test_chapter_stack.py -q -p no:cacheprovider -k "near_viewport or above_the_viewport or unbuilt or built_later"`; expected FAIL.
