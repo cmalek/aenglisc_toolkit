@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Notes system allows you to attach explanatory notes to ranges of words in your Old English text. Notes are footnotes. Each one shows a superscript number in the Old English text, and the note itself is listed under the sentence card, like a footnote at the bottom of a page.
+The Notes system allows you to attach explanatory notes to ranges of words in your Old English text. Notes are footnotes. Each one shows a small numbered pill in the Old English text, and the note itself is listed under the sentence card, like a footnote at the bottom of a page.
 
 ## Adding a Note
 
@@ -29,20 +29,20 @@ The Notes system allows you to attach explanatory notes to ranges of words in yo
 - For each sentence, notes are automatically numbered starting from 1
 - Numbers increase sequentially based on the note's position in the sentence
 - Notes that appear earlier in the sentence have lower numbers
-- After saving, the note number appears as a superscript after the last word in the selected range
+- After saving, the note number appears as a small pill after the last word in the selected range
 
 ## Viewing Notes
 
 ### In the Text Area
 
-- Note numbers appear as superscripts after the last word in each note's range
-- Example: `Hwæt<sup>1</sup> we<sup>2</sup> Gar-Dena`
-- Superscripts are only visible when not in edit mode
+- Note numbers appear as small accent-coloured pills after the last word in each note's range
+- Example: `Hwæt (1) we (2) Gar-Dena`, where the numbers are pills
+- The pills are only visible when not in edit mode
 
 ### In the Footnotes Under the Card
 
 - All notes for a sentence are displayed as footnotes under the card, below the Modern English translation
-- Each footnote starts with its superscript marker, the same number that appears in the Old English text
+- Each footnote starts with its numbered pill, the same number that appears in the Old English text
 - The highlighted words appear in italics and quoted at the start of the note
 - Example: `1. "Hwæt" - This is an interjection meaning "Lo!" or "Listen!"`
 
@@ -68,9 +68,9 @@ The Notes system allows you to attach explanatory notes to ranges of words in yo
 
 ### When Editing Old English Text
 
-- Note superscripts are **not** displayed in the editable text area
+- Note pills are **not** displayed in the editable text area
 - This keeps the text clean and easy to edit
-- When you save or cancel editing, superscripts are restored
+- When you save or cancel editing, the pills are restored
 
 ### Word Changes During Editing
 

@@ -47,50 +47,58 @@
         <body>
           <h1>Full Translation Window</h1>
 <h2>Overview</h2>
-<p>The Full Translation Window is a focused reading and export view for a single project. It presents the entire Old English text and Modern English translation side by side, with project notes and word details available while you read.</p>
+<p>The Full Translation Window is a reading and export view for a single project. It shows the whole Old English text and the Modern English translation in a table, one row per sentence or verse line, with your notes and word details close by while you read. You cannot edit in this window.</p>
 <h2>How to Open It</h2>
 <ol>
 <li>Open a project.</li>
-<li>Use <strong>View → Full Translation</strong>.</li>
+<li>Use <strong>View → Full Translation</strong>, press <strong>Ctrl+Shift+F</strong>, or click the <strong>Full translation</strong> button in the main toolbar.</li>
 </ol>
 <p>The window title is <code>Full Translation - &lt;project name&gt;</code>.</p>
 <h2>What You Can Do in This Window</h2>
-<h3>Read the Full Text Side by Side</h3>
+<h3>Read the Full Text</h3>
+<p>The text is one table per chapter, and one scrollbar moves the whole window. From left to right:</p>
 <ul>
-<li>Left pane: full Old English text.</li>
-<li>Right pane: full Modern English translation.</li>
-<li>Scrolling is synchronized.</li>
+<li><strong>Gutter</strong>: paragraph numbers for prose, and verse line numbers for verse.</li>
+<li><strong>Old English</strong>.</li>
+<li><strong>Modern English</strong>.</li>
 </ul>
-<p>Chapter, section, and subsection headings are sentences in that flow. They are not printed again as a separate title. See <strong>Headings</strong> for which sentence can be which heading, and for capitals, weight, and page breaks.</p>
+<p>Rows line up, so each Old English line sits level with its translation. In verse, the pause in the middle of a line (the caesura) is shown as a gap.</p>
+<p>Above the table, a header shows the project title and its source and translator, with a <strong>Project info</strong> button.</p>
+<p>Line numbers are counted differently in three places:</p>
+<ul>
+<li>This window labels the first line of each stanza.</li>
+<li>The reading-text export numbers every fifth line.</li>
+<li>The PDF numbers the end of a stanza.</li>
+</ul>
+<h3>Switch Between Old English, Side by Side and Modern English</h3>
+<p>Use the three buttons in the toolbar to show <strong>Old English</strong> only, <strong>Side by side</strong>, or <strong>Modern English</strong> only. The window opens side by side each time; it does not remember your last choice.</p>
+<h3>Headings</h3>
+<p>Chapter, section, and subsection headings are sentences in that flow. They are not printed again as a separate title. A heading runs across both columns, with the Old English above the translation. See <strong>Headings</strong> for which sentence can be which heading, and for capitals, weight, and page breaks.</p>
 <h3>Search Across the Full Project</h3>
 <ul>
-<li>
-<p>Use the toolbar search field to highlight matches in:</p>
-<ul>
-<li>Old English text</li>
-<li>Modern English text</li>
-<li>Note list</li>
+<li>Type in the toolbar search field to highlight matches in the Old English text, the Modern English text, and the note list.</li>
+<li>The counter in the field reads <code>n / m</code>: the match you are on and the total. It reads <strong>Searching…</strong> while a long search runs, and shows a count such as <code>500+</code> when there are more matches than it keeps.</li>
+<li>Press <strong>Enter</strong> or the down arrow button for the next match, and <strong>Shift+Enter</strong> or the up arrow button for the previous one. The current match is orange with an underline; other matches stay yellow.</li>
+<li>Press <strong>Esc</strong> to clear the search.</li>
 </ul>
-</li>
-</ul>
-<h3>Highlighting</h3>
+<h3>Notes</h3>
 <ul>
+<li>Each note shows as a small accent-coloured number pill after the last word of its range, in the text and in the notes list.</li>
+<li>The <strong>Notes</strong> bar at the bottom of the window lists the sentence notes. Click the bar, or the <strong>Notes</strong> button in the toolbar, to open and close the list. The window remembers whether it was open. The number on the toolbar button is the total number of sentence notes in the project. The button is greyed out when the project has none.</li>
+<li>Click a pill in the text, or a note in the list, to select that note and tint its words. Click again to clear it. Shift+click and Ctrl+click do nothing special here.</li>
 <li>The part-of-speech, case and number underlines and the legend appear on sentence cards only, not in this window.</li>
 </ul>
-<h3>Inspect Notes in Context</h3>
-<ul>
-<li>Notes are listed under the text panes.</li>
-<li>Click a note to highlight the corresponding word span in the Old English pane.</li>
-<li>Click again to clear the note highlight.</li>
-</ul>
+<h3>Project Info</h3>
+<p>The <strong>Project info</strong> button in the header opens a read-only box with the title, source, translator, project notes, and when the project was created and last changed.</p>
 <h3>Use Word/Idiom Details</h3>
 <ul>
-<li>Click a word in the Old English pane to open the details sidebar.</li>
-<li>The sidebar shows annotation information for the selected word/idiom.</li>
+<li>Click a word in the Old English column to open the <strong>Word details</strong> dock. You can also open or close it with the <strong>Word details</strong> button in the toolbar.</li>
+<li>The dock shows annotation information for the selected word or idiom. It is read-only.</li>
+<li>Drag the dock's title bar to detach it into its own window.</li>
 </ul>
 <h3>Navigate Back to Main Editor Context</h3>
 <ul>
-<li>Double-clicking OE text scrolls the main window to the corresponding sentence and selects its card, so the header buttons and the sentence actions in the Edit menu act on it straight away.</li>
+<li>Double-clicking Old English text scrolls the main window to the corresponding sentence and selects its card, so the header buttons and the sentence actions in the Edit menu act on it straight away.</li>
 </ul>
 <h2>Exporting PDF from Full Translation Window</h2>
 <p>Use the <strong>Export PDF</strong> button in the toolbar.</p>

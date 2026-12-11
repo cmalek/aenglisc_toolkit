@@ -7,6 +7,11 @@ CHANGELOG
 Enhancements
 ^^^^^^^^^^^^
 
+- The Full Translation window is rebuilt as a table: a gutter with paragraph
+  and verse line numbers, Old English and Modern English columns whose rows line
+  up, and a switch between Old English, Side by side and Modern English. It has
+  a search counter with previous and next, a collapsible Notes section, a
+  Project info dialog, and a Word details dock that can be detached.
 - Old English text now uses the Junicode font (SIL Open Font License) in place
   of DOE, whose GPL licence does not allow bundling it. All Old English letters
   and marks in use are covered; line spacing is unchanged.

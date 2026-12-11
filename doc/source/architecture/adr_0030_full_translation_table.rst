@@ -302,6 +302,44 @@ Consequences above is 1924). Tests to rebase include
 and ``tests/test_token_details_sidebar.py``, the last two because they import
 classes this work deletes.
 
+Implementation notes
+====================
+
+Recorded when the work shipped (2026-12-10).
+
+Gate numbers. First paint with lazy chapters, against the 1.0 s budget:
+Institutes 0.720 s, Maldon 0.309 s, Cædmon 0.172 s, Seafarer 0.068 s, Beowulf
+0.107 s, simulated Bede 0.159 s, simulated Chronicle 0.104 s, and a synthetic
+5,000-row, 50-chapter project 0.784 s. All are under budget. The known
+exception is a single 1,000-row chapter: 8.07 to 8.19 s first paint and about
+2.3 s relayout. The largest real chapter has 230 rows, so this is accepted as a
+limit rather than a defect.
+
+Verse numbers. The first line of each stanza is labelled in the gutter. This
+coincides with every fifth line for five-line stanzas such as Maldon. The
+reading-text export (every fifth line) and the PDF (end of a stanza) keep their
+own conventions.
+
+Headings. A heading is one merged row spanning both columns, with the Old
+English above the Modern English.
+
+Fonts and pitch. Modern English is set in Inter and Old English in Junicode.
+The columns match by fixing one 29 px line pitch in both, with the Modern
+English size (18 px) chosen from an x-height measurement.
+
+Lazy chapters. One table per chapter; a chapter is built only when it nears the
+viewport, and an unbuilt chapter is a placeholder of estimated height. The
+estimate is scaled by view mode and by row kind.
+
+Eviction. At most 12 built chapters are kept. Chapters within one viewport of
+the view, and the chapter holding the current search hit, are never evicted. An
+evicted chapter becomes a placeholder of its real height, so nothing moves.
+
+Search. The scan runs in 10 ms slices on a timer and can be cancelled by a new
+query. It stops at 500 hits (shown as ``500+``). The last finished, uncapped
+search is remembered, so repeating a query rebuilds nothing and extending it
+scans only the chapters that had hits. A mode change invalidates that memo.
+
 Related
 =======
 
