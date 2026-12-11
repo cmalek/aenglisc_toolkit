@@ -1,5 +1,6 @@
 @echo off
 REM Build script for Windows
+chcp 65001 >nul
 
 echo Building Ænglisc Toolkit for Windows...
 
@@ -34,11 +35,12 @@ if errorlevel 1 exit /b 1
 REM Build the application
 echo Building application...
 pyinstaller aenglisc_toolkit.spec
+if errorlevel 1 exit /b 1
 
 REM Check if build succeeded
-if exist "dist\Ænglisc Toolkit.exe" (
+if exist "dist\Ænglisc Toolkit\Ænglisc Toolkit.exe" (
     echo Application built successfully!
-    echo Location: dist\Ænglisc Toolkit.exe
+    echo Location: dist\Ænglisc Toolkit\Ænglisc Toolkit.exe
 ) else (
     echo Build failed - Ænglisc Toolkit.exe not found
     exit /b 1

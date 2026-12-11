@@ -121,14 +121,57 @@ To create a distributable DMG file:
               dist/dmg-root
 
 Building for Windows
-======================
+====================
 
-1. Ensure you're in the project root directory
-2. Activate your virtual environment: ``.venv\Scripts\activate``
-3. Build help assets: ``python scripts\build_help.py``
-4. Verify Tectonic assets: ``python scripts\verify_tectonic_assets.py``
-5. Run the build script: ``build_windows.bat``
-6. The executable will be created in ``dist\Ænglisc Toolkit.exe``
+To build from your Mac, open **Actions → Windows x64 build** on GitHub
+and select **Run workflow**. When the run completes, retrieve the
+``aenglisc-toolkit-windows-x64`` artifact and extract its archive. It
+contains the application build directory for testing and for creating an
+MSIX package.
+
+To build locally, use an x64 Windows machine. Install 64-bit Python 3.14,
+uv, and the Qt build tools. Put the directory containing
+``qhelpgenerator.exe`` on ``PATH`` so the build script can compile the
+in-app help.
+
+Prepare the Tectonic assets as described above. If you already prepared
+them on macOS, transfer the entire ``assets/tectonic`` directory to the
+same location in the Windows checkout. The manifest and the platform
+binaries must travel with the offline bundle.
+
+From the project root in Command Prompt, run:
+
+.. code-block:: bat
+
+   uv sync --locked --python 3.14 --no-default-groups --group dev
+   where qhelpgenerator.exe
+   build_windows.bat
+
+The script builds the help files, verifies the Tectonic assets, and
+runs PyInstaller. Launch ``dist\Ænglisc Toolkit\Ænglisc Toolkit.exe``
+to check the build. Keep the entire ``dist\Ænglisc Toolkit`` directory
+together so the executable can load its bundled dependencies and resources.
+
+Testing the Windows installer
+-----------------------------
+
+On an Apple Silicon Mac, use a Windows 11 Arm VM for interactive testing.
+`Windows 11 on Arm can run x64 applications under emulation
+<https://learn.microsoft.com/en-us/windows/arm/apps-on-arm-x86-emulation>`_.
+Before sharing an installer with the class, repeat the checks on a Windows
+PC with an Intel or AMD processor.
+
+Use a clean Windows profile with a standard user account and no development
+tools. Test the same download link or Store listing students will use, so
+you see any prompts they will encounter.
+
+1. Install the app and launch **Ænglisc Toolkit** from the Start menu.
+2. Follow the :doc:`/overview/quickstart` to create a practice project and
+   annotate and translate a sentence. Close and reopen the app and confirm
+   the project and its changes are still there.
+3. Open in-app help. Disconnect the VM or PC from the network and export the
+   practice project as a PDF. Open the PDF to check that it contains the Old
+   English text and translation. See :doc:`/overview/translation`.
 
 Customizing the Build
 =======================
@@ -185,5 +228,5 @@ Distribution
 =============
 
 - macOS: Distribute the ``.app`` bundle or a ``.dmg`` file
-- Windows: Distribute the ``.exe`` file or create an installer using tools
-  like Inno Setup or NSIS
+- Windows: Distribute the entire build directory as a ZIP archive, or use it
+  as the input for an installer built with a tool like Inno Setup or NSIS.
