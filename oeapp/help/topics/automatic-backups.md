@@ -38,7 +38,7 @@ Backups are stored in a `backups` folder next to your project database file. Use
 
 You can customize backup behavior in Preferences:
 
-1. Go to **File → Preferences**
+1. Open Preferences: on macOS, choose **Preferences...** in the application menu (`Ctrl+,`); on Windows and Linux, choose **File** -> **Settings...**
 2. Adjust the following settings:
 
    - **Back up every**: How often to create backups, 30 to 1440 minutes or 1 to 24 hours. Use the unit menu to switch between minutes and hours.
