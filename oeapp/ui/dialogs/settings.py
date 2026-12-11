@@ -1,20 +1,26 @@
+from pathlib import Path
 from typing import TYPE_CHECKING, Final, cast
 
-from PySide6.QtCore import QSettings, QSize, QTimer
-from PySide6.QtGui import QFont
+from PySide6.QtCore import QSettings, QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QFont
 from PySide6.QtWidgets import (
     QDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QPushButton,
-    QSpinBox,
+    QToolButton,
     QVBoxLayout,
+    QWidget,
 )
 
+from oeapp.services.backup import BackupService
+from oeapp.services.backup_interval import BackupInterval, IntervalUnit
 from oeapp.ui.dialogs.preferences_widgets import (
     SegmentedControl,
     SettingRow,
+    Stepper,
     section_label,
 )
 from oeapp.ui.screen_fit import ScreenFit
@@ -50,6 +56,16 @@ class SettingsDialog:
     DIALOG_HEIGHT: Final[int] = 500
     #: Gap in pixels between the title and the first section
     TITLE_GAP: Final[int] = 18
+    #: Gap in pixels above every section after the first
+    SECTION_GAP: Final[int] = 22
+    #: Help text of the backups-to-keep row
+    BACKUPS_HELP: Final[str] = (
+        "When the limit is reached, the oldest backup is deleted."
+    )
+    #: Help text of the interval row
+    INTERVAL_HELP: Final[str] = (
+        "Projects are backed up automatically in the background."
+    )
 
     def __init__(self, main_window: "MainWindow") -> None:
         """
@@ -108,15 +124,7 @@ class SettingsDialog:
         self.create_layout()
         self._build_title()
         self._build_appearance(stored)
-        # Number of backups (replaced by the Backups section later)
-        num_backups = self.get_int_value("backup/num_backups", 5)
-        self.num_backups_spin = self.add_spin_box(
-            "Number of backups to keep:", 1, 100, num_backups
-        )
-        interval = self.get_int_value("backup/interval_minutes", 720)
-        self.interval_spin = self.add_spin_box(
-            "Backup interval (minutes):", 1, 1440, interval
-        )
+        self._build_backups(self.body)
         self.body.addStretch(1)
         self._build_footer()
         self.dialog.rejected.connect(self._on_rejected)
@@ -221,40 +229,262 @@ class SettingsDialog:
         self.save_button.clicked.connect(self.save_settings)
         self.outer.addWidget(footer)
 
-    def add_spin_box(
-        self, label: str, minimum: int, maximum: int, value: int
-    ) -> QSpinBox:
+    def _build_backups(self, layout: QVBoxLayout) -> None:
         """
-        Create a spin box for a settings key that has an integer value.
+        Add the BACKUPS section: interval, count and the folder link.
 
         Args:
-            label: Label for the spin box
-            key: Key for the settings value
-            minimum: Minimum value for the spin box
-            maximum: Maximum value for the spin box
-            value: Value for the spin box
-
-        Returns:
-            Spin box widget
+            layout: Layout receiving the section.
 
         """
-        spin_box = QSpinBox(self.dialog)
-        spin_box.setMinimum(minimum)
-        spin_box.setMaximum(maximum)
-        spin_box.setValue(value)
-        self.layout.addWidget(QLabel(label))
-        self.layout.addWidget(spin_box)
-        return spin_box
+        stored_n = self.get_int_value(
+            "backup/num_backups", BackupInterval.DEFAULT_BACKUPS
+        )
+        stored_m = self.get_int_value(
+            "backup/interval_minutes", BackupInterval.DEFAULT_MINUTES
+        )
+        #: Stored backup count when the dialog opened.
+        self._stored_num_backups: int = stored_n
+        #: Stored interval in minutes when the dialog opened.
+        self._stored_interval: int = stored_m
+        #: Canonical interval in minutes.
+        self._interval_minutes: int = stored_m
+        #: Unit in which the interval is shown.
+        self._unit: IntervalUnit = BackupInterval.unit_for(stored_m)
+        #: Settings the user changed.
+        self._dirty: set[str] = set()
+        #: True while the steppers are updated programmatically.
+        self._updating: bool = False
+        layout.addSpacing(self.SECTION_GAP)
+        layout.addWidget(section_label("Backups", self.dialog))
+        low, high = BackupInterval.display_range(self._unit)
+        #: Stepper for the backup interval.
+        self.interval_stepper = Stepper(low, high, self.dialog)
+        self.interval_stepper.set_value(BackupInterval.to_display(stored_m, self._unit))
+        #: Stepper for the number of backups to keep.
+        self.num_backups_stepper = Stepper(
+            BackupInterval.MIN_BACKUPS, BackupInterval.MAX_BACKUPS, self.dialog
+        )
+        self.num_backups_stepper.set_value(stored_n)
+        #: Row holding the interval control.
+        self.interval_row = SettingRow(
+            "Back up every",
+            self.INTERVAL_HELP,
+            self._interval_control(),
+            self.dialog,
+        )
+        #: Row holding the backups-to-keep control.
+        self.backups_row = SettingRow(
+            "Backups to keep", self.BACKUPS_HELP, self.num_backups_stepper, self.dialog
+        )
+        layout.addWidget(self.interval_row)
+        layout.addWidget(self.backups_row)
+        self._build_folder_link(layout)
+        self._refresh_interval_display()
+        self._refresh_backups_help()
+        self.interval_stepper.value_changed.connect(self._on_interval_edited)
+        self.num_backups_stepper.value_changed.connect(self._on_backups_edited)
+
+    def _interval_control(self) -> QWidget:
+        """
+        Build the stepper plus unit button container.
+
+        Returns:
+            Container holding ``interval_stepper`` and ``unit_button``.
+
+        """
+        box = QWidget(self.dialog)
+        row = QHBoxLayout(box)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(10)
+        font = QFont()
+        font.setPointSizeF(13.5)
+        #: Flat button opening the unit menu.
+        self.unit_button = QToolButton(box)
+        self.unit_button.setObjectName("unit_button")
+        self.unit_button.setFont(font)
+        self.unit_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.unit_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.unit_button.setAccessibleName("Interval unit")
+        set_style_property(self.unit_button, "variant", "sort")
+        menu = QMenu(self.unit_button)
+        group = QActionGroup(menu)
+        group.setExclusive(True)
+        #: Unit menu actions by unit.
+        self.unit_actions: dict[IntervalUnit, QAction] = {}
+        for unit in (IntervalUnit.MINUTES, IntervalUnit.HOURS):
+            action = menu.addAction(unit.value)
+            action.setCheckable(True)
+            action.setActionGroup(group)
+            action.setChecked(unit == self._unit)
+            action.triggered.connect(
+                lambda _checked=False, u=unit: self._on_unit_chosen(u)
+            )
+            self.unit_actions[unit] = action
+        self.unit_button.setMenu(menu)
+        row.addWidget(self.interval_stepper)
+        row.addWidget(self.unit_button)
+        return box
+
+    def _build_folder_link(self, layout: QVBoxLayout) -> None:
+        """
+        Add the left-aligned "Show backups folder" link button.
+
+        Args:
+            layout: Layout receiving the button.
+
+        """
+        layout.addSpacing(10)
+        font = QFont()
+        font.setPointSizeF(13.5)
+        #: Link button opening the backups folder.
+        self.show_folder_button = QPushButton("Show backups folder", self.dialog)
+        self.show_folder_button.setFont(font)
+        self.show_folder_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.show_folder_button.setAutoDefault(False)
+        set_style_property(self.show_folder_button, "variant", "link")
+        self.show_folder_button.clicked.connect(self.show_backups_folder)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(self.show_folder_button)
+        row.addStretch(1)
+        layout.addLayout(row)
+
+    def _on_interval_edited(self, value: int) -> None:
+        """
+        Record a user edit of the interval stepper.
+
+        Args:
+            value: New displayed value.
+
+        """
+        if self._updating:
+            return
+        self._interval_minutes = BackupInterval.to_minutes(value, self._unit)
+        self._dirty.add("interval")
+        self._refresh_interval_display()
+
+    def _on_backups_edited(self, _value: int) -> None:
+        """
+        Record a user edit of the backups stepper.
+
+        Args:
+            _value: New value (unused).
+
+        """
+        if self._updating:
+            return
+        self._dirty.add("num_backups")
+        self._refresh_backups_help()
+
+    def _on_unit_chosen(self, unit: IntervalUnit) -> None:
+        """
+        Show the unchanged interval in another unit.
+
+        Args:
+            unit: Chosen unit.
+
+        Side Effects:
+            Resets the interval stepper's range and value; never marks the
+            interval as changed.
+
+        """
+        self._unit = unit
+        self._updating = True
+        try:
+            low, high = BackupInterval.display_range(unit)
+            self.interval_stepper.set_range(low, high)
+            self.interval_stepper.set_value(
+                BackupInterval.to_display(self._interval_minutes, unit)
+            )
+        finally:
+            self._updating = False
+        self._refresh_interval_display()
+
+    def _refresh_interval_display(self) -> None:
+        """
+        Refresh the unit button, Hours availability and the interval help.
+
+        Help precedence: over-range sentence, hours-unavailable reason,
+        normal text.
+        """
+        minutes = self._interval_minutes
+        self.unit_button.setText(f"{self._unit.value} \u25be")
+        self.unit_actions[self._unit].setChecked(True)
+        reason = BackupInterval.hours_unavailable_reason(minutes)
+        hours = self.unit_actions[IntervalUnit.HOURS]
+        hours.setEnabled(reason is None)
+        hours.setToolTip(reason or "")
+        over = "interval" not in self._dirty and not (
+            BackupInterval.MIN_MINUTES <= minutes <= BackupInterval.MAX_MINUTES
+        )
+        if over:
+            limit = (
+                BackupInterval.MIN_MINUTES
+                if minutes < BackupInterval.MIN_MINUTES
+                else BackupInterval.MAX_MINUTES
+            )
+            text = f"Currently {minutes} minutes; the limit is {limit} minutes."
+        else:
+            text = reason or self.INTERVAL_HELP
+        self.interval_row.set_help(text)
+
+    def _refresh_backups_help(self) -> None:
+        """
+        Show the over-range sentence until the backups stepper is edited.
+        """
+        n = self._stored_num_backups
+        if "num_backups" not in self._dirty and n > BackupInterval.MAX_BACKUPS:
+            text = f"Currently {n}; the limit is {BackupInterval.MAX_BACKUPS}."
+        elif "num_backups" not in self._dirty and n < BackupInterval.MIN_BACKUPS:
+            text = f"Currently {n}; the limit is {BackupInterval.MIN_BACKUPS}."
+        else:
+            text = self.BACKUPS_HELP
+        self.backups_row.set_help(text)
+
+    def _commit_steppers(self) -> None:
+        """
+        Apply any typed-but-uncommitted text in both steppers.
+        """
+        self.num_backups_stepper.commit()
+        self.interval_stepper.commit()
+
+    def _backup_dir(self) -> Path:
+        """
+        Return the folder holding backups.
+
+        Returns:
+            The backup service's backup directory.
+
+        """
+        return BackupService().backup_dir
+
+    def show_backups_folder(self) -> None:
+        """
+        Open the backups folder in the system file browser.
+
+        Side Effects:
+            Creates the folder if missing and opens it externally.
+        """
+        path = self._backup_dir()
+        path.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def save_settings(self) -> None:
         """
         Save settings to QSettings and accept the dialog.
 
-        The theme is written only when the user changed the segment; it is
-        already applied live, so it is not applied again.
+        Only settings the user changed are written, so untouched legacy
+        values stay as stored. The theme is already applied live, so it is
+        not applied again.
         """
-        self.settings.setValue("backup/num_backups", self.num_backups_spin.value())
-        self.settings.setValue("backup/interval_minutes", self.interval_spin.value())
+        self._commit_steppers()
+        if "num_backups" in self._dirty:
+            self.settings.setValue(
+                "backup/num_backups", self.num_backups_stepper.value()
+            )
+        if "interval" in self._dirty:
+            self.settings.setValue("backup/interval_minutes", self._interval_minutes)
         chosen = self.theme_control.value()
         if chosen != self._initial_theme:
             self.settings.setValue("theme/name", chosen)

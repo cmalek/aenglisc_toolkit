@@ -162,6 +162,9 @@ def test_dialog_inherits_background_and_inputs(
         # control, so sample the control's own surface instead.
         host = edit.parentWidget()
         target = host if isinstance(host, QAbstractSpinBox | QComboBox) else edit
+        if target.objectName() == "stepper_spin":
+            # The Stepper frame, not its borderless spin box, draws the border.
+            target = target.parentWidget()
         # The 1px border exists only through the QSS rule (QPalette Base ==
         # input paints the fill without it): sample the left edge, mid-height.
         target.clearFocus()  # a focused edit draws the accent border instead

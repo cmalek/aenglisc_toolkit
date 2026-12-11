@@ -5,11 +5,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from PySide6.QtCore import QRect, QSettings, Qt
+from PySide6.QtCore import QRect, QSettings, Qt, QUrl
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QLabel, QPushButton
+from PySide6.QtWidgets import QDialog, QLabel, QPushButton, QToolButton
 
 import oeapp.ui.dialogs.settings as settings_module
+from oeapp.services.backup_interval import IntervalUnit
 from oeapp.ui.dialogs.settings import SettingsDialog
 from oeapp.ui.screen_fit import ScreenFit
 from oeapp.ui.theming import apply_theme, theme
@@ -227,3 +228,235 @@ class TestLayout:
             d = SettingsDialog(mock_main_window)
             d.build()
         assert (d.dialog.width(), d.dialog.height()) == (560, 500)
+
+
+NORMAL_INTERVAL_HELP = "Projects are backed up automatically in the background."
+NORMAL_BACKUPS_HELP = "When the limit is reached, the oldest backup is deleted."
+
+
+@pytest.fixture
+def backup_settings(qapp):
+    """Clear backup keys around a test."""
+    keys = ("backup/num_backups", "backup/interval_minutes")
+    s = QSettings()
+    for k in keys:
+        s.remove(k)
+    yield s
+    for k in keys:
+        s.remove(k)
+
+
+def build_with(mock_main_window, backups=None, minutes=None):
+    s = QSettings()
+    if backups is not None:
+        s.setValue("backup/num_backups", backups)
+    if minutes is not None:
+        s.setValue("backup/interval_minutes", minutes)
+    d = SettingsDialog(mock_main_window)
+    d.build()
+    return d
+
+
+class TestBackupsLoad:
+    def test_unset_defaults(self, mock_main_window, backup_settings):
+        d = build_with(mock_main_window)
+        assert d.interval_stepper.value() == 12
+        assert d._unit == IntervalUnit.HOURS
+        assert d.num_backups_stepper.value() == 5
+
+    def test_stored_values(self, mock_main_window, backup_settings):
+        d = build_with(mock_main_window, minutes=90)
+        assert (d.interval_stepper.value(), d._unit) == (90, IntervalUnit.MINUTES)
+        d = build_with(mock_main_window, minutes=1440)
+        assert (d.interval_stepper.value(), d._unit) == (24, IntervalUnit.HOURS)
+        assert d.unit_button.text().startswith("hours")
+
+    def test_ranges(self, mock_main_window, backup_settings):
+        d = build_with(mock_main_window)
+        sp = d.num_backups_stepper.spin
+        assert (sp.minimum(), sp.maximum()) == (1, 25)
+        sp = d.interval_stepper.spin
+        assert (sp.minimum(), sp.maximum()) == (1, 24)
+        d._on_unit_chosen(IntervalUnit.MINUTES)
+        assert (sp.minimum(), sp.maximum()) == (30, 1440)
+
+    def test_unit_button_shape(self, mock_main_window, backup_settings):
+        d = build_with(mock_main_window)
+        assert isinstance(d.unit_button, QToolButton)
+        assert d.unit_button.property("variant") == "sort"
+        assert d.unit_button.popupMode() == QToolButton.ToolButtonPopupMode.InstantPopup
+        assert all(a.isCheckable() for a in d.unit_actions.values())
+
+    def test_show_folder_button(self, mock_main_window, backup_settings):
+        d = build_with(mock_main_window)
+        b = d.show_folder_button
+        assert b.text() == "Show backups folder"
+        assert b.property("variant") == "link"
+        assert b.autoDefault() is False
+
+
+class TestHoursAvailability:
+    def test_hours_item_disabled_for_90_minutes(
+        self, mock_main_window, backup_settings
+    ):
+        assert (
+            not build_with(mock_main_window, minutes=90)
+            .unit_actions[IntervalUnit.HOURS]
+            .isEnabled()
+        )
+        assert (
+            build_with(mock_main_window, minutes=720)
+            .unit_actions[IntervalUnit.HOURS]
+            .isEnabled()
+        )
+
+    def test_hours_unavailable_explained(self, mock_main_window, backup_settings):
+        reason = (
+            "Hours is unavailable because 90 minutes is not a whole number of hours."
+        )
+        d = build_with(mock_main_window, minutes=90)
+        assert d.interval_row.help_label.text() == reason
+        assert d.unit_actions[IntervalUnit.HOURS].toolTip() == reason
+        d.interval_stepper.set_value(120)
+        assert d.unit_actions[IntervalUnit.HOURS].isEnabled()
+        assert d.interval_row.help_label.text() == NORMAL_INTERVAL_HELP
+        d = build_with(mock_main_window, minutes=720)
+        assert d.interval_row.help_label.text() == NORMAL_INTERVAL_HELP
+
+    def test_over_range_sentence_wins(self, mock_main_window, backup_settings):
+        d = build_with(mock_main_window, minutes=10)
+        assert (
+            d.interval_row.help_label.text()
+            == "Currently 10 minutes; the limit is 30 minutes."
+        )
+
+    def test_unit_switch_keeps_minutes(self, mock_main_window, backup_settings):
+        backup_settings.setValue("backup/interval_minutes", 720)
+        d = build_with(mock_main_window)
+        d._on_unit_chosen(IntervalUnit.MINUTES)
+        assert d.interval_stepper.value() == 720
+        assert d._interval_minutes == 720
+        d._on_unit_chosen(IntervalUnit.HOURS)
+        assert d.interval_stepper.value() == 12
+        backup_settings.setValue("backup/interval_minutes", 999)
+        d.save_settings()
+        assert int(backup_settings.value("backup/interval_minutes")) == 999
+
+
+class TestBackupsSave:
+    def test_save_writes_minutes(self, mock_main_window, backup_settings):
+        d = build_with(mock_main_window, minutes=720)
+        d.interval_stepper.plus.click()
+        d.interval_stepper.plus.click()
+        d.save_settings()
+        assert int(backup_settings.value("backup/interval_minutes")) == 840
+
+    def test_untouched_over_range_not_rewritten(
+        self, mock_main_window, backup_settings
+    ):
+        d = build_with(mock_main_window, backups=50, minutes=10)
+        assert d.num_backups_stepper.value() == 25
+        assert d.interval_stepper.value() == 30
+        assert d.backups_row.help_label.text() == "Currently 50; the limit is 25."
+        assert (
+            d.interval_row.help_label.text()
+            == "Currently 10 minutes; the limit is 30 minutes."
+        )
+        d.save_settings()
+        assert int(backup_settings.value("backup/num_backups")) == 50
+        assert int(backup_settings.value("backup/interval_minutes")) == 10
+
+    def test_interval_above_max_shows_minutes(self, mock_main_window, backup_settings):
+        d = build_with(mock_main_window, minutes=1500)
+        assert d._unit == IntervalUnit.MINUTES
+        assert d.interval_stepper.value() == 1440
+        assert (
+            d.interval_row.help_label.text()
+            == "Currently 1500 minutes; the limit is 1440 minutes."
+        )
+
+    def test_edited_over_range_value_is_clamped(
+        self, mock_main_window, backup_settings
+    ):
+        d = build_with(mock_main_window, backups=50, minutes=10)
+        d.num_backups_stepper.minus.click()
+        assert d.num_backups_stepper.value() == 24
+        assert d.backups_row.help_label.text() == NORMAL_BACKUPS_HELP
+        d.save_settings()
+        assert int(backup_settings.value("backup/num_backups")) == 24
+        assert int(backup_settings.value("backup/interval_minutes")) == 10
+
+    def test_enter_saves_typed_value(self, mock_main_window, qapp, backup_settings):
+        d = build_with(mock_main_window)
+        d.dialog.show()
+        spin = d.num_backups_stepper.spin
+        spin.setFocus()
+        spin.selectAll()
+        QTest.keyClicks(spin, "12")
+        QTest.keyClick(spin, Qt.Key.Key_Return)
+        assert d.dialog.result() == QDialog.DialogCode.Accepted
+        assert int(backup_settings.value("backup/num_backups")) == 12
+
+    def test_enter_with_out_of_range_text_clamps(
+        self, mock_main_window, qapp, backup_settings
+    ):
+        d = build_with(mock_main_window)
+        d.dialog.show()
+        spin = d.num_backups_stepper.spin
+        spin.setFocus()
+        spin.lineEdit().setText("99")
+        QTest.keyClick(spin, Qt.Key.Key_Return)
+        assert int(backup_settings.value("backup/num_backups")) == 25
+
+    def test_save_commits_pending_typed_value(
+        self, mock_main_window, qapp, backup_settings
+    ):
+        d = build_with(mock_main_window)
+        d.dialog.show()
+        spin = d.num_backups_stepper.spin
+        spin.setFocus()
+        spin.selectAll()
+        QTest.keyClicks(spin, "7")
+        d.save_button.click()
+        assert int(backup_settings.value("backup/num_backups")) == 7
+
+    def test_cancel_discards_backup_changes(self, mock_main_window, backup_settings):
+        d = build_with(mock_main_window, backups=5, minutes=720)
+        d.num_backups_stepper.plus.click()
+        d.interval_stepper.plus.click()
+        d.cancel_button.click()
+        assert int(backup_settings.value("backup/num_backups")) == 5
+        assert int(backup_settings.value("backup/interval_minutes")) == 720
+
+
+class TestBackupsFolder:
+    def test_show_folder_creates_and_opens(
+        self, mock_main_window, backup_settings, tmp_path
+    ):
+        d = build_with(mock_main_window)
+        target = tmp_path / "backups"
+        with (
+            patch.object(SettingsDialog, "_backup_dir", return_value=target),
+            patch("oeapp.ui.dialogs.settings.QDesktopServices.openUrl") as opener,
+        ):
+            d.show_folder_button.click()
+        assert target.is_dir()
+        opener.assert_called_once()
+        url = opener.call_args.args[0]
+        assert isinstance(url, QUrl)
+        assert url == QUrl.fromLocalFile(str(target))
+
+
+class TestBackupsLayout:
+    def test_section_gaps(self, mock_main_window, backup_settings):
+        d = build_with(mock_main_window)
+        items = [d.body.itemAt(i) for i in range(d.body.count())]
+        idx = next(
+            i
+            for i, it in enumerate(items)
+            if it.widget() is not None
+            and it.widget().objectName() == "prefs_section"
+            and it.widget().text() == "Backups"
+        )
+        assert items[idx - 1].spacerItem().sizeHint().height() == 22
+        assert items[1].spacerItem().sizeHint().height() == 18

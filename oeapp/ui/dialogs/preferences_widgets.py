@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QEvent, QObject, Qt, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QKeyEvent
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QButtonGroup,
@@ -261,6 +261,43 @@ class _FocusWatcher(QObject):
         return super().eventFilter(watched, event)
 
 
+class _CommitSpinBox(QSpinBox):
+    """
+    Spin box that clamps typed out-of-range text when Enter is pressed.
+
+    Qt reverts such text before the dialog's default button fires, so the
+    typed value is applied through ``setValue`` first.
+    """
+
+    def commit_text(self) -> None:
+        """
+        Apply any typed text, clamping to the range.
+
+        Side Effects:
+            May change the value and emit ``valueChanged``.
+
+        """
+        text = self.lineEdit().text().strip()
+        try:
+            typed = int(text)
+        except ValueError:
+            self.interpretText()
+        else:
+            self.setValue(typed)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802
+        """
+        Commit typed text before Enter reaches the dialog.
+
+        Args:
+            event: The key event.
+
+        """
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.commit_text()
+        super().keyPressEvent(event)
+
+
 class Stepper(QFrame):
     """
     Integer entry with minus and plus buttons around a numeric field.
@@ -294,7 +331,7 @@ class Stepper(QFrame):
         self.setObjectName("stepper")
         self.setFixedHeight(36)
         #: Numeric field.
-        self.spin = QSpinBox(self)
+        self.spin = _CommitSpinBox(self)
         self.spin.setObjectName("stepper_spin")
         self.spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
         self.spin.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -384,10 +421,4 @@ class Stepper(QFrame):
             May change the value and emit ``value_changed``.
 
         """
-        text = self.spin.lineEdit().text().strip()
-        try:
-            typed = int(text)
-        except ValueError:
-            self.spin.interpretText()
-        else:
-            self.spin.setValue(typed)
+        self.spin.commit_text()

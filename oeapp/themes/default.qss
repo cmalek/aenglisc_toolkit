@@ -748,6 +748,10 @@ QDialog#preferences_dialog {
     background-color: $dialog;
 }
 
+QDialog#preferences_dialog QToolButton[variant="sort"] {
+    color: $muted;
+}
+
 QDialog#preferences_dialog QWidget#setting_row {
     border-bottom: 1px solid $divider;
 }
