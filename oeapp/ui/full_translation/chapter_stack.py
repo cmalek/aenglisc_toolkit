@@ -196,8 +196,14 @@ class ChapterStack(QScrollArea):
         )
         #: The width the chapter widgets currently follow.
         self._applied_width: int | None = None
-        #: Chapter index of every sentence.
+        #: Chapter index of every sentence, in reading order.
         self._sentence_chapter: dict[int, int] = {}
+        #: Every sentence id, in reading order.
+        self._sentence_order: list[int] = []
+        #: The search text the chapters mark, or ``""``.
+        self._search_pattern = ""
+        #: Index of the chapter that paints the current search hit, if any.
+        self._hit_chapter: int | None = None
         #: The chapters, in order.
         self.chapters: list[ChapterSlot] = []
         #: Builds the chapters a scroll brought near the viewport.
@@ -252,6 +258,7 @@ class ChapterStack(QScrollArea):
         for row in rows.rows:
             for sentence in row.sentences:
                 self._sentence_chapter[sentence.id] = index
+                self._sentence_order.append(sentence.id)
         slot = ChapterSlot(rows, placeholder=placeholder, row_estimates=estimates)
         self.chapters.append(slot)
         self._column.insertWidget(index, placeholder)
@@ -396,6 +403,7 @@ class ChapterStack(QScrollArea):
         }
         if slot.document is None or slot.position_map is None:
             return
+        edit.highlight_layers.set_search_pattern(self._search_pattern or None)
         edit.show_chapter(slot.document, slot.position_map, tokens, self._note_spans)
 
     def _forward_signals(self, edit: ChapterTextEdit) -> None:
@@ -630,7 +638,44 @@ class ChapterStack(QScrollArea):
             heights put there.
 
         """
-        probe = self.verticalScrollBar().value() + TOP_PROBE_PX
+        return self._sentence_at_probe(self.verticalScrollBar().value() + TOP_PROBE_PX)
+
+    def visible_sentence_ids(self) -> list[int]:
+        """
+        List the sentences in view, from the top of the viewport to its bottom.
+
+        Returns:
+            The ids in reading order; empty when nothing is shown.
+
+        """
+        first = self.top_sentence_id()
+        bottom = self.verticalScrollBar().value() + self.viewport().height() - 1
+        # The very bottom can be margin below the last row, so look upward.
+        last = None
+        for lift in range(0, 5 * TOP_PROBE_PX, 6):
+            last = self._sentence_at_probe(bottom - lift)
+            if last is not None:
+                break
+        if first is None:
+            return []
+        order = self._sentence_order
+        start = order.index(first)
+        stop = start
+        if last in self._sentence_chapter:
+            stop = max(order.index(last), start)
+        return order[start : stop + 1]
+
+    def _sentence_at_probe(self, probe: int) -> int | None:
+        """
+        Find the sentence at a vertical offset of the scrolled content.
+
+        Args:
+            probe: Pixels below the top of the content.
+
+        Returns:
+            The sentence id, or ``None`` when nothing is there.
+
+        """
         for slot in self.chapters:
             edit = slot.widget
             if edit is None:
@@ -676,6 +721,79 @@ class ChapterStack(QScrollArea):
     # ------------------------------------------------------------------
     # Search
     # ------------------------------------------------------------------
+
+    def set_search_pattern(self, pattern: str) -> None:
+        """
+        Mark a search text in every built chapter, now and as others are built.
+
+        Args:
+            pattern: Text to mark case-insensitively; empty clears the marks.
+
+        Side Effects:
+            Repaints each built chapter's search layer and drops its current
+            hit.
+
+        """
+        self._search_pattern = pattern
+        self._hit_chapter = None
+        for slot in self.chapters:
+            if slot.widget is not None:
+                slot.widget.set_current_hit(None)
+                slot.widget.set_search_pattern(pattern or None)
+
+    def content_insets(self) -> tuple[int, int]:
+        """
+        Measure how far the chapter tables sit in from the stack's edges.
+
+        Returns:
+            ``(left, right)`` pixels: a built editor's style padding plus, on
+            the right, the stack's scrollbar. ``(0, 0)`` before any chapter is
+            built.
+
+        """
+        edit = next((s.widget for s in self.chapters if s.widget is not None), None)
+        scrollbar = max(self.width() - self.viewport().width(), 0)
+        if edit is None:
+            return 0, scrollbar
+        view = edit.viewport()
+        left = view.x()
+        return left, scrollbar + max(edit.width() - view.x() - view.width(), 0)
+
+    def set_current_hit(
+        self, chapter_index: int | None, span: tuple[int, int] | None = None
+    ) -> None:
+        """
+        Paint the current search hit in one chapter, or none.
+
+        Args:
+            chapter_index: Index of the chapter holding the hit, or ``None``.
+            span: ``(start, end)`` offsets in that chapter's document.
+
+        Side Effects:
+            Clears the previous hit's chapter and builds the new one.
+
+        """
+        previous = self._hit_chapter
+        if previous is not None and previous != chapter_index:
+            widget = self.chapters[previous].widget
+            if widget is not None:
+                widget.set_current_hit(None)
+        self._hit_chapter = chapter_index if span is not None else None
+        if chapter_index is not None and span is not None:
+            widget = self.ensure_built(chapter_index).widget
+            if widget is not None:
+                widget.set_current_hit(span)
+
+    def stop_pending(self) -> None:
+        """
+        Stop the debounce timers, for a window that is closing.
+
+        Side Effects:
+            Stops the relayout and the scroll-build timers.
+
+        """
+        self._relayout_timer.stop()
+        self._scroll_timer.stop()
 
     def search_ranges(self, pattern: str) -> list[StackHit]:
         """

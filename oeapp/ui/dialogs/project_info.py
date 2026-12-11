@@ -87,11 +87,11 @@ class ProjectInfoDialog(ThemedWidgetMixin, QDialog):
         self.notes_value = self._notes_edit(project.notes)
         #: Created line.
         self.created_value = self._value_label(
-            "Created", humanizer.describe("Created", project.created_at)
+            "Created", humanizer.phrase(project.created_at)
         )
         #: Last-modified line.
         self.modified_value = self._value_label(
-            "Last modified", humanizer.describe("Last modified", project.updated_at)
+            "Last modified", humanizer.phrase(project.updated_at)
         )
         #: Close button.
         self.close_btn = QPushButton("Close")
@@ -120,11 +120,14 @@ class ProjectInfoDialog(ThemedWidgetMixin, QDialog):
             The visible dialog.
 
         Side Effects:
-            Shows and raises a dialog.
+            Shows and raises a dialog; a stale hidden ``existing`` one is
+            scheduled for deletion.
 
         """
         dialog = existing
         if dialog is None or not dialog.isVisible():
+            if dialog is not None:
+                dialog.deleteLater()
             dialog = cls(project, humanizer, parent)
         dialog.show()
         dialog.raise_()

@@ -13,7 +13,9 @@ from oeapp.ui.theming import (
     contrast_ratio,
     theme,
 )
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QColor
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QLabel, QScrollArea
 
 
@@ -194,7 +196,6 @@ def test_selected_note_paints_the_accent_tint_and_follows_switch(qapp, qtbot):
         dark = _bg(row)
         assert dark != unselected
         assert dark != QColor(DARK_PALETTE.accent)
-        assert dark != unselected
         apply_theme("light")
         light = _bg(row)
         assert light != dark
@@ -205,27 +206,38 @@ def test_selected_note_paints_the_accent_tint_and_follows_switch(qapp, qtbot):
         apply_theme("dark")
 
 
-@pytest.mark.parametrize("theme", ["dark", "light"])
-def test_selected_note_text_contrast(qapp, qtbot, theme):
+@pytest.mark.parametrize("theme_name", ["dark", "light"])
+def test_selected_note_text_contrast(qapp, qtbot, theme_name):
     row = _row(qtbot)
     try:
-        apply_theme(theme)
+        apply_theme(theme_name)
         row.show()
         row.set_selected(True)
         bg = _bg(row)
-        palette = DARK_PALETTE if theme == "dark" else LIGHT_PALETTE
+        palette = DARK_PALETTE if theme_name == "dark" else LIGHT_PALETTE
         assert contrast_ratio(bg, QColor(palette.text_primary)) >= 4.5
     finally:
         apply_theme("dark")
 
 
-@pytest.mark.parametrize("theme", ["dark", "light"])
-def test_selected_row_keeps_its_pill_visible(qapp, qtbot, theme):
+@pytest.mark.parametrize("theme_name", ["dark", "light"])
+def test_selected_row_keeps_its_pill_visible(qapp, qtbot, theme_name):
     row = _row(qtbot)
     try:
-        apply_theme(theme)
+        apply_theme(theme_name)
         row.show()
         row.set_selected(True)
         assert contrast_ratio(NoteBadge.colors()[0], _bg(row)) > 1.5
     finally:
         apply_theme("dark")
+
+
+def test_right_click_on_the_row_padding_does_not_select(qapp, qtbot):
+    row = _row(qtbot)
+    row.show()
+    seen = []
+    row.clicked.connect(seen.append)
+    QTest.mouseClick(row, Qt.MouseButton.RightButton, pos=QPoint(2, 2))
+    assert seen == []
+    QTest.mouseClick(row, Qt.MouseButton.LeftButton, pos=QPoint(2, 2))
+    assert seen == [row.note_num]

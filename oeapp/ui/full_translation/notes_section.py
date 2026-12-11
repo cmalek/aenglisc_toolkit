@@ -398,9 +398,8 @@ class NotesSection(QWidget):
             :attr:`expanded_changed` when the state changes.
 
         """
-        if expanded == self._expanded and self.maximumHeight() == self._target(
-            expanded
-        ):
+        running = self._animation.state() == QVariantAnimation.State.Running
+        if expanded == self._expanded and not running:
             return
         changed = expanded != self._expanded
         self._expanded = expanded

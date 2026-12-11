@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 from oeapp.models.annotation import Annotation
 from oeapp.ui.search_scope import SearchScope
-from oeapp.ui.full_translation_window import FullProjectOldEnglishTextEdit
+from oeapp.ui.full_translation.chapter_text_edit import ChapterTextEdit
 from oeapp.ui.highlight_layers import (
     CURRENT_SEARCH_STYLE,
     SEARCH_STYLE,
@@ -159,7 +159,7 @@ class TestHighlightLayers:
 class TestEditorLayerApi:
     def test_capability_flag(self):
         assert OldEnglishTextEdit.uses_highlight_layers is True
-        assert FullProjectOldEnglishTextEdit.uses_highlight_layers is False
+        assert ChapterTextEdit.uses_highlight_layers is True
 
     def test_set_layer_writes_composed_selections(self, card, token_ids):
         edit = card.oe_text_edit

@@ -187,6 +187,16 @@ class FullTranslationToolbar(QWidget):
         """
         self.hit_counter.setText(text)
 
+    def cancel_pending_search(self) -> None:
+        """
+        Drop a query still waiting out the typing pause.
+
+        Side Effects:
+            Stops the debounce timer, so ``search_changed`` does not fire.
+
+        """
+        self._debounce.stop()
+
     def set_mode(self, mode: ViewMode) -> None:
         """
         Check a mode's button without emitting :attr:`mode_changed`.

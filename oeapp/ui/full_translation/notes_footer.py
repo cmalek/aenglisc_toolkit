@@ -90,7 +90,7 @@ class NoteRow(QWidget):
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         """
-        Emit :attr:`clicked` when the row outside the label is clicked.
+        Emit :attr:`clicked` when the row outside the label is left-clicked.
 
         Args:
             event: Mouse press event.
@@ -98,7 +98,9 @@ class NoteRow(QWidget):
         """
         # A press on the label reaches both the label's own signal and, because
         # a QLabel ignores it, this handler; the label's signal covers it.
-        if not self.label.geometry().contains(event.position().toPoint()):
+        if event.button() == Qt.MouseButton.LeftButton and (
+            not self.label.geometry().contains(event.position().toPoint())
+        ):
             self.clicked.emit(self.note_num)
         super().mousePressEvent(event)
 

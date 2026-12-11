@@ -122,6 +122,27 @@ class DateHumanizer:
             return _plural(months, "month")
         return _plural(months // 12, "year")
 
+    def phrase(self, moment: datetime | None) -> str:
+        """
+        Word a moment with its relative and calendar forms, without a label.
+
+        Args:
+            moment: A naive UTC datetime, or None when unknown. A timezone-aware
+                moment raises ``TypeError`` (the models store naive UTC).
+
+        Returns:
+            ``"3 days ago · Dec 7, 2026"`` or ``"unknown"``.
+
+        Raises:
+            TypeError: If ``moment`` is timezone-aware.
+
+        """
+        if moment is None:
+            return "unknown"
+        local = _local(moment)
+        date = f"{local.strftime('%b')} {local.day}, {local.year}"
+        return f"{self.relative(moment)} · {date}"
+
     def describe(self, label: str, moment: datetime | None) -> str:
         """
         Word a labelled moment with its relative and calendar forms.
@@ -136,6 +157,4 @@ class DateHumanizer:
         """
         if moment is None:
             return f"{label}: unknown"
-        local = _local(moment)
-        date = f"{local.strftime('%b')} {local.day}, {local.year}"
-        return f"{label} {self.relative(moment)} · {date}"
+        return f"{label} {self.phrase(moment)}"

@@ -67,11 +67,9 @@ class ColumnStrip(ThemedWidgetMixin, QWidget):
         #: The gutter, Old English and Modern English labels, in that order.
         self.labels: tuple[QLabel, QLabel, QLabel] = (
             QLabel("¶", self),
-            QLabel(Column.OLD_ENGLISH.value, self),
-            QLabel(Column.MODERN_ENGLISH.value, self),
+            QLabel(ViewMode.OLD_ENGLISH.label, self),
+            QLabel(ViewMode.MODERN_ENGLISH.label, self),
         )
-        self.labels[1].setText(ViewMode.OLD_ENGLISH.label)
-        self.labels[2].setText(ViewMode.MODERN_ENGLISH.label)
         font = QFont()
         font.setPixelSize(STRIP_FONT_PX)
         font.setWeight(QFont.Weight.DemiBold)
@@ -81,6 +79,10 @@ class ColumnStrip(ThemedWidgetMixin, QWidget):
             label.setFont(font)
         #: The content columns currently shown.
         self._columns: tuple[Column, ...] = ViewMode.SIDE_BY_SIDE.columns
+        #: Pixels kept free at the left edge (an editor's style padding).
+        self._left_inset = 0
+        #: Pixels kept free at the right edge (a scrollbar, style padding).
+        self._right_inset = 0
         self.on_theme_changed(theme().current())
         self._place()
 
@@ -99,6 +101,23 @@ class ColumnStrip(ThemedWidgetMixin, QWidget):
         self._columns = columns
         self.labels[0].setText(gutter)
         self._place()
+
+    def set_insets(self, left: int, right: int) -> None:
+        """
+        Keep the edges free, so the labels sit over a table that starts and
+        ends inside them.
+
+        Args:
+            left: Pixels at the left edge the table does not use.
+            right: Pixels at the right edge the table does not use.
+
+        Side Effects:
+            Repositions the labels.
+
+        """
+        if (left, right) != (self._left_inset, self._right_inset):
+            self._left_inset, self._right_inset = left, right
+            self._place()
 
     def on_theme_changed(self, palette: Palette) -> None:
         """
@@ -140,9 +159,12 @@ class ColumnStrip(ThemedWidgetMixin, QWidget):
         """
         gutter, old, modern = self.labels
         height = self.height()
-        gutter.setGeometry(TABLE_INSET_PX, 0, GUTTER_WIDTH_PX, height)
+        start = self._left_inset + TABLE_INSET_PX
+        gutter.setGeometry(start, 0, GUTTER_WIDTH_PX, height)
         gutter.show()
-        content = self.width() - 2 * TABLE_INSET_PX
+        content = (
+            self.width() - self._left_inset - self._right_inset - 2 * TABLE_INSET_PX
+        )
         share = (content - GUTTER_WIDTH_PX) / max(len(self._columns), 1)
         for label, column in (
             (old, Column.OLD_ENGLISH),
@@ -152,7 +174,7 @@ class ColumnStrip(ThemedWidgetMixin, QWidget):
                 label.hide()
                 continue
             index = self._columns.index(column)
-            left = TABLE_INSET_PX + GUTTER_WIDTH_PX + index * share
+            left = start + GUTTER_WIDTH_PX + index * share
             label.setGeometry(round(left), 0, max(round(share), 1), height)
             label.show()
 
@@ -194,8 +216,13 @@ class DocumentHeader(ThemedWidgetMixin, QWidget):
         self.setObjectName("full_header")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)  # noqa: FBT003
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+        #: The untruncated project title.
+        self._full_title = title
         #: The project title.
         self.title_label = QLabel(title)
+        self.title_label.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
+        )
         title_font = QFont()
         title_font.setPixelSize(TITLE_FONT_PX)
         title_font.setWeight(QFont.Weight.DemiBold)
@@ -215,6 +242,11 @@ class DocumentHeader(ThemedWidgetMixin, QWidget):
         self.info_btn.clicked.connect(self.info_requested)
         #: The column header strip.
         self.column_strip = ColumnStrip()
+        #: The current view mode.
+        self._mode: ViewMode = ViewMode.SIDE_BY_SIDE
+        #: The current gutter label.
+        self._gutter_text: str = "¶"
+        self.column_strip.set_columns(self._mode.columns, self._gutter_text)
         #: The untruncated meta line.
         self._full_meta = self._meta_text(source, translator)
         self._build_layout()
@@ -324,21 +356,41 @@ class DocumentHeader(ThemedWidgetMixin, QWidget):
         super().resizeEvent(event)
         self._elide()
 
-    def _elide(self) -> None:
+    def set_insets(self, left: int, right: int) -> None:
         """
-        Elide the meta line to the header's inner width.
+        Keep the column strip over the table, which a scrollbar or an editor's
+        style padding insets.
+
+        Args:
+            left: Pixels the table beneath does not use at its left edge.
+            right: Pixels the table beneath does not use at its right edge.
 
         Side Effects:
-            Sets the meta label text.
+            Repositions the column strip's labels.
+
+        """
+        self.column_strip.set_insets(left, right)
+
+    def _elide(self) -> None:
+        """
+        Elide the title and the meta line to the header's inner width.
+
+        Side Effects:
+            Sets the title and meta label texts; the title's tooltip holds
+            the whole title while it is shortened.
 
         """
         width = max(self.width() - 2 * HEADER_PADDING_PX, 1)
-        metrics = QFontMetrics(self.meta_label.font())
+        meta = QFontMetrics(self.meta_label.font())
         self.meta_label.setText(
-            metrics.elidedText(self._full_meta, Qt.TextElideMode.ElideRight, width)
+            meta.elidedText(self._full_meta, Qt.TextElideMode.ElideRight, width)
         )
-
-    #: The current view mode.
-    _mode: ViewMode = ViewMode.SIDE_BY_SIDE
-    #: The current gutter label.
-    _gutter_text: str = "¶"
+        # The Project info button sits beside the title.
+        room = max(width - self.info_btn.sizeHint().width() - 12, 1)
+        title = QFontMetrics(self.title_label.font()).elidedText(
+            self._full_title, Qt.TextElideMode.ElideRight, room
+        )
+        self.title_label.setText(title)
+        self.title_label.setToolTip(
+            self._full_title if title != self._full_title else ""
+        )

@@ -46,8 +46,8 @@ def test_dialog_shows_title_source_translator_notes_created_and_modified(
     assert dialog.source_value.text() == "Klaeber"
     assert dialog.translator_value.text() == "Ann"
     assert dialog.notes_value.toPlainText() == "Remember this"
-    assert dialog.created_value.text() == "Created 3 days ago · Dec 7, 2026"
-    assert dialog.modified_value.text() == "Last modified yesterday · Dec 9, 2026"
+    assert dialog.created_value.text() == "3 days ago · Dec 7, 2026"
+    assert dialog.modified_value.text() == "yesterday · Dec 9, 2026"
     assert not dialog.isModal()
 
 

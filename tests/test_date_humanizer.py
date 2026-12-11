@@ -55,6 +55,13 @@ def test_describe_formats_label_relative_and_calendar_date(humanizer):
     assert humanizer.describe("Created", moment) == "Created 3 days ago · Dec 7, 2026"
 
 
+def test_phrase_has_no_label_and_describe_is_label_plus_phrase(humanizer):
+    moment = datetime(2026, 12, 7, 9, 0)  # noqa: DTZ001
+    assert humanizer.phrase(moment) == "3 days ago · Dec 7, 2026"
+    assert humanizer.phrase(None) == "unknown"
+    assert humanizer.describe("Created", moment) == f"Created {humanizer.phrase(moment)}"
+
+
 def test_naive_utc_is_converted_to_local_date_near_midnight(monkeypatch):
     monkeypatch.setenv("TZ", "Pacific/Auckland")  # UTC+13 in December
     time.tzset()

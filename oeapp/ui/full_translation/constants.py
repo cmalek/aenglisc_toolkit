@@ -46,6 +46,9 @@ SEARCH_DEBOUNCE_MS: Final[int] = 200
 #: Toolbar height in pixels (equal to ``MainToolbar.HEIGHT``).
 TOOLBAR_HEIGHT_PX: Final[int] = 56
 
+#: Debounce delay in milliseconds before the Notes bar follows the scroll position.
+NOTES_IN_VIEW_DELAY_MS: Final[int] = 100
+
 #: Default details dock width in pixels (equal to ``MainWindow.SIDEBAR_WIDTH``).
 SIDEBAR_WIDTH: Final[int] = 350
 

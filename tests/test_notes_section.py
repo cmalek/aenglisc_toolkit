@@ -9,7 +9,7 @@ from oeapp.ui.full_translation.constants import (
 from oeapp.ui.full_translation.notes_footer import NotesFooter
 from oeapp.ui.full_translation.notes_section import SETTINGS_KEY, NotesSection
 from oeapp.ui.note_badge import NoteBadge
-from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme
+from oeapp.ui.theming import DARK_PALETTE, LIGHT_PALETTE, apply_theme, theme
 from PySide6.QtCore import QPoint, QSettings, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
@@ -88,7 +88,6 @@ def test_toolbar_button_and_bar_stay_in_sync(qapp, qtbot, tmp_path):
 def test_expanded_height_is_capped_and_the_rows_scroll_inside(qapp, qtbot, tmp_path):
     section = _section(qtbot, tmp_path, count=30)
     section.set_expanded(True, animate=False)
-    section.footer.scroll_area.verticalScrollBar()  # touch
     assert section.height() == NOTES_FOOTER_MAX_HEIGHT_PX
     assert section.footer.scroll_area.verticalScrollBar().maximum() > 0
     assert section.bar.y() == 0
@@ -158,9 +157,7 @@ def test_collapsed_bar_pills_match_the_mockup_metrics(qapp, qtbot, tmp_path):
     assert NoteBadge.FONT_PIXELS == 11
     assert NoteBadge.font().bold()
     fill, _ink = NoteBadge.colors()
-    assert fill.name() == QColor(LIGHT_PALETTE.accent).name() or fill.name() == (
-        QColor(DARK_PALETTE.accent).name()
-    )
+    assert fill.name() == QColor(theme().current().accent).name()
     assert parts.chevron.left() == 24
     assert parts.title.left() == 24 + 14 + 12
 

@@ -10,7 +10,6 @@ from oeapp.ui.theming import (
 )
 from oeapp.ui.token_details_sidebar import (
     BaseTokenDetailsSidebar,
-    FullTranslationSidebar,
     NounRenderer,
     PronounRenderer,
     TokenDetailsSidebar,
@@ -452,9 +451,7 @@ class TestLongRootTooltip:
 
     ROOT = "x" * 80
 
-    @pytest.mark.parametrize(
-        "sidebar_cls", [TokenDetailsSidebar, FullTranslationSidebar]
-    )
+    @pytest.mark.parametrize("sidebar_cls", [TokenDetailsSidebar])
     def test_long_root_tooltip_and_button_visible(self, db_session, qapp, sidebar_cls):
         project = create_test_project(db_session, name="T", text="Se cyning")
         sentence = project.sentences[0]
@@ -1067,7 +1064,7 @@ def test_edit_opens_the_same_modal_as_double_click_for_token_and_idiom(
         idiom_modal.assert_called_once_with(card.controller, idiom)
 
 
-def test_sidebar_has_no_main_window_reference_and_full_translation_sidebar_hides_actions(  # noqa: E501
+def test_sidebar_has_no_main_window_reference_and_read_only_sidebar_hides_actions(
     qtbot, shown, db_session
 ):
     from PySide6.QtWidgets import QMainWindow
@@ -1089,15 +1086,6 @@ def test_sidebar_has_no_main_window_reference_and_full_translation_sidebar_hides
     assert not read_only.edit_button.isVisible()
     read_only._on_token_deselected()
     assert "Word details" in _label_texts(read_only.content_layout)
-
-    full = FullTranslationSidebar()
-    qtbot.addWidget(full)
-    full.set_sidebar_open(True)
-    full.show()
-    full._on_token_selected(token)
-    assert full._current_token is token
-    assert not full.edit_button.isVisible()
-    assert not full.more_button.isVisible()
 
 
 def test_action_row_fits_at_minimum_width(db_session, qapp):

@@ -5,38 +5,45 @@ from unittest.mock import MagicMock
 
 import pytest
 from oeapp.db import get_runtime_session
-from oeapp.services.pdf_engine import PDFEngineError
 from oeapp.models.chapter import Chapter
 from oeapp.models.note import Note
 from oeapp.models.paragraph import Paragraph
 from oeapp.models.project import Project
 from oeapp.models.section import Section
 from oeapp.models.sentence import Sentence
-from oeapp.ui.pdf_export_job import PdfExportJob
-from oeapp.ui.full_translation_window import (
-    NOTE_HIGHLIGHT_PROPERTY,
-    FullProjectNotesArea,
-    FullTranslationWindow,
+from oeapp.services.pdf_engine import PDFEngineError
+from oeapp.ui.full_translation.chapter_text_edit import ChapterTextEdit
+from oeapp.ui.full_translation.constants import COLUMN_GAP_PX
+from oeapp.ui.full_translation.view_mode import Column, ViewMode
+from oeapp.ui.full_translation_window import FullTranslationWindow
+from oeapp.ui.highlight_layers import (
+    SPAN_STYLE,
+    HighlightLayer,
+    HighlightLayers,
 )
-from oeapp.ui.highlighting import SearchHighlighter
+from oeapp.ui.note_badge import NoteBadge
+from oeapp.ui.pdf_export_job import PdfExportJob
+from oeapp.ui.screen_fit import ScreenFit
 from oeapp.ui.theming import (
     DARK_PALETTE,
     LIGHT_PALETTE,
-    Theme,
     apply_theme,
     contrast_ratio,
+    theme,
 )
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, QRect, QSettings, Qt
 from PySide6.QtGui import QColor, QFont, QTextCursor
-from PySide6.QtWidgets import QLabel
+from PySide6.QtWidgets import QScrollBar, QSplitter
+
+#: The settings key the Notes section saves its state under.
+NOTES_KEY = "full_translation/notes_expanded"
 
 
-def make_full_window(mock_main_window):
+def make_full_window(mock_main_window, text="First sentence. Second sentence."):
     """Build a FullTranslationWindow over a fresh two-sentence project."""
+    QSettings().remove(NOTES_KEY)
     session = get_runtime_session()
-    project = Project.create(
-        name="Test Project", text="First sentence. Second sentence.", session=session
-    )
+    project = Project.create(name="Test Project", text=text, session=session)
     get_runtime_session().commit()  # setup: models flush, the test commits
     return FullTranslationWindow(project, mock_main_window)
 
@@ -47,25 +54,77 @@ def full_window(qapp, db_session, mock_main_window):
     return make_full_window(mock_main_window)
 
 
-def test_full_window_receives_theme_changes(
-    qapp, db_session, mock_main_window, monkeypatch
-):
-    """The window joins Theme.changed through ThemedWidgetMixin."""
-    seen = []
-    # Patch before construction so the connection binds the spy.
-    monkeypatch.setattr(
-        FullTranslationWindow,
-        "on_theme_changed",
-        lambda self, palette: seen.append(palette),
+def _shown(qtbot, window, size=(1200, 800)):
+    """Show a window at a size and let its chapters build."""
+    qtbot.addWidget(window)
+    window.resize(*size)
+    window.show()
+    qtbot.wait(60)
+    return window
+
+
+def _add_note(session, sentence, first, last, text):
+    """Save a note over tokens ``first``..``last`` (indexes) of a sentence."""
+    note = Note(
+        sentence_id=sentence.id,
+        start_token=sentence.tokens[first].id,
+        end_token=sentence.tokens[last].id,
+        note_text_md=text,
     )
-    window = make_full_window(mock_main_window)
-    try:
-        apply_theme("dark")
-        apply_theme("light")
-        assert seen[-1] is LIGHT_PALETTE
-    finally:
-        apply_theme("dark")
-        window.close()
+    note.save()
+    get_runtime_session().commit()  # setup: models flush, the test commits
+    session.refresh(sentence)
+    return note
+
+
+def _notes_window(
+    session, mock_main_window, text="One two three. Four five six.", late_note=False
+):
+    """Build a window over a project with three notes (one is a one-token note)."""
+    QSettings().remove(NOTES_KEY)
+    project = Project.create(name="Notes", text=text, session=get_runtime_session())
+    get_runtime_session().commit()  # setup: models flush, the test commits
+    first, second = project.sentences[0], project.sentences[1]
+    _add_note(session, first, 0, 0, "Alpha note")
+    _add_note(session, first, 1, 2, "Beta note")
+    _add_note(session, second, 0, 0, "Gamma note")
+    if late_note:
+        _add_note(session, project.sentences[-1], 0, 0, "Late note")
+    return FullTranslationWindow(project, mock_main_window)
+
+
+def _edit(window, sentence):
+    """Return the chapter editor that shows a sentence."""
+    edit = window.chapter_stack.edit_for_sentence(sentence.id)
+    assert edit is not None
+    return edit
+
+
+def _point_at(edit, position, dx=2):
+    cursor = QTextCursor(edit.document())
+    cursor.setPosition(position)
+    rect = edit.cursorRect(cursor)
+    return QPoint(rect.left() + dx, rect.center().y())
+
+
+def _token_point(window, sentence, index):
+    token = sentence.sorted_tokens[0][index]
+    edit = _edit(window, sentence)
+    return token, edit, _point_at(edit, edit.token_to_position[token.id][0])
+
+
+def _click_token(qtbot, window, sentence, index=0):
+    token, edit, point = _token_point(window, sentence, index)
+    qtbot.mouseClick(edit.viewport(), Qt.MouseButton.LeftButton, pos=point)
+    return token, edit
+
+
+def _pill_point(edit, number):
+    for start, end, label in edit.position_map.badges:
+        if edit.position_map.note_at(start) == number:
+            box = NoteBadge.pill_rect(edit, start, end, label)
+            return box.center().toPoint()
+    raise AssertionError(f"no pill for note {number}")
 
 
 def _stub_async_pdf_export(
@@ -115,342 +174,90 @@ def _stub_async_pdf_export(
     return selected_path, calls, jobs, open_calls
 
 
+def test_full_window_receives_theme_changes(
+    qapp, db_session, mock_main_window, monkeypatch
+):
+    """The window joins Theme.changed through ThemedWidgetMixin."""
+    seen = []
+    # Patch before construction so the connection binds the spy.
+    monkeypatch.setattr(
+        FullTranslationWindow,
+        "on_theme_changed",
+        lambda self, palette: seen.append(palette),
+    )
+    window = make_full_window(mock_main_window)
+    try:
+        apply_theme("dark")
+        apply_theme("light")
+        assert seen[-1] is LIGHT_PALETTE
+    finally:
+        apply_theme("dark")
+        window.close()
+
+
 class TestFullTranslationWindow:
     def test_initialization(self, full_window):
-        """Test that the window initializes with the correct title and components."""
+        """The window has the new parts and none of the old ones."""
         assert "Full Translation - Test Project" in full_window.windowTitle()
-        assert full_window.oe_edit is not None
-        assert full_window.mode_edit is not None
-        assert full_window.splitter is not None
+        assert full_window.chapter_stack is not None
+        assert full_window.toolbar is not None
+        assert full_window.header is not None
+        assert full_window.details_dock is not None
+        assert full_window.token_details_sidebar is full_window.details_dock.sidebar
+        assert full_window.view_mode is ViewMode.SIDE_BY_SIDE
+        for gone in ("oe_edit", "mode_edit", "splitter", "notes_area", "source_banner"):
+            assert not hasattr(full_window, gone)
 
     def test_rendering_sentences(self, full_window):
-        """Test that sentences are rendered in both OE and ModE edits."""
-        oe_text = full_window.oe_edit.toPlainText()
-        assert "First sentence" in oe_text
-        assert "Second sentence" in oe_text
-
-        # Initially modern text might be empty or placeholders if not set
-        mode_text = full_window.mode_edit.toPlainText()
-        assert "[...]" in mode_text
+        """Both columns are in the chapter's one document."""
+        stack = full_window.chapter_stack
+        text = stack.ensure_built(0).widget.toPlainText()
+        assert "First sentence" in text
+        assert "Second sentence" in text
+        # Initially modern text is blank, shown as a placeholder.
+        assert "[...]" in text
 
     def test_note_collection_and_numbering(self, db_session, mock_main_window):
-        """Test that notes are collected and numbered correctly across sentences."""
-        session = get_runtime_session()
-        project = Project.create(
-            name="Note Project", text="Sentence one. Sentence two.", session=session
-        )
-        s1 = project.sentences[0]
-        s2 = project.sentences[1]
-
-        # Add notes to sentence 1
-        t1_1 = s1.tokens[0]
-        n1 = Note(
-            sentence_id=s1.id,
-            start_token=t1_1.id,
-            end_token=t1_1.id,
-            note_text_md="Note 1",
-        )
-        n1.save()
-
-        t1_2 = s1.tokens[1]
-        n2 = Note(
-            sentence_id=s1.id,
-            start_token=t1_2.id,
-            end_token=t1_2.id,
-            note_text_md="Note 2",
-        )
-        n2.save()
-
-        # Add note to sentence 2
-        t2_1 = s2.tokens[0]
-        n3 = Note(
-            sentence_id=s2.id,
-            start_token=t2_1.id,
-            end_token=t2_1.id,
-            note_text_md="Note 3",
-        )
-        n3.save()
-        get_runtime_session().commit()  # setup: models flush, the test commits
-
-        db_session.refresh(s1)
-        db_session.refresh(s2)
-
-        window = FullTranslationWindow(project, mock_main_window)
-
-        assert hasattr(window, "notes_area")
-        assert len(window.project_notes) == 3
-        assert window.project_notes[0][0] == 1
-        assert window.project_notes[1][0] == 2
-        assert window.project_notes[2][0] == 3
-
-        # Check if note widgets are created
-        assert len(window.notes_area.note_widgets) == 3
-        assert 1 in window.notes_area.note_widgets
-        assert 2 in window.notes_area.note_widgets
-        assert 3 in window.notes_area.note_widgets
-
-    def test_note_highlighting_interaction(self, full_window, db_session):
-        """Test that clicking a note highlights its tokens."""
-        # Add a note for testing
-        s1 = full_window.project.sentences[0]
-        t1 = s1.tokens[0]
-        note = Note(
-            sentence_id=s1.id,
-            start_token=t1.id,
-            end_token=t1.id,
-            note_text_md="Test Note",
-        )
-        note.save()
-        get_runtime_session().commit()  # setup: models flush, the test commits
-        db_session.refresh(s1)
-
-        # Re-initialize to pick up the note
-        full_window._collect_project_notes()
-        full_window.oe_edit.render_readonly_text()
-        full_window.notes_area = FullProjectNotesArea(
-            full_window.project_notes, full_window
-        )
-        full_window.notes_area.note_clicked.connect(full_window._on_note_clicked)
-
-        note_num = full_window.project_notes[0][0]
-
-        # Initial state: not highlighted
-        assert not full_window.notes_area.note_widgets[note_num].is_selected
-
-        # Click the note
-        full_window._on_note_clicked(note_num)
-        assert full_window.notes_area.note_widgets[note_num].is_selected
-
-        # Verify OE edit has note highlights
-        selections = full_window.oe_edit.extraSelections()
-        note_highlights = [
-            s
-            for s in selections
-            if s.format.property(NOTE_HIGHLIGHT_PROPERTY) == note.id
-        ]
-        assert len(note_highlights) > 0
-
-        # Click again to unhighlight
-        full_window._on_note_clicked(note_num)
-        assert not full_window.notes_area.note_widgets[note_num].is_selected
-        selections = full_window.oe_edit.extraSelections()
-        note_highlights = [s for s in selections if s.format.property(14) == note.id]
-        assert len(note_highlights) == 0
-
-    def test_oe_edit_search_keeps_direct_path(self, full_window):
-        """The full window's editor must not be captured by the layer path."""
-        edit = full_window.oe_edit
-        assert edit.uses_highlight_layers is False
-        pattern = full_window.project.sentences[0].text_oe.split()[0][:2]
-
-        assert SearchHighlighter.highlight_text(edit, pattern) > 0
-        assert any(
-            s.format.property(SearchHighlighter.SEARCH_HIGHLIGHT_PROPERTY)
-            for s in edit.extraSelections()
-        )
-
-        SearchHighlighter.clear_highlight(edit)
-        assert not any(
-            s.format.property(SearchHighlighter.SEARCH_HIGHLIGHT_PROPERTY)
-            for s in edit.extraSelections()
-        )
-
-    def test_search_notes(self, full_window, db_session):
-        """Test that searching highlights text in notes."""
-        s1 = full_window.project.sentences[0]
-        t1 = s1.tokens[0]
-        note = Note(
-            sentence_id=s1.id, start_token=t1.id, end_token=t1.id, note_text_md="FindMe"
-        )
-        note.save()
-        get_runtime_session().commit()  # setup: models flush, the test commits
-        db_session.refresh(s1)
-
-        full_window._collect_project_notes()
-        full_window.notes_area = FullProjectNotesArea(
-            full_window.project_notes, full_window
-        )
-
-        # Search for "FindMe"
-        full_window._on_search_changed("FindMe")
-
-        # Check if the label in the note widget contains the highlight span
-        note_num = full_window.project_notes[0][0]
-        label_text = full_window.notes_area.note_widgets[note_num].label.text()
-        assert (
-            '<span style="background-color: #ffeb3b; color: black;">FindMe</span>'
-            in label_text
-        )
-
-    def test_note_deselection_on_token_click(self, full_window, db_session):
-        """Test that selecting a token deselects any active note."""
-        s1 = full_window.project.sentences[0]
-        t1 = s1.tokens[0]
-        note = Note(
-            sentence_id=s1.id,
-            start_token=t1.id,
-            end_token=t1.id,
-            note_text_md="Test Note",
-        )
-        note.save()
-        get_runtime_session().commit()  # setup: models flush, the test commits
-        db_session.refresh(s1)
-
-        full_window._collect_project_notes()
-        full_window.notes_area = FullProjectNotesArea(
-            full_window.project_notes, full_window
-        )
-        full_window.notes_area.note_clicked.connect(full_window._on_note_clicked)
-
-        note_num = full_window.project_notes[0][0]
-
-        # Select the note
-        full_window._on_note_clicked(note_num)
-        assert full_window.notes_area.note_widgets[note_num].is_selected
-
-        # Simulate token selection in OE edit
-        full_window._on_token_selected(t1)
-
-        # Verify note is deselected
-        assert not full_window.notes_area.note_widgets[note_num].is_selected
-        selections = full_window.oe_edit.extraSelections()
-        note_highlights = [
-            s
-            for s in selections
-            if s.format.property(NOTE_HIGHLIGHT_PROPERTY) == note.id
-        ]
-        assert len(note_highlights) == 0
-
-    def test_note_deselection_on_mode_sentence_click(self, full_window, db_session):
-        """Test that selecting a modern English sentence deselects any active note."""
-        s1 = full_window.project.sentences[0]
-        t1 = s1.tokens[0]
-        note = Note(
-            sentence_id=s1.id,
-            start_token=t1.id,
-            end_token=t1.id,
-            note_text_md="Test Note",
-        )
-        note.save()
-        get_runtime_session().commit()  # setup: models flush, the test commits
-        db_session.refresh(s1)
-
-        full_window._collect_project_notes()
-        full_window.notes_area = FullProjectNotesArea(
-            full_window.project_notes, full_window
-        )
-        full_window.notes_area.note_clicked.connect(full_window._on_note_clicked)
-
-        note_num = full_window.project_notes[0][0]
-
-        # Select the note
-        full_window._on_note_clicked(note_num)
-        assert full_window.notes_area.note_widgets[note_num].is_selected
-
-        # Simulate sentence selection in ModE edit
-        full_window._on_mode_sentence_selected(s1.id)
-
-        # Verify note is deselected
-        assert not full_window.notes_area.note_widgets[note_num].is_selected
-        selections = full_window.oe_edit.extraSelections()
-        note_highlights = [
-            s
-            for s in selections
-            if s.format.property(NOTE_HIGHLIGHT_PROPERTY) == note.id
-        ]
-        assert len(note_highlights) == 0
+        """Notes are collected and numbered across sentences, one row each."""
+        window = _notes_window(db_session, mock_main_window)
+        assert [number for number, _note in window.project_notes] == [1, 2, 3]
+        assert sorted(window.notes_footer.note_widgets) == [1, 2, 3]
+        assert window.notes_footer.note_widgets[2].note.note_text_md == "Beta note"
 
     def test_no_notes(self, db_session, mock_main_window):
-        """Test the window with a project that has no notes."""
-        session = get_runtime_session()
-        project = Project.create(
-            name="No Note Project", text="Sentence one.", session=session
-        )
-        get_runtime_session().commit()  # setup: models flush, the test commits
-        window = FullTranslationWindow(project, mock_main_window)
+        """A project without sentence notes has no Notes section to show."""
+        window = make_full_window(mock_main_window)
+        assert window.project_notes == []
+        assert window.notes_section.isHidden()
+        assert not window.toolbar.notes_btn.isEnabled()
+        assert not window.toolbar.notes_badge.isVisibleTo(window.toolbar)
 
-        assert len(window.project_notes) == 0
-        assert window.show_notes_btn.isEnabled() is False
-        # Should show the "No notes" label
-        found_no_notes_label = False
-        for i in range(window.notes_area.main_layout.count()):
-            widget = window.notes_area.main_layout.itemAt(i).widget()
-            if isinstance(widget, QLabel) and "No notes" in widget.text():
-                found_no_notes_label = True
-                break
-        assert found_no_notes_label
-
-    def test_project_metadata_banner(self, db_session, mock_main_window):
-        """Test that source/translator metadata appears in the banner, but notes do not."""
-        session = get_runtime_session()
+    def test_footer_initially_hidden_without_sentence_notes(
+        self, db_session, mock_main_window
+    ):
+        """Project notes live in Project info, so the section stays hidden."""
         project = Project.create(
-            name="Metadata Project",
+            name="Only Project Notes",
             text="Sentence one.",
-            source="Test Source",
-            translator="Test Translator",
-            notes="These are some project notes that should be long enough to wrap and be limited in width.",
-            session=session,
+            notes="A project note.",
+            session=get_runtime_session(),
         )
         get_runtime_session().commit()  # setup: models flush, the test commits
         window = FullTranslationWindow(project, mock_main_window)
+        assert window.notes_section.isHidden()
+        assert not window.notes_footer.isVisible()
 
-        assert hasattr(window, "source_banner")
-        assert window.source_label.text() == "<b>Source:</b> Test Source"
-        assert (
-            window.translator_label.text()
-            == "<b>Translator:</b> <i>Test Translator</i>"
-        )
-        assert not hasattr(window, "notes_label")
-        assert window.show_notes_btn.isEnabled() is True
-
-    def test_banner_visibility_with_only_notes(self, db_session, mock_main_window):
-        """Notes-only projects should not render a body banner."""
-        session = get_runtime_session()
-        project = Project.create(
-            name="Notes Only Project",
-            text="Sentence one.",
-            notes="Only notes here.",
-            session=session,
-        )
-        get_runtime_session().commit()  # setup: models flush, the test commits
-        window = FullTranslationWindow(project, mock_main_window)
-
-        assert not hasattr(window, "source_banner")
-        assert window.show_notes_btn.isEnabled() is True
-
-    def test_show_notes_button_is_left_of_show_details(self, full_window):
-        """Show notes button should appear before Show Details in the toolbar."""
-        notes_index = full_window.toolbar_layout.indexOf(full_window.show_notes_btn)
-        details_index = full_window.toolbar_layout.indexOf(
-            full_window.toggle_sidebar_btn
-        )
-        assert notes_index < details_index
-
-    def test_show_notes_dialog_non_modal(self, db_session, mock_main_window):
-        """Show notes should open a non-modal dialog with project notes text."""
-        session = get_runtime_session()
-        project = Project.create(
-            name="Dialog Notes Project",
-            text="Sentence one.",
-            notes="Line one.\nLine two.",
-            session=session,
-        )
-        get_runtime_session().commit()  # setup: models flush, the test commits
-        window = FullTranslationWindow(project, mock_main_window)
-        window._show_project_notes()
-
-        assert window.project_notes_dialog is not None
-        assert window.project_notes_dialog.isModal() is False
-        assert (
-            window.project_notes_dialog.windowModality() == Qt.WindowModality.NonModal
-        )
-        assert window.project_notes_dialog.isVisible() is True
-        assert window.project_notes_dialog_text is not None
-        assert window.project_notes_dialog_text.toPlainText() == project.notes
+    def test_notes_button_is_left_of_word_details_button(self, full_window):
+        """Notes precede Word details in the toolbar."""
+        layout = full_window.toolbar.layout()
+        notes = layout.indexOf(full_window.toolbar.notes_btn)
+        details = layout.indexOf(full_window.toolbar.details_btn)
+        assert 0 <= notes < details
 
     def test_export_button_uses_pdf_label(self, full_window):
         """The Full Translation toolbar export button should target PDF."""
-        assert full_window.export_btn.text() == "Export PDF"
+        assert full_window.toolbar.export_btn.text() == "Export PDF"
+
 
     def test_export_pdf_invokes_pdf_exporter(self, full_window, monkeypatch):
         """Export action should prepare LaTeX and open the PDF after compile."""
@@ -536,89 +343,548 @@ class TestFullTranslationWindow:
         with pytest.raises(ProcessLookupError):
             os.kill(pid, 0)
 
-    def test_full_translation_hides_auto_titles_and_renders_gapless_verse(
-        self, db_session, mock_main_window
+
+class TestReading:
+    def test_window_has_one_scrollbar_and_no_splitter(self, qtbot, full_window):
+        _shown(qtbot, full_window)
+        assert not full_window.findChildren(QSplitter)
+        stack = full_window.chapter_stack
+        bars = [
+            bar
+            for bar in full_window.findChildren(QScrollBar)
+            if bar.orientation() == Qt.Orientation.Vertical and bar.isVisible()
+        ]
+        assert bars == [stack.verticalScrollBar()]
+        for slot in stack.chapters:
+            if slot.widget is not None:
+                policy = slot.widget.verticalScrollBarPolicy()
+                assert policy == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+
+    def test_mode_switch_rebuilds_and_keeps_selected_token(self, qtbot, full_window):
+        _shown(qtbot, full_window)
+        sentence = full_window.project.sentences[0]
+        token, edit = _click_token(qtbot, full_window, sentence, 0)
+        assert full_window.selection.token_id == token.id
+        full_window.toolbar.mode_changed.emit(ViewMode.MODERN_ENGLISH)
+        edit = _edit(full_window, sentence)
+        assert full_window.view_mode is ViewMode.MODERN_ENGLISH
+        assert full_window.toolbar.mode_switch_buttons[2].isChecked()
+        assert "First sentence" not in edit.toPlainText()
+        assert full_window.header.column_strip.labels[1].isHidden()
+        full_window.set_view_mode(ViewMode.SIDE_BY_SIDE)
+        edit = _edit(full_window, sentence)
+        assert "First sentence" in edit.toPlainText()
+        assert full_window.selection.token_id == token.id
+        assert edit.decorations.pieces()
+        assert full_window.toolbar.mode_switch_buttons[1].isChecked()
+
+    def test_token_selection_tints_context_sentence_and_opens_dock(
+        self, qtbot, full_window
     ):
-        """Official titles render while auto titles are suppressed; verse stays gapless."""
-        session = get_runtime_session()
-        project = Project(name="Verse Layout")
-        project.save()
-        chapter1 = Chapter.create(
-            project_id=project.id,
-            number=1,
-            title="Official Chapter",
-            title_auto=False,
-            session=session,
-        )
-        section1 = Section.create(
-            chapter_id=chapter1.id,
-            number=1,
-            title="Official Section",
-            title_auto=False,
-            session=session,
-        )
-        p1 = Paragraph(section_id=section1.id, order=1)
-        p2 = Paragraph(section_id=section1.id, order=2)
-        db_session.add_all([p1, p2])
-        db_session.flush()
-        Sentence.create(
-            project_id=project.id,
-            display_order=1,
-            text_oe="a1\na2\na3\na4\na5",
-            paragraph_id=p1.id,
-            verse_line_start=1,
-            verse_line_end=5,
-            session=session,
-        )
-        Sentence.create(
-            project_id=project.id,
-            display_order=2,
-            text_oe="b1\nb2\nb3\nb4\nb5",
-            paragraph_id=p2.id,
-            verse_line_start=6,
-            verse_line_end=10,
-            session=session,
-        )
+        _shown(qtbot, full_window)
+        assert full_window.details_dock.isHidden()
+        sentence = full_window.project.sentences[0]
+        token, edit = _click_token(qtbot, full_window, sentence, 0)
+        assert not full_window.details_dock.isHidden()
+        assert full_window.token_details_sidebar._current_token is token
+        assert full_window.selection.context_sentence_id == sentence.id
+        spans = sorted(edit.position_map.sentence_spans(sentence.id).values())
+        painted = {
+            (s.cursor.selectionStart(), s.cursor.selectionEnd())
+            for s in edit.extraSelections()
+        }
+        assert set(spans) <= painted
+        other = full_window.project.sentences[1]
+        other_spans = edit.position_map.sentence_spans(other.id).values()
+        assert not painted & set(other_spans)
 
-        chapter2 = Chapter.create(
-            project_id=project.id,
-            number=2,
-            title="Auto Chapter ....",
-            title_auto=True,
-            session=session,
-        )
-        section2 = Section.create(
-            chapter_id=chapter2.id,
-            number=1,
-            title="Lines 11-15",
-            title_auto=True,
-            session=session,
-        )
-        p3 = Paragraph(section_id=section2.id, order=1)
-        db_session.add(p3)
-        db_session.flush()
-        Sentence.create(
-            project_id=project.id,
-            display_order=3,
-            text_oe="prose sentence",
-            paragraph_id=p3.id,
-            session=session,
-        )
-        db_session.commit()
+    def test_double_click_navigates_main_window_to_the_sentence(
+        self, qtbot, full_window, mock_main_window
+    ):
+        _shown(qtbot, full_window)
+        sentence = full_window.project.sentences[1]
+        card = MagicMock()
+        card.sentence.id = sentence.id
+        mock_main_window.sentence_cards = [card]
+        mock_main_window.ensure_visible = MagicMock()
+        _token, edit, point = _token_point(full_window, sentence, 0)
+        qtbot.mouseDClick(edit.viewport(), Qt.MouseButton.LeftButton, pos=point)
+        mock_main_window.ensure_visible.assert_called_once_with(card)
+        assert mock_main_window.project_ui.selection.current is card
+        card.focus_token_by_id.assert_called_once_with(None)
 
+    def test_double_click_navigation_leaves_an_edit_in_progress_untouched(
+        self, qtbot, full_window, mock_main_window
+    ):
+        _shown(qtbot, full_window)
+        first, second = full_window.project.sentences
+        editing = MagicMock()
+        editing.sentence.id = first.id
+        editing.oe_text_edit.in_edit_mode = True
+        target = MagicMock()
+        target.sentence.id = second.id
+        target.oe_text_edit.in_edit_mode = False
+        mock_main_window.sentence_cards = [editing, target]
+        mock_main_window.ensure_visible = MagicMock()
+        mock_main_window.load_section = MagicMock()
+        mock_main_window.navigate_to_sentence = MagicMock()
+        _token, edit, point = _token_point(full_window, second, 0)
+        qtbot.mouseDClick(edit.viewport(), Qt.MouseButton.LeftButton, pos=point)
+        assert mock_main_window.project_ui.selection.current is target
+        target.focus_token_by_id.assert_called_once_with(None)
+        mock_main_window.load_section.assert_not_called()
+        mock_main_window.navigate_to_sentence.assert_not_called()
+        assert editing.oe_text_edit.in_edit_mode is True
+
+    def test_double_click_on_a_sentence_without_a_card_does_nothing(
+        self, qtbot, full_window, mock_main_window
+    ):
+        _shown(qtbot, full_window)
+        sentence = full_window.project.sentences[0]
+        mock_main_window.sentence_cards = []
+        mock_main_window.ensure_visible = MagicMock()
+        _token, edit, point = _token_point(full_window, sentence, 0)
+        qtbot.mouseDClick(edit.viewport(), Qt.MouseButton.LeftButton, pos=point)
+        mock_main_window.ensure_visible.assert_not_called()
+        assert mock_main_window.project_ui.selection.current is None
+
+    def test_deselecting_keeps_the_dock_open_with_the_empty_state(
+        self, qtbot, full_window
+    ):
+        _shown(qtbot, full_window)
+        sentence = full_window.project.sentences[0]
+        _token, edit = _click_token(qtbot, full_window, sentence, 0)
+        assert not full_window.details_dock.isHidden()
+        blank = QPoint(edit.viewport().width() - 3, edit.viewport().height() - 3)
+        qtbot.mouseClick(edit.viewport(), Qt.MouseButton.LeftButton, pos=blank)
+        assert full_window.selection.token_id is None
+        assert not full_window.details_dock.isHidden()
+        assert full_window.token_details_sidebar._current_token is None
+
+    def test_closing_the_dock_keeps_it_closed_until_the_next_token_selection(
+        self, qtbot, full_window
+    ):
+        _shown(qtbot, full_window)
+        sentence = full_window.project.sentences[0]
+        _click_token(qtbot, full_window, sentence, 0)
+        full_window.details_dock.close()
+        assert full_window.details_dock.isHidden()
+        _click_token(qtbot, full_window, sentence, 1)
+        assert not full_window.details_dock.isHidden()
+        full_window.details_dock.close()
+        full_window.selection.clear()
+        assert full_window.details_dock.isHidden()
+
+    def test_details_button_and_dock_visibility_stay_in_sync(self, qtbot, full_window):
+        _shown(qtbot, full_window)
+        button = full_window.toolbar.details_btn
+        assert not button.isChecked()
+        button.click()
+        assert not full_window.details_dock.isHidden()
+        assert button.isChecked()
+        full_window.details_dock.close()
+        assert not button.isChecked()
+        button.click()
+        assert full_window.details_dock.isVisible()
+        button.click()
+        assert full_window.details_dock.isHidden()
+        assert not button.isChecked()
+        _click_token(qtbot, full_window, full_window.project.sentences[0], 0)
+        assert button.isChecked()
+
+
+class TestNotes:
+    def test_note_pill_click_selects_the_footer_row_and_tints_the_span(
+        self, qtbot, db_session, mock_main_window
+    ):
+        window = _shown(qtbot, _notes_window(db_session, mock_main_window))
+        first = window.project.sentences[0]
+        edit = _edit(window, first)
+        for number, tokens in ((1, 1), (2, 2)):
+            qtbot.mouseClick(
+                edit.viewport(), Qt.MouseButton.LeftButton, pos=_pill_point(edit, number)
+            )
+            assert window.selection.note_number == number
+            assert window.notes_footer.note_widgets[number].is_selected
+            assert window.notes_section.is_expanded()
+            spans = [e for e in edit._span_entries() if e.style == SPAN_STYLE]
+            assert len(spans) == tokens
+            other = 2 if number == 1 else 1
+            assert not window.notes_footer.note_widgets[other].is_selected
+        qtbot.mouseClick(
+            edit.viewport(), Qt.MouseButton.LeftButton, pos=_pill_point(edit, 2)
+        )
+        assert window.selection.note_number is None
+        assert not window.notes_footer.note_widgets[2].is_selected
+        assert not [e for e in edit._span_entries() if e.style == SPAN_STYLE]
+
+    def test_footer_row_click_selects_and_scrolls_to_the_note(
+        self, qtbot, db_session, mock_main_window
+    ):
+        window = _shown(qtbot, _notes_window(db_session, mock_main_window))
+        window.notes_section.set_expanded(True, animate=False)
+        row = window.notes_footer.note_widgets[1]
+        row.clicked.emit(1)
+        assert window.selection.note_number == 1
+        assert row.is_selected
+        edit = _edit(window, window.project.sentences[0])
+        assert [e for e in edit._span_entries() if e.style == SPAN_STYLE]
+        row.clicked.emit(1)
+        assert window.selection.note_number is None
+        assert not row.is_selected
+
+    def test_selecting_a_token_clears_the_note_selection(
+        self, qtbot, db_session, mock_main_window
+    ):
+        window = _shown(qtbot, _notes_window(db_session, mock_main_window))
+        window.notes_footer.note_widgets[1].clicked.emit(1)
+        assert window.selection.note_number == 1
+        _click_token(qtbot, window, window.project.sentences[1], 1)
+        assert window.selection.note_number is None
+        assert not any(r.is_selected for r in window.notes_footer.note_widgets.values())
+        edit = _edit(window, window.project.sentences[0])
+        assert not [e for e in edit._span_entries() if e.style == SPAN_STYLE]
+
+    def test_notes_toggle_covers_the_notes_section(
+        self, qtbot, db_session, mock_main_window
+    ):
+        window = _shown(qtbot, _notes_window(db_session, mock_main_window))
+        toolbar, section = window.toolbar, window.notes_section
+        assert not section.is_expanded()
+        assert toolbar.notes_badge.text() == "3"
+        assert toolbar.notes_btn.accessibleName() == section.accessible_label()
+        assert toolbar.notes_btn.accessibleName() == "Notes, 3 notes"
+        toolbar.notes_btn.click()
+        assert section.is_expanded()
+        assert toolbar.notes_btn.isChecked()
+        section.bar.click()
+        assert not section.is_expanded()
+        assert not toolbar.notes_btn.isChecked()
+        section.bar.click()
+        assert toolbar.notes_btn.isChecked()
+        # The badge is the project's total, not what is in view.
+        assert toolbar.notes_badge.text() == "3"
+
+    def test_notes_in_view_follow_the_scroll_position(
+        self, qtbot, db_session, mock_main_window
+    ):
+        text = " ".join(f"Sentence number {i} is here." for i in range(120))
+        window = _notes_window(db_session, mock_main_window, text=text, late_note=True)
+        _shown(qtbot, window, size=(1200, 600))
+        qtbot.wait(250)
+        assert window.notes_section.bar.numbers[:2] == [1, 2]
+        assert 4 not in window.notes_section.bar.numbers
+        bar = window.chapter_stack.verticalScrollBar()
+        bar.setValue(bar.maximum())
+        qtbot.wait(300)
+        assert window.notes_section.bar.numbers == [4]
+
+
+
+class TestSearch:
+    def test_chapter_search_uses_the_layer_path(self, qtbot, full_window):
+        """The chapter editors compose their search through the shared layers."""
+        _shown(qtbot, full_window)
+        edit = _edit(full_window, full_window.project.sentences[0])
+        assert edit.uses_highlight_layers is True
+        full_window._on_search_changed("First")
+        assert edit.highlight_layers.match_count(HighlightLayer.SEARCH) > 0
+        assert any(s.format.background().color().alpha() for s in edit.extraSelections())
+        full_window._on_search_changed("")
+        assert edit.highlight_layers.match_count(HighlightLayer.SEARCH) == 0
+
+    def test_typing_in_the_toolbar_searches_after_the_pause(self, qtbot, full_window):
+        _shown(qtbot, full_window)
+        full_window.toolbar.search_input.setText("Second")
+        qtbot.waitUntil(lambda: full_window.search_hits.pattern == "Second")
+        assert full_window.toolbar.hit_counter.text() == "1 / 1"
+
+    def test_search_counter_steps_and_wraps_through_the_window(
+        self, qtbot, db_session, mock_main_window
+    ):
+        window = _shown(
+            qtbot,
+            make_full_window(mock_main_window, text="Alpha beta. Alpha gamma. Delta."),
+        )
+        counter = window.toolbar.hit_counter
+        window._on_search_changed("Alpha")
+        assert counter.text() == "1 / 2"
+        window.toolbar.step_requested.emit(1)
+        assert counter.text() == "2 / 2"
+        assert window.statusBar().currentMessage() == ""
+        window.toolbar.step_requested.emit(1)
+        assert counter.text() == "1 / 2"
+        assert window.statusBar().currentMessage() == "Wrapped to first match"
+        window.toolbar.step_requested.emit(-1)
+        assert counter.text() == "2 / 2"
+        assert window.statusBar().currentMessage() == "Wrapped to last match"
+        edit = _edit(window, window.project.sentences[1])
+        assert edit._current_hit is not None
+        window._on_search_changed("")
+        assert counter.text() == ""
+        assert edit._current_hit is None
+
+    def test_search_finds_notes_and_marks_the_current_note(
+        self, qtbot, db_session, mock_main_window
+    ):
+        window = _shown(qtbot, _notes_window(db_session, mock_main_window))
+        window._on_search_changed("Beta")
+        assert window.toolbar.hit_counter.text() == "1 / 1"
+        assert window.notes_section.is_expanded()
+        assert "Beta" in window.notes_footer.note_widgets[2].label.text()
+        assert "<span" in window.notes_footer.note_widgets[2].label.text()
+        assert "<span" not in window.notes_footer.note_widgets[1].label.text()
+
+    def test_theme_switch_keeps_full_window_selections(self, qtbot, full_window, use_theme):
+        """A chapter editor's search layer survives a theme switch."""
+        _shown(qtbot, full_window)
+        full_window._on_search_changed("First")
+        edit = _edit(full_window, full_window.project.sentences[0])
+        before = edit.highlight_layers.match_count(HighlightLayer.SEARCH)
+        assert before > 0
+        try:
+            use_theme("light")
+            assert edit.highlight_layers.match_count(HighlightLayer.SEARCH) == before
+            use_theme("dark")
+            assert edit.highlight_layers.match_count(HighlightLayer.SEARCH) == before
+        finally:
+            use_theme("dark")
+
+
+class TestHeader:
+    def test_project_metadata_header(self, db_session, mock_main_window):
+        """Source and translator appear in the header, project notes do not."""
+        project = Project.create(
+            name="Metadata Project",
+            text="Sentence one.",
+            source="Test Source",
+            translator="Test Translator",
+            notes="These are some project notes.",
+            session=get_runtime_session(),
+        )
+        get_runtime_session().commit()  # setup: models flush, the test commits
         window = FullTranslationWindow(project, mock_main_window)
-        oe_text = window.oe_edit.toPlainText()
-        mode_text = window.mode_edit.toPlainText()
+        assert window.header.title_label.text() == "Metadata Project"
+        assert window.header.meta_label.text() == (
+            "Source: Test Source  ·  Translator: Test Translator"
+        )
+        assert "project notes" not in window.header.meta_label.text()
 
-        assert "Official Chapter" not in oe_text
-        assert "Official Section" not in oe_text
-        assert "Auto Chapter ...." not in oe_text
-        assert "Lines 11-15" not in oe_text
-        assert "    a1" in oe_text
-        assert "a5\n5\n    b1" in oe_text
-        assert "a5\n5\n\n    b1" not in oe_text
-        assert "Official Chapter" not in mode_text
-        assert "    [...]" in mode_text
+    def test_header_has_no_meta_line_with_only_notes(self, db_session, mock_main_window):
+        project = Project.create(
+            name="Notes Only Project",
+            text="Sentence one.",
+            notes="Only notes here.",
+            session=get_runtime_session(),
+        )
+        get_runtime_session().commit()  # setup: models flush, the test commits
+        window = FullTranslationWindow(project, mock_main_window)
+        assert window.header.meta_label.isHidden()
+
+    def test_header_info_button_opens_the_project_info_dialog_once_and_it_is_non_modal(
+        self, qtbot, db_session, mock_main_window
+    ):
+        project = Project.create(
+            name="Dialog Notes Project",
+            text="Sentence one.",
+            notes="Line one.\nLine two.",
+            session=get_runtime_session(),
+        )
+        get_runtime_session().commit()  # setup: models flush, the test commits
+        window = _shown(qtbot, FullTranslationWindow(project, mock_main_window))
+        assert window.project_info_dialog is None
+        window.header.info_btn.click()
+        dialog = window.project_info_dialog
+        assert dialog is not None
+        assert dialog.isVisible()
+        assert dialog.isModal() is False
+        assert dialog.windowModality() == Qt.WindowModality.NonModal
+        assert dialog.notes_value.toPlainText() == "Line one.\nLine two."
+        window.header.info_btn.click()
+        assert window.project_info_dialog is dialog
+        dialog.close()
+
+    def test_header_labels_sit_over_the_real_chapter_columns(self, qtbot, full_window):
+        """The strip does not drift when the stack's scrollbar takes width."""
+        _shown(qtbot, full_window)
+        edit = _edit(full_window, full_window.project.sentences[0])
+        qtbot.wait(60)
+        cursor = QTextCursor(edit.document())
+        cursor.setPosition(1)
+        table = cursor.currentTable()
+        _gutter, old, modern = full_window.header.column_strip.labels
+        half_gap = COLUMN_GAP_PX // 2
+        for column, label, padding in ((1, old, 0), (2, modern, half_gap)):
+            cell = table.cellAt(0, column).firstCursorPosition()
+            cell_x = edit.viewport().mapTo(
+                full_window, edit.cursorRect(cell).topLeft()
+            ).x()
+            label_x = label.mapTo(full_window, QPoint(0, 0)).x()
+            assert abs(cell_x - label_x - padding) <= 1
+
+
+class TestLifecycle:
+    def test_close_with_pending_resize_timer_leaves_no_timer_running(
+        self, qtbot, full_window
+    ):
+        _shown(qtbot, full_window)
+        full_window.resize(1000, 700)
+        full_window.toolbar.search_input.setText("First")
+        assert full_window.chapter_stack.relayout_pending
+        full_window.close()
+        assert not full_window.chapter_stack.relayout_pending
+        assert not full_window.toolbar._debounce.isActive()
+        assert not full_window._notes_timer.isActive()
+        assert not full_window.search_hits.is_searching
+
+    def test_window_fits_1280x720_available_geometry(
+        self, qtbot, db_session, mock_main_window, monkeypatch
+    ):
+        available = QRect(0, 0, 1280, 720)
+        monkeypatch.setattr(
+            ScreenFit, "for_widget", classmethod(lambda cls, widget: cls(available))
+        )
+        window = make_full_window(mock_main_window)
+        qtbot.addWidget(window)
+        window.show()
+        qtbot.wait(60)
+        assert window.minimumSizeHint().width() <= available.width()
+        assert window.minimumSizeHint().height() <= available.height()
+        assert available.contains(window.geometry())
+
+    def test_default_geometry_comes_from_screen_fit(
+        self, db_session, mock_main_window, monkeypatch
+    ):
+        available = QRect(0, 0, 1280, 720)
+        monkeypatch.setattr(
+            ScreenFit, "for_widget", classmethod(lambda cls, widget: cls(available))
+        )
+        window = make_full_window(mock_main_window)
+        assert window.geometry() == ScreenFit(available).default_geometry(1200, 800)
+
+    def test_live_theme_switch_reaches_header_footer_and_chapters(
+        self, qtbot, db_session, mock_main_window, monkeypatch
+    ):
+        from oeapp.ui.full_translation.document_header import DocumentHeader
+        from oeapp.ui.full_translation.notes_footer import NotesFooter
+
+        seen = []
+        for cls in (DocumentHeader, NotesFooter, ChapterTextEdit):
+            original = cls.on_theme_changed
+
+            def spy(self, palette, _original=original, _name=cls.__name__):
+                seen.append(_name)
+                _original(self, palette)
+
+            monkeypatch.setattr(cls, "on_theme_changed", spy)
+        window = _shown(qtbot, _notes_window(db_session, mock_main_window))
+        _edit(window, window.project.sentences[0])
+        try:
+            apply_theme("light")
+            assert {"DocumentHeader", "NotesFooter", "ChapterTextEdit"} <= set(seen)
+            muted = QColor(LIGHT_PALETTE.muted)
+            colour = window.header.meta_label.palette().color(
+                window.header.meta_label.foregroundRole()
+            )
+            assert colour == muted or not window.header.meta_label.isVisible()
+        finally:
+            apply_theme("dark")
+
+
+
+
+def _verse_project(db_session):
+    session = get_runtime_session()
+    project = Project(name="Verse Layout")
+    project.save()
+    chapter1 = Chapter.create(
+        project_id=project.id,
+        number=1,
+        title="Official Chapter",
+        title_auto=False,
+        session=session,
+    )
+    section1 = Section.create(
+        chapter_id=chapter1.id,
+        number=1,
+        title="Official Section",
+        title_auto=False,
+        session=session,
+    )
+    p1 = Paragraph(section_id=section1.id, order=1)
+    p2 = Paragraph(section_id=section1.id, order=2)
+    db_session.add_all([p1, p2])
+    db_session.flush()
+    for order, text, para, start, end in (
+        (1, "a1\na2\na3\na4\na5", p1, 1, 5),
+        (2, "b1\nb2\nb3\nb4\nb5", p2, 6, 10),
+    ):
+        Sentence.create(
+            project_id=project.id,
+            display_order=order,
+            text_oe=text,
+            paragraph_id=para.id,
+            verse_line_start=start,
+            verse_line_end=end,
+            session=session,
+        )
+    chapter2 = Chapter.create(
+        project_id=project.id,
+        number=2,
+        title="Auto Chapter ....",
+        title_auto=True,
+        session=session,
+    )
+    section2 = Section.create(
+        chapter_id=chapter2.id,
+        number=1,
+        title="Lines 11-15",
+        title_auto=True,
+        session=session,
+    )
+    p3 = Paragraph(section_id=section2.id, order=1)
+    db_session.add(p3)
+    db_session.flush()
+    Sentence.create(
+        project_id=project.id,
+        display_order=3,
+        text_oe="prose sentence",
+        paragraph_id=p3.id,
+        session=session,
+    )
+    db_session.commit()
+    return project
+
+
+def test_full_translation_hides_auto_titles_and_renders_gapless_verse(
+    qtbot, db_session, mock_main_window
+):
+    """Auto titles are not shown; verse rows are labelled by line and gapless."""
+    from oeapp.models.full_translation_rows import RowKind
+
+    project = _verse_project(db_session)
+    window = _shown(qtbot, FullTranslationWindow(project, mock_main_window))
+    stack = window.chapter_stack
+    rows = [row for slot in stack.chapters for row in slot.rows.rows]
+    assert [row.kind for row in rows] == [
+        RowKind.STANZA,
+        RowKind.STANZA,
+        RowKind.PARAGRAPH,
+    ]
+    assert [row.gutter_label for row in rows[:2]] == ["1", "6"]
+    text = "\n".join(
+        stack.ensure_built(i).widget.toPlainText() for i in range(len(stack.chapters))
+    )
+    for title in (
+        "Official Chapter",
+        "Official Section",
+        "Auto Chapter ....",
+        "Lines 11-15",
+    ):
+        assert title not in text
+    assert "a1" in text
+    assert "a5\n5" not in text
+    assert "[...]" in text
 
 
 def _heading_project(session, roles, *, second_chapter_at=None):
@@ -662,19 +928,20 @@ def _heading_project(session, roles, *, second_chapter_at=None):
     return project
 
 
-def _range_format(edit, sentence_id):
+def _heading_format(edit, sentence_id):
     """
-    Return the block and character format at the start of a sentence's range.
+    Return the block and character format at the start of a sentence's cell.
 
     Args:
-        edit: A full-translation text edit.
+        edit: A chapter editor.
         sentence_id: Sentence to look up.
 
     Returns:
-        ``(block_format, char_format)`` for the first character of the range.
+        ``(block_format, char_format)`` for the first character of its Old
+        English cell, read through the position map.
 
     """
-    start, end = edit.sentence_positions[sentence_id]
+    start, _end = edit.position_map.sentence_spans(sentence_id)[Column.OLD_ENGLISH]
     doc = edit.document()
     cursor = QTextCursor(doc)
     cursor.setPosition(start + 1)
@@ -682,242 +949,164 @@ def _range_format(edit, sentence_id):
 
 
 class TestHeadingRendering:
-    def test_first_chapter_heading_is_styled_in_both_columns(
-        self, db_session, mock_main_window
-    ):
-        """A first-sentence chapter heading is bold capitals with a 4pt top margin."""
+    def _window(self, qtbot, project, mock_main_window):
+        window = _shown(qtbot, FullTranslationWindow(project, mock_main_window))
+        return window.chapter_stack, window
+
+    def test_first_chapter_heading_is_styled(self, qtbot, db_session, mock_main_window):
         project = _heading_project(
             db_session, ["chapter", None, "chapter"], second_chapter_at=2
         )
-        window = FullTranslationWindow(project, mock_main_window)
+        stack, _window = self._window(qtbot, project, mock_main_window)
         heading, body, second = project.sentences
+        edit = stack.edit_for_sentence(heading.id)
+        assert edit.toPlainText().count("Head0") == 1
+        assert "[...]" in edit.toPlainText()
+        block, char = _heading_format(edit, heading.id)
+        assert char.fontCapitalization() == QFont.Capitalization.AllUppercase
+        assert char.fontWeight() == QFont.Weight.Bold
+        assert block.topMargin() == 4
+        assert block.bottomMargin() == 16
+        body_block, body_char = _heading_format(edit, body.id)
+        assert body_char.fontCapitalization() == QFont.Capitalization.MixedCase
+        second_edit = stack.edit_for_sentence(second.id)
+        second_block, second_char = _heading_format(second_edit, second.id)
+        assert second_char.fontCapitalization() == QFont.Capitalization.AllUppercase
+        assert second_block.bottomMargin() == 16
+        assert "HEAD0" not in edit.toPlainText()
 
-        assert window.oe_edit.toPlainText().count("Head0") == 1
-        assert window.mode_edit.toPlainText().startswith("Head0")
-        assert "[...]" in window.mode_edit.toPlainText()
-        for edit in (window.oe_edit, window.mode_edit):
-            block, char = _range_format(edit, heading.id)
-            assert char.fontCapitalization() == QFont.Capitalization.AllUppercase
-            assert char.fontWeight() == QFont.Weight.Bold
-            assert block.topMargin() == 4
-            assert block.bottomMargin() == 16
-            body_block, body_char = _range_format(edit, body.id)
-            assert body_block.topMargin() == 0
-            assert body_block.bottomMargin() == 0
-            assert body_char.fontCapitalization() == QFont.Capitalization.MixedCase
-            second_block, second_char = _range_format(edit, second.id)
-            assert second_block.topMargin() == 22
-            assert second_block.bottomMargin() == 16
-            assert second_char.fontCapitalization() == QFont.Capitalization.AllUppercase
-        assert "HEAD0" not in window.oe_edit.toPlainText()
-
-    def test_later_chapter_heading_in_first_chapter_uses_22pt(
-        self, db_session, mock_main_window
+    def test_later_chapter_heading_in_first_chapter_uses_22(
+        self, qtbot, db_session, mock_main_window
     ):
-        """A chapter heading that is not the first sentence uses 22pt above."""
         project = _heading_project(db_session, [None, "chapter", None])
-        window = FullTranslationWindow(project, mock_main_window)
+        stack, _window = self._window(qtbot, project, mock_main_window)
         heading = project.sentences[1]
+        block, _char = _heading_format(stack.edit_for_sentence(heading.id), heading.id)
+        assert block.topMargin() == 22
+        assert block.bottomMargin() == 16
 
-        for edit in (window.oe_edit, window.mode_edit):
-            block, _char = _range_format(edit, heading.id)
-            assert block.topMargin() == 22
-            assert block.bottomMargin() == 16
-
-    def test_section_and_subsection_styling(self, db_session, mock_main_window):
-        """Section is bold in own case; subsection is italic, not bold."""
+    def test_section_and_subsection_styling(self, qtbot, db_session, mock_main_window):
         project = _heading_project(
             db_session, ["chapter", "section", "subsection", None]
         )
-        window = FullTranslationWindow(project, mock_main_window)
-        _head, section, subsection, body = project.sentences
-
-        for edit in (window.oe_edit, window.mode_edit):
-            block, char = _range_format(edit, section.id)
-            assert char.fontWeight() == QFont.Weight.Bold
-            assert char.fontCapitalization() == QFont.Capitalization.MixedCase
-            assert (block.topMargin(), block.bottomMargin()) == (12, 12)
-            block, char = _range_format(edit, subsection.id)
-            assert char.fontItalic()
-            assert char.fontWeight() != QFont.Weight.Bold
-            assert char.fontCapitalization() == QFont.Capitalization.MixedCase
-            assert (block.topMargin(), block.bottomMargin()) == (6, 6)
-            block, char = _range_format(edit, body.id)
-            assert (block.topMargin(), block.bottomMargin()) == (0, 0)
-            assert not char.fontItalic()
+        stack, _window = self._window(qtbot, project, mock_main_window)
+        _head, section, subsection, _body = project.sentences
+        edit = stack.edit_for_sentence(section.id)
+        block, char = _heading_format(edit, section.id)
+        assert char.fontWeight() == QFont.Weight.Bold
+        assert char.fontCapitalization() == QFont.Capitalization.MixedCase
+        assert (block.topMargin(), block.bottomMargin()) == (12, 12)
+        block, char = _heading_format(edit, subsection.id)
+        assert char.fontItalic()
+        assert char.fontWeight() != QFont.Weight.Bold
+        assert (block.topMargin(), block.bottomMargin()) == (6, 6)
 
     def test_translated_heading_and_plain_sentence_bodies(
-        self, db_session, mock_main_window
+        self, qtbot, db_session, mock_main_window
     ):
-        """Modern text wins for a heading; body sentences keep ``[...]``."""
         project = _heading_project(db_session, ["chapter", None])
         project.sentences[0].text_modern = "The Beginning"
         project.sentences[1].text_modern = "   "
         db_session.commit()
-        window = FullTranslationWindow(project, mock_main_window)
-
-        mode_text = window.mode_edit.toPlainText()
-        assert "The Beginning" in mode_text
-        assert "Head0" not in mode_text
-        assert "[...]" in mode_text
-        assert "Word1" not in mode_text
-        assert window.oe_edit.toPlainText().startswith("Head0")
+        stack, _window = self._window(qtbot, project, mock_main_window)
+        text = stack.ensure_built(0).widget.toPlainText()
+        assert "The Beginning" in text
+        assert "Head0" in text
+        assert "[...]" in text
+        assert text.index("Head0") < text.index("The Beginning")
 
 
-_THEME_CASES = [
-    ("dark", None),
-    ("light", None),
-    ("system", Qt.ColorScheme.Dark),
-    ("system", Qt.ColorScheme.Light),
-]
+class TestHighlightColours:
+    """Composed layers keep the default text colour and a readable tint."""
 
+    @pytest.fixture(params=["dark", "light"])
+    def themed(self, request, qtbot, full_window):
+        apply_theme(request.param)
+        _shown(qtbot, full_window)
+        yield full_window, theme().current()
+        apply_theme("dark")
 
-@pytest.fixture(params=_THEME_CASES, ids=lambda c: f"{c[0]}-{c[1]}")
-def themed_window(request, full_window, monkeypatch):
-    """Full window built after applying each stored theme setting."""
-    stored, system = request.param
-    if system is not None:
-        monkeypatch.setattr(Theme, "system_scheme", lambda self: system)
-    apply_theme(stored)
-    return full_window
-
-
-class TestHighlightForegroundIsFixed:
-    """Legacy highlights always use SEARCH_TEXT_COLOR, whatever the theme."""
-
-    EXPECTED = QColor("#111111")
-
-    def _foregrounds(self, edit, prop):
-        return [
-            s.format.foreground().color()
+    def test_context_tint_uses_the_accent_tint_and_default_text(
+        self, qtbot, themed
+    ):
+        window, palette = themed
+        sentence = window.project.sentences[0]
+        _token, edit = _click_token(qtbot, window, sentence, 0)
+        tint = palette.tint(QColor(palette.accent))
+        spans = set(edit.position_map.sentence_spans(sentence.id).values())
+        tinted = [
+            s
             for s in edit.extraSelections()
-            if s.format.property(prop)
+            if (s.cursor.selectionStart(), s.cursor.selectionEnd()) in spans
         ]
+        assert len(tinted) == len(spans)
+        for selection in tinted:
+            assert selection.format.background().color() == tint
+            assert selection.format.foreground().style() == Qt.BrushStyle.NoBrush
 
-    def test_oe_sentence_highlight(self, themed_window):
-        from oeapp.ui.full_translation_window import SENTENCE_HIGHLIGHT_PROPERTY
-
-        edit = themed_window.oe_edit
-        edit.highlight_sentence(themed_window.project.sentences[0].id)
-        colors = self._foregrounds(edit, SENTENCE_HIGHLIGHT_PROPERTY)
-        assert colors == [self.EXPECTED]
-
-    def test_oe_note_token_highlight(self, themed_window, db_session):
-        s1 = themed_window.project.sentences[0]
-        t1 = s1.tokens[0]
-        note = Note(
-            sentence_id=s1.id,
-            start_token=t1.id,
-            end_token=t1.id,
-            note_text_md="Test Note",
+    def test_sentence_tint_keeps_text_contrast(self, qtbot, themed):
+        window, palette = themed
+        edit = _edit(window, window.project.sentences[0])
+        base = edit.palette().color(edit.viewport().backgroundRole())
+        tint = QColor(palette.tint(QColor(palette.accent)))
+        alpha = tint.alphaF()
+        mixed = QColor.fromRgbF(
+            *(
+                tint_c * alpha + base_c * (1 - alpha)
+                for tint_c, base_c in zip(
+                    (tint.redF(), tint.greenF(), tint.blueF()),
+                    (base.redF(), base.greenF(), base.blueF()),
+                    strict=True,
+                )
+            )
         )
-        note.save()
-        get_runtime_session().commit()  # setup: models flush, the test commits
-        db_session.refresh(s1)
-        edit = themed_window.oe_edit
-        edit.render_readonly_text()
-        edit.highlight_note_tokens(note, True)
-        colors = self._foregrounds(edit, NOTE_HIGHLIGHT_PROPERTY)
-        assert colors == [self.EXPECTED]
+        text = QColor(palette.text_primary)
+        assert contrast_ratio(mixed, text) >= 4.5
 
-    def test_modern_sentence_highlight(self, themed_window):
-        from oeapp.ui.full_translation_window import SENTENCE_HIGHLIGHT_PROPERTY
+    def test_span_layer_and_ring_come_from_the_layers(
+        self, qtbot, db_session, mock_main_window
+    ):
+        window = _shown(qtbot, _notes_window(db_session, mock_main_window))
+        window.notes_footer.note_widgets[2].clicked.emit(2)
+        edit = _edit(window, window.project.sentences[0])
+        layers = HighlightLayers(edit)
+        entries = [e for e in edit._span_entries() if e.style == SPAN_STYLE]
+        assert len(entries) == 2
+        layers.set_layer(HighlightLayer.SPAN, entries)
+        colour = layers._color(SPAN_STYLE)
+        assert any(
+            s.format.background().color() == colour for s in edit.extraSelections()
+        )
+        _click_token(qtbot, window, window.project.sentences[0], 0)
+        assert edit.decorations.pieces()
 
-        edit = themed_window.mode_edit
-        edit.highlight_sentence(themed_window.project.sentences[0].id)
-        colors = self._foregrounds(edit, SENTENCE_HIGHLIGHT_PROPERTY)
-        assert colors == [self.EXPECTED]
 
-    def test_selector_token_highlight(self, themed_window):
-        from oeapp.ui.full_translation_window import TOKEN_HIGHLIGHT_PROPERTY
-
-        edit = themed_window.oe_edit
-        token_id = next(iter(edit.token_positions))[1]
-        edit.selector.highlight_token(token_id)
-        colors = self._foregrounds(edit, TOKEN_HIGHLIGHT_PROPERTY)
-        assert colors == [self.EXPECTED]
+def test_full_window_editor_is_live_after_a_token_selection(qtbot, full_window):
+    _shown(qtbot, full_window)
+    sentence = full_window.project.sentences[0]
+    edit = _edit(full_window, sentence)
+    assert edit.uses_highlight_layers is True
+    assert edit.decorations.pieces() == []
+    _click_token(qtbot, full_window, sentence, 0)
+    assert edit.decorations.pieces()
+    edit.viewport().repaint()  # must not raise
 
 
 class TestVisualSystemChrome:
-    """Task 19: chrome and note selection come from the application sheet."""
+    """Chrome comes from the application sheet, not inline sheets."""
 
-    @staticmethod
-    def _banner_window(mock_main_window):
-        session = get_runtime_session()
-        project = Project.create(
-            name="Banner Project",
-            text="Sentence one.",
-            source="Src",
-            translator="Tr",
-            session=session,
-        )
-        get_runtime_session().commit()  # setup: models flush, the test commits
-        return FullTranslationWindow(project, mock_main_window)
+    def test_chrome_has_no_inline_sheets(self, qapp, qtbot, full_window):
+        _shown(qtbot, full_window)
+        for widget in (
+            full_window.toolbar,
+            full_window.header,
+            full_window.notes_footer,
+            full_window.chapter_stack,
+        ):
+            assert widget.styleSheet() == ""
 
-    @staticmethod
-    def _note_widget():
-        from oeapp.ui.full_translation_window import FullProjectNoteWidget
-
-        note = MagicMock()
-        note.note_text_md = "A note"
-        widget = FullProjectNoteWidget(1, note)
-        widget.resize(200, 40)
-        return widget
-
-    def test_note_selection_uses_property(self, qapp, qtbot):
-        widget = self._note_widget()
-        qtbot.addWidget(widget)
-        widget.set_selected(True)
-        assert widget.property("selected") == "true"
-        assert widget.styleSheet() == ""
-        widget.set_selected(False)
-        assert not widget.property("selected")
-        assert widget.styleSheet() == ""
-
-    def test_chrome_has_no_inline_sheets(self, qapp, full_window, mock_main_window):
-        banner_window = self._banner_window(mock_main_window)
-        assert full_window.toolbar.styleSheet() == ""
-        assert full_window.splitter.styleSheet() == ""
-        assert banner_window.source_banner.styleSheet() == ""
-
-    def test_selected_note_paints_accent_and_follows_switch(self, qapp, qtbot):
-        widget = self._note_widget()
-        qtbot.addWidget(widget)
-        try:
-            apply_theme("dark")
-            widget.show()
-            widget.set_selected(True)
-            px = lambda: widget.grab().toImage().pixelColor(150, 30)  # noqa: E731
-            assert px() == QColor(DARK_PALETTE.accent)
-            apply_theme("light")
-            assert px() == QColor(LIGHT_PALETTE.accent)
-            widget.set_selected(False)
-            assert px() != QColor(LIGHT_PALETTE.accent)
-        finally:
-            apply_theme("dark")
-
-    @pytest.mark.parametrize("theme", ["dark", "light"])
-    def test_selected_note_text_contrast(self, qapp, qtbot, theme):
-        """On-accent text on the real selected note stays at its pinned floor (below AA in light)."""
-        widget = self._note_widget()
-        qtbot.addWidget(widget)
-        try:
-            apply_theme(theme)
-            widget.show()
-            widget.set_selected(True)
-            bg = widget.grab().toImage().pixelColor(150, 30)
-            palette = DARK_PALETTE if theme == "dark" else LIGHT_PALETTE
-            # Palette-level pairing (also used by primary buttons): light is
-            # 4.26, just under AA 4.5 (known, flagged). Floor-pinned at 4.2 so
-            # it cannot regress, not an AA claim.
-            assert contrast_ratio(bg, QColor(palette.on_accent)) >= 4.2
-        finally:
-            apply_theme("dark")
-
-    def test_banner_and_toolbar_follow_switch(
-        self, qapp, qtbot, mock_main_window
-    ):
-        window = self._banner_window(mock_main_window)
+    def test_banner_and_toolbar_follow_switch(self, qapp, qtbot, full_window):
+        window = full_window
         qtbot.addWidget(window)
         try:
             apply_theme("dark")
@@ -928,10 +1117,10 @@ class TestVisualSystemChrome:
                 spot = widget.mapTo(window, QPoint(widget.width() - 3, 2))
                 return window.grab().toImage().pixelColor(spot)
 
-            assert px(window.source_banner) == QColor(DARK_PALETTE.toolbar)
+            assert px(window.header) == QColor(DARK_PALETTE.toolbar)
             assert px(window.toolbar) == QColor(DARK_PALETTE.toolbar)
             apply_theme("light")
-            assert px(window.source_banner) == QColor(LIGHT_PALETTE.toolbar)
+            assert px(window.header) == QColor(LIGHT_PALETTE.toolbar)
             assert px(window.toolbar) == QColor(LIGHT_PALETTE.toolbar)
         finally:
             apply_theme("dark")
@@ -942,26 +1131,3 @@ class TestVisualSystemChrome:
         import oeapp.ui.full_translation_window as module
 
         assert "setStyleSheet" not in inspect.getsource(module)
-
-
-def test_full_window_editor_is_inert(full_window):
-    edit = full_window.oe_edit
-    assert edit.uses_highlight_layers is False
-    assert edit.decorations.pieces() == []
-    edit.viewport().repaint()  # must not raise
-
-
-def test_theme_switch_keeps_full_window_selections(full_window, use_theme):
-    """The full window manages its own ExtraSelections; a theme switch keeps them."""
-    edit = full_window.oe_edit
-    pattern = full_window.project.sentences[0].text_oe.split()[0][:2]
-    assert SearchHighlighter.highlight_text(edit, pattern) > 0
-    before = len(edit.extraSelections())
-    assert before > 0
-    try:
-        use_theme("light")
-        assert len(edit.extraSelections()) == before
-        use_theme("dark")
-        assert len(edit.extraSelections()) == before
-    finally:
-        use_theme("dark")

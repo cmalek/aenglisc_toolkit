@@ -91,3 +91,32 @@ def test_column_strip_labels_sit_over_their_table_columns(header):
     assert abs(gutter.x() - DOCUMENT_MARGIN) <= 1
     assert abs(old.x() - (DOCUMENT_MARGIN + GUTTER_WIDTH_PX)) <= 1
     assert abs(modern.x() - (DOCUMENT_MARGIN + GUTTER_WIDTH_PX + share)) <= 1
+
+
+def test_empty_row_kinds_keep_the_paragraph_gutter(header):
+    header.set_row_kinds([])
+    assert header.column_strip.labels[0].text() == "¶"
+
+
+def test_long_title_is_elided_and_its_tooltip_has_the_whole_title(qtbot):
+    title = "A very long project title " * 12
+    widget = DocumentHeader(title, None, None)
+    qtbot.addWidget(widget)
+    widget.resize(500, 120)
+    widget.show()
+    assert widget.title_label.text() != title
+    assert widget.title_label.text().endswith("…")
+    assert widget.title_label.toolTip() == title
+
+
+def test_right_inset_narrows_the_column_strip_over_the_table(header):
+    before = header.column_strip.labels[2].x()
+    header.set_insets(0, 16)
+    after = header.column_strip.labels[2].x()
+    assert after < before
+
+
+def test_left_inset_moves_the_labels_right(header):
+    before = header.column_strip.labels[1].x()
+    header.set_insets(9, 0)
+    assert header.column_strip.labels[1].x() == before + 9

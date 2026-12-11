@@ -554,14 +554,9 @@ QWidget#paragraph_separator {
     border-bottom: 2px solid $divider;
 }
 
-QWidget#source_banner, QWidget#full_header, QWidget#full_toolbar {
+QWidget#full_header, QWidget#full_toolbar {
     background-color: $toolbar;
     border-bottom: 1px solid $divider;
-}
-
-FullProjectNoteWidget[selected="true"] {
-    background-color: $accent;
-    color: $on_accent;
 }
 
 /* Full Translation notes list: a tint, so the accent pill stays visible. */

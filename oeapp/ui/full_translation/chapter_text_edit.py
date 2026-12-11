@@ -151,6 +151,7 @@ class ChapterTextEdit(OldEnglishTextEdit):
             self._on_document_size_changed
         )
         self.tokens_by_id = dict(tokens)
+        self._current_hit = None
         if note_spans is not None:
             self.note_spans = dict(note_spans)
         self._install_map(position_map)
