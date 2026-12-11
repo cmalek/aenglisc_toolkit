@@ -96,7 +96,10 @@ class NoteRow(QWidget):
             event: Mouse press event.
 
         """
-        self.clicked.emit(self.note_num)
+        # A press on the label reaches both the label's own signal and, because
+        # a QLabel ignores it, this handler; the label's signal covers it.
+        if not self.label.geometry().contains(event.position().toPoint()):
+            self.clicked.emit(self.note_num)
         super().mousePressEvent(event)
 
     def set_selected(self, selected: bool) -> None:
