@@ -13,7 +13,6 @@ from oeapp.models.section import Section
 from oeapp.models.sentence import Sentence
 from oeapp.services.pdf_engine import PDFEngineError
 from oeapp.ui.full_translation.chapter_text_edit import ChapterTextEdit
-from oeapp.ui.full_translation.constants import COLUMN_GAP_PX
 from oeapp.ui.full_translation.view_mode import Column, ViewMode
 from oeapp.ui.full_translation_window import FullTranslationWindow
 from oeapp.ui.highlight_layers import (
@@ -710,23 +709,33 @@ class TestHeader:
         assert window.project_info_dialog is dialog
         dialog.close()
 
-    def test_header_labels_sit_over_the_real_chapter_columns(self, qtbot, full_window):
-        """The strip does not drift when the stack's scrollbar takes width."""
+    @pytest.mark.parametrize("mode", list(ViewMode), ids=lambda m: m.value)
+    def test_header_labels_sit_over_the_real_chapter_columns(
+        self, qtbot, full_window, mode
+    ):
+        """Each label starts where its column's first line of text starts."""
         _shown(qtbot, full_window)
+        full_window.set_view_mode(mode)
         edit = _edit(full_window, full_window.project.sentences[0])
         qtbot.wait(60)
-        cursor = QTextCursor(edit.document())
-        cursor.setPosition(1)
-        table = cursor.currentTable()
+        spans = edit.position_map.sentence_spans(full_window.project.sentences[0].id)
         _gutter, old, modern = full_window.header.column_strip.labels
-        half_gap = COLUMN_GAP_PX // 2
-        for column, label, padding in ((1, old, 0), (2, modern, half_gap)):
-            cell = table.cellAt(0, column).firstCursorPosition()
-            cell_x = (
-                edit.viewport().mapTo(full_window, edit.cursorRect(cell).topLeft()).x()
+        for column, label in (
+            (Column.OLD_ENGLISH, old),
+            (Column.MODERN_ENGLISH, modern),
+        ):
+            if column not in mode.columns:
+                assert label.isHidden()
+                continue
+            cursor = QTextCursor(edit.document())
+            cursor.setPosition(spans[column][0])
+            text_x = (
+                edit.viewport()
+                .mapTo(full_window, edit.cursorRect(cursor).topLeft())
+                .x()
             )
             label_x = label.mapTo(full_window, QPoint(0, 0)).x()
-            assert abs(cell_x - label_x - padding) <= 1
+            assert abs(text_x - label_x) <= 1, (mode, column, text_x, label_x)
 
 
 class TestLifecycle:

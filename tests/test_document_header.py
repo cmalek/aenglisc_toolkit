@@ -2,7 +2,7 @@
 
 import pytest
 from oeapp.models.full_translation_rows import RowKind
-from oeapp.ui.full_translation.constants import GUTTER_WIDTH_PX
+from oeapp.ui.full_translation.constants import COLUMN_GAP_PX, GUTTER_WIDTH_PX
 from oeapp.ui.full_translation.document_header import DocumentHeader
 from oeapp.ui.full_translation.view_mode import ViewMode
 from PySide6.QtWidgets import QScrollArea
@@ -90,7 +90,16 @@ def test_column_strip_labels_sit_over_their_table_columns(header):
     gutter, old, modern = header.column_strip.labels
     assert abs(gutter.x() - DOCUMENT_MARGIN) <= 1
     assert abs(old.x() - (DOCUMENT_MARGIN + GUTTER_WIDTH_PX)) <= 1
-    assert abs(modern.x() - (DOCUMENT_MARGIN + GUTTER_WIDTH_PX + share)) <= 1
+    # The table pads the Modern English cell by half the column gap.
+    half_gap = COLUMN_GAP_PX // 2
+    assert abs(modern.x() - (DOCUMENT_MARGIN + GUTTER_WIDTH_PX + share + half_gap)) <= 1
+
+
+def test_single_column_labels_start_at_the_column_edge_without_padding(header):
+    start = DOCUMENT_MARGIN + GUTTER_WIDTH_PX
+    for mode, index in ((ViewMode.OLD_ENGLISH, 1), (ViewMode.MODERN_ENGLISH, 2)):
+        header.set_mode(mode)
+        assert abs(header.column_strip.labels[index].x() - start) <= 1
 
 
 def test_empty_row_kinds_keep_the_paragraph_gutter(header):

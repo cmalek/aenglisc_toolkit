@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from oeapp.models.full_translation_rows import RowKind
-from oeapp.ui.full_translation.constants import GUTTER_WIDTH_PX
+from oeapp.ui.full_translation.constants import COLUMN_GAP_PX, GUTTER_WIDTH_PX
 from oeapp.ui.full_translation.view_mode import Column, ViewMode
 from oeapp.ui.mixins import ThemedWidgetMixin
 from oeapp.ui.theming import theme
@@ -175,7 +175,13 @@ class ColumnStrip(ThemedWidgetMixin, QWidget):
                 continue
             index = self._columns.index(column)
             left = start + GUTTER_WIDTH_PX + index * share
-            label.setGeometry(round(left), 0, max(round(share), 1), height)
+            # Side by side, the table pads the Modern English cell's left by
+            # half the column gap (ColumnStyles.cell), so its text starts there.
+            padded = (
+                column is Column.MODERN_ENGLISH and Column.OLD_ENGLISH in self._columns
+            )
+            pad = COLUMN_GAP_PX / 2 if padded else 0
+            label.setGeometry(round(left + pad), 0, max(round(share - pad), 1), height)
             label.show()
 
 
