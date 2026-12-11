@@ -485,3 +485,85 @@ def test_top_sentence_over_a_placeholder_comes_from_the_row_plan(qtbot, lazy):
     bar.setValue(slot.placeholder.y() + 1)
     found = lazy.stack.top_sentence_id()
     assert found in {s.id for s in lazy.sentences[40:50]}
+
+
+def _mixed_project(session):
+    """Chapter 1 prose; chapter 2 heading, stanza, blank-modern, noted prose."""
+    project = Project(name=f"Mixed {next(_COUNTER)}")
+    project.save()
+    sentences = []
+    order = 0
+
+    def add(chapter, text_oe, modern, **kwargs):
+        nonlocal order
+        order += 1
+        paragraph = Paragraph(section_id=chapter[1].id, order=order)
+        session.add(paragraph)
+        session.flush()
+        sentence = Sentence.create(
+            project_id=project.id,
+            display_order=order,
+            text_oe=text_oe,
+            paragraph_id=paragraph.id,
+            session=session,
+        )
+        sentence.text_modern = modern
+        for key, value in kwargs.items():
+            setattr(sentence, key, value)
+        sentences.append(sentence)
+        return sentence
+
+    chapters = []
+    for number in (1, 2, 3):
+        chapter = Chapter.create(project_id=project.id, number=number, session=session)
+        section = Section.create(chapter_id=chapter.id, number=1, session=session)
+        chapters.append((chapter, section))
+    for index in range(8):
+        add(chapters[0], f"{OE_TEXT} a{index}", f"{ME_TEXT} a{index}")
+    add(chapters[1], "Heading one", "", heading_role="chapter")
+    add(chapters[1], "Heading two", "Titled two", heading_role="section")
+    add(
+        chapters[1],
+        "Hwæt we   gardena in",
+        "Listen   we heard",
+        verse_line_start=7,
+        verse_line_end=7,
+    )
+    add(chapters[1], "Blank modern body", "")
+    noted = add(chapters[1], "Noted sentence here", "A noted sentence")
+    for index in range(8):
+        add(chapters[2], f"{OE_TEXT} z{index}", f"{ME_TEXT} z{index}")
+    session.commit()
+    token = noted.sorted_tokens[0][1]
+    Note.create(
+        sentence_id=noted.id,
+        start_token_id=token.id,
+        end_token_id=token.id,
+        note_text_md="n",
+        session=session,
+    )
+    session.commit()
+    return project, sentences
+
+
+def test_lazy_search_equals_eager_for_headings_verse_blanks_and_notes(
+    qtbot,
+    db_session,
+    fonts,  # noqa: F811
+):
+    project, _sentences = _mixed_project(db_session)
+    stack = ChapterStack(project, NoteNumbering(project), *fonts, ReadingSelection())
+    qtbot.addWidget(stack)
+    stack.resize(800, 400)
+    stack.show()
+    qtbot.wait(50)
+    assert stack.chapters[1].document is None
+    patterns = ["[...]", "...", "[", "1", "7", "we gardena", "we   gardena", "Heading"]
+    patterns += ["Titled", "noted", "Listen we", "heard"]
+    lazy_hits = {p: stack.search_ranges(p) for p in patterns}
+    assert stack.chapters[1].document is None
+    assert lazy_hits["[...]"]
+    for index in range(len(stack.chapters)):
+        stack.ensure_built(index)
+    for pattern in patterns:
+        assert stack.search_ranges(pattern) == lazy_hits[pattern], pattern

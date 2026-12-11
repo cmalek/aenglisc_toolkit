@@ -21,6 +21,7 @@ from oeapp.ui.full_translation.constants import (
     SCROLL_BUILD_DELAY_MS,
     STANZA_LINE_ESTIMATE_PX,
 )
+from oeapp.ui.full_translation.heading_style import HeadingStyle
 from oeapp.ui.full_translation.position_map import PositionMap
 from oeapp.ui.full_translation.view_mode import Column, ViewMode
 
@@ -700,8 +701,9 @@ class ChapterStack(QScrollArea):
         """
         Tell whether a chapter's sentence text can hold every word of a pattern.
 
-        The test is a superset of the real search: cell text is the sentences'
-        Old and Modern English text, and a pattern spanning spaces or lines
+        The test is a superset of the real search: cell text is each sentence's
+        Old English text and the Modern English text the writers render
+        (:meth:`HeadingStyle.modern_text`, so ``[...]`` for a blank one), and a pattern spanning spaces or lines
         only needs each of its words to occur.
 
         Args:
@@ -714,7 +716,7 @@ class ChapterStack(QScrollArea):
         """
         if slot.search_text is None:
             slot.search_text = "\n".join(
-                f"{sentence.text_oe}\n{sentence.text_modern}"
+                f"{sentence.text_oe}\n{HeadingStyle.modern_text(sentence)}"
                 for row in slot.rows.rows
                 for sentence in row.sentences
             ).casefold()
