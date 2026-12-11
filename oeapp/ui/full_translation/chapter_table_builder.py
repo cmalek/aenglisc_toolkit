@@ -94,9 +94,6 @@ class ChapterTableBuilder:
             max(len(chapter.rows), 1), columns, self._table_format(columns)
         )
         for index, row in enumerate(chapter.rows):
-            if row.kind is RowKind.HEADING:
-                table.mergeCells(index, 0, 1, columns)
-        for index, row in enumerate(chapter.rows):
             writers[row.kind].write(table, index, row, mode)
         if document.textWidth() > 0:
             self.fit_columns(document, document.textWidth())

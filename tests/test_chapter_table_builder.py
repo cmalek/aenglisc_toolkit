@@ -333,7 +333,7 @@ def test_runs_carry_token_sentence_and_column_properties(db_session, fonts):
         assert fmt.property(SENTENCE_ID_PROPERTY) == sentences[0].id
 
 
-def test_heading_cell_spans_all_columns_with_heading_style(db_session, fonts):
+def test_heading_cells_are_not_merged_and_carry_heading_style(db_session, fonts):
     doc, _, _ = _build(
         db_session,
         fonts,
@@ -344,15 +344,15 @@ def test_heading_cell_spans_all_columns_with_heading_style(db_session, fonts):
         ],
     )
     table = _table(doc)
-    assert table.cellAt(0, 0).columnSpan() == 3
-    first = _cell_block(table, 0, 0)
+    assert table.cellAt(0, 1).columnSpan() == 1
+    first = _cell_block(table, 0, 1)
     assert first.blockFormat().topMargin() == 4
     assert first.blockFormat().bottomMargin() == 16
     frag = next(iter(_fragments(first)))
     caps = frag.charFormat().fontCapitalization()
     assert caps == QFont.Capitalization.AllUppercase
     assert frag.charFormat().fontWeight() == QFont.Weight.Bold
-    later = _cell_block(table, 2, 0)
+    later = _cell_block(table, 2, 1)
     assert later.blockFormat().topMargin() == 22
     assert later.blockFormat().bottomMargin() == 16
 
@@ -367,13 +367,13 @@ def test_section_and_subsection_heading_margins_are_12_and_6(db_session, fonts):
         ],
     )
     table = _table(doc)
-    section = _cell_block(table, 0, 0).blockFormat()
-    sub = _cell_block(table, 1, 0).blockFormat()
+    section = _cell_block(table, 0, 1).blockFormat()
+    sub = _cell_block(table, 1, 1).blockFormat()
     assert (section.topMargin(), section.bottomMargin()) == (12, 12)
     assert (sub.topMargin(), sub.bottomMargin()) == (6, 6)
 
 
-def test_heading_shows_modern_in_second_block_only_when_it_differs(db_session, fonts):
+def test_heading_shows_modern_in_right_column_only_when_it_differs(db_session, fonts):
     doc, _, _ = _build(
         db_session,
         fonts,
@@ -383,10 +383,10 @@ def test_heading_shows_modern_in_second_block_only_when_it_differs(db_session, f
         ],
     )
     table = _table(doc)
-    first = _cell_block(table, 0, 0)
-    assert first.text() == "Hwæt"
-    assert first.next().text() == "Listen"
-    assert _cell_block(table, 1, 0).text() == "Same"
+    assert _cell_block(table, 0, 1).text() == "Hwæt"
+    assert _cell_block(table, 0, 2).text() == "Listen"
+    assert _cell_block(table, 1, 1).text() == "Same"
+    assert _cell_block(table, 1, 2).text() == ""
     assert doc.toPlainText().count("Same") == 1
 
 

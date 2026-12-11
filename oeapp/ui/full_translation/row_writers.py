@@ -510,18 +510,19 @@ class ParagraphRowWriter(_RowWriterBase):
 
 class HeadingRowWriter(_RowWriterBase):
     """
-    Writes a heading row into one cell merged across every column.
+    Writes a heading row: an empty gutter cell, then the heading in each
+    content column, so the Old English title sits in the left column and the
+    Modern English title in the right one, level with each other.
 
-    Side by side, the Old English text comes first and the Modern English text
-    follows in a second block when it differs; a single-column mode shows that
-    column's text.
+    A Modern English title that only repeats the Old English one (an untranslated
+    heading) leaves the Modern English cell empty when both columns show.
     """
 
     def write(
         self, table: QTextTable, index: int, row: TableRow, mode: ViewMode
     ) -> None:
         """
-        Fill the merged heading cell.
+        Fill the gutter and content cells of a heading row.
 
         Args:
             table: The chapter table.
@@ -538,23 +539,13 @@ class HeadingRowWriter(_RowWriterBase):
         assert role is not None  # noqa: S101
         block = HeadingStyle.block_format(role, is_first=row.is_first_sentence)
         extra = HeadingStyle.char_format(role)
-        cursor = self._cursor(table, index, 0, merged=True, base=block)
+        self._cursor(table, index, 0, merged=False, base=block)
         modern = HeadingStyle.modern_text(sentence)
-        columns = [
-            column
-            for column in mode.columns
-            if not (
-                column is Column.MODERN_ENGLISH
-                and len(mode.columns) > 1
-                and modern == sentence.text_oe
-            )
-        ]
-        for position, column in enumerate(columns):
-            if position:
-                cursor.insertBlock(ColumnStyles.block(block), QTextCharFormat())
+        for offset, column in enumerate(mode.columns, start=1):
+            cursor = self._cursor(table, index, offset, merged=False, base=block)
             if column is Column.OLD_ENGLISH:
                 self._runs.write_old_english(cursor, sentence, extra)
-            else:
+            elif len(mode.columns) == 1 or modern != sentence.text_oe:
                 self._runs.write_modern_english(cursor, sentence, modern, extra)
 
 

@@ -320,8 +320,10 @@ coincides with every fifth line for five-line stanzas such as Maldon. The
 reading-text export (every fifth line) and the PDF (end of a stanza) keep their
 own conventions.
 
-Headings. A heading is one merged row spanning both columns, with the Old
-English above the Modern English.
+Headings. A heading is one unmerged row: the Old English title sits in the
+Old English column and the Modern English title in the Modern English column,
+level with each other (amended 2026-12-10; previously one merged row). An
+untranslated heading leaves the Modern English cell empty.
 
 Fonts and pitch. Modern English is set in Inter and Old English in Junicode.
 The columns match by fixing one 29 px line pitch in both, with the Modern

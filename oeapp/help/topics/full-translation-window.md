@@ -37,7 +37,7 @@ Use the three buttons in the toolbar to show **Old English** only, **Side by sid
 
 ### Headings
 
-Chapter, section, and subsection headings are sentences in that flow. They are not printed again as a separate title. A heading runs across both columns, with the Old English above the translation. See **Headings** for which sentence can be which heading, and for capitals, weight, and page breaks.
+Chapter, section, and subsection headings are sentences in that flow. They are not printed again as a separate title. In the side-by-side view a heading's Old English sits in the left column and its Modern English in the right, level with each other. See **Headings** for which sentence can be which heading, and for capitals, weight, and page breaks.
 
 ### Search Across the Full Project
 
