@@ -78,6 +78,16 @@ ROW_ESTIMATE_PX: Final[MappingProxyType[RowKind, int]] = MappingProxyType(
     {RowKind.HEADING: 130, RowKind.PARAGRAPH: 130, RowKind.STANZA: 42}
 )
 
+#: Factor applied to a row's estimate when only one content column is shown,
+#: by row kind. A single column is twice as wide, so prose wraps to about
+#: 0.6 of the lines (T17 measurement: 0.59 on synthetic prose); a stanza
+#: line rarely wraps in either mode (Maldon measured 0.84).
+SINGLE_COLUMN_ESTIMATE_SCALE: Final[MappingProxyType[RowKind, float]] = (
+    MappingProxyType(
+        {RowKind.HEADING: 1.0, RowKind.PARAGRAPH: 0.6, RowKind.STANZA: 0.85}
+    )
+)
+
 #: Estimated height in pixels of each source line of a stanza row (about 177 px
 #: for the five-line stanzas of Maldon).
 STANZA_LINE_ESTIMATE_PX: Final[int] = 35
@@ -91,3 +101,9 @@ SEARCH_SLICE_MS: Final[int] = 10
 
 #: Most throwaway chapter documents a stack keeps for searching unbuilt chapters.
 SEARCH_CACHE_CHAPTERS: Final[int] = 6
+
+#: Most chapters a stack keeps built (document, map and editor) at once. Built
+#: chapters beyond this, farthest from the viewport first, go back to a
+#: placeholder of their real height; chapters near the viewport and the one
+#: holding the current search hit are never evicted.
+MAX_BUILT_CHAPTERS: Final[int] = 12

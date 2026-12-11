@@ -17,10 +17,12 @@ from oeapp.ui.full_translation.chapter_table_builder import ChapterTableBuilder
 from oeapp.ui.full_translation.chapter_text_edit import ChapterTextEdit
 from oeapp.ui.full_translation.constants import (
     GUTTER_WIDTH_PX,
+    MAX_BUILT_CHAPTERS,
     RELAYOUT_DELAY_MS,
     ROW_ESTIMATE_PX,
     SCROLL_BUILD_DELAY_MS,
     SEARCH_CACHE_CHAPTERS,
+    SINGLE_COLUMN_ESTIMATE_SCALE,
     STANZA_LINE_ESTIMATE_PX,
 )
 from oeapp.ui.full_translation.heading_style import HeadingStyle
@@ -252,7 +254,7 @@ class ChapterStack(QScrollArea):
 
         """
         index = len(self.chapters)
-        estimates = tuple(self._estimate_row(row) for row in rows.rows)
+        estimates = self._estimates(rows)
         placeholder = QWidget(self._body)
         placeholder.setFixedHeight(max(sum(estimates), 1))
         for row in rows.rows:
@@ -263,13 +265,30 @@ class ChapterStack(QScrollArea):
         self.chapters.append(slot)
         self._column.insertWidget(index, placeholder)
 
+    def _estimates(self, rows: ChapterRows) -> tuple[int, ...]:
+        """
+        Estimate every row of a chapter for the shown view mode.
+
+        Args:
+            rows: The chapter's planned rows.
+
+        Returns:
+            The estimated height in pixels of each row.
+
+        """
+        single = len(self._mode.columns) == 1
+        return tuple(self._estimate_row(row, single=single) for row in rows.rows)
+
     @staticmethod
-    def _estimate_row(row: TableRow) -> int:
+    def _estimate_row(row: TableRow, *, single: bool = False) -> int:
         """
         Estimate a row's height before it is laid out.
 
         Args:
             row: The planned row.
+
+        Keyword Args:
+            single: Whether only one content column is shown.
 
         Returns:
             The estimated height in pixels.
@@ -278,7 +297,9 @@ class ChapterStack(QScrollArea):
         base = ROW_ESTIMATE_PX[row.kind]
         if row.kind is RowKind.STANZA:
             lines = max(sentence.text_oe.count("\n") + 1 for sentence in row.sentences)
-            return max(base, STANZA_LINE_ESTIMATE_PX * lines)
+            base = max(base, STANZA_LINE_ESTIMATE_PX * lines)
+        if single:
+            base = round(base * SINGLE_COLUMN_ESTIMATE_SCALE[row.kind])
         return base
 
     def ensure_built(self, index: int) -> ChapterSlot:
@@ -382,8 +403,73 @@ class ChapterStack(QScrollArea):
                 and slot.placeholder.y() < high
             ]
             if not wanted:
-                return
+                break
             self._build_slots(wanted)
+        self._evict_distant()
+
+    def _evict_distant(self) -> None:
+        """
+        Drop built chapters beyond :data:`MAX_BUILT_CHAPTERS`, farthest first.
+
+        Side Effects:
+            Turns each evicted chapter back into a placeholder of its real
+            height, so nothing moves. Chapters within one viewport height of
+            the view and the chapter of the current search hit stay built.
+        """
+        built = [i for i, slot in enumerate(self.chapters) if slot.widget is not None]
+        if len(built) <= MAX_BUILT_CHAPTERS:
+            return
+        height = self.viewport().height()
+        top = self.verticalScrollBar().value()
+        low, high = top - height, top + 2 * height
+        centre = top + height // 2
+        far: list[tuple[int, int]] = []
+        for index in built:
+            widget = self.chapters[index].widget
+            if widget is None or index == self._hit_chapter:
+                continue
+            if widget.y() + widget.height() > low and widget.y() < high:
+                continue
+            far.append((abs(widget.y() + widget.height() // 2 - centre), index))
+        far.sort(reverse=True)
+        for _distance, index in far[: len(built) - MAX_BUILT_CHAPTERS]:
+            self._evict(index)
+
+    def _evict(self, index: int) -> None:
+        """
+        Replace a built chapter's editor with a placeholder of its real height.
+
+        Args:
+            index: Index of the built chapter.
+
+        Side Effects:
+            Deletes the editor and drops the slot's document and map; the
+            placeholder's row estimates are scaled to the real height.
+
+        """
+        slot = self.chapters[index]
+        edit = slot.widget
+        if edit is None:
+            return
+        real = edit.height()
+        estimates = slot.row_estimates
+        total = sum(estimates) or 1
+        slot.row_estimates = tuple(max(round(e * real / total), 1) for e in estimates)
+        placeholder = QWidget(self._body)
+        placeholder.setFixedHeight(max(real, 1))
+        placeholder.resize(edit.width(), max(real, 1))
+        self._column.insertWidget(self._column.indexOf(edit), placeholder)
+        self._column.removeWidget(edit)
+        edit.hide()
+        # Give the editor its own empty document first, so it never points at
+        # the chapter document this frees.
+        edit.setDocument(QTextDocument(edit))
+        edit.deleteLater()
+        placeholder.show()
+        slot.placeholder = placeholder
+        slot.widget = None
+        slot.document = None
+        slot.position_map = None
 
     def _show_in(self, edit: ChapterTextEdit, slot: ChapterSlot) -> None:
         """
@@ -443,26 +529,36 @@ class ChapterStack(QScrollArea):
         self.search_generation += 1
         for slot in self.chapters:
             if slot.document is None:
+                self._reestimate(slot)
                 continue
+            # A fresh document, as _materialize builds: rebuilding the one an
+            # editor shows relays the whole table out after every insertion.
+            slot.document = QTextDocument()
             self._builder.build(slot.document, slot.rows, mode)
             slot.position_map = PositionMap.from_document(slot.document)
             if slot.widget is not None:
                 self._show_in(slot.widget, slot)
+                # Fitting the columns may have replaced the editor's map.
+                slot.position_map = slot.widget.position_map
         self._settle()
         if top is not None:
             self.scroll_to_sentence(top)
 
-    def apply_selection(self) -> None:
+    def _reestimate(self, slot: ChapterSlot) -> None:
         """
-        Repaint every chapter's highlights from the shared selection.
+        Re-estimate an unbuilt chapter for the shown view mode.
+
+        Args:
+            slot: The slot; one with a widget is left alone.
 
         Side Effects:
-            Recomposes each chapter editor's highlights.
+            Replaces the slot's row estimates and its placeholder's height.
 
         """
-        for slot in self.chapters:
-            if slot.widget is not None:
-                slot.widget.apply_selection(self._selection)
+        if slot.widget is not None or slot.placeholder is None:
+            return
+        slot.row_estimates = self._estimates(slot.rows)
+        slot.placeholder.setFixedHeight(max(sum(slot.row_estimates), 1))
 
     # ------------------------------------------------------------------
     # Width

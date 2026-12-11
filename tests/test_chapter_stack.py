@@ -160,7 +160,9 @@ def test_mode_switch_rebuilds_documents_and_maps(qtbot, stack):
     document = slot.document
     before = slot.position_map
     stack.stack.set_mode(ViewMode.MODERN_ENGLISH)
-    assert stack.stack.chapters[0].document is document
+    # A fresh document: rebuilding the one an editor shows relays it out per insert.
+    assert stack.stack.chapters[0].document is not document
+    assert stack.stack.chapters[0].widget.document() is stack.stack.chapters[0].document
     assert stack.stack.chapters[0].position_map is not before
     columns = {
         c for _s, _e, c, _i in stack.stack.chapters[0].position_map.content_ranges()
@@ -567,3 +569,78 @@ def test_lazy_search_equals_eager_for_headings_verse_blanks_and_notes(
         stack.ensure_built(index)
     for pattern in patterns:
         assert stack.search_ranges(pattern) == lazy_hits[pattern], pattern
+
+
+# ----------------------------------------------------------------------
+# T17: eviction of built chapters
+# ----------------------------------------------------------------------
+
+
+def _built(stack):
+    return [i for i, slot in enumerate(stack.chapters) if slot.widget is not None]
+
+
+def test_built_chapters_are_bounded_and_the_visible_text_does_not_move(
+    qtbot, db_session, fonts, monkeypatch
+):
+    monkeypatch.setattr("oeapp.ui.full_translation.chapter_stack.MAX_BUILT_CHAPTERS", 3)
+    ctx = _build_all(_stack(qtbot, db_session, fonts, chapters=8))
+    stack = ctx.stack
+    assert len(_built(stack)) == 8
+    target = ctx.sentences[42]  # chapter index 4
+    stack.scroll_to_sentence(target.id)
+    qtbot.wait(SCROLL_BUILD_DELAY_MS * 3)
+    built = _built(stack)
+    assert len(built) <= 3 + 3  # the bound, plus chapters inside the build window
+    assert 4 in built
+    assert len(built) < 8
+    assert stack.top_sentence_id() == target.id
+    assert _view_y(ctx, target) == 8
+    far = next(i for i in range(8) if i not in built)
+    placeholder = stack.chapters[far].placeholder
+    assert placeholder is not None
+    assert stack.chapters[far].document is None
+    assert stack.chapters[far].position_map is None
+
+
+def test_an_evicted_chapter_keeps_its_height_and_rebuilds_on_demand(
+    qtbot, db_session, fonts, monkeypatch
+):
+    monkeypatch.setattr("oeapp.ui.full_translation.chapter_stack.MAX_BUILT_CHAPTERS", 2)
+    ctx = _build_all(_stack(qtbot, db_session, fonts, chapters=8))
+    stack = ctx.stack
+    heights = [slot.widget.height() for slot in stack.chapters]
+    total = sum(heights)
+    stack._build_near_viewport()  # noqa: SLF001
+    qtbot.wait(20)
+    assert len(_built(stack)) < 8
+    evicted = [i for i, slot in enumerate(stack.chapters) if slot.widget is None]
+    assert evicted
+    for index in evicted:
+        assert stack.chapters[index].placeholder.height() == heights[index]
+    assert stack._body.height() >= total  # noqa: SLF001
+    sentence = ctx.sentences[10 * evicted[-1]]
+    edit = stack.edit_for_sentence(sentence.id)
+    assert edit is not None
+    assert edit.height() == heights[evicted[-1]]
+
+
+def test_the_chapter_of_the_current_search_hit_is_never_evicted(
+    qtbot, db_session, fonts, monkeypatch
+):
+    monkeypatch.setattr("oeapp.ui.full_translation.chapter_stack.MAX_BUILT_CHAPTERS", 1)
+    ctx = _build_all(_stack(qtbot, db_session, fonts, chapters=8))
+    stack = ctx.stack
+    hits = stack.search_ranges("c8s2")
+    stack.set_current_hit(hits[0].chapter_index, (hits[0].start, hits[0].end))
+    stack._build_near_viewport()  # noqa: SLF001
+    assert stack.chapters[7].widget is not None
+
+
+def test_estimates_follow_the_view_mode(qtbot, lazy):
+    stack = lazy.stack
+    side = stack.chapters[4].placeholder.height()
+    stack.set_mode(ViewMode.OLD_ENGLISH)
+    one = stack.chapters[4].placeholder.height()
+    assert one < side
+    assert one == sum(stack.chapters[4].row_estimates)

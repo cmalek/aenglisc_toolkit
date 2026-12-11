@@ -628,6 +628,7 @@ UOW_GUARDED_MODULES: Final[frozenset[str]] = frozenset(
         "test_position_map",
         "test_chapter_text_edit",
         "test_chapter_stack",
+        "test_full_translation_parity",
         "test_search_hits",
         "test_commands",
         "test_edit_mode_guard",
