@@ -258,7 +258,6 @@ class TestFullTranslationWindow:
         """The Full Translation toolbar export button should target PDF."""
         assert full_window.toolbar.export_btn.text() == "Export PDF"
 
-
     def test_export_pdf_invokes_pdf_exporter(self, full_window, monkeypatch):
         """Export action should prepare LaTeX and open the PDF after compile."""
         selected_path, calls, jobs, open_calls = _stub_async_pdf_export(
@@ -502,7 +501,9 @@ class TestNotes:
         edit = _edit(window, first)
         for number, tokens in ((1, 1), (2, 2)):
             qtbot.mouseClick(
-                edit.viewport(), Qt.MouseButton.LeftButton, pos=_pill_point(edit, number)
+                edit.viewport(),
+                Qt.MouseButton.LeftButton,
+                pos=_pill_point(edit, number),
             )
             assert window.selection.note_number == number
             assert window.notes_footer.note_widgets[number].is_selected
@@ -580,7 +581,6 @@ class TestNotes:
         assert window.notes_section.bar.numbers == [4]
 
 
-
 class TestSearch:
     def test_chapter_search_uses_the_layer_path(self, qtbot, full_window):
         """The chapter editors compose their search through the shared layers."""
@@ -589,7 +589,9 @@ class TestSearch:
         assert edit.uses_highlight_layers is True
         full_window._on_search_changed("First")
         assert edit.highlight_layers.match_count(HighlightLayer.SEARCH) > 0
-        assert any(s.format.background().color().alpha() for s in edit.extraSelections())
+        assert any(
+            s.format.background().color().alpha() for s in edit.extraSelections()
+        )
         full_window._on_search_changed("")
         assert edit.highlight_layers.match_count(HighlightLayer.SEARCH) == 0
 
@@ -635,7 +637,9 @@ class TestSearch:
         assert "<span" in window.notes_footer.note_widgets[2].label.text()
         assert "<span" not in window.notes_footer.note_widgets[1].label.text()
 
-    def test_theme_switch_keeps_full_window_selections(self, qtbot, full_window, use_theme):
+    def test_theme_switch_keeps_full_window_selections(
+        self, qtbot, full_window, use_theme
+    ):
         """A chapter editor's search layer survives a theme switch."""
         _shown(qtbot, full_window)
         full_window._on_search_changed("First")
@@ -670,7 +674,9 @@ class TestHeader:
         )
         assert "project notes" not in window.header.meta_label.text()
 
-    def test_header_has_no_meta_line_with_only_notes(self, db_session, mock_main_window):
+    def test_header_has_no_meta_line_with_only_notes(
+        self, db_session, mock_main_window
+    ):
         project = Project.create(
             name="Notes Only Project",
             text="Sentence one.",
@@ -716,9 +722,9 @@ class TestHeader:
         half_gap = COLUMN_GAP_PX // 2
         for column, label, padding in ((1, old, 0), (2, modern, half_gap)):
             cell = table.cellAt(0, column).firstCursorPosition()
-            cell_x = edit.viewport().mapTo(
-                full_window, edit.cursorRect(cell).topLeft()
-            ).x()
+            cell_x = (
+                edit.viewport().mapTo(full_window, edit.cursorRect(cell).topLeft()).x()
+            )
             label_x = label.mapTo(full_window, QPoint(0, 0)).x()
             assert abs(cell_x - label_x - padding) <= 1
 
@@ -789,8 +795,6 @@ class TestLifecycle:
             assert colour == muted or not window.header.meta_label.isVisible()
         finally:
             apply_theme("dark")
-
-
 
 
 def _verse_project(db_session):
@@ -1026,9 +1030,7 @@ class TestHighlightColours:
         yield full_window, theme().current()
         apply_theme("dark")
 
-    def test_context_tint_uses_the_accent_tint_and_default_text(
-        self, qtbot, themed
-    ):
+    def test_context_tint_uses_the_accent_tint_and_default_text(self, qtbot, themed):
         window, palette = themed
         sentence = window.project.sentences[0]
         _token, edit = _click_token(qtbot, window, sentence, 0)
@@ -1131,3 +1133,119 @@ class TestVisualSystemChrome:
         import oeapp.ui.full_translation_window as module
 
         assert "setStyleSheet" not in inspect.getsource(module)
+
+
+@pytest.fixture(autouse=True)
+def _restore_theme():
+    """Leave the app theme as this module found it, whatever a test switched."""
+    before = theme().current()
+    yield
+    apply_theme("dark" if before is DARK_PALETTE else "light")
+
+
+class TestRealCardNavigation:
+    """A double-click navigates with real sentence cards (ADR 0029)."""
+
+    def _cards(self, window, mock_main_window):
+        from oeapp.ui.sentence_card import SentenceCard  # noqa: PLC0415
+        from PySide6.QtGui import QUndoStack  # noqa: PLC0415
+
+        cards = [
+            SentenceCard(
+                sentence,
+                undo_stack=QUndoStack(),
+                main_window=mock_main_window,
+            )
+            for sentence in window.project.sentences
+        ]
+        mock_main_window.sentence_cards = cards
+        mock_main_window.ensure_visible = MagicMock()
+        return cards
+
+    def test_navigation_leaves_another_card_in_edit_mode_untouched(
+        self, qtbot, full_window, mock_main_window
+    ):
+        _shown(qtbot, full_window)
+        editing, target = self._cards(full_window, mock_main_window)
+        for card in (editing, target):
+            qtbot.addWidget(card)
+        assert editing.enter_edit_mode()
+        assert editing.oe_text_edit.in_edit_mode
+        before = editing.oe_text_edit.toPlainText()
+        _token, edit, point = _token_point(full_window, target.sentence, 0)
+        qtbot.mouseDClick(edit.viewport(), Qt.MouseButton.LeftButton, pos=point)
+        mock_main_window.ensure_visible.assert_called_once_with(target)
+        assert mock_main_window.project_ui.selection.current is target
+        assert editing.oe_text_edit.in_edit_mode
+        assert editing.oe_text_edit.toPlainText() == before
+        assert not target.oe_text_edit.in_edit_mode
+
+
+class TestWindowLifecycle:
+    """Timers, the Notes button and the Notes animation."""
+
+    def test_closing_stops_the_scroll_build_timer(self, qtbot, full_window):
+        _shown(qtbot, full_window)
+        stack = full_window.chapter_stack
+        stack.verticalScrollBar().valueChanged.emit(0)
+        stack._scroll_timer.start()  # noqa: SLF001
+        assert stack._scroll_timer.isActive()  # noqa: SLF001
+        full_window.close()
+        assert not stack._scroll_timer.isActive()  # noqa: SLF001
+        assert not stack.relayout_pending
+
+    def test_notes_button_follows_whether_the_project_has_notes(
+        self, qtbot, db_session, mock_main_window
+    ):
+        bare = make_full_window(mock_main_window)
+        assert not bare.toolbar.notes_btn.isEnabled()
+        with_notes = _notes_window(db_session, mock_main_window)
+        assert with_notes.toolbar.notes_btn.isEnabled()
+
+    def test_repeating_set_expanded_during_the_animation_is_a_no_op(
+        self, qtbot, db_session, mock_main_window
+    ):
+        window = _shown(qtbot, _notes_window(db_session, mock_main_window))
+        section = window.notes_section
+        changes = []
+        section.expanded_changed.connect(changes.append)
+        section.set_expanded(True)
+        assert section._animation.state().name == "Running"  # noqa: SLF001
+        start = section._animation.startValue()  # noqa: SLF001
+        section.set_expanded(True)
+        section.set_expanded(True)
+        assert changes == [True]
+        assert section._animation.state().name == "Running"  # noqa: SLF001
+        assert section._animation.startValue() == start  # noqa: SLF001
+        qtbot.waitUntil(
+            lambda: section._animation.state().name != "Running",  # noqa: SLF001
+            timeout=2000,
+        )
+        assert section.is_expanded()
+
+
+class TestHighlightOrdering:
+    """The sentence tint, the search hit and the ring stack in a fixed order."""
+
+    def test_tint_then_search_hit_then_ring(self, qtbot, full_window):
+        window = _shown(qtbot, full_window)
+        palette = theme().current()
+        sentence = window.project.sentences[0]
+        token, edit = _click_token(qtbot, window, sentence, 0)
+        window.chapter_stack.set_search_pattern("First")
+        start, end = edit.token_to_position[token.id]
+        window.chapter_stack.set_current_hit(0, (start, end))
+        tint = palette.tint(QColor(palette.accent))
+        selections = edit.extraSelections()
+        backgrounds = [s.format.background().color() for s in selections]
+        tint_at = backgrounds.index(tint)
+        hit_at = max(
+            i
+            for i, s in enumerate(selections)
+            if (s.cursor.selectionStart(), s.cursor.selectionEnd()) == (start, end)
+        )
+        assert tint_at < hit_at, "search paints over the sentence tint"
+        assert edit.decorations.pieces(), "the ring is drawn by the decorations"
+        assert not any(
+            s.format.background().color() == QColor(palette.accent) for s in selections
+        ), "the ring is never a fill"

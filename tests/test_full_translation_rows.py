@@ -136,3 +136,14 @@ def test_empty_project_plans_no_chapters(db_session):
 def test_leading_sentence_without_paragraph_is_a_chapter_less_group(db_session):
     chapters = _plan(db_session, [(None, 0, None, None)])
     assert chapters[0].chapter_id is None
+
+
+def test_paragraph_that_opens_with_a_heading_still_gets_its_number(db_session):
+    chapters = _plan(
+        db_session,
+        [(1, 1, "chapter", None), (1, 1, None, None), (1, 1, None, None)],
+    )
+    rows = chapters[0].rows
+    assert [r.kind for r in rows] == [RowKind.HEADING, RowKind.PARAGRAPH]
+    assert [r.gutter_label for r in rows] == ["", "1"]
+    assert len(rows[1].sentences) == 2
