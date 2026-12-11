@@ -503,6 +503,11 @@ FullProjectNoteWidget[selected="true"] {
     color: $on_accent;
 }
 
+/* Full Translation notes list: a tint, so the accent pill stays visible. */
+NoteRow[selected="true"] {
+    background-color: $accent_tint;
+}
+
 QLabel[role="status"] {
     color: $muted;
 }
