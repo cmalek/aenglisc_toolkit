@@ -338,6 +338,8 @@ class TestHoursAvailability:
         assert d._interval_minutes == 720
         d._on_unit_chosen(IntervalUnit.HOURS)
         assert d.interval_stepper.value() == 12
+        # Sentinel: Save must not write the interval, so unit switching never
+        # marks it dirty and the sentinel survives.
         backup_settings.setValue("backup/interval_minutes", 999)
         d.save_settings()
         assert int(backup_settings.value("backup/interval_minutes")) == 999
@@ -365,6 +367,39 @@ class TestBackupsSave:
         d.save_settings()
         assert int(backup_settings.value("backup/num_backups")) == 50
         assert int(backup_settings.value("backup/interval_minutes")) == 10
+
+    @pytest.mark.parametrize(("backups", "minutes"), [(50, 10), (50, 1500)])
+    def test_focus_traffic_and_mouse_save_keep_legacy_values(
+        self, mock_main_window, backup_settings, backups, minutes
+    ):
+        d = build_with(mock_main_window, backups=backups, minutes=minutes)
+        d.dialog.show()
+        interval_spin = d.interval_stepper.spin
+        backups_spin = d.num_backups_stepper.spin
+        interval_spin.setFocus()
+        QTest.qWait(10)
+        backups_spin.setFocus()
+        QTest.qWait(10)
+        QTest.keyClick(backups_spin, Qt.Key.Key_Tab)
+        QTest.mouseClick(d.save_button, Qt.MouseButton.LeftButton)
+        assert d._dirty == set()
+        assert int(backup_settings.value("backup/num_backups")) == backups
+        assert int(backup_settings.value("backup/interval_minutes")) == minutes
+
+    def test_mouse_save_commits_typed_value(self, mock_main_window, backup_settings):
+        d = build_with(mock_main_window)
+        d.dialog.show()
+        spin = d.num_backups_stepper.spin
+        spin.setFocus()
+        QTest.qWait(10)
+        spin.lineEdit().selectAll()
+        QTest.keyClicks(spin.lineEdit(), "3")
+        QTest.mouseClick(d.save_button, Qt.MouseButton.LeftButton)
+        assert int(backup_settings.value("backup/num_backups")) == 3
+
+    def test_unit_menu_tooltips_visible(self, mock_main_window, backup_settings):
+        d = build_with(mock_main_window)
+        assert d.unit_button.menu().toolTipsVisible()
 
     def test_interval_above_max_shows_minutes(self, mock_main_window, backup_settings):
         d = build_with(mock_main_window, minutes=1500)

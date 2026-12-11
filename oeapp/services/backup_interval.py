@@ -92,6 +92,10 @@ class BackupInterval:
             return (
                 f"Hours is unavailable because {minutes} minutes is less than one hour."
             )
+        if minutes > BackupInterval.MAX_MINUTES:
+            return (
+                f"Hours is unavailable because {minutes} minutes is more than 24 hours."
+            )
         return (
             f"Hours is unavailable because {minutes} minutes is not a "
             "whole number of hours."
@@ -110,7 +114,7 @@ class BackupInterval:
 
         """
         if unit is IntervalUnit.HOURS:
-            return (1, BackupInterval.MAX_MINUTES // 60)
+            return (1, BackupInterval.MAX_MINUTES // BackupInterval.MINUTES_PER_HOUR)
         return (BackupInterval.MIN_MINUTES, BackupInterval.MAX_MINUTES)
 
     @staticmethod
@@ -126,7 +130,8 @@ class BackupInterval:
             The value to show in ``unit``.
 
         """
-        value = minutes // 60 if unit is IntervalUnit.HOURS else minutes
+        per_hour = BackupInterval.MINUTES_PER_HOUR
+        value = minutes // per_hour if unit is IntervalUnit.HOURS else minutes
         low, high = BackupInterval.display_range(unit)
         return max(low, min(high, value))
 
@@ -143,5 +148,6 @@ class BackupInterval:
             Interval in minutes, within ``MIN_MINUTES..MAX_MINUTES``.
 
         """
-        minutes = value * 60 if unit is IntervalUnit.HOURS else value
+        per_hour = BackupInterval.MINUTES_PER_HOUR
+        minutes = value * per_hour if unit is IntervalUnit.HOURS else value
         return max(BackupInterval.MIN_MINUTES, min(BackupInterval.MAX_MINUTES, minutes))

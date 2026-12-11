@@ -21,6 +21,9 @@ M = IntervalUnit.MINUTES
         (10, M),
         (1500, M),
         (1560, M),
+        (0, M),
+        (59, M),
+        (1441, M),
     ],
 )
 def test_unit_for(minutes, expected):
@@ -49,7 +52,19 @@ def test_hours_allowed(minutes, expected):
         ),
         (
             1500,
-            "Hours is unavailable because 1500 minutes is not a whole number of hours.",
+            "Hours is unavailable because 1500 minutes is more than 24 hours.",
+        ),
+        (
+            1441,
+            "Hours is unavailable because 1441 minutes is more than 24 hours.",
+        ),
+        (
+            0,
+            "Hours is unavailable because 0 minutes is less than one hour.",
+        ),
+        (
+            59,
+            "Hours is unavailable because 59 minutes is less than one hour.",
         ),
     ],
 )

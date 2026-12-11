@@ -153,7 +153,6 @@ class SettingsDialog:
         self.body.setContentsMargins(24, 20, 24, 0)
         self.body.setSpacing(0)
         self.outer.addLayout(self.body, 1)
-        self.layout = self.body
 
     def _build_title(self) -> None:
         """
@@ -245,8 +244,6 @@ class SettingsDialog:
         )
         #: Stored backup count when the dialog opened.
         self._stored_num_backups: int = stored_n
-        #: Stored interval in minutes when the dialog opened.
-        self._stored_interval: int = stored_m
         #: Canonical interval in minutes.
         self._interval_minutes: int = stored_m
         #: Unit in which the interval is shown.
@@ -308,6 +305,7 @@ class SettingsDialog:
         self.unit_button.setAccessibleName("Interval unit")
         set_style_property(self.unit_button, "variant", "sort")
         menu = QMenu(self.unit_button)
+        menu.setToolTipsVisible(True)
         group = QActionGroup(menu)
         group.setExclusive(True)
         #: Unit menu actions by unit.
