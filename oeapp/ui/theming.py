@@ -847,6 +847,17 @@ class Theme(QObject):
             self.changed.emit(palette)
         return name
 
+    @property
+    def setting(self) -> SettingValue | None:
+        """
+        Return the normalized setting last applied.
+
+        Returns:
+            The setting, or ``None`` before the first apply.
+
+        """
+        return self._setting
+
     def _effective(self, setting: SettingValue) -> ThemeName:
         """
         Resolve a setting to a concrete palette name.

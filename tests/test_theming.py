@@ -527,3 +527,10 @@ def test_header_buttons_show_an_accent_focus_ring(
     button.setFocus(Qt.FocusReason.TabFocusReason)
     qtbot.waitUntil(button.hasFocus)
     assert _ring_pixel(button) == QColor(palette.accent)
+
+
+def test_theme_setting_property_tracks_applied_setting(qapp):
+    apply_theme("light")
+    assert theme().setting == "light"
+    apply_theme("nord")
+    assert theme().setting == "dark"

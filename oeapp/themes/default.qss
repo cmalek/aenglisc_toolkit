@@ -821,3 +821,19 @@ QDialog#preferences_dialog QFrame#prefs_footer {
     background-color: $toolbar;
     border-top: 1px solid $divider;
 }
+
+QDialog#preferences_dialog QPushButton#prefs_save {
+    background-color: $accent;
+    color: $on_accent;
+    border: none;
+    border-radius: 9px;
+    padding: 0 18px;
+}
+
+QDialog#preferences_dialog QPushButton#prefs_cancel {
+    background-color: transparent;
+    color: $text_body;
+    border: 1px solid $input_border;
+    border-radius: 9px;
+    padding: 0 18px;
+}
