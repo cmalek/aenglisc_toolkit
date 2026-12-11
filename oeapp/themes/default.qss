@@ -240,6 +240,67 @@ QPushButton[variant="secondary"] {
     border: 1px solid $input_border;
 }
 
+QPushButton[variant="secondary"]:checked {
+    background-color: $accent_tint;
+    border: 1px solid $accent;
+}
+
+/* Full Translation view-mode switch: three flat checkable segments. */
+QPushButton[variant="segment"] {
+    background-color: $chip;
+    color: $text_body;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 4px 6px;
+}
+
+QPushButton[variant="segment"]:checked {
+    background-color: $accent;
+    color: $on_accent;
+}
+
+/* Full Translation toolbar search field: one rounded control. */
+QWidget#full_search_field {
+    background-color: $input;
+    border: 1px solid $input_border;
+    border-radius: 6px;
+}
+
+QWidget#full_search_field[focused="true"] {
+    border: 1px solid $accent;
+}
+
+QWidget#full_search_field QLineEdit {
+    background: transparent;
+    border: none;
+    padding: 4px 2px;
+}
+
+QLabel#full_hit_counter {
+    color: $muted;
+}
+
+/* Compact toolbar buttons so the row fits beside the details dock at 1280 px. */
+QWidget#full_toolbar QPushButton[variant="secondary"],
+QWidget#full_toolbar QPushButton[variant="primary"] {
+    padding: 4px 8px;
+}
+
+QWidget#full_search_field QToolButton[variant="icon"] {
+    padding: 2px 3px;
+}
+
+QPushButton#full_notes_btn {
+    text-align: left;
+}
+
+QLabel#full_notes_badge {
+    background-color: $accent_tint;
+    color: $accent;
+    border-radius: 8px;
+    padding: 0 6px;
+}
+
 QPushButton[variant="danger-text"] {
     background-color: transparent;
     color: $danger;

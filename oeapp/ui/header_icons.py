@@ -21,6 +21,9 @@ ICON_PATHS: Final[dict[str, str]] = {
         '<path d="M3 21l3.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L3 21z"/>'
         '<path d="M13.5 7.5l3 3"/>'
     ),
+    "search": '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5"/>',
+    "chevron_up": '<path d="M6 15l6-6 6 6"/>',
+    "chevron_down": '<path d="M6 9l6 6 6-6"/>',
     "note": ('<path d="M4 4h16v12H9l-5 4z"/><path d="M12 7v6"/><path d="M9 10h6"/>'),
 }
 #: SVG document template; ``{color}`` is the stroke color.

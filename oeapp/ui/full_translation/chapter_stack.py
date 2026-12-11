@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from bisect import bisect_right
+from collections import OrderedDict
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -19,6 +20,7 @@ from oeapp.ui.full_translation.constants import (
     RELAYOUT_DELAY_MS,
     ROW_ESTIMATE_PX,
     SCROLL_BUILD_DELAY_MS,
+    SEARCH_CACHE_CHAPTERS,
     STANZA_LINE_ESTIMATE_PX,
 )
 from oeapp.ui.full_translation.heading_style import HeadingStyle
@@ -131,6 +133,9 @@ class ChapterStack(QScrollArea):
 
     """
 
+    #: Most throwaway chapter documents kept for searching unbuilt chapters.
+    SEARCH_CACHE_CHAPTERS = SEARCH_CACHE_CHAPTERS
+
     #: Emitted with the token when a token is selected.
     token_selected = Signal(object)
     #: Emitted when the selected token is deselected.
@@ -183,6 +188,10 @@ class ChapterStack(QScrollArea):
         }
         #: The shown view mode.
         self._mode = ViewMode.SIDE_BY_SIDE
+        #: Least-recently-used throwaway documents of searched unbuilt chapters.
+        self._search_cache: OrderedDict[int, tuple[QTextDocument, PositionMap]] = (
+            OrderedDict()
+        )
         #: The width the chapter widgets currently follow.
         self._applied_width: int | None = None
         #: Chapter index of every sentence.
@@ -420,6 +429,7 @@ class ChapterStack(QScrollArea):
         """
         top = self.top_sentence_id()
         self._mode = mode
+        self._search_cache.clear()
         for slot in self.chapters:
             if slot.document is None:
                 continue
@@ -668,10 +678,8 @@ class ChapterStack(QScrollArea):
         """
         Find every occurrence of a pattern in the searchable cell text.
 
-        Built chapters are searched in place. An unbuilt chapter is skipped
-        when its sentence text cannot contain the pattern; otherwise it is
-        built into a throwaway document (no widget, nothing kept), so the
-        offsets and cell tags are exactly those an eager build gives.
+        This searches every chapter in one call; the Full Translation window
+        searches chapter by chapter with :meth:`search_chapter` instead.
 
         Args:
             pattern: Text to match case-insensitively.
@@ -680,21 +688,79 @@ class ChapterStack(QScrollArea):
             The occurrences in document order, chapter by chapter.
 
         """
+        hits: list[StackHit] = []
+        for index in range(len(self.chapters)):
+            hits.extend(self.search_chapter(index, pattern))
+        return hits
+
+    def search_chapter(self, index: int, pattern: str) -> list[StackHit]:
+        """
+        Find every occurrence of a pattern in one chapter's cell text.
+
+        A built chapter is searched in place. An unbuilt chapter is skipped
+        when its sentence text cannot contain the pattern; otherwise it is
+        built into a throwaway document (no widget) kept in a small
+        least-recently-used cache, so the offsets and cell tags are exactly
+        those an eager build gives and repeated searches do not rebuild.
+
+        Args:
+            index: Index of the chapter.
+            pattern: Text to match case-insensitively.
+
+        Returns:
+            The occurrences in document order.
+
+        """
         if not pattern:
             return []
-        needles = pattern.casefold().split()
-        hits: list[StackHit] = []
-        for index, slot in enumerate(self.chapters):
-            if slot.document is not None and slot.position_map is not None:
-                document, position_map = slot.document, slot.position_map
-            elif self._may_contain(slot, needles):
-                document = QTextDocument()
-                self._builder.build(document, slot.rows, self._mode)
-                position_map = PositionMap.from_document(document)
-            else:
-                continue
-            hits.extend(self._hits_in(index, document, position_map, pattern))
-        return hits
+        slot = self.chapters[index]
+        if slot.document is not None and slot.position_map is not None:
+            document, position_map = slot.document, slot.position_map
+        elif self._may_contain(slot, pattern.casefold().split()):
+            document, position_map = self._search_document(index, slot)
+        else:
+            return []
+        return self._hits_in(index, document, position_map, pattern)
+
+    def search_cache_size(self) -> int:
+        """
+        Return how many throwaway search documents are kept.
+
+        Returns:
+            The cache size, never above :attr:`SEARCH_CACHE_CHAPTERS`.
+
+        """
+        return len(self._search_cache)
+
+    def _search_document(
+        self, index: int, slot: ChapterSlot
+    ) -> tuple[QTextDocument, PositionMap]:
+        """
+        Return the throwaway document of an unbuilt chapter, building on a miss.
+
+        Args:
+            index: Index of the chapter.
+            slot: The unbuilt slot.
+
+        Returns:
+            The cached or newly built document and its position map.
+
+        Side Effects:
+            Builds a document on a miss and evicts the least recently used one
+            beyond :attr:`SEARCH_CACHE_CHAPTERS`.
+
+        """
+        cached = self._search_cache.get(index)
+        if cached is not None:
+            self._search_cache.move_to_end(index)
+            return cached
+        document = QTextDocument()
+        self._builder.build(document, slot.rows, self._mode)
+        entry = (document, PositionMap.from_document(document))
+        self._search_cache[index] = entry
+        while len(self._search_cache) > SEARCH_CACHE_CHAPTERS:
+            self._search_cache.popitem(last=False)
+        return entry
 
     @staticmethod
     def _may_contain(slot: ChapterSlot, needles: list[str]) -> bool:
@@ -703,8 +769,8 @@ class ChapterStack(QScrollArea):
 
         The test is a superset of the real search: cell text is each sentence's
         Old English text and the Modern English text the writers render
-        (:meth:`HeadingStyle.modern_text`, so ``[...]`` for a blank one), and a pattern spanning spaces or lines
-        only needs each of its words to occur.
+        (:meth:`HeadingStyle.modern_text`, so ``[...]`` for a blank one), and a
+        pattern spanning spaces or lines only needs each of its words to occur.
 
         Args:
             slot: An unbuilt slot.

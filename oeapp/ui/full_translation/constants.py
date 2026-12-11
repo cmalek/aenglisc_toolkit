@@ -78,3 +78,13 @@ ROW_ESTIMATE_PX: Final[MappingProxyType[RowKind, int]] = MappingProxyType(
 #: Estimated height in pixels of each source line of a stanza row (about 177 px
 #: for the five-line stanzas of Maldon).
 STANZA_LINE_ESTIMATE_PX: Final[int] = 35
+
+#: Most results a search collects before it stops and reports "N+".
+MAX_SEARCH_HITS: Final[int] = 500
+
+#: Time in milliseconds one search slice may run before yielding to the event
+#: loop (a slice always finishes the chapter it is in).
+SEARCH_SLICE_MS: Final[int] = 10
+
+#: Most throwaway chapter documents a stack keeps for searching unbuilt chapters.
+SEARCH_CACHE_CHAPTERS: Final[int] = 6

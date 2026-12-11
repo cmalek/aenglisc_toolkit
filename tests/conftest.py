@@ -89,6 +89,7 @@ from oeapp.ui.section_navigator import SectionNavigator
 from oeapp.ui.token_actions import TokenActionMenu
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
+
 from tests.support.unit_of_work import (
     assert_unit_of_work_closed,
     track_unit_of_work,
@@ -628,6 +629,7 @@ UOW_GUARDED_MODULES: Final[frozenset[str]] = frozenset(
         "test_position_map",
         "test_chapter_text_edit",
         "test_chapter_stack",
+        "test_search_hits",
         "test_commands",
         "test_edit_mode_guard",
         "test_single_token_highlight",
