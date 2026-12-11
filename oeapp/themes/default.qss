@@ -742,3 +742,29 @@ QLabel#dock_title {
     background: transparent;
     color: $text_primary;
 }
+
+/* Preferences dialog */
+QDialog#preferences_dialog {
+    background-color: $dialog;
+}
+
+QDialog#preferences_dialog QWidget#setting_row {
+    border-bottom: 1px solid $divider;
+}
+
+QDialog#preferences_dialog QLabel {
+    color: $text_body;
+}
+
+QDialog#preferences_dialog QLabel#setting_help {
+    color: $muted;
+}
+
+QDialog#preferences_dialog QLabel#prefs_section {
+    color: $muted;
+}
+
+QDialog#preferences_dialog QFrame#prefs_footer {
+    background-color: $toolbar;
+    border-top: 1px solid $divider;
+}
