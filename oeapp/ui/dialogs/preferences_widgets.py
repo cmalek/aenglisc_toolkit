@@ -2,9 +2,27 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from typing import TYPE_CHECKING
+
+from PySide6.QtCore import QEvent, QObject, Qt, Signal
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QAbstractSpinBox,
+    QButtonGroup,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSpinBox,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from oeapp.ui.theming import set_style_property
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 
 def section_label(text: str, parent: QWidget | None = None) -> QLabel:
@@ -106,3 +124,270 @@ class SettingRow(QWidget):
 
         """
         self.help_label.setText(text)
+
+
+class SegmentedControl(QFrame):
+    """
+    Exclusive row of checkable segments choosing one string value.
+
+    Args:
+        options: ``(value, label)`` pairs, in display order.
+        parent: Optional parent widget.
+
+    """
+
+    #: Emitted with the new value whenever the selection changes.
+    value_changed = Signal(str)
+
+    def __init__(
+        self,
+        options: Sequence[tuple[str, str]],
+        parent: QWidget | None = None,
+    ) -> None:
+        """
+        Build one checkable button per option.
+
+        Args:
+            options: ``(value, label)`` pairs, in display order.
+            parent: Optional parent widget.
+
+        """
+        super().__init__(parent)
+        self.setObjectName("segmented_control")
+        #: Segment buttons keyed by option value.
+        self.buttons: dict[str, QPushButton] = {}
+        #: Exclusive group enforcing a single checked segment.
+        self._group = QButtonGroup(self)
+        self._group.setExclusive(True)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(2, 2, 2, 2)
+        layout.setSpacing(2)
+        for value, label in options:
+            button = QPushButton(label, self)
+            button.setObjectName("segment_button")
+            button.setCheckable(True)
+            button.setAutoDefault(False)
+            button.setFixedHeight(30)
+            button.setAccessibleName(label)
+            font = QFont(button.font())
+            font.setPixelSize(13)
+            button.setFont(font)
+            set_style_property(button, "variant", "segment")
+            self._group.addButton(button)
+            self.buttons[value] = button
+            layout.addWidget(button)
+            button.toggled.connect(
+                lambda checked, v=value: self._on_toggled(v, checked)
+            )
+
+    def _on_toggled(self, value: str, checked: bool) -> None:
+        """
+        Forward a newly checked segment as ``value_changed``.
+
+        Args:
+            value: Value of the toggled segment.
+            checked: Whether the segment is now checked.
+
+        """
+        if checked:
+            self.value_changed.emit(value)
+
+    def value(self) -> str:
+        """
+        Return the selected value.
+
+        Returns:
+            The checked segment's value, or an empty string if none.
+
+        """
+        for value, button in self.buttons.items():
+            if button.isChecked():
+                return value
+        return ""
+
+    def set_value(self, value: str) -> None:
+        """
+        Select a segment; unknown values are ignored.
+
+        Args:
+            value: Value of the segment to check.
+
+        """
+        button = self.buttons.get(value)
+        if button is not None and not button.isChecked():
+            button.setChecked(True)
+
+
+class _FocusWatcher(QObject):
+    """
+    Mirror focus on a widget onto a ``focused`` property of another.
+
+    Args:
+        source: Widget whose focus events are watched.
+        target: Widget that receives the ``focused`` property.
+
+    """
+
+    def __init__(self, source: QWidget, target: QWidget) -> None:
+        """
+        Install the filter.
+
+        Args:
+            source: Widget whose focus events are watched.
+            target: Widget that receives the ``focused`` property.
+
+        """
+        super().__init__(target)
+        #: Widget that receives the ``focused`` property.
+        self._target = target
+        source.installEventFilter(self)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
+        """
+        Update the target's ``focused`` property on focus changes.
+
+        Args:
+            watched: Object that received the event.
+            event: The event.
+
+        Returns:
+            Always ``False`` so the event is processed normally.
+
+        """
+        if event.type() == QEvent.Type.FocusIn:
+            set_style_property(self._target, "focused", "true")
+        elif event.type() == QEvent.Type.FocusOut:
+            set_style_property(self._target, "focused", None)
+        return super().eventFilter(watched, event)
+
+
+class Stepper(QFrame):
+    """
+    Integer entry with minus and plus buttons around a numeric field.
+
+    Args:
+        minimum: Lowest allowed value.
+        maximum: Highest allowed value.
+        parent: Optional parent widget.
+
+    """
+
+    #: Emitted with the new value whenever it changes.
+    value_changed = Signal(int)
+
+    def __init__(
+        self,
+        minimum: int,
+        maximum: int,
+        parent: QWidget | None = None,
+    ) -> None:
+        """
+        Build the field and its two buttons.
+
+        Args:
+            minimum: Lowest allowed value.
+            maximum: Highest allowed value.
+            parent: Optional parent widget.
+
+        """
+        super().__init__(parent)
+        self.setObjectName("stepper")
+        self.setFixedHeight(36)
+        #: Numeric field.
+        self.spin = QSpinBox(self)
+        self.spin.setObjectName("stepper_spin")
+        self.spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+        self.spin.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.spin.setMinimumWidth(44)
+        self.spin.setRange(minimum, maximum)
+        spin_font = QFont(self.spin.font())
+        spin_font.setFeature(QFont.Tag("tnum"), 1)
+        self.spin.setFont(spin_font)
+        #: Decrease button.
+        self.minus = self._make_button("\u2212", "Decrease")
+        #: Increase button.
+        self.plus = self._make_button("+", "Increase")
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(self.minus)
+        layout.addWidget(self.spin)
+        layout.addWidget(self.plus)
+
+        self.minus.clicked.connect(self.spin.stepDown)
+        self.plus.clicked.connect(self.spin.stepUp)
+        self.spin.valueChanged.connect(self.value_changed)
+        #: Keeps the spin focus filter alive.
+        self._focus_watcher = _FocusWatcher(self.spin, self)
+
+    def _make_button(self, text: str, name: str) -> QToolButton:
+        """
+        Build one flat stepper button.
+
+        Args:
+            text: Button glyph.
+            name: Accessible name.
+
+        Returns:
+            The configured button.
+
+        """
+        button = QToolButton(self)
+        button.setObjectName("stepper_button")
+        button.setText(text)
+        button.setAccessibleName(name)
+        button.setAutoRepeat(True)
+        button.setAutoRaise(True)
+        button.setFixedWidth(34)
+        return button
+
+    def value(self) -> int:
+        """
+        Return the current value.
+
+        Returns:
+            The field's value.
+
+        """
+        return self.spin.value()
+
+    def set_value(self, value: int) -> None:
+        """
+        Set the value, clamped to the range.
+
+        Args:
+            value: New value.
+
+        """
+        self.spin.setValue(value)
+
+    def set_range(self, minimum: int, maximum: int) -> None:
+        """
+        Change the range, re-clamping the current value.
+
+        Args:
+            minimum: Lowest allowed value.
+            maximum: Highest allowed value.
+
+        """
+        self.spin.setRange(minimum, maximum)
+
+    def commit(self) -> None:
+        """
+        Apply any text typed into the field, clamping to the range.
+
+        Qt reverts out-of-range typed text instead of clamping it, so a
+        parsable integer is applied through ``setValue`` first.
+
+        Side Effects:
+            May change the value and emit ``value_changed``.
+
+        """
+        text = self.spin.lineEdit().text().strip()
+        try:
+            typed = int(text)
+        except ValueError:
+            self.spin.interpretText()
+        else:
+            self.spin.setValue(typed)

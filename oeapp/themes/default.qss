@@ -764,6 +764,59 @@ QDialog#preferences_dialog QLabel#prefs_section {
     color: $muted;
 }
 
+QDialog#preferences_dialog QFrame#segmented_control {
+    background-color: $input;
+    border: 1px solid $input_border;
+    border-radius: 9px;
+    padding: 2px;
+}
+
+QDialog#preferences_dialog QPushButton#segment_button {
+    background-color: transparent;
+    color: $muted;
+    border: none;
+    border-radius: 7px;
+    padding: 0 14px;
+}
+
+QDialog#preferences_dialog QPushButton#segment_button:checked {
+    background-color: $chip;
+    color: $text_primary;
+}
+
+QDialog#preferences_dialog QPushButton#segment_button:hover:!checked {
+    color: $text_body;
+}
+
+QDialog#preferences_dialog QFrame#stepper {
+    background-color: $input;
+    border: 1px solid $input_border;
+    border-radius: 9px;
+}
+
+QDialog#preferences_dialog QFrame#stepper[focused="true"] {
+    border: 1px solid $accent;
+}
+
+QDialog#preferences_dialog QSpinBox#stepper_spin {
+    background-color: transparent;
+    color: $text_body;
+    border-top: none;
+    border-bottom: none;
+    border-left: 1px solid $divider;
+    border-right: 1px solid $divider;
+}
+
+QDialog#preferences_dialog QToolButton#stepper_button {
+    background-color: transparent;
+    color: $text_body;
+    border: none;
+}
+
+QDialog#preferences_dialog QToolButton#stepper_button:hover {
+    background-color: $chip;
+}
+
 QDialog#preferences_dialog QFrame#prefs_footer {
     background-color: $toolbar;
     border-top: 1px solid $divider;
