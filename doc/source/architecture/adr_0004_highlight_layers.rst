@@ -49,6 +49,12 @@ Its Old English editor, ``FullProjectOldEnglishTextEdit``, subclasses
 ``(sentence_id, token_id)`` and never fills ``token_to_position``. That
 window is out of scope here (finding F9).
 
+.. note::
+
+   Superseded by :ref:`ADR 0030 <adr_0030_full_translation_table>`: the window no
+   longer has ``FullProjectOldEnglishTextEdit``; its chapter tables use the
+   highlight layers directly.
+
 Decision
 ========
 
@@ -102,6 +108,11 @@ keep their signatures and branch on that attribute, never on ``isinstance``:
 when it is true they write the search layer, otherwise they write directly as
 today. The full translation window is not folded into this design (finding
 F9) and keeps its current writers and bug until then.
+
+.. note::
+
+   Finding F9 is resolved by :ref:`ADR 0030 <adr_0030_full_translation_table>`,
+   which replaced the window's editors.
 
 D6 — Layers are declarative, token-anchored and theme-resolved
 --------------------------------------------------------------

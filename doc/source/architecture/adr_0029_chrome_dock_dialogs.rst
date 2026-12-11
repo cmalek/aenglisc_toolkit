@@ -38,6 +38,12 @@ annotation" button; the annotation modal opens on double-click or Enter on a
 token. ``FullTranslationSidebar`` is a separate subclass with its own
 open/close behavior.
 
+.. note::
+
+   ``FullTranslationSidebar`` was replaced by a details dock built on the
+   shared sidebar, as :ref:`ADR 0030 <adr_0030_full_translation_table>`
+   records.
+
 The Annotate dialog is today three ``QGroupBox`` sections (Part of Speech,
 Annotation Fields, Metadata) at a fixed 500 × 600 size. Grammar fields are
 already a ``QFormLayout`` (``pos_form_system.py``). It also has: the 0 to 100
