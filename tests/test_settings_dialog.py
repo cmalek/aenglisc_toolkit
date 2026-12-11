@@ -15,6 +15,13 @@ from oeapp.ui.screen_fit import ScreenFit
 from oeapp.ui.theming import apply_theme, theme
 
 
+@pytest.fixture(autouse=True)
+def _restore_theme(qapp):
+    """Keep theme previews from leaking into later tests."""
+    yield
+    apply_theme("dark")
+
+
 @pytest.fixture
 def opened(mock_main_window, qapp):
     """Build and show a dialog opened with stored ``dark``."""
@@ -28,6 +35,7 @@ def opened(mock_main_window, qapp):
     d.dialog.close()
     qapp.processEvents()
     QSettings().remove("theme/name")
+    apply_theme("dark")
 
 
 class TestSettingsDialog:
@@ -147,6 +155,7 @@ class TestLivePreview:
         d2.save_settings()
         assert d2.settings.value("theme/name") == "light"
         d2.settings.remove("theme/name")
+        apply_theme("dark")
 
     def test_fonts_survive_theme_preview(self, opened, qapp):
         def sizes():

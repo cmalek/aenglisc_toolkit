@@ -21,10 +21,10 @@ from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QComboBox,
     QDialog,
-    QDialogButtonBox,
     QLineEdit,
     QListWidget,
     QMessageBox,
+    QPushButton,
     QTableView,
     QVBoxLayout,
     QWidget,
@@ -215,7 +215,7 @@ def test_default_button_renders_primary(
     dlg = settings_dialog_built(mock_main_window, db_session)
     qtbot.addWidget(dlg)
     dlg.show()
-    ok = dlg.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
+    ok = dlg.findChild(QPushButton, "prefs_save")
     img, origin = _ok_rect_pixels(dlg, ok)
     fill = img.pixelColor(origin.x() + ok.width() // 2, origin.y() + 3)
     _assert_is_theme_colour(fill, pal.accent, other.accent, "default button fill")
