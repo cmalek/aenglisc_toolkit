@@ -2,21 +2,18 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDockWidget, QMainWindow
 
 from oeapp.ui.dock_title_bar import DockTitleBar
-from oeapp.ui.main_window import MainWindow
+from oeapp.ui.full_translation.constants import SIDEBAR_WIDTH
 from oeapp.ui.token_details_sidebar import TokenDetailsSidebar
 
 if TYPE_CHECKING:
     from oeapp.models.idiom import Idiom
     from oeapp.models.token import Token
-
-#: Default dock width in pixels, shared with the main window's dock.
-SIDEBAR_WIDTH: Final[int] = MainWindow.SIDEBAR_WIDTH
 
 
 class FullTranslationDetailsDock(QDockWidget):
@@ -102,6 +99,9 @@ class FullTranslationDetailsDock(QDockWidget):
     def set_default_width(self, width: int = SIDEBAR_WIDTH) -> None:
         """
         Request a dock width before the window shows.
+
+        The dock must already be added to a ``QMainWindow``; ``resizeDocks``
+        silently ignores it otherwise.
 
         Args:
             width: The wanted width in pixels.

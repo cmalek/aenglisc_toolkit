@@ -3,10 +3,12 @@
 import pytest
 from oeapp.models.idiom import Idiom
 from oeapp.ui.dock_title_bar import DockTitleBar
+from oeapp.ui.full_translation import constants
 from oeapp.ui.full_translation.details_dock import FullTranslationDetailsDock
+from oeapp.ui.main_window import MainWindow
 from oeapp.ui.token_details_sidebar import TokenDetailsSidebar
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDockWidget, QMainWindow, QPushButton
+from PySide6.QtWidgets import QDockWidget, QMainWindow, QPushButton, QWidget
 
 from tests.conftest import create_test_project
 
@@ -112,9 +114,18 @@ def test_open_for_idiom_shows_the_dock(dock, tokens, db_session):
     assert dock.sidebar._current_idiom is idiom
 
 
-def test_set_default_width_resizes_the_dock(host, dock):
+def test_set_default_width_resizes_the_dock(qtbot, qapp):
+    host = QMainWindow()
+    qtbot.addWidget(host)
+    host.setCentralWidget(QWidget())
+    dock = FullTranslationDetailsDock(host)
+    host.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
     dock.set_default_width(400)
-    dock.show()
     host.resize(1000, 600)
     host.show()
-    assert dock.width() > 0
+    qapp.processEvents()
+    assert dock.width() == 400
+
+
+def test_sidebar_width_matches_the_main_window():
+    assert constants.SIDEBAR_WIDTH == MainWindow.SIDEBAR_WIDTH
