@@ -178,7 +178,9 @@ class BreadcrumbBar(QWidget):
         layout.addWidget(self.project_label)
         layout.addWidget(self._separator())
         layout.addWidget(self.chapter_button)
-        layout.addWidget(self._separator())
+        #: Separator after the chapter segment; hidden with it.
+        self.chapter_separator = self._separator()
+        layout.addWidget(self.chapter_separator)
         layout.addWidget(self.section_button)
         layout.addStretch(1)
         layout.addWidget(self.previous_button)
@@ -284,6 +286,10 @@ class BreadcrumbBar(QWidget):
         """Update titles, tooltips, accessible names and arrow state."""
         nav = self._navigator
         self._chapter = self._title_of(nav.chapters, nav.current_chapter_id)
+        # A single chapter adds nothing to the path, so its segment is hidden.
+        show_chapter = len(nav.chapters) > 1
+        self.chapter_button.setVisible(show_chapter)
+        self.chapter_separator.setVisible(show_chapter)
         self._section = self._title_of(nav.sections, nav.current_section_id)
         self.previous_button.setEnabled(nav.has_previous_section)
         self.next_button.setEnabled(nav.has_next_section)
@@ -299,17 +305,20 @@ class BreadcrumbBar(QWidget):
 
     def _segments(self) -> list[tuple[QWidget, str, str]]:
         """
-        List the three title segments.
+        List the visible title segments.
 
         Returns:
-            ``(widget, full title, suffix)`` for project, chapter and section.
+            ``(widget, full title, suffix)`` for project, chapter (only when the
+            project has more than one) and section.
 
         """
-        return [
-            (self.project_label, self._project_name, ""),
-            (self.chapter_button, self._chapter, _ARROW),
-            (self.section_button, self._section, _ARROW),
+        segments: list[tuple[QWidget, str, str]] = [
+            (self.project_label, self._project_name, "")
         ]
+        if not self.chapter_button.isHidden():
+            segments.append((self.chapter_button, self._chapter, _ARROW))
+        segments.append((self.section_button, self._section, _ARROW))
+        return segments
 
     def _text_width(self, widget: QWidget, text: str) -> int:
         """
@@ -349,7 +358,8 @@ class BreadcrumbBar(QWidget):
         """
         layout = self._row
         margins = layout.contentsMargins()
-        fixed = [*self._separators, self.previous_button, self.next_button]
+        separators = [w for w in self._separators if not w.isHidden()]
+        fixed = [*separators, self.previous_button, self.next_button]
         gaps = len(fixed) + len(self._segments()) - 1
         return (
             margins.left()

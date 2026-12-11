@@ -103,7 +103,7 @@ def test_segment_accessible_names_follow_the_location(bar, nav):
 
 
 def test_accessible_names_carry_full_titles_while_the_text_elides(bar, nav):
-    nav.set_project([_chapter(1, "X" * 200, [11])])
+    nav.set_project([_chapter(1, "X" * 200, [11]), _chapter(2, "Other", [21])])
     nav.show(1, 11)
     bar.set_project_name("P" * 200)
     bar.resize(900, 56)
@@ -140,7 +140,7 @@ def _text_width(widget, text):
 
 
 def test_long_titles_elide_to_the_width_the_bar_has(bar, nav):
-    nav.set_project([_chapter(1, "X" * 200, [11])])
+    nav.set_project([_chapter(1, "X" * 200, [11]), _chapter(2, "Other", [21])])
     nav.show(1, 11)
     bar.set_project_name("P" * 200)
     bar.resize(900, 56)
@@ -156,7 +156,12 @@ def test_long_titles_elide_to_the_width_the_bar_has(bar, nav):
 
 
 def test_the_bar_elides_further_when_narrowed_and_recovers_when_widened(bar, nav):
-    nav.set_project([_chapter(1, "A moderately long chapter title", [11])])
+    nav.set_project(
+        [
+            _chapter(1, "A moderately long chapter title", [11]),
+            _chapter(2, "Other", [21]),
+        ]
+    )
     nav.show(1, 11)
     bar.show()
     bar.resize(bar.sizeHint().width() + 40, 56)
@@ -170,7 +175,7 @@ def test_the_bar_elides_further_when_narrowed_and_recovers_when_widened(bar, nav
 
 def test_minimum_size_hint_does_not_depend_on_title_length(bar, nav):
     short = bar.minimumSizeHint().width()
-    nav.set_project([_chapter(1, "X" * 300, [11])])
+    nav.set_project([_chapter(1, "X" * 300, [11]), _chapter(2, "Other", [21])])
     nav.show(1, 11)
     bar.set_project_name("P" * 300)
     # +-1 px: a tool button's size hint rounds with its text
@@ -188,7 +193,7 @@ def test_size_hint_is_the_natural_width_of_the_full_titles(bar):
 
 
 def test_shorter_titles_keep_their_text_while_the_longest_elides(bar, nav):
-    nav.set_project([_chapter(1, "Short", [11])])
+    nav.set_project([_chapter(1, "Short", [11]), _chapter(2, "Other", [21])])
     nav.show(1, 11)
     bar.set_project_name("Q" * 200)
     bar.show()
@@ -211,14 +216,14 @@ def test_updates_on_silent_show(bar, nav):
 def test_no_project_shows_empty_segments_and_disabled_arrows(qtbot, qapp):
     b = BreadcrumbBar(SectionNavigator())
     qtbot.addWidget(b)
-    assert b.chapter_button.text().strip() == "▾"
+    assert b.chapter_button.isHidden()
     assert b.section_button.text().strip() == "▾"
     assert not b.previous_button.isEnabled()
     assert not b.next_button.isEnabled()
 
 
 def test_at_the_minimum_width_every_segment_keeps_a_letter(bar, nav):
-    nav.set_project([_chapter(1, "X" * 200, [11])])
+    nav.set_project([_chapter(1, "X" * 200, [11]), _chapter(2, "Other", [21])])
     nav.show(1, 11)
     bar.set_project_name("P" * 200)
     bar.show()
@@ -238,7 +243,12 @@ def test_size_hint_is_never_below_the_minimum_with_empty_titles(qtbot, qapp):
 
 
 def test_a_font_change_re_elides_without_a_resize(bar, nav):
-    nav.set_project([_chapter(1, "A moderately long chapter title", [11])])
+    nav.set_project(
+        [
+            _chapter(1, "A moderately long chapter title", [11]),
+            _chapter(2, "Other", [21]),
+        ]
+    )
     nav.show(1, 11)
     bar.show()
     bar.resize(bar.sizeHint().width() + 40, 56)
@@ -248,3 +258,35 @@ def test_a_font_change_re_elides_without_a_resize(bar, nav):
     bar.setStyleSheet("QToolButton, QLabel { font-size: 30px; }")
     assert bar.width() == width
     assert "\u2026" in bar.chapter_button.text()
+
+
+def test_a_single_chapter_hides_the_chapter_segment(qtbot, qapp):
+    nav = SectionNavigator()
+    nav.set_project([_chapter(1, "Only", [11, 12])])
+    nav.show(1, 11)
+    b = BreadcrumbBar(nav)
+    qtbot.addWidget(b)
+    b.set_project_name("Project")
+    b.show()
+    assert b.chapter_button.isHidden()
+    assert b.chapter_separator.isHidden()
+    seps = [w for w in b.findChildren(type(b.project_label), "breadcrumb_separator")]
+    assert len([w for w in seps if not w.isHidden()]) == 1
+    assert b.project_label.text() == "Project"
+    assert b.section_button.text() == "Section 11 ▾"
+
+
+def test_adding_a_second_chapter_restores_the_chapter_segment(qtbot, qapp):
+    nav = SectionNavigator()
+    nav.set_project([_chapter(1, "Only", [11])])
+    nav.show(1, 11)
+    b = BreadcrumbBar(nav)
+    qtbot.addWidget(b)
+    b.show()
+    b.resize(800, 56)
+    assert b.chapter_button.isHidden()
+    nav.set_project([_chapter(1, "Only", [11]), _chapter(2, "Second", [21])])
+    nav.show(1, 11)
+    assert not b.chapter_button.isHidden()
+    assert not b.chapter_separator.isHidden()
+    assert b.chapter_button.text() == "Only ▾"

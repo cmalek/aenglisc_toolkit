@@ -38,7 +38,12 @@ def _set_project(window: MainWindow, chapter: str, section: str, name: str) -> N
         display_title=chapter,
         sections=[SimpleNamespace(id=11, display_title=section)],
     )
-    window.navigator.set_project([node])
+    other: Any = SimpleNamespace(
+        id=2,
+        display_title="Other",
+        sections=[SimpleNamespace(id=21, display_title="S")],
+    )
+    window.navigator.set_project([node, other])
     window.navigator.show(1, 11)
     window.breadcrumb.set_project_name(name)
 
@@ -189,7 +194,12 @@ def test_search_is_capped_and_the_breadcrumb_shows_a_normal_title_in_full(
         display_title="Chapter 1",
         sections=[SimpleNamespace(id=11, display_title="Lines 1-100")],
     )
-    window.navigator.set_project([chapter])
+    other: Any = SimpleNamespace(
+        id=2,
+        display_title="Other",
+        sections=[SimpleNamespace(id=21, display_title="S")],
+    )
+    window.navigator.set_project([chapter, other])
     window.navigator.show(1, 11)
     window.breadcrumb.set_project_name("The Battle of Maldon")
     qtbot.wait(50)
