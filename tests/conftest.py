@@ -642,6 +642,7 @@ UOW_GUARDED_MODULES: Final[frozenset[str]] = frozenset(
         "test_service_boundaries",
         "test_atomicity",
         "test_edit_project_dialog",
+        "test_project_info_dialog",
         "test_delete_project_dialog",
         "test_note_dialog",
         "test_remembered_annotations_dialog",
