@@ -173,6 +173,28 @@ def test_stepper_range_and_typing(qtbot):
     assert seen[-1] == 12
 
 
+def test_stepper_clamps_typed_text_when_focus_leaves(qtbot):
+    """A mouse click on Save moves focus first; Qt would revert the text."""
+    host = QDialog()
+    layout = QVBoxLayout(host)
+    step = Stepper(30, 1440)
+    other = QPushButton("Save")
+    layout.addWidget(step)
+    layout.addWidget(other)
+    qtbot.addWidget(host)
+    host.show()
+    qtbot.waitExposed(host)
+    host.activateWindow()
+    step.set_value(90)
+    step.spin.setFocus()
+    qtbot.waitUntil(step.spin.hasFocus)
+    step.spin.selectAll()
+    qtbot.keyClicks(step.spin.lineEdit(), "5")
+    other.setFocus()
+    qtbot.waitUntil(lambda: not step.spin.hasFocus())
+    assert step.value() == 30
+
+
 def test_stepper_font_and_keys(qtbot):
     step = Stepper(1, 25)
     qtbot.addWidget(step)

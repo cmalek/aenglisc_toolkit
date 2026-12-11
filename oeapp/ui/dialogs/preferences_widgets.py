@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QEvent, QObject, Qt, Signal
-from PySide6.QtGui import QFont, QKeyEvent
+from PySide6.QtGui import QFocusEvent, QFont, QKeyEvent
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QButtonGroup,
@@ -263,10 +263,11 @@ class _FocusWatcher(QObject):
 
 class _CommitSpinBox(QSpinBox):
     """
-    Spin box that clamps typed out-of-range text when Enter is pressed.
+    Spin box that clamps typed out-of-range text on Enter or focus loss.
 
-    Qt reverts such text before the dialog's default button fires, so the
-    typed value is applied through ``setValue`` first.
+    Qt reverts such text before the dialog's default button fires, and when
+    a click on a button moves focus away, so the typed value is applied
+    through ``setValue`` first.
     """
 
     def commit_text(self) -> None:
@@ -284,6 +285,17 @@ class _CommitSpinBox(QSpinBox):
             self.interpretText()
         else:
             self.setValue(typed)
+
+    def focusOutEvent(self, event: QFocusEvent) -> None:  # noqa: N802
+        """
+        Clamp typed text before Qt reverts it on focus loss.
+
+        Args:
+            event: The focus event.
+
+        """
+        self.commit_text()
+        super().focusOutEvent(event)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802
         """
