@@ -188,6 +188,8 @@ class ChapterStack(QScrollArea):
         }
         #: The shown view mode.
         self._mode = ViewMode.SIDE_BY_SIDE
+        #: Bumped whenever document offsets change; search memos key on it.
+        self.search_generation = 0
         #: Least-recently-used throwaway documents of searched unbuilt chapters.
         self._search_cache: OrderedDict[int, tuple[QTextDocument, PositionMap]] = (
             OrderedDict()
@@ -430,6 +432,7 @@ class ChapterStack(QScrollArea):
         top = self.top_sentence_id()
         self._mode = mode
         self._search_cache.clear()
+        self.search_generation += 1
         for slot in self.chapters:
             if slot.document is None:
                 continue

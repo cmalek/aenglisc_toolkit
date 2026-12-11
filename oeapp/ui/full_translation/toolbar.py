@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QResizeEvent  # noqa: TC002
 from PySide6.QtWidgets import (
     QButtonGroup,
     QHBoxLayout,
@@ -91,7 +92,7 @@ class _NotesButton(QPushButton):
             hint.height(),
         )
 
-    def resizeEvent(self, event) -> None:  # noqa: N802
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
         """
         Keep the badge at the right end.
 

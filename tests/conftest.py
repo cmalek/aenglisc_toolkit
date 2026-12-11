@@ -89,7 +89,6 @@ from oeapp.ui.section_navigator import SectionNavigator
 from oeapp.ui.token_actions import TokenActionMenu
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
-
 from tests.support.unit_of_work import (
     assert_unit_of_work_closed,
     track_unit_of_work,

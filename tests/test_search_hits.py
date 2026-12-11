@@ -225,17 +225,17 @@ def big(qtbot, db_session, fonts):  # noqa: F811
     return _build(qtbot, db_session, fonts, chapters)
 
 
-def test_large_project_search_yields_to_the_event_loop_in_slices(big):
-    """A common word over 40 unbuilt chapters does not finish in one blocking call."""
-    returned = big.hits.set_pattern("common")
-    assert big.hits.is_searching  # the first call returned before the scan ended
-    assert returned < 40 * 10
+def test_large_project_search_yields_to_the_event_loop_in_slices(big, monkeypatch):
+    """With a zero budget each slice scans exactly one chapter, then yields."""
+    monkeypatch.setattr("oeapp.ui.full_translation.search_hits.SEARCH_SLICE_MS", 0)
     progress = []
-    big.hits.progress.connect(lambda done, total: progress.append((done, total)))
+    big.hits.progress.connect(lambda done, total: progress.append(done))
+    big.hits.set_pattern("common")
+    assert big.hits.is_searching
+    assert progress == [1]
     big.qtbot.waitUntil(lambda: not big.hits.is_searching, timeout=20000)
     assert big.hits.count == 40 * 10
-    assert progress
-    assert progress[-1] == (40, 40)
+    assert progress == list(range(1, 41))
 
 
 def test_slices_are_bounded_in_time(big):
@@ -290,7 +290,119 @@ def test_searched_documents_are_cached_within_a_bound(big):
     big.hits.set_pattern("common")
     big.qtbot.waitUntil(lambda: not big.hits.is_searching, timeout=20000)
     assert 0 < big.stack.search_cache_size() <= big.stack.SEARCH_CACHE_CHAPTERS
-    # A second pattern reuses cached documents instead of building anew.
+    # The bound holds across a second, unrelated scan.
     big.hits.set_pattern("modern")
     big.qtbot.waitUntil(lambda: not big.hits.is_searching, timeout=20000)
     assert big.stack.search_cache_size() <= big.stack.SEARCH_CACHE_CHAPTERS
+
+
+# ---- reuse of earlier searches and stepping while scanning ----
+
+
+def _count_builds(monkeypatch):
+    from oeapp.ui.full_translation.chapter_table_builder import ChapterTableBuilder
+
+    built = []
+    real = ChapterTableBuilder.build
+
+    def spy(self, document, rows, mode):
+        built.append(rows.chapter_id)
+        return real(self, document, rows, mode)
+
+    monkeypatch.setattr(ChapterTableBuilder, "build", spy)
+    return built
+
+
+@pytest.fixture
+def varied(qtbot, db_session, fonts):  # noqa: F811
+    chapters = [[(f"gar {c}" if c % 5 == 0 else f"other {c}", "m")] for c in range(20)]
+    chapters[3] = [("garden", "m")]
+    return _build(qtbot, db_session, fonts, chapters)
+
+
+def test_an_extended_query_rebuilds_no_chapter_without_hits(varied, monkeypatch):
+    _search(varied, "ga")
+    first = {h.chapter_index for h in _all(varied)}
+    built = _count_builds(monkeypatch)
+    _search(varied, "gar")
+    assert len(set(built)) <= len(first)
+    chapter_ids = {
+        varied.stack.chapters[i].rows.chapter_id for i in range(20) if i not in first
+    }
+    assert not chapter_ids & set(built)
+
+
+def test_an_identical_repeated_query_does_not_rebuild(varied, monkeypatch):
+    _search(varied, "gar")
+    before = [(h.chapter_index, h.start) for h in _all(varied)]
+    built = _count_builds(monkeypatch)
+    _search(varied, "GAR")
+    assert built == []
+    assert [(h.chapter_index, h.start) for h in _all(varied)] == before
+
+
+def test_reused_results_equal_a_scan_from_scratch(varied):
+    def snapshot():
+        return [
+            (h.kind, h.chapter_index, h.sentence_id, h.start, h.end)
+            for h in _all(varied)
+        ]
+
+    _search(varied, "ga")
+    _search(varied, "gar")
+    reused = snapshot()
+    varied.hits._memo = None
+    _search(varied, "gar")
+    assert reused == snapshot()
+    _search(varied, "gar")
+    _search(varied, "other")  # not an extension of "gar"
+    unrelated = snapshot()
+    varied.hits._memo = None
+    _search(varied, "other")
+    assert unrelated == snapshot()
+    assert unrelated
+
+
+def test_a_mode_change_invalidates_the_memo(varied):
+    from oeapp.ui.full_translation.view_mode import ViewMode
+
+    _search(varied, "gar")
+    varied.stack.set_mode(ViewMode.OLD_ENGLISH)
+    assert varied.stack.search_generation == 1
+    _search(varied, "gar")
+    assert varied.hits.count == 5
+
+
+def _all(ctx):
+    found = []
+    if ctx.hits.count:
+        ctx.hits.current_index = 0
+        found = [ctx.hits.current()]
+        while ctx.hits.current_index < ctx.hits.count - 1:
+            ctx.hits.current_index += 1
+            found.append(ctx.hits.current())
+        ctx.hits.current_index = 0
+    return found
+
+
+def test_step_forward_with_no_hits_yet_scans_until_one_is_found(big, monkeypatch):
+    monkeypatch.setattr("oeapp.ui.full_translation.search_hits.SEARCH_SLICE_MS", 0)
+    big.hits.set_pattern("modern 25 3")  # only chapter 25 matches
+    assert big.hits.count == 0
+    assert big.hits.is_searching
+    hit, message = big.hits.step(1)
+    assert hit is not None
+    assert hit.chapter_index == 25
+    assert message is None
+
+
+def test_step_back_from_the_first_hit_finishes_the_scan_and_wraps(big, monkeypatch):
+    monkeypatch.setattr("oeapp.ui.full_translation.search_hits.SEARCH_SLICE_MS", 0)
+    big.hits.set_pattern("common")
+    assert big.hits.is_searching
+    hit, message = big.hits.step(-1)
+    assert message == "Wrapped to last match"
+    assert not big.hits.is_searching
+    assert big.hits.count == 400
+    assert big.hits.current_index == 399
+    assert hit == big.hits.current()

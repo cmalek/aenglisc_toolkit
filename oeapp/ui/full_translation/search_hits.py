@@ -3,17 +3,17 @@
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Final, Literal
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from oeapp.ui.full_translation.constants import MAX_SEARCH_HITS, SEARCH_SLICE_MS
+from oeapp.ui.full_translation.view_mode import Column  # noqa: TC001
 
 if TYPE_CHECKING:
     from oeapp.ui.full_translation.chapter_stack import ChapterStack
     from oeapp.ui.full_translation.notes_footer import NotesFooter
-    from oeapp.ui.full_translation.view_mode import Column
 
 #: Message when stepping forward past the last match (as the main window says).
 WRAPPED_TO_FIRST: Final[str] = "Wrapped to first match"
@@ -55,6 +55,29 @@ class Hit:
     end: int
     #: The note's number for a note hit, else ``None``.
     note_number: int | None
+
+
+@dataclass(frozen=True)
+class _Memo:
+    """
+    A finished, uncapped search kept to make the next query cheap.
+
+    Args:
+        pattern: The case-folded pattern searched.
+        generation: The stack's ``search_generation`` it was searched at.
+        chapters: Indexes of the chapters that had text results.
+        hits: The complete result list.
+
+    """
+
+    #: The case-folded pattern searched.
+    pattern: str
+    #: The stack's ``search_generation`` it was searched at.
+    generation: int
+    #: Indexes of the chapters that had text results.
+    chapters: frozenset[int] = field(default_factory=frozenset)
+    #: The complete result list.
+    hits: tuple[Hit, ...] = ()
 
 
 class SearchHits(QObject):
@@ -113,6 +136,10 @@ class SearchHits(QObject):
         self._next_chapter = 0
         #: Whether the notes have been scanned.
         self._notes_done = True
+        #: The last finished, uncapped search.
+        self._memo: _Memo | None = None
+        #: Chapters worth scanning for the current pattern, or ``None`` for all.
+        self._candidates: frozenset[int] | None = None
         #: Runs the next slice once the event loop is free.
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
@@ -164,7 +191,8 @@ class SearchHits(QObject):
         self.capped = False
         self._next_chapter = 0
         self._notes_done = not pattern
-        if pattern:
+        self._candidates = None
+        if pattern and not self._reuse_memo(pattern):
             self._scan(SEARCH_SLICE_MS)
         self.changed.emit()
         return self.count
@@ -211,17 +239,14 @@ class SearchHits(QObject):
             :attr:`changed`.
 
         """
+        self._scan_for_step(direction)
         if not self._hits:
             return None, None
-        if direction > 0 and self.current_index == len(self._hits) - 1:
-            self._advance_scan()
         size = len(self._hits)
         target = self.current_index + direction
         message: str | None = None
         if 0 <= target < size:
             self.current_index = target
-        elif self.is_searching:
-            return self.current(), None
         else:
             self.current_index = 0 if direction > 0 else size - 1
             if size > 1:
@@ -257,6 +282,64 @@ class SearchHits(QObject):
             return ""
         text = self.format_counter(self.current_index + 1, self.count)
         return text + ("+" if self.capped or self.is_searching else "")
+
+    def _scan_for_step(self, direction: int) -> None:
+        """
+        Scan as far as stepping needs.
+
+        Forward needs one result beyond the current one; backward from the
+        first result needs the last, so it finishes the scan (or reaches the
+        cap).
+
+        Args:
+            direction: The step direction.
+
+        Side Effects:
+            Runs scan slices synchronously.
+
+        """
+        if direction > 0:
+            want = self.current_index + 2
+            while self.is_searching and len(self._hits) < want:
+                self._advance_scan()
+        elif self.current_index <= 0:
+            while self.is_searching:
+                self._advance_scan()
+
+    def _reuse_memo(self, pattern: str) -> bool:
+        """
+        Use the last finished search to answer or narrow this one.
+
+        Args:
+            pattern: The new pattern.
+
+        Returns:
+            ``True`` when the results were restored whole (an identical
+            pattern); otherwise ``False``, with the candidate chapters set
+            when the new pattern extends the old one (every match of it
+            holds a match of the old pattern, so other chapters cannot match).
+
+        Side Effects:
+            May fill the results and the candidates.
+
+        """
+        memo = self._memo
+        folded = pattern.casefold()
+        if (
+            memo is None
+            or memo.generation != self._stack.search_generation
+            or memo.pattern not in folded
+        ):
+            return False
+        if memo.pattern == folded:
+            self._hits = list(memo.hits)
+            self._next_chapter = len(self._stack.chapters)
+            self._notes_done = True
+            self.current_index = 0 if self._hits else -1
+            self.progress.emit(self._next_chapter, self._next_chapter)
+            return True
+        self._candidates = memo.chapters
+        return False
 
     def _advance_scan(self) -> None:
         """
@@ -294,7 +377,8 @@ class SearchHits(QObject):
         deadline = time.perf_counter() + budget_ms / 1000
         total = len(self._stack.chapters)
         while self._next_chapter < total and not self.capped:
-            self._add_chapter_hits(self._next_chapter)
+            if self._candidates is None or self._next_chapter in self._candidates:
+                self._add_chapter_hits(self._next_chapter)
             self._next_chapter += 1
             if time.perf_counter() >= deadline:
                 break
@@ -302,9 +386,27 @@ class SearchHits(QObject):
             self._add_note_hits()
         if self.current_index < 0 and self._hits:
             self.current_index = 0
+        if self._notes_done and not self.capped:
+            self._remember()
         self.progress.emit(min(self._next_chapter, total), total)
         if not self._notes_done:
             self._timer.start()
+
+    def _remember(self) -> None:
+        """
+        Keep the finished search for the next, possibly extended, query.
+
+        Side Effects:
+            Replaces the memo.
+        """
+        if self._next_chapter < len(self._stack.chapters):
+            return
+        self._memo = _Memo(
+            self.pattern.casefold(),
+            self._stack.search_generation,
+            frozenset(h.chapter_index for h in self._hits if h.kind == "text"),
+            tuple(self._hits),
+        )
 
     def _add_chapter_hits(self, index: int) -> None:
         """
@@ -317,7 +419,7 @@ class SearchHits(QObject):
             Appends results; sets :attr:`capped` at the cap.
 
         """
-        seen: set[tuple[int, object]] = set()
+        seen: set[tuple[int, Column | None]] = set()
         for found in self._stack.search_chapter(index, self.pattern):
             key = (found.sentence_id, found.column)
             if key in seen:
