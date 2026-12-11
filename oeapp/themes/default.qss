@@ -179,17 +179,90 @@ QTableView#token_table QTableCornerButton::section {
     border-bottom: 1px solid $divider;
 }
 
-QDialog#open_project_dialog QTableView {
-    gridline-color: transparent;
+/* Open Project dialog (Scriptorium): frameless list, flat sort button, footer. */
+QDialog#open_project_dialog QListView#open_project_list {
+    background-color: transparent;
+    border: none;
+    outline: none;
 }
 
-QDialog#open_project_dialog QTableView::item {
-    padding: 6px 8px;
+QDialog#open_project_dialog QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 0;
 }
 
-QDialog#open_project_dialog QTableView::item:selected {
-    background-color: $accent;
-    color: $on_accent;
+QDialog#open_project_dialog QScrollBar::handle:vertical {
+    background-color: $chip;
+    border-radius: 4px;
+    min-height: 28px;
+    margin: 2px;
+}
+
+QDialog#open_project_dialog QScrollBar::handle:vertical:hover {
+    background-color: $hover_border;
+}
+
+QDialog#open_project_dialog QScrollBar::add-line:vertical,
+QDialog#open_project_dialog QScrollBar::sub-line:vertical {
+    height: 0;
+}
+
+QDialog#open_project_dialog QScrollBar::add-page:vertical,
+QDialog#open_project_dialog QScrollBar::sub-page:vertical {
+    background: transparent;
+}
+
+QDialog#open_project_dialog QLineEdit#open_search {
+    border-radius: 9px;
+    padding: 0 12px;
+}
+
+QDialog#open_project_dialog QLabel#open_list_header,
+QDialog#open_project_dialog QToolButton[variant="sort"] {
+    color: $muted;
+}
+
+QDialog#open_project_dialog QLabel#open_empty {
+    color: $faint;
+}
+
+QToolButton[variant="sort"] {
+    background-color: transparent;
+    border: none;
+    padding: 2px 0;
+}
+
+QToolButton[variant="sort"]::menu-indicator {
+    image: none;
+    width: 0;
+}
+
+QToolButton[variant="sort"]:hover {
+    color: $accent;
+}
+
+QFrame#open_footer {
+    background-color: $toolbar;
+    border: none;
+    border-top: 1px solid $divider;
+}
+
+QDialog#open_project_dialog QFrame#open_footer QPushButton[variant="primary"],
+QDialog#open_project_dialog QFrame#open_footer QPushButton[variant="secondary"] {
+    border-radius: 9px;
+    padding: 0 18px;
+}
+
+QDialog#open_project_dialog QFrame#open_footer QPushButton[variant="secondary"] {
+    background-color: transparent;
+}
+
+QPushButton[variant="link"] {
+    background-color: transparent;
+    color: $accent;
+    border: none;
+    padding: 0;
 }
 
 QPushButton {

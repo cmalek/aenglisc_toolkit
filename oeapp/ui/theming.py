@@ -102,6 +102,7 @@ class Palette:
         divider: Divider line hex.
         input_border: Input border hex.
         hover_border: Hover border hex.
+        row_hover: Hover background hex of a list row.
         text_primary: Primary text hex.
         text_body: Body text hex.
         text_secondary: Secondary text hex.
@@ -142,6 +143,8 @@ class Palette:
     input_border: str
     #: Hex color for ``hover_border``.
     hover_border: str
+    #: Hex color for ``row_hover``.
+    row_hover: str
     #: Hex color for ``text_primary``.
     text_primary: str
     #: Hex color for ``text_body``.
@@ -227,6 +230,7 @@ DARK_PALETTE: Final[Palette] = Palette(
     divider="#23272f",
     input_border="#2c313b",
     hover_border="#434b5a",
+    row_hover="#21252d",
     text_primary="#f0ece2",
     text_body="#e7e4dc",
     text_secondary="#d6d2c8",
@@ -282,6 +286,7 @@ LIGHT_PALETTE: Final[Palette] = Palette(
     divider="#e3ded3",
     input_border="#d8d2c5",
     hover_border="#b9b1a2",
+    row_hover="#f1ece3",
     text_primary="#24211c",
     text_body="#2a2722",
     text_secondary="#3b3832",

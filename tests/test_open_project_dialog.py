@@ -13,7 +13,7 @@ import pytest
 from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
 from oeapp.ui.dialogs.open_project import OpenProjectDialog
-from oeapp.ui.dialogs.project_list_panel import ProjectListPanel
+from oeapp.ui.dialogs.open_project_list import OpenProjectPicker, SortMode
 from oeapp.ui.screen_fit import ScreenFit
 from PySide6.QtCore import QRect, Qt, QTimer
 from PySide6.QtTest import QTest
@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 EMPTY_TEXT = "No projects yet. Use New project to create one."
+NO_MATCH = "No projects match"
 
 
 def _at(month: int, day: int) -> datetime:
@@ -51,7 +52,7 @@ def _select(dialog: OpenProjectDialog, name: str) -> None:
     proxy = dialog.panel.proxy
     for row in range(proxy.rowCount()):
         if proxy.index(row, 0).data() == name:
-            dialog.panel.table.selectRow(row)
+            dialog.panel.select_row(row)
             selected = dialog.panel.selected_project_id()
             assert selected is not None
             assert Project.get(selected, session=get_runtime_session()).name == name
@@ -102,7 +103,7 @@ def patch_build(
         def patched(self: OpenProjectDialog) -> None:
             original(self)
             qtbot.addWidget(self.dialog)
-            self.panel.table.selectRow(0)
+            self.panel.select_row(0)
             button = self.button_box.button(which)
             QTimer.singleShot(0, button.click)
             safety = QTimer(self.dialog)
@@ -120,17 +121,24 @@ def patch_build(
 def test_builds_with_panel_and_title(db_session, build) -> None:
     dialog = build()
     assert dialog.dialog.windowTitle() == "Open Project"
-    assert isinstance(dialog.panel, ProjectListPanel)
+    assert isinstance(dialog.panel, OpenProjectPicker)
 
 
-def test_ok_disabled_until_selection(db_session, build) -> None:
-    _make(db_session, ["Alpha", "Beta"])
+def test_most_recent_project_is_selected_by_default(db_session, build) -> None:
+    ids = _make(db_session, ["Newest", "Older"])
     dialog = build()
-    assert not dialog.ok_button.isEnabled()
-    dialog.panel.table.selectRow(0)
     assert dialog.ok_button.isEnabled()
+    assert dialog.panel.selected_project_id() == ids["Newest"]
+
+
+def test_ok_disabled_with_nothing_selected(db_session, build) -> None:
+    _make(db_session, ["Alpha"])
+    dialog = build()
     dialog.panel.filter_edit.setText("zzz")
     assert not dialog.ok_button.isEnabled()
+    assert dialog.panel.selected_project_id() is None
+    dialog.panel.filter_edit.clear()
+    assert dialog.ok_button.isEnabled()
 
 
 def test_partial_filter_selects_visible_top_match(db_session, build) -> None:
@@ -162,10 +170,10 @@ def test_opens_clicked_project_from_filtered_sorted_view(
 ) -> None:
     ids = _make(db_session, ["Cedric Homily", "Aelfric Homily", "Wulfstan Sermon"])
     dialog = build()
-    dialog.panel.table.sortByColumn(0, Qt.SortOrder.AscendingOrder)
+    dialog.panel.sort_actions[SortMode.NAME].trigger()
     dialog.panel.filter_edit.setText("homily")
     assert dialog.panel.visible_count() == 2
-    dialog.panel.table.selectRow(1)
+    dialog.panel.select_row(1)
     shown = dialog.panel.proxy.index(1, 0).data()
     assert shown == "Cedric Homily"
 
@@ -180,10 +188,6 @@ def test_enter_opens_top_match_once(db_session, build, window) -> None:
     ids = _make(db_session, ["Alpha", "Beta"])
     dialog = build()
     dialog.dialog.show()
-    assert not dialog.ok_button.isEnabled()
-    QTest.keyClick(dialog.panel.filter_edit, Qt.Key.Key_Return)
-    window.load_project.assert_not_called()
-
     QTest.keyClicks(dialog.panel.filter_edit, "beta")
     QTest.keyClick(dialog.panel.filter_edit, Qt.Key.Key_Return)
 
@@ -197,23 +201,64 @@ def test_filter_has_initial_focus(db_session, build) -> None:
     assert dialog.dialog.focusWidget() is dialog.panel.filter_edit
 
 
-def test_hidden_selection_never_opens(db_session, build, window) -> None:
+def test_enter_with_no_match_opens_nothing(db_session, build, window) -> None:
     _make(db_session, ["Alpha", "Beta"])
     dialog = build()
-    _select(dialog, "Alpha")
-    assert dialog.ok_button.isEnabled()
+    dialog.dialog.show()
     dialog.panel.filter_edit.setText("zzz")
-    assert not dialog.ok_button.isEnabled()
-
+    QTest.keyClick(dialog.panel.filter_edit, Qt.Key.Key_Return)
     dialog.open_project()
-
     window.load_project.assert_not_called()
+
+
+def test_up_down_move_selection_from_the_search_field(db_session, build) -> None:
+    ids = _make(db_session, ["Alpha", "Beta", "Gamma"])
+    dialog = build()
+    dialog.dialog.show()
+    edit = dialog.panel.filter_edit
+    assert dialog.panel.selected_project_id() == ids["Alpha"]
+    QTest.keyClick(edit, Qt.Key.Key_Down)
+    assert dialog.panel.selected_project_id() == ids["Beta"]
+    QTest.keyClick(edit, Qt.Key.Key_Down)
+    QTest.keyClick(edit, Qt.Key.Key_Down)  # clamps at the last row
+    assert dialog.panel.selected_project_id() == ids["Gamma"]
+    QTest.keyClick(edit, Qt.Key.Key_Up)
+    assert dialog.panel.selected_project_id() == ids["Beta"]
+
+
+def test_double_click_opens(db_session, build, window) -> None:
+    ids = _make(db_session, ["Alpha"])
+    dialog = build()
+    dialog.panel.view.doubleClicked.emit(dialog.panel.proxy.index(0, 0))
+    assert window.load_project.call_args.args[0].id == ids["Alpha"]
+
+
+@pytest.mark.parametrize(
+    ("query", "name"),
+    [("aelfric", "Ælfric Homily"), ("seo", "Sēo Cwen"), ("CWEN", "Sēo Cwen")],
+)
+def test_search_folds_diacritics_and_case(db_session, build, query, name) -> None:
+    _make(db_session, [name, "Other"])
+    dialog = build()
+    dialog.panel.filter_edit.setText(query)
+    assert dialog.panel.visible_count() == 1
+    assert dialog.panel.proxy.index(0, 0).data() == name
+
+
+def test_no_match_shows_quiet_message(db_session, build) -> None:
+    _make(db_session, ["Alpha"])
+    dialog = build()
+    dialog.dialog.show()
+    dialog.panel.filter_edit.setText("zzz")
+    assert dialog.panel.empty_label.isVisible()
+    assert dialog.panel.empty_label.text() == NO_MATCH
+    assert not dialog.panel.view.isVisible()
 
 
 def test_missing_project_warns(db_session, build, window) -> None:
     ids = _make(db_session, ["Alpha"])
     dialog = build()
-    dialog.panel.table.selectRow(0)
+    dialog.panel.select_row(0)
     project = Project.get(ids["Alpha"], session=db_session)
     assert project is not None
     project.delete()
@@ -264,8 +309,14 @@ def test_minimum_size_is_bounded_by_screen(db_session, build) -> None:
     small = ScreenFit(QRect(0, 0, 640, 480))
     with patch.object(ScreenFit, "for_widget", return_value=small):
         dialog = build()
-    assert dialog.dialog.minimumWidth() == 600
+    assert dialog.dialog.minimumWidth() == 620
     assert dialog.dialog.minimumHeight() == 480
+
+
+def test_empty_list_has_no_fade_and_shows_message(db_session, build) -> None:
+    dialog = build()
+    dialog.dialog.show()
+    assert not dialog.panel.fade.isVisible()
 
 
 def test_open_button_is_labelled_open_and_primary(db_session, build) -> None:
@@ -280,7 +331,9 @@ def test_new_project_is_left_and_cancel_open_are_right(db_session, build) -> Non
     dialog = build()
     dialog.dialog.show()
     new_button = next(
-        b for b in dialog.dialog.findChildren(QPushButton) if b.text() == "New project"
+        b
+        for b in dialog.dialog.findChildren(QPushButton)
+        if b.text() == "+ New project"
     )
     cancel = dialog.button_box.button(QDialogButtonBox.StandardButton.Cancel)
     assert new_button.x() < dialog.ok_button.x()
@@ -305,34 +358,31 @@ def test_columns_remain_sortable_by_name_modified_and_created(
         project.save()
         session.commit()
     dialog = build()
-    table = dialog.panel.table
-    assert table.isSortingEnabled()
-    assert table.horizontalHeader().sectionsClickable()
+    model = dialog.panel.proxy
     expected = {
-        0: ["Alpha", "Beta", "Gamma"],  # name
-        1: ["Alpha", "Gamma", "Beta"],  # last modified, oldest first
-        2: ["Gamma", "Beta", "Alpha"],  # created, oldest first
+        SortMode.NAME: ["Alpha", "Beta", "Gamma"],
+        SortMode.MODIFIED: ["Beta", "Gamma", "Alpha"],  # newest first
+        SortMode.CREATED: ["Alpha", "Beta", "Gamma"],  # newest first
     }
-    model = table.model()
-    assert model.columnCount() == len(expected)
 
     def names() -> list[str]:
         shown = [model.index(r, 0).data() for r in range(model.rowCount())]
         return [n for n in shown if n in {"Alpha", "Beta", "Gamma"}]
 
-    for column, ascending in expected.items():
-        table.sortByColumn(column, Qt.SortOrder.AscendingOrder)
-        assert names() == ascending, column
-        table.sortByColumn(column, Qt.SortOrder.DescendingOrder)
-        assert names() == ascending[::-1], column
+    for mode, order in expected.items():
+        dialog.panel.sort_actions[mode].trigger()
+        assert names() == order, mode
+        assert dialog.panel.header_label.text() == mode.header
+    assert dialog.panel.sort_button.text() == "Sorted by created ▾"
 
 
-def test_restyle_does_not_touch_the_shared_panel(db_session, build) -> None:
+def test_restyle_uses_no_widget_stylesheets(db_session, build) -> None:
     dialog = build()
-    assert dialog.panel.table.styleSheet() == ""
+    assert dialog.panel.view.styleSheet() == ""
     assert dialog.dialog.objectName() == "open_project_dialog"
 
 
 def test_qss_has_the_open_project_rules() -> None:
     text = (Path(oeapp.__file__).parent / "themes" / "default.qss").read_text()
     assert "#open_project_dialog" in text
+    assert "#open_footer" in text

@@ -1,9 +1,11 @@
 from typing import TYPE_CHECKING, Final
 
-from PySide6.QtCore import QSize
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
+    QFrame,
     QHBoxLayout,
     QPushButton,
     QVBoxLayout,
@@ -15,7 +17,7 @@ from oeapp.ui.screen_fit import ScreenFit
 from oeapp.ui.theming import set_style_property
 
 from .new_project import NewProjectDialog
-from .project_list_panel import ProjectListPanel
+from .open_project_list import OpenProjectPicker
 
 if TYPE_CHECKING:
     from oeapp.ui.main_window import MainWindow
@@ -32,9 +34,9 @@ class OpenProjectDialog:
     """
 
     #: Dialog width
-    DIALOG_WIDTH: Final[int] = 600
+    DIALOG_WIDTH: Final[int] = 620
     #: Dialog height
-    DIALOG_HEIGHT: Final[int] = 500
+    DIALOG_HEIGHT: Final[int] = 560
     #: Panel text shown when there are no projects at all.
     EMPTY_TEXT: Final[str] = "No projects yet. Use New project to create one."
 
@@ -57,7 +59,7 @@ class OpenProjectDialog:
 
         Side Effects:
             Creates the dialog and its widgets, loads the project list and
-            gives the filter box keyboard focus.
+            gives the search field keyboard focus.
 
         """
         self.dialog = QDialog(self.main_window)
@@ -68,16 +70,18 @@ class OpenProjectDialog:
                 QSize(self.DIALOG_WIDTH, self.DIALOG_HEIGHT)
             )
         )
+        self.dialog.resize(self.DIALOG_WIDTH, self.DIALOG_HEIGHT)
         self.layout = QVBoxLayout(self.dialog)
-        #: Shared project list: filter box, empty state and sortable table.
-        self.panel = ProjectListPanel(
-            self.EMPTY_TEXT, select_first_match=True, parent=self.dialog
-        )
-        self.layout.addWidget(self.panel)
+        self.layout.setContentsMargins(0, 0, 0, 0)
+        self.layout.setSpacing(0)
+        #: Search field, sort control and project list.
+        self.panel = OpenProjectPicker(self.EMPTY_TEXT, parent=self.dialog)
+        self.layout.addWidget(self.panel, 1)
         self.panel.reload()
-        self._add_button_box()
+        self._add_footer()
         # Connect only once the buttons exist: the slot reads ``ok_button``.
         self.panel.selection_changed.connect(self._update_ok_enabled)
+        self.panel.open_requested.connect(self.open_project)
         self._update_ok_enabled()
         self.panel.focus_filter()
 
@@ -99,24 +103,29 @@ class OpenProjectDialog:
         new_project_dialog = NewProjectDialog(self.main_window)
         new_project_dialog.execute()
 
-    def _add_button_box(self) -> None:
+    def _add_footer(self) -> None:
         """
-        Add the button box to the dialog.  The button box will be used to accept
-        or cancel the dialog.
+        Add the footer: New project at the left, Cancel and Open at the right.
         """
-        # Create a horizontal layout for the buttons
-        button_layout = QHBoxLayout()
+        footer = QFrame(self.dialog)
+        footer.setObjectName("open_footer")
+        row = QHBoxLayout(footer)
+        row.setContentsMargins(24, 14, 24, 14)
 
-        # Add "New project" button on the left
-        new_project_button = QPushButton("New project")
-        new_project_button.clicked.connect(self._open_new_project_dialog)
-        button_layout.addWidget(new_project_button)
+        #: Text button opening the New Project dialog.
+        self.new_button = QPushButton("+ New project", footer)
+        font = QFont()
+        font.setPointSizeF(13.5)
+        # Font first: a later polish by the stylesheet restores the old font.
+        self.new_button.setFont(font)
+        set_style_property(self.new_button, "variant", "link")
+        self.new_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.new_button.setFlat(True)
+        self.new_button.clicked.connect(self._open_new_project_dialog)
+        row.addWidget(self.new_button)
+        row.addStretch()
 
-        # Add stretch to push button box to the right
-        button_layout.addStretch()
-
-        # Add the standard button box on the right
-        self.button_box = QDialogButtonBox(self.dialog)
+        self.button_box = QDialogButtonBox(footer)
         #: The Open button; enabled only while a project is selected.
         self.ok_button = self.button_box.addButton(QDialogButtonBox.StandardButton.Ok)
         self.ok_button.setText("Open")
@@ -125,11 +134,16 @@ class OpenProjectDialog:
             QDialogButtonBox.StandardButton.Cancel
         )
         set_style_property(cancel_button, "variant", "secondary")
+        for button in (self.ok_button, cancel_button):
+            button.setFont(font)
+        for button in (self.ok_button, cancel_button):
+            button.setFixedHeight(36)
+            button.setAutoDefault(False)
+        self.ok_button.setDefault(False)
         self.button_box.accepted.connect(self.open_project)
         self.button_box.rejected.connect(self.dialog.reject)
-        button_layout.addWidget(self.button_box)
-
-        self.layout.addLayout(button_layout)
+        row.addWidget(self.button_box)
+        self.layout.addWidget(footer)
 
     def open_project(self) -> None:
         """

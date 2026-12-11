@@ -60,6 +60,26 @@ class ProjectRow:
     #: When the project was created (naive means UTC, or aware).
     created_at: datetime
 
+    def short_dates(self, today: datetime | None = None) -> str:
+        """
+        Return the compact "modified · created" text of a list row.
+
+        Args:
+            today: The date to compare years against; defaults to now (UTC).
+
+        Returns:
+            For example ``"Dec 05 · created Oct 10"``; each date carries its
+            year when that is not the current year.
+
+        """
+        year = (today or datetime.now(UTC)).year
+
+        def short(moment: datetime) -> str:
+            utc = _as_utc(moment)
+            return utc.strftime("%b %d" if utc.year == year else "%b %d, %Y")
+
+        return f"{short(self.updated_at)} · created {short(self.created_at)}"
+
     def values(self) -> tuple[str, str, str]:
         """
         Return the three column texts in display order.
@@ -97,6 +117,8 @@ class ProjectTableModel(QAbstractTableModel):
     FILTER_ROLE: Final = Qt.ItemDataRole.UserRole + 1
     #: Role returning a scalar the stock proxy can order.
     SORT_ROLE: Final = Qt.ItemDataRole.UserRole + 2
+    #: Role returning the compact "modified · created" text of a row.
+    DATES_ROLE: Final = Qt.ItemDataRole.UserRole + 3
 
     def __init__(self, parent: QObject | None = None) -> None:
         """
@@ -249,7 +271,7 @@ class ProjectTableModel(QAbstractTableModel):
             return (normalize_old_english(row.name) or "") if column == 0 else None
         if role == self.SORT_ROLE:
             return self._sort_value(row, column)
-        return None
+        return row.short_dates() if role == self.DATES_ROLE else None
 
     @staticmethod
     def _sort_value(row: ProjectRow, column: int) -> str | int:
