@@ -493,7 +493,7 @@ QWidget#paragraph_separator {
     border-bottom: 2px solid $divider;
 }
 
-QWidget#source_banner, QWidget#full_toolbar {
+QWidget#source_banner, QWidget#full_header, QWidget#full_toolbar {
     background-color: $toolbar;
     border-bottom: 1px solid $divider;
 }
