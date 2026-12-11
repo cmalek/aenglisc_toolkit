@@ -65,20 +65,21 @@ Settings
 
 .. TODO: screenshot shot-settings, see doc/screenshot_shotlist.md
 .. thumbnail:: /_static/screenshot-settings.png
-   :alt: The Settings/Preferences dialog, showing backup interval, backup
-         count, and theme controls.
+   :alt: The Preferences dialog, showing the Dark, Light and System theme
+         control, the backup interval and backup count steppers with a unit
+         menu, and the Show backups folder link.
 
 Open Settings from **[Application menu] → Preferences...** (**Cmd+,**) on
 macOS. Available settings:
 
-- **Number of backups to keep** (1–100)
-- **Backup interval in minutes** (1–1440)
-- **Theme** — ``dark`` or ``light``
+- **Theme** — Dark, Light or System (follows your computer)
+- **Back up every** (30 to 1440 minutes, or 1 to 24 hours)
+- **Backups to keep** (1 to 25)
 
 .. note::
 
-   Changing the theme takes effect after you fully quit and restart the
-   app — it does not apply live.
+   A chosen theme is previewed live in every open window. **Save** keeps
+   it; **Cancel** reverts to the theme you had when you opened Preferences.
 
 Backups
 =======
@@ -87,7 +88,7 @@ The app automatically backs up your project database — separate from a
 per-project JSON export (see :doc:`/overview/translation`; a Backup covers
 every project in the database and is restored, not imported). By default
 it keeps the 5 most recent backups, created every 12 hours, configurable
-in Settings above.
+in Preferences above.
 
 See :doc:`/overview/backups` for more details on backups.
 

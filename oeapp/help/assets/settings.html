@@ -47,25 +47,30 @@
         <body>
           <h1>Settings</h1>
 <h2>Overview</h2>
-<p>Use Settings to control backup behavior and the application theme.</p>
+<p>Use Preferences to control the application theme and automatic backups. The dialog has an <strong>Appearance</strong> section and a <strong>Backups</strong> section, with <strong>Cancel</strong> and <strong>Save</strong> buttons at the bottom.</p>
 <h2>Open Settings</h2>
 <ul>
 <li><strong>macOS</strong>: Application menu -&gt; <strong>Preferences...</strong> (<code>Ctrl+,</code>)</li>
 <li><strong>Windows/Linux</strong>: <strong>File</strong> -&gt; <strong>Settings...</strong></li>
 </ul>
 <h2>Available Settings</h2>
-<h3>Backup Settings</h3>
+<h3>Appearance</h3>
 <ul>
-<li><strong>Number of backups to keep</strong>: rolling backup retention (1-100)</li>
-<li><strong>Backup interval (minutes)</strong>: how often automatic backups are created (1-1440)</li>
-</ul>
-<h3>Theme Setting</h3>
-<ul>
-<li><strong>Theme</strong>: choose <code>system</code>, <code>light</code> or <code>dark</code></li>
+<li><strong>Theme</strong>: choose <strong>Dark</strong>, <strong>Light</strong> or <strong>System</strong> with the segmented control. These store the names <code>dark</code>, <code>light</code> and <code>system</code>:</li>
 <li><code>system</code> follows your computer's light or dark appearance and changes with it. If the app cannot tell what your computer is using, it shows the dark theme.</li>
 <li><code>light</code> and <code>dark</code> always use that theme, whatever your computer is set to.</li>
 </ul>
-<p>The theme applies as soon as you click <strong>OK</strong>, and windows that are already open change too. Themes saved by older versions are mapped to <code>light</code> or <code>dark</code> automatically, and a missing or unrecognised value becomes <code>system</code>.</p>
+<p>The theme is previewed live as soon as you pick it, in every open window. Click <strong>Save</strong> to keep it. If you click <strong>Cancel</strong>, press <code>Esc</code> or close the dialog, the theme reverts to the one you had when you opened Preferences. Themes saved by older versions are mapped to <code>light</code> or <code>dark</code> automatically, and a missing or unrecognised value becomes <code>system</code>.</p>
+<h3>Backups</h3>
+<ul>
+<li><strong>Back up every</strong>: how often automatic backups are created, from 30 to 1440 minutes or 1 to 24 hours. Use the unit menu beside the number to show the interval in minutes or hours.</li>
+<li><strong>Backups to keep</strong>: how many backups are retained, 1 to 25. When the limit is reached, the oldest backup is deleted.</li>
+<li><strong>Show backups folder</strong>: opens the folder that holds your backups.</li>
+</ul>
+<p>The minimum interval is 30 minutes.</p>
+<p><strong>Hours</strong> in the unit menu is greyed out unless the interval is a whole number of hours. A line under the field says why, for example: "Hours is unavailable because 90 minutes is not a whole number of hours." Set the interval in minutes, or change it to a multiple of 60.</p>
+<p>If an older version saved a value outside these limits, it keeps working until you change it. The dialog then says so under the field, for example: "Currently 50; the limit is 25."</p>
+<p>Click <strong>Save</strong> to store your backup changes. <strong>Cancel</strong> discards them.</p>
 <h2>Notes</h2>
 <ul>
 <li>Manual backup is always available from <strong>Tools -&gt; Backup Now</strong>.</li>

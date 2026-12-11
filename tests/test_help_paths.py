@@ -106,6 +106,45 @@ def test_settings_topic_describes_system_theme_and_no_restart():
         assert f"`{option}`" in text
 
 
+def test_settings_topic_documents_new_preferences():
+    """The settings topic uses the Preferences labels, limits and Save button."""
+    text = Path("oeapp/help/topics/settings.md").read_text()
+    for needle in (
+        "Back up every",
+        "Backups to keep",
+        "Show backups folder",
+        "Save",
+        "1 to 25",
+        "30",
+    ):
+        assert needle in text
+    for stale in ("(1-100)", "(1-1440)", "click **OK**"):
+        assert stale not in text
+
+
+def test_settings_topic_documents_units_and_revert():
+    """Units, cancel-revert, the minimum interval and project docs are current."""
+    text = Path("oeapp/help/topics/settings.md").read_text()
+    for needle in ("hours", "minutes", "Cancel", "reverts"):
+        assert needle in text
+    backups = Path("oeapp/help/topics/automatic-backups.md").read_text()
+    assert "Minimum interval is 30 minutes" in backups
+    project = Path("doc/source/overview/project_organization.rst").read_text()
+    for stale in ("1\u2013100", "1\u20131440", "fully quit and restart"):
+        assert stale not in project
+
+
+def test_backup_docs_use_new_limits():
+    """The backup docs carry no old limits or old minimum interval."""
+    for name in (
+        "oeapp/help/topics/automatic-backups.md",
+        "doc/source/overview/backups.rst",
+    ):
+        text = Path(name).read_text()
+        for stale in ("1-100", "1\u2013100", "Minimum interval is 1 minute"):
+            assert stale not in text
+
+
 def test_annotation_guide_documents_inline_highlighting():
     """The annotation guide should describe the Highlight control and legend."""
     text = Path("oeapp/help/topics/annotation-guide.md").read_text()

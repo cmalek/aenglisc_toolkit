@@ -18,10 +18,14 @@ automatic backup of the whole database. A backup is taken if the configured
 interval has elapsed since the last one (or if no backup has been made yet).
 
 - **How often**: every 12 hours (720 minutes) by default. Change this under
-  **Preferences → Backup interval (minutes)**.
+  **Preferences → Back up every** (30 to 1440 minutes, or 1 to 24 hours).
 - **How many are kept**: the 5 most recent automatic/manual backups are
   kept; older ones are deleted automatically. Change this under
-  **Preferences → Number of backups to keep**.
+  **Preferences → Backups to keep** (1 to 25).
+
+The interval can be shown in hours only when it is a whole number of
+hours; otherwise **Hours** is greyed out and a line under the field says
+why. **Show backups folder** in Preferences opens the folder holding them.
 
 Backups are also taken automatically before risky operations, such as
 deleting a project or restoring another backup, so those actions can't

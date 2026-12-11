@@ -59,13 +59,13 @@
 </ul>
 <h3>Default Settings</h3>
 <ul>
-<li><strong>Backup Interval</strong>: Every 12 hours (720 minutes)</li>
-<li><strong>Number of Backups Kept</strong>: 5 most recent backups</li>
+<li><strong>Back up every</strong>: 12 hours (720 minutes)</li>
+<li><strong>Backups to keep</strong>: 5 most recent backups</li>
 <li>You can change these by opening the <a href="settings.html">settings</a></li>
 </ul>
 <p>Older backups are automatically deleted to save space once the maximum number of backups from the settings has been reached.</p>
 <h3>Backup Location</h3>
-<p>Backups are stored in a <code>backups</code> folder next to your project database file. Each backup consists of two files:</p>
+<p>Backups are stored in a <code>backups</code> folder next to your project database file. Use <strong>Show backups folder</strong> in Preferences to open it. Each backup consists of two files:</p>
 <ul>
 <li><strong>Database file</strong> (<code>.db</code>): A complete copy of your project database</li>
 <li>
@@ -86,15 +86,21 @@
 <p>Adjust the following settings:</p>
 </li>
 <li>
-<p><strong>Number of backups to keep</strong>: How many recent backups to retain (1-100)</p>
+<p><strong>Back up every</strong>: How often to create backups, 30 to 1440 minutes or 1 to 24 hours. Use the unit menu to switch between minutes and hours.</p>
 </li>
-<li><strong>Backup interval (minutes)</strong>: How often to create backups (1-1440 minutes)</li>
+<li>
+<p><strong>Backups to keep</strong>: How many recent backups to retain, 1 to 25</p>
+</li>
+<li>
+<p>Click <strong>Save</strong></p>
+</li>
 </ol>
+<p>If an older version saved a value outside these limits, it keeps working until you change it; Preferences shows a line such as "Currently 50; the limit is 25."</p>
 <h3>Recommended Settings</h3>
 <ul>
-<li><strong>Frequent work</strong>: Set interval to 60-120 minutes (1-2 hours)</li>
+<li><strong>Frequent work</strong>: Set interval to 30 to 120 minutes</li>
 <li><strong>Occasional work</strong>: Default 720 minutes (12 hours) is usually sufficient</li>
-<li><strong>Number of backups</strong>: 5-10 backups provides good protection without using too much disk space</li>
+<li><strong>Backups to keep</strong>: 5 to 10 backups provides good protection without using too much disk space</li>
 </ul>
 <h2>When Backups Are Created</h2>
 <p>Backups are created automatically:</p>
@@ -134,13 +140,17 @@
 </ul>
 <p><strong>Problem</strong>: Too many backups using disk space</p>
 <ul>
-<li><strong>Solution</strong>: Reduce the "Number of backups to keep" setting in Preferences</li>
+<li><strong>Solution</strong>: Reduce the "Backups to keep" setting in Preferences</li>
 <li>Manually delete old backup files from the backups folder if needed</li>
 </ul>
 <p><strong>Problem</strong>: Want more frequent backups</p>
 <ul>
-<li><strong>Solution</strong>: Reduce the "Backup interval (minutes)" setting in Preferences</li>
-<li>Minimum interval is 1 minute (not recommended for normal use)</li>
+<li><strong>Solution</strong>: Reduce the "Back up every" setting in Preferences</li>
+<li>Minimum interval is 30 minutes</li>
+</ul>
+<p><strong>Problem</strong>: Why is Hours greyed out?</p>
+<ul>
+<li><strong>Solution</strong>: Hours is available only when the interval is a whole number of hours. Set the interval in minutes, or change it to a multiple of 60</li>
 </ul>
 <h2>Best Practices</h2>
 <ol>

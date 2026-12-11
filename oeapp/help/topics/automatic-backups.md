@@ -16,15 +16,15 @@ The Ænglisc Toolkit automatically creates backups of your project database to p
 
 ### Default Settings
 
-- **Backup Interval**: Every 12 hours (720 minutes)
-- **Number of Backups Kept**: 5 most recent backups
+- **Back up every**: 12 hours (720 minutes)
+- **Backups to keep**: 5 most recent backups
 - You can change these by opening the [settings](settings.html)
 
 Older backups are automatically deleted to save space once the maximum number of backups from the settings has been reached.
 
 ### Backup Location
 
-Backups are stored in a `backups` folder next to your project database file. Each backup consists of two files:
+Backups are stored in a `backups` folder next to your project database file. Use **Show backups folder** in Preferences to open it. Each backup consists of two files:
 
 - **Database file** (`.db`): A complete copy of your project database
 - **Metadata file** (`.json`): Information about the backup, including:
@@ -41,14 +41,18 @@ You can customize backup behavior in Preferences:
 1. Go to **File → Preferences**
 2. Adjust the following settings:
 
-   - **Number of backups to keep**: How many recent backups to retain (1-100)
-   - **Backup interval (minutes)**: How often to create backups (1-1440 minutes)
+   - **Back up every**: How often to create backups, 30 to 1440 minutes or 1 to 24 hours. Use the unit menu to switch between minutes and hours.
+   - **Backups to keep**: How many recent backups to retain, 1 to 25
+
+3. Click **Save**
+
+If an older version saved a value outside these limits, it keeps working until you change it; Preferences shows a line such as "Currently 50; the limit is 25."
 
 ### Recommended Settings
 
-- **Frequent work**: Set interval to 60-120 minutes (1-2 hours)
+- **Frequent work**: Set interval to 30 to 120 minutes
 - **Occasional work**: Default 720 minutes (12 hours) is usually sufficient
-- **Number of backups**: 5-10 backups provides good protection without using too much disk space
+- **Backups to keep**: 5 to 10 backups provides good protection without using too much disk space
 
 ## When Backups Are Created
 
@@ -92,13 +96,17 @@ If you need to restore your project from a backup:
 
 **Problem**: Too many backups using disk space
 
-- **Solution**: Reduce the "Number of backups to keep" setting in Preferences
+- **Solution**: Reduce the "Backups to keep" setting in Preferences
 - Manually delete old backup files from the backups folder if needed
 
 **Problem**: Want more frequent backups
 
-- **Solution**: Reduce the "Backup interval (minutes)" setting in Preferences
-- Minimum interval is 1 minute (not recommended for normal use)
+- **Solution**: Reduce the "Back up every" setting in Preferences
+- Minimum interval is 30 minutes
+
+**Problem**: Why is Hours greyed out?
+
+- **Solution**: Hours is available only when the interval is a whole number of hours. Set the interval in minutes, or change it to a multiple of 60
 
 ## Best Practices
 
