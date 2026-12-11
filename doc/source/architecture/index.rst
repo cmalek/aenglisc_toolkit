@@ -45,3 +45,4 @@ writing instructions.
    adr_0030_full_translation_table
    adr_0031_windows_store_distribution
    adr_0032_open_dialog_and_breadcrumb_amendments
+   adr_0033_scriptorium_preferences_dialog
