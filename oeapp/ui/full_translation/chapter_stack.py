@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from bisect import bisect_right
 from collections import OrderedDict
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -202,6 +201,8 @@ class ChapterStack(QScrollArea):
         self._sentence_chapter: dict[int, int] = {}
         #: Every sentence id, in reading order.
         self._sentence_order: list[int] = []
+        #: Reading position of every sentence id.
+        self._sentence_rank: dict[int, int] = {}
         #: The search text the chapters mark, or ``""``.
         self._search_pattern = ""
         #: Index of the chapter that paints the current search hit, if any.
@@ -260,6 +261,7 @@ class ChapterStack(QScrollArea):
         for row in rows.rows:
             for sentence in row.sentences:
                 self._sentence_chapter[sentence.id] = index
+                self._sentence_rank[sentence.id] = len(self._sentence_order)
                 self._sentence_order.append(sentence.id)
         slot = ChapterSlot(rows, placeholder=placeholder, row_estimates=estimates)
         self.chapters.append(slot)
@@ -724,6 +726,19 @@ class ChapterStack(QScrollArea):
         self.verticalScrollBar().setValue(top - padding)
         return True
 
+    def sentence_rank(self, sentence_id: int) -> int | None:
+        """
+        Return a sentence's place in reading order.
+
+        Args:
+            sentence_id: The sentence id.
+
+        Returns:
+            The zero-based reading position, or ``None`` when it is not shown.
+
+        """
+        return self._sentence_rank.get(sentence_id)
+
     def top_sentence_id(self) -> int | None:
         """
         Find the sentence at the top of the viewport.
@@ -1023,15 +1038,13 @@ class ChapterStack(QScrollArea):
 
         """
         hits: list[StackHit] = []
-        content = position_map.content_ranges()
-        starts = [item[0] for item in content]
         cursor = QTextCursor(document)
         while True:
             cursor = document.find(pattern, cursor)
             if cursor.isNull():
                 return hits
             start, end = cursor.selectionStart(), cursor.selectionEnd()
-            at = bisect_right(starts, start) - 1
-            if at >= 0 and end <= content[at][1]:
-                _s, _e, column, sentence_id = content[at]
+            cell = position_map.content_containing(start, end)
+            if cell is not None:
+                _s, _e, column, sentence_id = cell
                 hits.append(StackHit(index, sentence_id, column, start, end))

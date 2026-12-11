@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 
 from oeapp.ui.full_translation.chapter_table_builder import ChapterTableBuilder
 from oeapp.ui.full_translation.position_map import PositionMap
-from oeapp.ui.full_translation.properties import GUTTER_PROPERTY
+from oeapp.ui.full_translation.properties import COLUMN_PROPERTY, GUTTER_PROPERTY
 from oeapp.ui.full_translation.reading_selection import ReadingSelection
 from oeapp.ui.full_translation.view_mode import Column
 from oeapp.ui.highlight_layers import (
@@ -239,11 +239,11 @@ class ChapterTextEdit(OldEnglishTextEdit):
             ``(start, end)`` offsets of each hit, in document order.
 
         """
-        content = self.position_map.content_ranges()
+        holds = self.position_map.content_containing
         return [
             (start, end)
             for start, end in super().find_pattern_ranges(pattern)
-            if any(c_start <= start and end <= c_end for c_start, c_end, *_ in content)
+            if holds(start, end) is not None
         ]
 
     def recompose_highlights(self) -> None:
@@ -335,24 +335,32 @@ class ChapterTextEdit(OldEnglishTextEdit):
 
     def on_theme_changed(self, palette: Palette) -> None:
         """
-        Recolour the baked gutter text, then recompose the highlights.
+        Recolour the baked gutter and Modern English text, then recompose.
 
         Args:
             palette: The newly active palette.
 
         Side Effects:
-            Changes the foreground of the document's gutter fragments.
+            Changes the foreground of the document's gutter and Modern English
+            fragments.
 
         """
-        self._recolor_gutter(QColor(palette.muted))
+        self._recolor_fragments(GUTTER_PROPERTY, None, QColor(palette.muted))
+        self._recolor_fragments(
+            COLUMN_PROPERTY, Column.MODERN_ENGLISH.value, QColor(palette.text_modern)
+        )
         super().on_theme_changed(palette)
         self.recompose_highlights()
 
-    def _recolor_gutter(self, color: QColor) -> None:
+    def _recolor_fragments(
+        self, property_id: int, value: object | None, color: QColor
+    ) -> None:
         """
-        Give every gutter fragment a new foreground colour in place.
+        Give every fragment carrying a format property a new foreground colour.
 
         Args:
+            property_id: The character-format property that tags the fragments.
+            value: The property value to match, or ``None`` to match any.
             color: The colour to use.
 
         """
@@ -363,7 +371,10 @@ class ChapterTextEdit(OldEnglishTextEdit):
             while not it.atEnd():
                 fragment = it.fragment()
                 it += 1
-                if not fragment.charFormat().hasProperty(GUTTER_PROPERTY):
+                tagged = fragment.charFormat()
+                if not tagged.hasProperty(property_id) or (
+                    value is not None and tagged.property(property_id) != value
+                ):
                     continue
                 cursor = QTextCursor(document)
                 cursor.setPosition(fragment.position())

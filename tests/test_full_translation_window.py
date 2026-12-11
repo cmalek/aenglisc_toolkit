@@ -1258,3 +1258,67 @@ class TestHighlightOrdering:
         assert not any(
             s.format.background().color() == QColor(palette.accent) for s in selections
         ), "the ring is never a fill"
+
+
+def _needle_project(db_session, chapters=4, per_chapter=12):
+    """Build chapters whose even-numbered sentences contain ``needle``."""
+    session = get_runtime_session()
+    project = Project(name="Needle Layout")
+    project.save()
+    order = 0
+    for number in range(1, chapters + 1):
+        chapter = Chapter.create(project_id=project.id, number=number, session=session)
+        section = Section.create(chapter_id=chapter.id, number=1, session=session)
+        for index in range(per_chapter):
+            paragraph = Paragraph(section_id=section.id, order=index + 1)
+            session.add(paragraph)
+            session.flush()
+            order += 1
+            word = "needle" if index % 2 == 0 else "hay"
+            Sentence.create(
+                project_id=project.id,
+                display_order=order,
+                text_oe=f"Se cyning {word} c{number}s{index}",
+                paragraph_id=paragraph.id,
+                session=session,
+            )
+    session.commit()
+    return project
+
+
+def test_view_mode_switch_keeps_position_and_selects_the_nearest_hit(
+    qtbot, db_session, mock_main_window
+):
+    window = _shown(
+        qtbot,
+        FullTranslationWindow(_needle_project(db_session), mock_main_window),
+        size=(1200, 500),
+    )
+    window._on_search_changed("needle")
+    for _ in range(6):
+        window.toolbar.step_requested.emit(1)
+    assert window.toolbar.hit_counter.text().startswith("7 / ")
+    # Read on to the sentence after hit 7, which is not itself a hit.
+    sentences = window.project.sentences
+    hit7 = window.search_hits.current().sentence_id
+    after = sentences[[s.id for s in sentences].index(hit7) + 1]
+    window.chapter_stack.scroll_to_sentence(after.id)
+    qtbot.wait(30)
+    top = window.chapter_stack.top_sentence_id()
+    total = window.search_hits.count
+
+    window.set_view_mode(ViewMode.OLD_ENGLISH)
+    qtbot.wait(30)
+
+    assert window.chapter_stack.top_sentence_id() == top
+    assert window.search_hits.count == total
+    # The nearest hit at or after the top sentence is hit 8; nothing scrolled.
+    assert (
+        window.search_hits.current().sentence_id
+        == sentences[[s.id for s in sentences].index(after.id) + 1].id
+    )
+    assert window.toolbar.hit_counter.text() == f"8 / {total}"
+    assert window._marked_hit is window.search_hits.current()
+    edit = window.chapter_stack.edit_for_sentence(window._marked_hit.sentence_id)
+    assert edit._current_hit is not None
+    assert window.chapter_stack.top_sentence_id() == top

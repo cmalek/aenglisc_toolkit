@@ -1,5 +1,6 @@
 """Tests for the Full Translation view modes, fonts and pinned constants."""
 
+import pytest
 from oeapp.ui.full_translation import constants
 from oeapp.ui.full_translation.fonts import ColumnFonts
 from oeapp.ui.full_translation.view_mode import Column, ViewMode
@@ -28,9 +29,6 @@ def test_line_heights_match_across_columns():
     assert constants.PROSE_LINE_HEIGHT_PX == constants.VERSE_LINE_HEIGHT_PX == 29
     assert constants.GUTTER_WIDTH_PX == 44
     assert constants.COLUMN_GAP_PX == 32
-
-
-import pytest  # noqa: E402
 
 
 @pytest.mark.parametrize(

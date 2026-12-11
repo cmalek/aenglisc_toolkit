@@ -6,7 +6,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt, QTimer, QUrl, Slot
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer, QUrl, Slot
 from PySide6.QtGui import QCloseEvent, QDesktopServices, QResizeEvent, QShowEvent
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -244,7 +244,7 @@ class FullTranslationWindow(ThemedWidgetMixin, QMainWindow):
         self.header.set_mode(mode)
         self.chapter_stack.set_mode(mode)
         if self.search_hits.pattern:
-            self._on_search_changed(self.search_hits.pattern)
+            self._refresh_search_in_place()
         self._notes_timer.start()
 
     # ------------------------------------------------------------
@@ -266,6 +266,25 @@ class FullTranslationWindow(ThemedWidgetMixin, QMainWindow):
         self.chapter_stack.set_search_pattern(text)
         self._marked_hit = None
         self._show_current_hit()
+        self._refresh_counter()
+
+    def _refresh_search_in_place(self) -> None:
+        """
+        Repaint the search after a view-mode switch without moving the view.
+
+        Side Effects:
+            Re-runs the search, makes the hit nearest to (at or after) the top
+            sentence current and marks it; nothing scrolls.
+        """
+        hits, stack = self.search_hits, self.chapter_stack
+        top = stack.top_sentence_id()
+        rank = stack.sentence_rank(top) if top is not None else None
+        # Signals stay quiet so the first result is never scrolled to.
+        with QSignalBlocker(hits):
+            hits.set_pattern(hits.pattern)
+            hits.select_nearest(stack.sentence_rank, rank or 0)
+        stack.set_search_pattern(hits.pattern)
+        self._show_current_hit(scroll=False)
         self._refresh_counter()
 
     def _on_step(self, direction: int) -> None:
@@ -306,13 +325,18 @@ class FullTranslationWindow(ThemedWidgetMixin, QMainWindow):
             "Searching…" if searching else hits.counter_text()
         )
 
-    def _show_current_hit(self) -> None:
+    def _show_current_hit(self, *, scroll: bool = True) -> None:
         """
         Paint the current result and bring it into view.
+
+        Keyword Args:
+            scroll: Whether to move the view to the result.
 
         Side Effects:
             Marks a text result in its chapter and scrolls to it; a note
             result expands the Notes section and scrolls its row into view.
+            Without ``scroll`` the marks are painted and the view stays.
+
         """
         hits = self.search_hits
         hit = hits.current()
@@ -321,12 +345,13 @@ class FullTranslationWindow(ThemedWidgetMixin, QMainWindow):
         self.notes_footer.highlight_search(hits.pattern, current_note)
         if hit is None or hit.kind == "note":
             self.chapter_stack.set_current_hit(None)
-            if current_note is not None:
+            if current_note is not None and scroll:
                 self.notes_section.set_expanded(True)
                 self.notes_footer.ensure_note_visible(current_note)
             return
         self.chapter_stack.set_current_hit(hit.chapter_index, (hit.start, hit.end))
-        self.chapter_stack.scroll_to_sentence(hit.sentence_id)
+        if scroll:
+            self.chapter_stack.scroll_to_sentence(hit.sentence_id)
 
     # ------------------------------------------------------------
     # Selection, notes and the dock

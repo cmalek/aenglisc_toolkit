@@ -16,6 +16,7 @@ from oeapp.ui.highlight_layers import (
 )
 from oeapp.ui.mixins import AnnotationLookupsMixin
 from oeapp.ui.note_badge import NoteBadge
+from oeapp.ui.oe_text_edit import OldEnglishTextEdit
 from oeapp.ui.theming import apply_theme, theme
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QMouseEvent, QTextCursor, QWheelEvent
@@ -640,3 +641,117 @@ def test_context_tint_is_the_base_layer_below_search_and_ring(qtbot, chapter_edi
     assert others
     assert max(tint_at) < min(others)
     assert max(tint_at) == len(tint_at) - 1
+
+
+def _fragments(edit):
+    """Yield every text fragment format of the edit's document."""
+    block = edit.document().begin()
+    while block.isValid():
+        it = block.begin()
+        while not it.atEnd():
+            yield it.fragment().charFormat()
+            it += 1
+        block = block.next()
+
+
+@pytest.mark.parametrize("verse", [False, True])
+def test_theme_switch_recolors_modern_english_in_a_built_chapter(
+    qtbot,
+    db_session,
+    fonts,
+    verse,  # noqa: F811
+):
+    from oeapp.models.headings import HeadingRole  # noqa: PLC0415
+    from oeapp.ui.full_translation.properties import COLUMN_PROPERTY  # noqa: PLC0415
+
+    body = (
+        [_Spec("Se cyning", "The king", paragraph=2, verse=(1, i)) for i in (1, 2)]
+        if verse
+        else [_Spec("Se cyning", "The king", paragraph=2)]
+    )
+    specs = [
+        _Spec("Hwæt", "Listen", role=HeadingRole.SECTION, paragraph=1),
+        *body,
+    ]
+    apply_theme("light")
+    doc, _chapter, _sentences = _build(db_session, fonts, specs)
+    edit = ChapterTextEdit()
+    qtbot.addWidget(edit)
+    edit.resize(900, 300)
+    edit.show_chapter(doc, PositionMap.from_document(doc), {})
+    oe_before = [
+        f.foreground().style()
+        for f in _fragments(edit)
+        if f.property(COLUMN_PROPERTY) == Column.OLD_ENGLISH.value
+    ]
+    for name in ("dark", "light", "dark"):
+        apply_theme(name)
+        qtbot.wait(30)
+        palette = theme().current()
+        modern = [
+            f
+            for f in _fragments(edit)
+            if f.property(COLUMN_PROPERTY) == Column.MODERN_ENGLISH.value
+        ]
+        assert len(modern) >= 2  # the heading's block and a body run
+        for fmt in modern:
+            assert fmt.foreground().color() == QColor(palette.text_modern)
+        for fmt in _fragments(edit):
+            if fmt.hasProperty(GUTTER_PROPERTY):
+                assert fmt.foreground().color() == QColor(palette.muted)
+    oe_after = [
+        f.foreground().style()
+        for f in _fragments(edit)
+        if f.property(COLUMN_PROPERTY) == Column.OLD_ENGLISH.value
+    ]
+    assert oe_after == oe_before
+
+
+def _brute_force_ranges(edit, pattern):
+    """The old O(matches x cells) filter, kept as the reference."""
+    content = edit.position_map.content_ranges()
+    return [
+        (start, end)
+        for start, end in OldEnglishTextEdit.find_pattern_ranges(edit, pattern)
+        if any(c_start <= start and end <= c_end for c_start, c_end, *_ in content)
+    ]
+
+
+def test_find_pattern_ranges_equals_the_linear_filter(chapter_edit):
+    edit = chapter_edit.edit
+    for pattern in ("e", "in", "Listen we", "1", "king", "wyrd", " ", "so end"):
+        assert edit.find_pattern_ranges(pattern) == _brute_force_ranges(
+            edit, pattern
+        ), pattern
+    # A match spanning two cells (the gutter and a cell) is rejected.
+    raw = OldEnglishTextEdit.find_pattern_ranges(edit, " ")
+    assert len(edit.find_pattern_ranges(" ")) < len(raw)
+
+
+def test_find_pattern_ranges_does_bisect_work_per_match_not_a_scan(
+    qtbot,
+    db_session,
+    fonts,
+    monkeypatch,  # noqa: F811
+):
+    from oeapp.ui.full_translation import position_map as pm  # noqa: PLC0415
+
+    specs = [_Spec("aa " * 22, "bb a " * 11, paragraph=i + 1) for i in range(230)]
+    doc, _chapter, _sentences = _build(db_session, fonts, specs)
+    edit = ChapterTextEdit()
+    qtbot.addWidget(edit)
+    edit.resize(900, 300)
+    edit.show_chapter(doc, PositionMap.from_document(doc), {})
+    raw = OldEnglishTextEdit.find_pattern_ranges(edit, "a")
+    assert len(raw) >= 10_000
+    calls = []
+    real = pm.bisect_right
+
+    def counting(seq, value, *args):
+        calls.append(len(seq))
+        return real(seq, value, *args)
+
+    monkeypatch.setattr(pm, "bisect_right", counting)
+    found = edit.find_pattern_ranges("a")
+    assert len(calls) == len(raw)  # one bisect per match, no per-cell scan
+    assert found == _brute_force_ranges(edit, "a")

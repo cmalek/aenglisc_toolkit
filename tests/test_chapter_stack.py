@@ -644,3 +644,50 @@ def test_estimates_follow_the_view_mode(qtbot, lazy):
     one = stack.chapters[4].placeholder.height()
     assert one < side
     assert one == sum(stack.chapters[4].row_estimates)
+
+
+def _marks(edit):
+    """The edit's painted highlights as comparable tuples."""
+    return sorted(
+        (
+            sel.cursor.selectionStart(),
+            sel.cursor.selectionEnd(),
+            sel.format.background().color().rgba(),
+        )
+        for sel in edit.extraSelections()
+    )
+
+
+def test_a_rebuilt_chapter_regains_selection_note_span_and_search_marks(
+    qtbot, db_session, fonts
+):
+    ctx = _build_all(_stack(qtbot, db_session, fonts, chapters=3))
+    stack = ctx.stack
+    token = ctx.sentences[0].sorted_tokens[0][1]
+    ctx.selection.select_token(token)
+    ctx.selection.select_note(1)
+    # The current hit sits in another chapter: that one is never evicted.
+    hit_edit = stack.chapters[2].widget
+    other = stack.search_ranges("c3s")[0]
+    stack.set_search_pattern("c1s")
+    stack.set_current_hit(2, (other.start, other.end))
+    before = stack.chapters[0].widget
+    marks = _marks(before)
+    assert before.note_spans
+    assert len(marks) >= 4  # tint, search marks, current hit, ring/note span
+    assert ctx.selection.token_id == token.id
+    assert ctx.selection.note_number == 1
+
+    stack._evict(0)  # noqa: SLF001
+    assert stack.chapters[0].widget is None
+    rebuilt = stack.ensure_built(0).widget
+
+    assert rebuilt is not None
+    assert rebuilt is not before
+    assert rebuilt.selection is ctx.selection
+    assert rebuilt.note_spans == before.note_spans
+    assert hit_edit._current_hit == (other.start, other.end)  # noqa: SLF001
+    assert rebuilt.find_pattern_ranges("c1s")  # the rebuilt chapter marks hits
+    assert rebuilt.highlight_layers._search_pattern == "c1s"  # noqa: SLF001
+    assert _marks(rebuilt) == marks
+    assert rebuilt.decorations.pieces()  # the token ring is drawn again

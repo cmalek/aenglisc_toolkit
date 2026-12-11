@@ -100,6 +100,8 @@ class PositionMap:
         self.badges: list[tuple[int, int, str]] = []
         #: Searchable ranges ``(start, end, column, sentence_id)``.
         self._content: list[tuple[int, int, Column, int]] = []
+        #: Start offsets of :attr:`_content`, built on first lookup.
+        self._content_starts: list[int] | None = None
         #: Sentence id to its overall span per column.
         self._spans: dict[int, dict[Column, tuple[int, int]]] = {}
         token_runs: list[_Run] = []
@@ -202,6 +204,29 @@ class PositionMap:
         """
         return list(self._content)
 
+    def content_containing(
+        self, start: int, end: int
+    ) -> tuple[int, int, Column, int] | None:
+        """
+        Find the searchable cell text that wholly holds a range.
+
+        Args:
+            start: Start offset of the range.
+            end: End offset of the range.
+
+        Returns:
+            The ``(start, end, column, sentence_id)`` entry whose text holds
+            the range, or ``None`` when it touches gutter text, a note gap or
+            a joiner space, or spans two cells.
+
+        """
+        if self._content_starts is None:
+            self._content_starts = [item[0] for item in self._content]
+        at = bisect_right(self._content_starts, start) - 1
+        if at >= 0 and end <= self._content[at][1]:
+            return self._content[at]
+        return None
+
     def _read(
         self,
         document: QTextDocument,
@@ -301,6 +326,7 @@ class PositionMap:
             item: ``(start, end, column, sentence_id)``.
 
         """
+        self._content_starts = None
         if self._content:
             last = self._content[-1]
             if last[1] == item[0] and last[2:] == item[2:]:

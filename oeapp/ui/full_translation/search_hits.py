@@ -12,6 +12,8 @@ from oeapp.ui.full_translation.constants import MAX_SEARCH_HITS, SEARCH_SLICE_MS
 from oeapp.ui.full_translation.view_mode import Column  # noqa: TC001
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from oeapp.ui.full_translation.chapter_stack import ChapterStack
     from oeapp.ui.full_translation.notes_footer import NotesFooter
 
@@ -253,6 +255,40 @@ class SearchHits(QObject):
                 message = WRAPPED_TO_FIRST if direction > 0 else WRAPPED_TO_LAST
         self.changed.emit()
         return self.current(), message
+
+    def select_nearest(self, rank_of: Callable[[int], int | None], top: int) -> None:
+        """
+        Make the first text result at or after a reading position current.
+
+        Scans on until such a result is found or the scan ends. Falls back to
+        the last text result when none lies at or after the position.
+
+        Args:
+            rank_of: Maps a sentence id to its reading position.
+            top: The reading position to stay near.
+
+        Side Effects:
+            Moves :attr:`current_index`, may scan further and emits
+            :attr:`changed`.
+
+        """
+
+        def nearest() -> int | None:
+            for index, hit in enumerate(self._hits):
+                if hit.kind == "text" and (rank_of(hit.sentence_id) or 0) >= top:
+                    return index
+            return None
+
+        found = nearest()
+        while found is None and self.is_searching:
+            self._advance_scan()
+            found = nearest()
+        if found is None:
+            text = [i for i, hit in enumerate(self._hits) if hit.kind == "text"]
+            found = text[-1] if text else None
+        if found is not None:
+            self.current_index = found
+        self.changed.emit()
 
     @staticmethod
     def format_counter(position: int, total: int) -> str:
