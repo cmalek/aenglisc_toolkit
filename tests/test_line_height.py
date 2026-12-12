@@ -118,3 +118,17 @@ def test_no_undo_step_after_apply(qtbot):
     assert doc.availableUndoSteps() == 0
     assert not doc.isModified()
     _assert_all_formatted(edit)
+
+
+def test_enter_in_empty_edit_inserts_newline(qtbot):
+    """Qt drops the first Enter in an empty, block-formatted document."""
+    edit = QTextEdit()
+    edit.setAcceptRichText(False)
+    apply_line_height(edit, 1.5)
+    qtbot.addWidget(edit)
+    edit.show()
+    qtbot.waitActive(edit)
+    edit.setFocus()
+    QTest.keyClick(edit, Qt.Key.Key_Return)
+    assert edit.toPlainText() == "\n"
+    assert edit.document().blockCount() == 2

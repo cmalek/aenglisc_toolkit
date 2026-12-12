@@ -62,11 +62,17 @@ class _LineHeightApplier:
         """
         Format the whole document without touching undo or modified state.
 
+        An empty document is left alone: Qt drops the first Enter typed into
+        an empty document whose only block carries a block format.
+        ``on_contents_change`` formats the blocks once text arrives.
+
         Side Effects:
             Edits block formats silently: no undo step, change signals or
             modified flag.
         """
         doc = self._edit.document()
+        if doc.isEmpty():
+            return
         was_modified = doc.isModified()
         was_undo = doc.isUndoRedoEnabled()
         was_blocked = doc.blockSignals(True)  # noqa: FBT003

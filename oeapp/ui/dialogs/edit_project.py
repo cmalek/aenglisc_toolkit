@@ -1,7 +1,17 @@
+import itertools
+import re
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Final
 
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QFont, QTextBlockFormat, QTextCursor, QTextDocument
+from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer
+from PySide6.QtGui import (
+    QFont,
+    QKeySequence,
+    QShortcut,
+    QTextBlockFormat,
+    QTextCursor,
+    QTextDocument,
+)
 from PySide6.QtWidgets import (
     QDialog,
     QFrame,
@@ -26,6 +36,69 @@ if TYPE_CHECKING:
 
 #: Fixed floor for the dialog's minimum width (ADR 0035 D2).
 MIN_WIDTH: Final[int] = 540
+
+#: A line break or tab with the blanks around it (see :func:`single_line`).
+_LINE_BREAK: Final[re.Pattern[str]] = re.compile(r"\s*[\r\n\t]\s*")
+
+
+def single_line(text: str) -> str:
+    """
+    Turn text into one trimmed line.
+
+    Each line break or tab, with the blanks around it, becomes one space.
+
+    Args:
+        text: Text that may hold line breaks or tabs.
+
+    Returns:
+        The text on one line, stripped at both ends.
+
+    """
+    return _LINE_BREAK.sub(" ", text).strip()
+
+
+class _AfterShow(QObject):
+    """
+    Run a callback once the watched widget has been shown and focused.
+
+    Qt selects the whole text of a line edit that gets focus as the dialog
+    opens; the callback runs on the next event-loop turn, after that.
+
+    Args:
+        widget: The widget to watch.
+        callback: Called after each show.
+
+    """
+
+    def __init__(self, widget: QWidget, callback: Callable[[], None]) -> None:
+        """
+        Install the filter on ``widget``.
+
+        Args:
+            widget: The widget to watch.
+            callback: Called after each show.
+
+        """
+        super().__init__(widget)
+        #: Called after each show.
+        self._callback = callback
+        widget.installEventFilter(self)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
+        """
+        Schedule the callback when the widget is shown.
+
+        Args:
+            watched: The watched object.
+            event: The event.
+
+        Returns:
+            False, so the event is handled as usual.
+
+        """
+        if event.type() == QEvent.Type.Show:
+            QTimer.singleShot(0, self._callback)
+        return super().eventFilter(watched, event)
 
 
 class EditProjectDialog:
@@ -96,10 +169,54 @@ class EditProjectDialog:
         self._build_translator_block()
         self._build_notes_block()
         self._build_footer()
+        self._wire_behaviour()
         hint = QSize(MIN_WIDTH, self.outer.minimumSize().height())
         self.dialog.setMinimumSize(
             fit.bound_minimum(hint).boundedTo(self.dialog.size())
         )
+
+    def _wire_behaviour(self) -> None:
+        """
+        Wire the Save state, Ctrl+Enter, the tab order and the initial focus.
+
+        Side Effects:
+            Connects signals, creates two shortcuts on the dialog, gives the
+            title field focus and installs a show filter on the dialog.
+        """
+        self.title_edit.textChanged.connect(self._update_save_state)
+        self._update_save_state()
+        for keys in ("Ctrl+Return", "Ctrl+Enter"):
+            shortcut = QShortcut(QKeySequence(keys), self.dialog)
+            shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            shortcut.activated.connect(self._try_save)
+        for button in (self.cancel_button, self.save_button):
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        chain = (
+            self.title_edit,
+            self.source_edit,
+            self.translator_edit,
+            self.notes_edit,
+            self.cancel_button,
+            self.save_button,
+        )
+        for first, second in itertools.pairwise(chain):
+            QWidget.setTabOrder(first, second)
+        self.title_edit.setFocus(Qt.FocusReason.OtherFocusReason)
+        _AfterShow(self.dialog, self._caret_to_title_end)
+
+    def _caret_to_title_end(self) -> None:
+        """Put the title caret at the end with nothing selected."""
+        self.title_edit.deselect()
+        self.title_edit.setCursorPosition(len(self.title_edit.text()))
+
+    def _update_save_state(self) -> None:
+        """Enable Save only while the title holds something other than blanks."""
+        self.save_button.setEnabled(bool(self.title_edit.text().strip()))
+
+    def _try_save(self) -> None:
+        """Save when Save is enabled; used by the Ctrl+Enter shortcuts."""
+        if self.save_button.isEnabled():
+            self.save_project()
 
     def _create_layout(self) -> ScreenFit:
         """
@@ -225,7 +342,8 @@ class EditProjectDialog:
         self._configure_text_edit(
             self.source_edit, "edit_source", self.SOURCE_LINE_HEIGHT
         )
-        self.source_edit.setPlainText(self.project.source or "")
+        if self.project.source:
+            self.source_edit.setPlainText(self.project.source)
         self.source_edit.setPlaceholderText("Enter bibliographic source...")
         self.source_edit.setFixedHeight(self._source_height())
         block = self._block("Source", self.source_edit)
@@ -253,7 +371,8 @@ class EditProjectDialog:
         #: Project notes field.
         self.notes_edit = QTextEdit(self.dialog)
         self._configure_text_edit(self.notes_edit, "edit_notes", self.NOTES_LINE_HEIGHT)
-        self.notes_edit.setPlainText(self.project.notes or "")
+        if self.project.notes:
+            self.notes_edit.setPlainText(self.project.notes)
         self.notes_edit.setPlaceholderText("Enter project notes...")
         self._block("Notes", self.notes_edit, stretch=1)
 
@@ -361,13 +480,13 @@ class EditProjectDialog:
 
         """
         session = get_runtime_session()
-        title = self.title_edit.text().strip()
+        title = single_line(self.title_edit.text())
         if not title:
             self.app_context.show_error("Please enter a project title.")
             return
 
         source = self.source_edit.toPlainText().strip() or None
-        translator = self.translator_edit.text().strip() or None
+        translator = single_line(self.translator_edit.text()) or None
         notes = self.notes_edit.toPlainText().strip() or None
 
         # Check if title changed and if new title already exists

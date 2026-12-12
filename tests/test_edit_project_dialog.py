@@ -6,7 +6,7 @@ from pathlib import Path
 import oeapp
 import pytest
 from oeapp.models.project import Project
-from oeapp.ui.dialogs.edit_project import EditProjectDialog
+from oeapp.ui.dialogs.edit_project import EditProjectDialog, single_line
 from oeapp.ui.screen_fit import ScreenFit
 from oeapp.ui.theming import (
     DARK_PALETTE,
@@ -15,9 +15,10 @@ from oeapp.ui.theming import (
     StyleSheetRenderer,
     ThemeAssets,
 )
-from PySide6.QtCore import QRect
-from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QTextEdit
+from PySide6.QtCore import QRect, Qt
+from PySide6.QtGui import QFont, QShortcut
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QDialog, QLabel, QLineEdit, QPushButton, QTextEdit
 
 from tests.conftest import create_test_project
 
@@ -155,7 +156,9 @@ def _shown(qtbot, use_theme, mock_main_window, db_session, **fields):
     builder.build()
     qtbot.addWidget(builder.dialog)
     builder.dialog.show()
+    builder.dialog.activateWindow()
     qtbot.waitActive(builder.dialog)
+    qtbot.waitUntil(builder.dialog.isActiveWindow)
     return builder
 
 
@@ -330,3 +333,194 @@ def test_minimum_bounded_by_small_fit(
     minimum = builder.dialog.minimumSize()
     assert minimum.width() <= 500
     assert minimum.height() <= 400
+
+
+# Behaviour (ADR 0035 D4) -------------------------------------------------------
+
+
+def _saved_names(builder) -> bool:
+    return builder.dialog.result() == QDialog.DialogCode.Accepted
+
+
+def test_single_line_table():
+    assert single_line("a\nb") == "a b"
+    assert single_line("a \t b") == "a b"
+    assert single_line("a\r\n\r\nb") == "a b"
+    assert single_line("  x  ") == "x"
+    assert single_line("a  b") == "a  b"
+    assert single_line("") == ""
+
+
+def test_save_disabled_until_title(db_session, mock_main_window, qapp):
+    project = create_test_project(db_session, name="X")
+    builder = EditProjectDialog(mock_main_window, project)
+    builder.build()
+    assert builder.save_button.isEnabled()
+    builder.title_edit.setText("")
+    assert not builder.save_button.isEnabled()
+    builder.title_edit.setText("   ")
+    assert not builder.save_button.isEnabled()
+    builder.title_edit.setText("Y")
+    assert builder.save_button.isEnabled()
+
+
+def test_blank_stored_title_opens_disabled(db_session, mock_main_window, qapp):
+    project = create_test_project(db_session, name="X")
+    project.name = "  "
+    builder = EditProjectDialog(mock_main_window, project)
+    builder.build()
+    assert not builder.save_button.isEnabled()
+    builder.title_edit.setText("Fixed")
+    assert builder.save_button.isEnabled()
+    builder.save_project()
+    assert project.name == "Fixed"
+
+
+FIELDS = ("title_edit", "source_edit", "translator_edit", "notes_edit")
+
+
+@pytest.mark.parametrize("default", [True, False])
+@pytest.mark.parametrize("field_name", FIELDS)
+def test_ctrl_enter_saves_from_each_field(
+    qtbot, use_theme, db_session, mock_main_window, field_name, default
+):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    builder.save_button.setDefault(default)
+    field = getattr(builder, field_name)
+    field.setFocus()
+    builder.title_edit.setText("Ctrl Saved")
+    QTest.keyClick(field, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
+    assert _saved_names(builder)
+    assert builder.project.name == "Ctrl Saved"
+    assert "\n" not in builder.source_edit.toPlainText()
+    assert "\n" not in builder.notes_edit.toPlainText()
+
+
+@pytest.mark.parametrize("field_name", FIELDS)
+def test_ctrl_enter_with_blank_title_does_nothing(
+    qtbot, use_theme, db_session, mock_main_window, field_name
+):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    builder.save_button.setDefault(False)
+    field = getattr(builder, field_name)
+    field.setFocus()
+    builder.title_edit.setText("")
+    QTest.keyClick(field, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
+    assert builder.dialog.isVisible()
+    assert builder.project.name == "Layout"
+
+
+def test_two_ctrl_enter_shortcuts(db_session, mock_main_window, qapp):
+    project = create_test_project(db_session, name="P")
+    builder = EditProjectDialog(mock_main_window, project)
+    builder.build()
+    keys = {s.key().toString() for s in builder.dialog.findChildren(QShortcut)}
+    assert keys == {"Ctrl+Return", "Ctrl+Enter"}
+
+
+@pytest.mark.parametrize("field_name", ["source_edit", "notes_edit"])
+def test_enter_in_source_and_notes_inserts_newline(
+    qtbot, use_theme, db_session, mock_main_window, field_name
+):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    field = getattr(builder, field_name)
+    field.setFocus()
+    QTest.keyClick(field, Qt.Key.Key_Return)
+    assert field.toPlainText() == "\n"
+    assert builder.dialog.isVisible()
+
+
+def test_enter_in_title_saves(qtbot, use_theme, db_session, mock_main_window):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    builder.title_edit.setFocus()
+    builder.title_edit.setText("Entered")
+    QTest.keyClick(builder.title_edit, Qt.Key.Key_Return)
+    assert _saved_names(builder)
+    assert builder.project.name == "Entered"
+
+
+def test_enter_in_blank_title_does_nothing(
+    qtbot, use_theme, db_session, mock_main_window
+):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    builder.title_edit.setFocus()
+    builder.title_edit.setText("")
+    QTest.keyClick(builder.title_edit, Qt.Key.Key_Return)
+    assert builder.dialog.isVisible()
+    assert builder.project.name == "Layout"
+
+
+def test_return_on_cancel_clicks_save(qtbot, use_theme, db_session, mock_main_window):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    builder.title_edit.setText("Via Cancel")
+    builder.cancel_button.setFocus()
+    QTest.keyClick(builder.cancel_button, Qt.Key.Key_Return)
+    assert _saved_names(builder)
+    assert builder.project.name == "Via Cancel"
+
+
+def test_esc_cancels_without_saving(qtbot, use_theme, db_session, mock_main_window):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    builder.title_edit.setText("Nope")
+    QTest.keyClick(builder.title_edit, Qt.Key.Key_Escape)
+    assert not builder.dialog.isVisible()
+    assert builder.dialog.result() == QDialog.DialogCode.Rejected
+    assert builder.project.name == "Layout"
+
+
+def test_tab_order(qtbot, use_theme, db_session, mock_main_window):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    expected = [
+        builder.source_edit,
+        builder.translator_edit,
+        builder.notes_edit,
+        builder.cancel_button,
+        builder.save_button,
+    ]
+    builder.title_edit.setFocus()
+    seen = []
+    for _ in expected:
+        QTest.keyClick(builder.dialog.focusWidget(), Qt.Key.Key_Tab)
+        seen.append(builder.dialog.focusWidget())
+    assert seen == expected
+    back = []
+    for _ in expected[:-1]:
+        QTest.keyClick(
+            builder.dialog.focusWidget(),
+            Qt.Key.Key_Backtab,
+            Qt.KeyboardModifier.ShiftModifier,
+        )
+        back.append(builder.dialog.focusWidget())
+    assert back == [*reversed(expected[:-1]), builder.title_edit][:4]
+
+
+def test_title_has_focus_on_open_without_selection(
+    qtbot, use_theme, db_session, mock_main_window
+):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    assert builder.title_edit.hasFocus()
+    assert builder.title_edit.selectedText() == ""
+    assert builder.title_edit.cursorPosition() == len(builder.title_edit.text())
+
+
+def test_pasted_linebreak_saves_one_line(
+    qtbot, use_theme, db_session, mock_main_window
+):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    builder.title_edit.setText("Old\nTitle")
+    builder.translator_edit.setText("A\tB")
+    builder.save_project()
+    assert builder.project.name == "Old Title"
+    assert builder.project.translator == "A B"
+
+
+def test_existing_values_round_trip(db_session, mock_main_window, qapp):
+    project = create_test_project(
+        db_session, name="RT", source="l1\nl2", notes="n1\n\nn3"
+    )
+    builder = EditProjectDialog(mock_main_window, project)
+    builder.build()
+    builder.source_edit.setPlainText("  l1\nl2  ")
+    builder.save_project()
+    assert project.source == "l1\nl2"
+    assert project.notes == "n1\n\nn3"
