@@ -133,6 +133,7 @@ def test_summary_drops_pos_abbreviation_keeps_qualifiers() -> None:
     expected = " ".join(
         p for p in (qualifiers, entry.format_gender(e), entry.format_context(e)) if p
     )
+    assert qualifiers
     assert expected
     assert entry.summary == expected
     assert not entry.summary.startswith(pos_text.partition(":")[0])
@@ -180,8 +181,7 @@ def test_models_qt_modules_do_not_import_ui() -> None:
         "remembered_annotation_proxy.py",
     ):
         path = qt_dir / name
-        if not path.exists():
-            continue
+        assert path.exists(), f"missing {name}"
         for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, ast.Import):
                 names = [a.name for a in node.names]
