@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Final
+from typing import Any, Final
 
 from PySide6.QtCore import (
-    QAbstractItemModel,
     QModelIndex,
     QPersistentModelIndex,
     QSortFilterProxyModel,
@@ -16,9 +15,6 @@ from oeapp.models.qt.remembered_annotation_table_model import (
     RememberedAnnotationTableModel,
 )
 from oeapp.utils import fold_for_search
-
-if TYPE_CHECKING:
-    from collections.abc import Sequence
 
 #: Index of the POS column.
 _POS_COLUMN: Final[int] = 1
@@ -60,30 +56,8 @@ class RememberedAnnotationProxy(QSortFilterProxyModel):
         self._text: str = ""
         #: POS letter to keep, or ``None`` for all.
         self._pos: str | None = None
-        #: Folded searchable text per source row, built lazily.
-        self._folded: dict[int, tuple[str, ...]] = {}
         self.setSortRole(RememberedAnnotationTableModel.SORT_ROLE)
         self.setSortCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-
-    def setSourceModel(self, source_model: QAbstractItemModel) -> None:  # noqa: N802
-        """
-        Set the source model and track resets so the fold cache stays valid.
-
-        Args:
-            source_model: Model to wrap.
-
-        """
-        super().setSourceModel(source_model)
-        self._folded.clear()
-        for signal in (
-            source_model.modelAboutToBeReset,
-            source_model.modelReset,
-            source_model.layoutChanged,
-            source_model.rowsInserted,
-            source_model.rowsRemoved,
-            source_model.dataChanged,
-        ):
-            signal.connect(self._folded.clear)
 
     def set_text(self, text: str) -> None:
         """
@@ -134,28 +108,11 @@ class RememberedAnnotationProxy(QSortFilterProxyModel):
                 return False
         if not self._text:
             return True
-        return any(self._text in s for s in self._folded_row(source_row, source))
-
-    def _folded_row(self, source_row: int, source: QAbstractItemModel) -> Sequence[str]:
-        """
-        Return the folded searchable strings of a source row.
-
-        Args:
-            source_row: Row in the source model.
-            source: The source model.
-
-        Returns:
-            Folded Token, Root and Modern English text.
-
-        """
-        cached = self._folded.get(source_row)
-        if cached is None:
-            cached = tuple(
-                fold_for_search(source.index(source_row, c).data())
-                for c in _SEARCH_COLUMNS
-            )
-            self._folded[source_row] = cached
-        return cached
+        return any(
+            self._text
+            in fold_for_search(source.index(source_row, c, source_parent).data())
+            for c in _SEARCH_COLUMNS
+        )
 
     def lessThan(  # noqa: N802
         self,

@@ -13,6 +13,7 @@ from oeapp.models.qt.remembered_annotation_table_model import (
 )
 from oeapp.services.glossary import Glossary
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QStandardItem, QStandardItemModel
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -153,3 +154,31 @@ def test_sort_emits_header_data_changed(qtbot, rows) -> None:
     _, proxy = _build(rows)
     with qtbot.waitSignal(proxy.headerDataChanged):
         proxy.sort(2, Qt.SortOrder.AscendingOrder)
+
+
+def _std_proxy(tokens: list[str]):
+    model = QStandardItemModel(0, 5)
+    for t in tokens:
+        model.appendRow([QStandardItem(t)] + [QStandardItem("") for _ in range(4)])
+    proxy = RememberedAnnotationProxy()
+    proxy.setSourceModel(model)
+    proxy.set_text("aa")
+    return model, proxy
+
+
+def test_filter_tracks_row_insert_while_filtered() -> None:
+    model, proxy = _std_proxy(["aa", "bb"])
+    model.insertRow(0, [QStandardItem("zz")] + [QStandardItem("")] * 4)
+    assert _col(proxy) == ["aa"]
+
+
+def test_filter_tracks_data_change_while_filtered() -> None:
+    model, proxy = _std_proxy(["aa", "bb"])
+    model.item(0, 0).setText("qq")
+    assert _col(proxy) == []
+
+
+def test_filter_tracks_row_removal_while_filtered() -> None:
+    model, proxy = _std_proxy(["bb", "aa"])
+    model.removeRow(0)
+    assert _col(proxy) == ["aa"]
