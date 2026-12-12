@@ -59,14 +59,16 @@ def single_line(text: str) -> str:
 
 class _AfterShow(QObject):
     """
-    Run a callback once the watched widget has been shown and focused.
+    Run a callback once, after the watched widget is first shown.
 
     Qt selects the whole text of a line edit that gets focus as the dialog
-    opens; the callback runs on the next event-loop turn, after that.
+    opens; the callback runs on the next event-loop turn, after that.  Later
+    shows (restore after minimise, re-show) are ignored, so they never move
+    the caret or drop a selection the user made.
 
     Args:
         widget: The widget to watch.
-        callback: Called after each show.
+        callback: Called once, after the first show.
 
     """
 
@@ -76,27 +78,31 @@ class _AfterShow(QObject):
 
         Args:
             widget: The widget to watch.
-            callback: Called after each show.
+            callback: Called once, after the first show.
 
         """
         super().__init__(widget)
-        #: Called after each show.
+        #: Called once, after the first show.
         self._callback = callback
         widget.installEventFilter(self)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
         """
-        Schedule the callback when the widget is shown.
+        Schedule the callback on the first show, then stop watching.
 
         Args:
             watched: The watched object.
             event: The event.
+
+        Side Effects:
+            On the first show, removes this filter from ``watched``.
 
         Returns:
             False, so the event is handled as usual.
 
         """
         if event.type() == QEvent.Type.Show:
+            watched.removeEventFilter(self)
             # The filter is a child of the widget: a destroyed widget
             # cancels the pending call instead of running it.
             QTimer.singleShot(0, self, self._callback)
@@ -259,19 +265,25 @@ class EditProjectDialog:
         Build a font; with no family the application font (Inter) applies.
 
         Keyword Args:
-            px: Whole pixel size.
+            px: Whole pixel size; give this or ``pt``.
             pt: Point size, which may be fractional (1 pt is 1 px on macOS).
             weight: Optional weight.
             family: Optional family.
+
+        Raises:
+            ValueError: Unless exactly one of ``px`` and ``pt`` is given.
 
         Returns:
             The font.
 
         """
+        if (px is None) == (pt is None):
+            msg = "Give exactly one of px or pt."
+            raise ValueError(msg)
         font = QFont(family) if family else QFont()
         if px is not None:
             font.setPixelSize(px)
-        if pt is not None:
+        elif pt is not None:
             font.setPointSizeF(pt)
         if weight is not None:
             font.setWeight(weight)

@@ -260,11 +260,26 @@ def test_qss_block_is_scoped_and_font_free(tmp_path) -> None:
         for sel, body in _qss_rules(QSS.read_text())
         if "#edit_project_dialog" in sel or "#edit_project_footer" in sel
     ]
-    assert len(rules) >= 10
     for selector, body in rules:
         assert "font" not in body, selector
         for single in selector.split(","):
             assert single.strip().startswith("QDialog#edit_project_dialog"), single
+    by_selector = {
+        " ".join(single.split()): body
+        for selector, body in rules
+        for single in selector.split(",")
+    }
+    scope = "QDialog#edit_project_dialog"
+    assert "$accent" in by_selector[f"{scope} QLineEdit:focus"]
+    assert "$accent" in by_selector[f"{scope} QTextEdit:focus"]
+    assert "width: 10px" in by_selector[f"{scope} QScrollBar:vertical"]
+    handle = by_selector[f"{scope} QScrollBar::handle:vertical"]
+    assert "$chip" in handle
+    assert "border-radius: 4px" in handle
+    assert "$hover_border" in by_selector[f"{scope} QScrollBar::handle:vertical:hover"]
+    footer = by_selector[f"{scope} QFrame#edit_project_footer"]
+    assert "$toolbar" in footer
+    assert "$divider" in footer
     for palette in (DARK_PALETTE, LIGHT_PALETTE):
         css = StyleSheetRenderer(QSS, ThemeAssets(tmp_path)).render(palette)
         assert "$" not in css
@@ -347,7 +362,7 @@ def test_minimum_bounded_by_small_fit(
 # Behaviour (ADR 0035 D4) -------------------------------------------------------
 
 
-def _saved_names(builder) -> bool:
+def _accepted(builder) -> bool:
     return builder.dialog.result() == QDialog.DialogCode.Accepted
 
 
@@ -393,16 +408,19 @@ FIELDS = ("title_edit", "source_edit", "translator_edit", "notes_edit")
 def test_ctrl_enter_saves_from_each_field(
     qtbot, use_theme, db_session, mock_main_window, field_name, default
 ):
-    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    builder = _shown(
+        qtbot, use_theme, mock_main_window, db_session, source="src", notes="nts"
+    )
     builder.save_button.setDefault(default)
     field = getattr(builder, field_name)
     field.setFocus()
     builder.title_edit.setText("Ctrl Saved")
     QTest.keyClick(field, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
-    assert _saved_names(builder)
+    assert _accepted(builder)
     assert builder.project.name == "Ctrl Saved"
-    assert "\n" not in builder.source_edit.toPlainText()
-    assert "\n" not in builder.notes_edit.toPlainText()
+    # Ctrl+Enter saves; it must not also type a newline into the field.
+    assert builder.source_edit.toPlainText() == "src"
+    assert builder.notes_edit.toPlainText() == "nts"
 
 
 @pytest.mark.parametrize("field_name", FIELDS)
@@ -444,7 +462,7 @@ def test_enter_in_title_saves(qtbot, use_theme, db_session, mock_main_window):
     builder.title_edit.setFocus()
     builder.title_edit.setText("Entered")
     QTest.keyClick(builder.title_edit, Qt.Key.Key_Return)
-    assert _saved_names(builder)
+    assert _accepted(builder)
     assert builder.project.name == "Entered"
 
 
@@ -464,7 +482,7 @@ def test_return_on_cancel_clicks_save(qtbot, use_theme, db_session, mock_main_wi
     builder.title_edit.setText("Via Cancel")
     builder.cancel_button.setFocus()
     QTest.keyClick(builder.cancel_button, Qt.Key.Key_Return)
-    assert _saved_names(builder)
+    assert _accepted(builder)
     assert builder.project.name == "Via Cancel"
 
 
@@ -545,11 +563,10 @@ def test_existing_values_round_trip(db_session, mock_main_window, qapp):
 # Theme coverage (ADR 0035, ADR 0026) -------------------------------------------
 
 
-def _colour_near(got, want: str, tol: int = 3) -> bool:
-    return all(
-        abs(a - b) <= tol
-        for a, b in zip(got.getRgb()[:3], QColor(want).getRgb()[:3], strict=True)
-    )
+def _colour_near(got, want: str) -> bool:
+    # grab() renders flat fills and straight 1 px borders without blending,
+    # so the sampled pixel is exactly the palette colour.
+    return got.getRgb()[:3] == QColor(want).getRgb()[:3]
 
 
 @pytest.mark.parametrize(
@@ -559,6 +576,9 @@ def test_footer_and_fields_follow_theme(
     qtbot, use_theme, db_session, mock_main_window, scheme, pal
 ):
     builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    # Start from the other theme so switching to ``scheme`` is a real change.
+    apply_theme("light" if scheme == "dark" else "dark")
+    qtbot.wait(20)
     apply_theme(scheme)
     qtbot.wait(20)
     # Row 0 of the footer is the divider, so sample just below it.
@@ -673,3 +693,56 @@ def test_stored_notes_open_without_undo_step(
     QTest.keyClicks(notes, "x")
     notes.undo()
     assert notes.toPlainText() == "n1\nn2"
+
+
+# One-shot caret placement, font builder and layout constants (fix wave 2) -----
+
+
+def test_reshow_keeps_user_title_selection(
+    qtbot, use_theme, db_session, mock_main_window
+):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    title = builder.title_edit
+    qtbot.wait(20)  # let the open-time caret placement run
+    title.setSelection(0, 3)
+    builder.dialog.hide()
+    builder.dialog.show()
+    qtbot.waitExposed(builder.dialog)
+    qtbot.wait(20)
+    assert title.selectedText() == "Lay"
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"px": 12, "pt": 12.0}])
+def test_font_needs_exactly_one_size(kwargs):
+    with pytest.raises(ValueError, match="px or pt"):
+        EditProjectDialog._font(**kwargs)
+
+
+def test_layout_constants(db_session, mock_main_window, qapp):
+    project = create_test_project(db_session, name="L", source="s", notes="n")
+    builder = EditProjectDialog(mock_main_window, project)
+    builder.build()
+    margins = builder.body.contentsMargins()
+    assert (margins.left(), margins.top(), margins.right(), margins.bottom()) == (
+        24,
+        20,
+        24,
+        20,
+    )
+    assert builder.body.spacing() == 16
+    heading = _label(builder, "Edit project")
+    assert heading.font().pixelSize() == 18
+    for text in ("Title", "Source", "Translator", "Notes"):
+        assert _label(builder, text).font().pointSizeF() == 12.5
+    assert builder.source_help.font().pointSizeF() == 12
+    assert builder.title_edit.font().pixelSize() == 17
+    for widget in (
+        builder.translator_edit,
+        builder.source_edit,
+        builder.notes_edit,
+        builder.cancel_button,
+        builder.save_button,
+    ):
+        assert widget.font().pointSizeF() == 13.5, widget
+    for edit, percent in ((builder.source_edit, 150), (builder.notes_edit, 155)):
+        assert edit.document().firstBlock().blockFormat().lineHeight() == percent
