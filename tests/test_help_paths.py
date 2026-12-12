@@ -157,3 +157,31 @@ def test_annotation_guide_documents_inline_highlighting():
 def test_idioms_guide_has_no_idiom_highlight_mode():
     """The idioms guide should not mention an Idiom highlight mode."""
     assert "Idiom highlight" not in Path("oeapp/help/topics/idioms-guide.md").read_text()
+
+
+REMEMBERED_DOC_NEEDLES = (
+    "Part of speech",
+    "Filter by token, root or meaning",
+    "Enter",
+    "Esc",
+    "Edit…",
+    "aer",
+    "ǣr",
+)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "oeapp/help/topics/remembered-annotations.md",
+        "doc/source/overview/remembered_annotations.rst",
+    ],
+)
+def test_remembered_topic_documents_new_dialog(path):
+    """The remembered-annotation docs describe the redesigned dialog."""
+    text = Path(path).read_text()
+    for needle in REMEMBERED_DOC_NEEDLES:
+        assert needle in text
+    flat = " ".join(text.replace("**", "").split()).lower()
+    assert "token, root and modern english" in flat
+    assert "every column" not in text

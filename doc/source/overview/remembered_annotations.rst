@@ -78,20 +78,55 @@ to copy from.
 Managing remembered annotations
 ===================================
 
-.. TODO: screenshot shot-remembered-annotations-dialog, see doc/screenshot_shotlist.md
 .. thumbnail:: /_static/screenshot-remembered-annotations-dialog.png
-   :alt: The Remembered Annotations management dialog, showing a table of
-         entries (Token, POS, Summary, Root, Modern English) with
-         New/Edit/Delete/Close buttons.
+   :alt: The Remembered Annotations management dialog, showing a filter
+         box, a Part of speech menu, and a table of entries (Token, POS,
+         Summary, Root, Modern English) with New/Edit…/Delete/Close
+         buttons.
 
 Use the **Tools** menu to manage remembered annotations directly:
 
 - **Tools → Global Remembered Annotations...**
 - **Tools → Project Remembered Annotations...**
 
-Each opens a table of that scope's entries (token text, part of speech, a
-short grammatical summary, root, and Modern English meaning). From there
-you can:
+The two windows are titled **Global Remembered Annotations** and
+**Project Remembered Annotations**, and share one layout. A help line under
+the heading explains the scope; in the project window it reads "All
+remembered annotations (Project and Global) are applied when you choose
+Tools → Apply Remembered Annotations."
+
+The table has five columns:
+
+- **Token** — the spelling the entry matches.
+- **POS** — the part of speech, as a coloured badge. The badge colours
+  match the colours used to highlight tokens in the text.
+- **Summary** — only the qualifiers, such as declension, gender, or case
+  and number. The part of speech has its own column, so it is not repeated.
+- **Root**.
+- **Modern English**.
+
+Filtering and sorting
+---------------------
+
+The box at the top ("Filter by token, root or meaning…") narrows the list
+as you type. It looks at the Token, Root and Modern English columns only —
+not Summary, and not the part-of-speech letter. Matching ignores
+capitalization and folds diacritics and ``æ``/``þ``, so typing ``aer``
+finds ``ǣr`` and typing ``aethele`` finds ``æþele``. Hyphens and the dots
+on ``ċ`` and ``ġ`` are ignored as well. This only changes what you see;
+matching and applying still use the stricter rules above.
+
+The **Part of speech** menu limits the list to one part of speech. It
+combines with the text filter, so an entry must pass both to be shown. If
+nothing passes, the window says "No entries match the filter."
+
+Click a column header to sort by that column (Token ascending by default);
+click again to reverse the order.
+
+Actions and keys
+----------------
+
+From the window you can:
 
 - **New** — create an entry by typing the token spelling it should match.
   The prompt asks for that spelling, not an exact copy of one token.
@@ -100,9 +135,11 @@ you can:
   existing entry opens for editing and keeps the spelling already saved.
   If two entries already share that spelling, the dialog names both and
   does not save a third.
-- **Edit** (or double-click a row) — reopen an entry's annotation for
-  changes.
-- **Delete** — remove an entry you no longer want, with confirmation.
+- **Edit…** (or press **Enter**, or double-click a row) — reopen the
+  selected entry's annotation for changes.
+- **Delete** — remove the selected entry, after a confirmation.
+
+Press **Esc** once to clear the filter, and again to close the window.
 
 Applying remembered annotations
 ===================================

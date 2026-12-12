@@ -74,11 +74,29 @@
 <li><strong>Project</strong>: available only inside the current project</li>
 </ul>
 <p>If both a global and project remembered annotation exist for the same partially normalized spelling, the <strong>project</strong> one wins inside that project. Those two are not a conflict.</p>
-<h2>Finding an Entry</h2>
-<p>In the management dialog, the filter box at the top narrows the list as you type. It looks at every column, so you can find an entry by its spelling, grammar summary, root, or Modern English meaning.</p>
-<p>The filter is looser than the matching rules above. Capitalization, eth and thorn, hyphens, the dots on <code>ċ</code> and <code>ġ</code>, and length marks are all ignored here, so typing <code>gōd</code> or <code>god</code> shows both. This only changes what you see in the list. Matching and applying still use the stricter rules.</p>
-<p>Click a column header to sort by that column, and click it again to reverse the order. Token and Root sort in Old English alphabetical order. Press <strong>Esc</strong> once to clear the filter, and press it again to close the dialog.</p>
-<p>If the filter hides every entry, the dialog says "No entries match the filter." Clear the box to see the full list again.</p>
+<h2>The Remembered Annotations Window</h2>
+<p><strong>Tools -&gt; Global Remembered Annotations...</strong> opens a window titled <strong>Global Remembered Annotations</strong>. <strong>Tools -&gt; Project Remembered Annotations...</strong> opens one titled <strong>Project Remembered Annotations</strong>. Both show the same layout for their own scope. A help line under the heading explains the scope. In the project window it reads: "All remembered annotations (Project and Global) are applied when you choose Tools → Apply Remembered Annotations."</p>
+<p>The table has five columns:</p>
+<ul>
+<li><strong>Token</strong>: the spelling the entry matches</li>
+<li><strong>POS</strong>: the part of speech, shown as a coloured badge. The badge colours match the colours used to highlight tokens in the text.</li>
+<li><strong>Summary</strong>: only the qualifiers, such as declension, gender, or case and number. The part of speech has its own column, so it is not repeated here.</li>
+<li><strong>Root</strong></li>
+<li><strong>Modern English</strong></li>
+</ul>
+<h3>Filtering</h3>
+<p>The box at the top, "Filter by token, root or meaning...", narrows the list as you type. It looks at the <strong>Token</strong>, <strong>Root</strong> and <strong>Modern English</strong> columns only. It does not look at Summary or at the part-of-speech letter.</p>
+<p>The filter is looser than the matching rules above. It ignores capitalization, and it folds diacritics and the letters <code>æ</code> and <code>þ</code>, so typing <code>aer</code> finds <code>ǣr</code> and typing <code>aethele</code> finds <code>æþele</code>. Length marks, hyphens, and the dots on <code>ċ</code> and <code>ġ</code> are ignored too. This only changes what you see in the list. Matching and applying still use the stricter rules.</p>
+<p>The <strong>Part of speech</strong> menu next to the box limits the list to one part of speech. It combines with the text filter: an entry must pass both to be shown.</p>
+<p>If the filter hides every entry, the window says "No entries match the filter." Clear the box to see the full list again.</p>
+<h3>Sorting</h3>
+<p>Click a column header to sort by that column. Token sorts ascending by default. Click the header again to reverse the order. Token and Root sort in Old English alphabetical order.</p>
+<h3>Keyboard</h3>
+<ul>
+<li>Press <strong>Enter</strong> (or double-click a row) to edit the selected entry.</li>
+<li>Press <strong>Up</strong> or <strong>Down</strong> in the filter box to move the selection.</li>
+<li>Press <strong>Esc</strong> once to clear the filter, and press it again to close the window.</li>
+</ul>
 <h2>Remembering an Annotation From Text</h2>
 <p>To save a token's current annotation as a remembered annotation:</p>
 <ol>
@@ -93,12 +111,13 @@
 <li><strong>Tools -&gt; Global Remembered Annotations...</strong></li>
 <li><strong>Tools -&gt; Project Remembered Annotations...</strong></li>
 </ul>
-<p>In the management dialog you can:</p>
+<p>In the management window you can:</p>
 <ul>
-<li>create a new remembered annotation for a token spelling</li>
-<li>edit an existing remembered annotation</li>
-<li>delete a remembered annotation you no longer want</li>
+<li>create a new remembered annotation for a token spelling with <strong>New</strong></li>
+<li>edit the selected remembered annotation with <strong>Edit…</strong>, or by pressing <strong>Enter</strong> or double-clicking the row</li>
+<li>delete the selected remembered annotation with <strong>Delete</strong>, which asks you to confirm first</li>
 </ul>
+<p><strong>Edit…</strong> and <strong>Delete</strong> are available only while a row is selected.</p>
 <p>When creating a new entry manually, enter the token spelling it should match. The prompt asks for that spelling, not an exact copy of one token. Capitalization, eth and thorn, hyphens, and the dots on <code>ċ</code> and <code>ġ</code> count as the same spelling. Length marks do not. If that spelling is already remembered in the scope, the existing entry opens for editing and keeps the spelling already saved. If two entries already share that spelling, the dialog names both and does not save a third.</p>
 <h2>Applying Remembered Annotations</h2>
 <p>To apply remembered annotations across the current project:</p>
