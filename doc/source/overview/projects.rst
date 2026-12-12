@@ -45,7 +45,17 @@ Editing project metadata later
 ==================================
 
 Use **Edit → Edit Project...** to change the title, source, translator,
-or notes after creation.
+or notes after creation. The dialog has four fields:
+
+- **Title** (required): **Save** stays greyed out while the title is blank.
+- **Source**: where the text comes from. Press **Enter** to add a line.
+- **Translator**: who made the translation.
+- **Notes**: free-form notes about the project. Press **Enter** to add a
+  line.
+
+Press **Cmd+Enter** (macOS) or **Ctrl+Enter** to save from any field. In
+**Title** and **Translator**, **Enter** also saves. **Esc** cancels and
+closes the dialog without saving.
 
 Next steps
 ============

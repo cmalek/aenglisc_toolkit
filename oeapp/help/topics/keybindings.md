@@ -41,7 +41,7 @@ These shortcuts act on the **selected sentence** (the card with the full header)
 | Action | Shortcut |
 |--------|----------|
 | Edit Old English | **Cmd+E** / **Ctrl+E** |
-| Save OE (while editing) | **Cmd+Enter** / **Ctrl+Enter** |
+| Save OE (while editing), or Save in Edit Project | **Cmd+Enter** / **Ctrl+Enter** |
 | Cancel Edit (while editing) | **Escape** |
 | Add Note (after selecting words) | **Cmd+Shift+N** / **Ctrl+Shift+N** |
 | Add Sentence After | **Cmd+Shift+A** / **Ctrl+Shift+A** |

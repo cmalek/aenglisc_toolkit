@@ -32,6 +32,8 @@ Think of it as an efficiency scaffold for the translator: it provides structure,
 - **Esc**: works from the list as well as the box. The first press clears the box, and a second press closes the dialog.
 - If you have no projects, or nothing matches what you typed, the dialog says so in a message that replaces the list.
 
+**Edit > Edit Project...** changes the title, source, translator and notes of the project that is open. The title is required, and **Save** stays greyed out while it is blank. Press **Cmd+Enter** / **Ctrl+Enter** to save from any field, or **Esc** to cancel.
+
 ## Main Interface Areas
 
 - **Sentence cards**: Work area for OE text, Modern English translation, notes, and sentence-level structure actions. See **Working With a Sentence Card** below.
