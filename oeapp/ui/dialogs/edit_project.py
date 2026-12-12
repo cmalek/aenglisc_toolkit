@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING, Final
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QFont, QTextBlockFormat, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (
     QDialog,
@@ -23,6 +23,9 @@ from oeapp.ui.theming import OE_FAMILY, set_style_property
 
 if TYPE_CHECKING:
     from oeapp.ui.main_window import MainWindow
+
+#: Fixed floor for the dialog's minimum width (ADR 0035 D2).
+MIN_WIDTH: Final[int] = 540
 
 
 class EditProjectDialog:
@@ -93,8 +96,9 @@ class EditProjectDialog:
         self._build_translator_block()
         self._build_notes_block()
         self._build_footer()
+        hint = QSize(MIN_WIDTH, self.outer.minimumSize().height())
         self.dialog.setMinimumSize(
-            fit.bound_minimum(self.outer.minimumSize()).boundedTo(self.dialog.size())
+            fit.bound_minimum(hint).boundedTo(self.dialog.size())
         )
 
     def _create_layout(self) -> ScreenFit:
@@ -126,19 +130,18 @@ class EditProjectDialog:
 
     @staticmethod
     def _font(
-        pixels: float | None = None,
         *,
+        px: int | None = None,
+        pt: float | None = None,
         weight: QFont.Weight | None = None,
         family: str | None = None,
     ) -> QFont:
         """
         Build a font; with no family the application font (Inter) applies.
 
-        Args:
-            pixels: Size in pixels (points equal pixels on macOS); whole
-                sizes use pixel size, fractional sizes use point size.
-
         Keyword Args:
+            px: Whole pixel size.
+            pt: Point size, which may be fractional (1 pt is 1 px on macOS).
             weight: Optional weight.
             family: Optional family.
 
@@ -147,11 +150,10 @@ class EditProjectDialog:
 
         """
         font = QFont(family) if family else QFont()
-        if pixels is not None:
-            if float(pixels).is_integer() and family:
-                font.setPixelSize(int(pixels))
-            else:
-                font.setPointSizeF(pixels)
+        if px is not None:
+            font.setPixelSize(px)
+        if pt is not None:
+            font.setPointSizeF(pt)
         if weight is not None:
             font.setWeight(weight)
         return font
@@ -180,7 +182,7 @@ class EditProjectDialog:
         """
         label = QLabel(text, self.dialog)
         label.setObjectName("edit_label")
-        label.setFont(self._font(12.5))
+        label.setFont(self._font(pt=12.5))
         label.setBuddy(field)
         field.setAccessibleName(text)
         return label
@@ -212,7 +214,7 @@ class EditProjectDialog:
         #: Project title field.
         self.title_edit = QLineEdit(self.dialog)
         self.title_edit.setText(self.project.name)
-        self.title_edit.setFont(self._font(17, family=OE_FAMILY))
+        self.title_edit.setFont(self._font(px=17, family=OE_FAMILY))
         self.title_edit.setFixedHeight(self.CONTROL_HEIGHT)
         self._block("Title", self.title_edit)
 
@@ -231,7 +233,7 @@ class EditProjectDialog:
         #: Help line under the Source field.
         self.source_help = QLabel(self.SOURCE_HELP, self.dialog)
         self.source_help.setObjectName("edit_help")
-        self.source_help.setFont(self._font(12))
+        self.source_help.setFont(self._font(pt=12))
         self.source_help.setWordWrap(True)
         self.source_edit.setAccessibleDescription(self.source_help.text())
         block.addWidget(self.source_help)
@@ -242,7 +244,7 @@ class EditProjectDialog:
         self.translator_edit = QLineEdit(self.dialog)
         self.translator_edit.setText(self.project.translator or "")
         self.translator_edit.setPlaceholderText("Enter translator name...")
-        self.translator_edit.setFont(self._font(13.5))
+        self.translator_edit.setFont(self._font(pt=13.5))
         self.translator_edit.setFixedHeight(self.CONTROL_HEIGHT)
         self._block("Translator", self.translator_edit)
 
@@ -271,7 +273,7 @@ class EditProjectDialog:
 
         """
         edit.setObjectName(name)
-        edit.setFont(self._font(13.5))
+        edit.setFont(self._font(pt=13.5))
         edit.setAcceptRichText(False)
         edit.setTabChangesFocus(True)
         edit.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -337,7 +339,7 @@ class EditProjectDialog:
         """
         button = QPushButton(text, self.footer)
         button.setAutoDefault(False)
-        button.setFont(self._font(13.5))
+        button.setFont(self._font(pt=13.5))
         button.setFixedHeight(self.CONTROL_HEIGHT)
         set_style_property(button, "variant", variant)
         return button

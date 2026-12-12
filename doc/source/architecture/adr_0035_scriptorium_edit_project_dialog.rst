@@ -116,8 +116,9 @@ The dialog is 640 by 640, resizable. Its initial size comes from
 ``ScreenFit.default_geometry`` (about 0.9 of the usable area, frame-aware), as
 the Remembered Annotations dialog does, so it fits 1280 by 720 with the Dock
 showing; the fit is taken for the screen of the parent main window. The minimum
-size is the layout's own minimum, bounded by the same fit, and is measured in a
-test (it is about 540 by 553 at 96 dpi). The Source help line has word wrap on,
+width is a fixed floor of 540 (a constant, because nothing in the layout
+imposes one) and the minimum height is the layout's own minimum, measured in a
+test (about 587 at 96 dpi offscreen); both are bounded by the same fit. The Source help line has word wrap on,
 so it cannot widen the minimum. The window title "Edit Project" and the heading
 "Edit project" differ on purpose (title case for the window, sentence case for
 the heading, as drawn).

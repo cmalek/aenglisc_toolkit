@@ -314,3 +314,19 @@ def test_footer_buttons(db_session, mock_main_window, qapp):
     assert not cancel.autoDefault()
     assert save.minimumHeight() == save.maximumHeight() == 36
     assert cancel.minimumHeight() == cancel.maximumHeight() == 36
+
+
+def test_minimum_width_floor(qtbot, use_theme, db_session, mock_main_window):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    assert builder.dialog.minimumSize().width() == 540
+
+
+def test_minimum_bounded_by_small_fit(
+    qtbot, use_theme, db_session, mock_main_window, monkeypatch
+):
+    fit = ScreenFit(QRect(0, 25, 500, 400))
+    monkeypatch.setattr(ScreenFit, "for_widget", classmethod(lambda cls, w: fit))
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    minimum = builder.dialog.minimumSize()
+    assert minimum.width() <= 500
+    assert minimum.height() <= 400
