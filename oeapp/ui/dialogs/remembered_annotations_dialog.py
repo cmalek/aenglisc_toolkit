@@ -278,7 +278,7 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
         self.table.doubleClicked.connect(self._on_double_clicked)
         selection = self.table.selectionModel()
         selection.currentChanged.connect(self._on_current_changed)
-        selection.selectionChanged.connect(self._update_action_state)
+        selection.selectionChanged.connect(self._on_selection_changed)
 
     def _configure_headers(self) -> None:
         """Fix the row height and style the column header's size and font."""
@@ -682,6 +682,28 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
                 current,
                 QItemSelectionModel.SelectionFlag.ClearAndSelect
                 | QItemSelectionModel.SelectionFlag.Rows,
+            )
+        self._update_action_state()
+
+    def _on_selection_changed(self, *_args: object) -> None:
+        """
+        Drop the current index when its row is deselected.
+
+        In single selection, Ctrl-click or Ctrl+Space deselects a row but
+        leaves it current; clearing the current index keeps "the selected
+        entry" (the current row) in step with the highlight. Clearing to an
+        invalid index does not re-select anything in
+        :meth:`_on_current_changed`.
+
+        Args:
+            *_args: Ignored signal arguments.
+
+        """
+        selection = self.table.selectionModel()
+        current = selection.currentIndex()
+        if current.isValid() and not selection.isRowSelected(current.row()):
+            selection.setCurrentIndex(
+                QModelIndex(), QItemSelectionModel.SelectionFlag.NoUpdate
             )
         self._update_action_state()
 

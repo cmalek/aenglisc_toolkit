@@ -994,3 +994,50 @@ def test_delete_asks_for_confirmation_and_cancel_keeps_entry(
     assert asked == ["Delete remembered annotation for 'god'?"]
     assert sorted(_tokens(dialog)) == sorted(["ġiefu", "god", "þing"])
     assert _selected_token(dialog) == "god"
+
+
+def _click_row(dialog, row: int, modifier=Qt.KeyboardModifier.NoModifier) -> None:
+    point = dialog.table.visualRect(dialog.proxy.index(row, 0)).center()
+    QTest.mouseClick(
+        dialog.table.viewport(), Qt.MouseButton.LeftButton, modifier, point
+    )
+
+
+def test_ctrl_click_deselect_disables_actions(qtbot, three, monkeypatch) -> None:
+    asked = _answer_delete(monkeypatch, QMessageBox.StandardButton.Yes)
+    dialog = _dialog(qtbot)
+    opened = _record_editor(dialog, monkeypatch)
+    # Settle activation and focus first: a table taking focus later would
+    # (rightly) make its first row current, which is not what is tested here.
+    dialog.activateWindow()
+    qtbot.waitUntil(dialog.isActiveWindow)
+    dialog.table.setFocus()
+    qtbot.waitUntil(dialog.table.hasFocus)
+    _click_row(dialog, 1)
+    assert _selected_token(dialog) == _tokens(dialog)[1]
+    _click_row(dialog, 1, Qt.KeyboardModifier.ControlModifier)
+    # Deselected stays deselected: nothing current, nothing re-selected.
+    qtbot.wait(50)
+    assert _selected_token(dialog) is None
+    assert not dialog.table.currentIndex().isValid()
+    assert _actions_enabled(dialog) == (False, False)
+    QTest.keyClick(dialog.table, Qt.Key.Key_Return)
+    dialog.filter_edit.setFocus()
+    QTest.keyClick(dialog.filter_edit, Qt.Key.Key_Return)
+    assert opened == []
+    assert _selected_token(dialog) is None
+    dialog._delete_selected()
+    assert asked == []
+    assert dialog.proxy.rowCount() == 3
+    # Up/Down start afresh after a deselect.
+    QTest.keyClick(dialog.filter_edit, Qt.Key.Key_Down)
+    assert _selected_token(dialog) == _tokens(dialog)[0]
+
+
+def test_ctrl_space_deselect_disables_actions(qtbot, three) -> None:
+    dialog = _dialog(qtbot)
+    dialog.table.selectRow(1)
+    dialog.table.setFocus()
+    QTest.keyClick(dialog.table, Qt.Key.Key_Space, Qt.KeyboardModifier.ControlModifier)
+    assert _selected_token(dialog) is None
+    assert _actions_enabled(dialog) == (False, False)
