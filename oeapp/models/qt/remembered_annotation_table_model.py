@@ -84,7 +84,7 @@ class RememberedAnnotationTableModel(QAbstractTableModel):
     COLUMNS: Final[list[str]] = ["Token", "POS", "Summary", "Root", "Modern English"]
     #: Role returning the entry's database id.
     ENTRY_ID_ROLE: Final = Qt.ItemDataRole.UserRole
-    #: Role returning a scalar the stock proxy can order.
+    #: Role returning a scalar ``RememberedAnnotationProxy`` can order.
     SORT_ROLE: Final = Qt.ItemDataRole.UserRole + 2
     #: Role returning the stored POS letter (any column).
     POS_CODE_ROLE: Final = Qt.ItemDataRole.UserRole + 3
@@ -243,7 +243,7 @@ class RememberedAnnotationTableModel(QAbstractTableModel):
     @staticmethod
     def _sort_value(column: int, text: str) -> str:
         """
-        Return the scalar a stock proxy can order for one cell.
+        Return the scalar ``RememberedAnnotationProxy`` can order for one cell.
 
         Args:
             column: Column number.
@@ -255,6 +255,7 @@ class RememberedAnnotationTableModel(QAbstractTableModel):
         """
         if column not in _COLLATED_COLUMNS:
             return text
-        # Fixed width 7 covers the 999 escape and any ord(); a stock proxy
-        # cannot order tuples, but it orders these strings.
+        # Fixed width 7 covers the 999 escape and any ord();
+        # ``RememberedAnnotationProxy`` cannot order tuples, but it orders
+        # these strings.
         return "".join(f"{n:07d}" for n in _GLOSSARY.sort_key(text, ""))

@@ -56,7 +56,7 @@ class RememberedCellDelegate(QStyledItemDelegate):
     #: Fixed row height in pixels.
     ROW_HEIGHT: Final[int] = 38
     #: Side padding of the first and last column, in pixels.
-    pad_x: Final[int] = 16
+    PAD_X: Final[int] = 16
     #: Gap kept between columns inside the text rect, in pixels.
     GAP: Final[int] = 14
     #: Alpha (0-255) of the selected row's accent fill, as in the Open dialog.
@@ -170,8 +170,8 @@ class RememberedCellDelegate(QStyledItemDelegate):
             The cell inset by the side padding or the column gap.
 
         """
-        left = self.pad_x if column == _TOKEN else 0
-        right = self.pad_x if column == _LAST else self.GAP
+        left = self.PAD_X if column == _TOKEN else 0
+        right = self.PAD_X if column == _LAST else self.GAP
         return option_rect.adjusted(left, 0, -right, 0)
 
     def paint(

@@ -118,8 +118,10 @@ inputs, ``set_text(str)`` and ``set_pos(str | None)``, and overrides
 - the text matches when the folded query is a substring of the folded token,
   root **or** Modern English (not Summary, not POS); an empty query matches all;
 - the POS filter matches when it is ``None`` or equals the row's stored letter;
-- the two combine with AND; they are cached folded strings, not folded per row
-  per keystroke.
+- the two combine with AND. The row text is folded on demand in
+  ``filterAcceptsRow`` (no cache: about three folds per row per keystroke, a few
+  ms at 500 rows), so source inserts, edits and removals can never leave a stale
+  fold.
 
 The fold is ``fold_for_search``. It moves to ``oeapp/utils.py`` next to
 ``normalize_old_english`` so the model layer does not import a dialog module;
@@ -154,8 +156,8 @@ Summary and Modern English.
 
 The model keeps no colour. It stays ORM-free and palette-free.
 
-D4 — Table: ``QTableView`` with two custom delegates and a styled header
-------------------------------------------------------------------------
+D4 — Table: ``QTableView`` with one custom delegate and a styled header
+-----------------------------------------------------------------------
 
 The view is a ``QTableView``, as the brief asks (a ``QListView`` is not a table
 and has no header). ``setShowGrid(False)``, ``setAlternatingRowColors(False)``,
@@ -186,10 +188,10 @@ selection by row, single selection, no edit triggers.
     compares ``index.row()`` (Qt sets ``State_MouseOver`` on one cell only);
   - Token: Junicode 17 px, ``text_primary``; Root: Junicode 17 px,
     ``text_secondary``;
-  - POS: a badge (radius 5, padding 2 by 8, Inter 11.5 px semibold). The fill is
+  - POS: a badge (radius 5, padding 2 by 8, Inter 11.5 pt semibold, 1 px on macOS). The fill is
     ``palette.tint(category_color("pos", code))``; text is ``text_primary``; a 2 px
     underline in the full colour runs along the bottom of the badge;
-  - Summary: Inter 12 px, ``muted``; Modern English: Inter 13 px,
+  - Summary: Inter 12 pt, ``muted``; Modern English: Inter 13 pt,
     ``text_secondary``;
   - Summary and Modern English are elided on the right when too long. The model
     supplies the full text through ``ToolTipRole``; the delegate's ``helpEvent``
@@ -253,7 +255,9 @@ D5 — Search, POS filter, and the footer
 - **Selection after a change**: after a save, the edited or new entry is
   re-selected by id and scrolled into view; after a delete, the next row is
   selected (or the previous when it was last); if the list is then empty,
-  nothing is selected. Edit and Delete enable accordingly.
+  nothing is selected. When the active filter hides the saved (edited or new)
+  entry, nothing is selected either. Edit and Delete enable accordingly (and are
+  disabled when nothing is selected).
 
 D6 — Empty and filtered-empty states
 ------------------------------------
@@ -269,8 +273,10 @@ D7 — Fonts, colours, QSS
 
 All colours come from existing ``Palette`` roles (``toolbar`` for the "panel" backgrounds,
 ``divider``, ``muted``, ``text_primary``, ``text_secondary``, ``accent``,
-``accent_tint``, ``row_hover``, ``danger``), and ``category_color`` and ``tint``
-for badges. **No new palette role.** QSS adds a block scoped to
+``row_hover``, ``danger``), and ``category_color`` and ``tint``
+for badges. The selected fill is the ``accent`` role at
+``ProjectRowDelegate.FILL_ALPHA`` (31). **No new palette role.** QSS adds a block
+scoped to
 ``QDialog#remembered_dialog`` for the dialog background, header labels, header
 view, filter row and footer. There are no font rules in QSS; fonts are set in code
 before ``set_style_property``. The block overrides the global table rule:
@@ -278,7 +284,7 @@ before ``set_style_property``. The block overrides the global table rule:
 and no radius, and the scrollbar rules of the Open dialog are repeated for this
 dialog's id (they are scoped by id today).
 
-**No monospace.** Summary uses Inter 12 px, ``muted``, like the other UI text.
+**No monospace.** Summary uses Inter 12 pt (1 px on macOS), ``muted``, like the other UI text.
 The column is the only one that would have used a monospace face, so none is
 bundled or looked up, and the rendering is the same on every OS. Inter's
 ``tnum`` feature (ADR 0033 D3) is enabled for the column so digits line up.

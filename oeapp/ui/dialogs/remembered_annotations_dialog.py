@@ -707,12 +707,9 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
             )
         self._update_action_state()
 
-    def _update_action_state(self, *_args: object) -> None:
+    def _update_action_state(self) -> None:
         """
         Enable Edit and Delete only while an entry is selected.
-
-        Args:
-            *_args: Ignored signal arguments.
 
         """
         selected = self._current_entry_id() is not None
