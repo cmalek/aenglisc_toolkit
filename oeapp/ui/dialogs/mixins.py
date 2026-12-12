@@ -124,9 +124,7 @@ class TextInputMixin:
         # Create and show the QFileDialog at the desired position
         dialog = QFileDialog(self.dialog, "Select Text File")  # type: ignore[attr-defined]
         dialog.setFileMode(QFileDialog.FileMode.ExistingFile)
-        dialog.setNameFilter(
-            "Supported Files (*.txt *.xml *.tei *.md);;All Files (*)"
-        )
+        dialog.setNameFilter("Supported Files (*.txt *.xml *.tei *.md);;All Files (*)")
         # Position the dialog below the file_path_edit field
         dialog.move(global_point)
         if dialog.exec():

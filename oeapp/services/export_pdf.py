@@ -210,9 +210,7 @@ class FullTranslationPDFExporter(AnnotationTextualMixin):
             tex_path.write_text(self._build_document_tex(project), encoding="utf-8")
         except Exception as exc:  # noqa: BLE001
             shutil.rmtree(work_dir, ignore_errors=True)
-            self._fail(
-                project_id, output_path, f"Unexpected PDF export error: {exc!s}"
-            )
+            self._fail(project_id, output_path, f"Unexpected PDF export error: {exc!s}")
             return None
         return work_dir, tex_path
 
