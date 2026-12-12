@@ -18,8 +18,28 @@ if TYPE_CHECKING:
 #: Shared collation helper (stateless).
 _GLOSSARY: Final[Glossary] = Glossary()
 
+#: Index of the POS column.
+_POS_COLUMN: Final[int] = 1
+
+#: Columns (Summary, Modern English) whose full text is the tooltip.
+_TOOLTIP_COLUMNS: Final[frozenset[int]] = frozenset({2, 4})
+
 #: Columns whose sort role uses Old English collation (Token, Root).
 _COLLATED_COLUMNS: Final[frozenset[int]] = frozenset({0, 3})
+
+#: Short display names for POS codes (keys mirror the highlight categories).
+POS_SHORT_NAMES: Final[dict[str, str]] = {
+    "N": "Noun",
+    "V": "Verb",
+    "A": "Adj",
+    "R": "Pron",
+    "D": "Det",
+    "B": "Adv",
+    "C": "Conj",
+    "E": "Prep",
+    "I": "Interj",
+    "L": "Num",
+}
 
 
 @dataclass(frozen=True)
@@ -69,6 +89,8 @@ class RememberedAnnotationTableModel(QAbstractTableModel):
     FILTER_ROLE: Final = Qt.ItemDataRole.UserRole + 1
     #: Role returning a scalar the stock proxy can order.
     SORT_ROLE: Final = Qt.ItemDataRole.UserRole + 2
+    #: Role returning the stored POS letter (any column).
+    POS_CODE_ROLE: Final = Qt.ItemDataRole.UserRole + 3
 
     def __init__(self, parent: Any = None) -> None:
         """
@@ -197,7 +219,7 @@ class RememberedAnnotationTableModel(QAbstractTableModel):
         role: int = Qt.ItemDataRole.DisplayRole,
     ) -> Any:
         """
-        Return display, id, filter or sort data for a cell.
+        Return display, tooltip, id, POS-code, filter or sort data for a cell.
 
         Args:
             index: Cell index.
@@ -210,16 +232,18 @@ class RememberedAnnotationTableModel(QAbstractTableModel):
         if not index.isValid() or not 0 <= index.row() < len(self._rows):
             return None
         row = self._rows[index.row()]
-        text = row.values()[index.column()]
+        column = index.column()
+        raw = row.values()[column]
+        text = POS_SHORT_NAMES.get(raw, "") if column == _POS_COLUMN else raw
         if role == Qt.ItemDataRole.DisplayRole:
             return text
-        if role == self.ENTRY_ID_ROLE:
-            return row.id
-        if role == self.FILTER_ROLE:
-            return normalize_old_english(text) or ""
+        if role == Qt.ItemDataRole.ToolTipRole:
+            return text if column in _TOOLTIP_COLUMNS else None
         if role == self.SORT_ROLE:
-            return self._sort_value(index.column(), text)
-        return None
+            return self._sort_value(column, text)
+        if role == self.FILTER_ROLE:
+            return normalize_old_english(raw) or ""
+        return {self.ENTRY_ID_ROLE: row.id, self.POS_CODE_ROLE: row.pos}.get(role)
 
     @staticmethod
     def _sort_value(column: int, text: str) -> str:

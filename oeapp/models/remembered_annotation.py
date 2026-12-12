@@ -245,20 +245,37 @@ class RememberedAnnotation(AnnotationTextualMixin, SaveDeleteMixin, Base):
         "Project", back_populates="remembered_annotations"
     )
 
+    def _pos_qualifiers(self, as_annotation: Annotation) -> str:
+        """
+        Return the part of ``format_pos`` after the first colon.
+
+        Args:
+            as_annotation: This entry viewed as an annotation.
+
+        Returns:
+            The qualifiers, or an empty string when there are none.
+
+        """
+        _head, sep, tail = self.format_pos(as_annotation).partition(":")
+        return tail.strip() if sep else ""
+
     @property
     def summary(self) -> str:
         """
         Return the one-line grammar summary shown in the entries table.
 
+        The POS abbreviation itself is omitted; it has its own column.
+
         Returns:
-            The non-empty POS, gender and context descriptions, space-joined.
+            The non-empty POS qualifiers, gender and context descriptions,
+            space-joined.
 
         """
         as_annotation = cast("Annotation", self)
         return " ".join(
             part
             for part in (
-                self.format_pos(as_annotation),
+                self._pos_qualifiers(as_annotation),
                 self.format_gender(as_annotation),
                 self.format_context(as_annotation),
             )
