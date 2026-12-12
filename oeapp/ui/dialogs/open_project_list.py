@@ -23,12 +23,8 @@ from PySide6.QtGui import (
     QColor,
     QFont,
     QKeyEvent,
-    QLinearGradient,
     QPainter,
-    QPaintEvent,
     QPen,
-    QResizeEvent,
-    QShowEvent,
 )
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -48,27 +44,13 @@ from PySide6.QtWidgets import (
 from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
 from oeapp.models.qt.project_table_model import ProjectTableModel
+from oeapp.ui.bottom_fade import BottomFade
 from oeapp.ui.mixins import ThemedWidgetMixin
 from oeapp.ui.theming import Palette, set_style_property, theme
-from oeapp.utils import normalize_old_english
+from oeapp.utils import fold_for_search
 
 if TYPE_CHECKING:
     from PySide6.QtGui import QPalette
-
-
-def fold_for_search(text: str | None) -> str:
-    """
-    Fold text so plain letters match Old English ones.
-
-    Args:
-        text: Text to fold.
-
-    Returns:
-        Lowercase text without diacritics, with ``æ`` as ``ae`` and ``þ`` as ``th``.
-
-    """
-    folded = normalize_old_english(text) or ""
-    return folded.replace("æ", "ae").replace("þ", "th")
 
 
 class SortMode(Enum):
@@ -320,49 +302,6 @@ class ProjectRowDelegate(QStyledItemDelegate):
         )
 
 
-class BottomFade(ThemedWidgetMixin, QWidget):
-    """
-    Soft fade into the dialog color, shown while more rows are hidden below.
-
-    Args:
-        parent: Widget the fade sits over.
-
-    """
-
-    #: Height of the fade in pixels.
-    HEIGHT: Final[int] = 36
-
-    def __init__(self, parent: QWidget) -> None:
-        """
-        Create the fade, transparent to the mouse.
-
-        Args:
-            parent: Widget the fade sits over.
-
-        """
-        super().__init__(parent)
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.setFixedHeight(self.HEIGHT)
-
-    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802, ARG002
-        """
-        Paint a gradient from clear to the dialog color.
-
-        Args:
-            event: The paint event (unused).
-
-        """
-        clear = QColor(theme().current().dialog)
-        solid = QColor(clear)
-        clear.setAlpha(0)
-        gradient = QLinearGradient(0, 0, 0, self.height())
-        gradient.setColorAt(0, clear)
-        gradient.setColorAt(1, solid)
-        painter = QPainter(self)
-        painter.fillRect(self.rect(), gradient)
-        painter.end()
-
-
 class OpenProjectPicker(ThemedWidgetMixin, QWidget):
     """
     Title, search field, sort control and project list of the Open dialog.
@@ -537,9 +476,6 @@ class OpenProjectPicker(ThemedWidgetMixin, QWidget):
         self.view.selectionModel().selectionChanged.connect(self.selection_changed)
         self.view.activated.connect(lambda _index: self._request_open())
         self.view.doubleClicked.connect(lambda _index: self._request_open())
-        scrollbar = self.view.verticalScrollBar()
-        scrollbar.valueChanged.connect(self._update_fade)
-        scrollbar.rangeChanged.connect(self._update_fade)
         box.addWidget(self.view)
         #: Quiet message shown in place of the list when it has no rows.
         self.empty_label = QLabel(self._empty_text, area)
@@ -549,8 +485,7 @@ class OpenProjectPicker(ThemedWidgetMixin, QWidget):
         #: Fade over the list's bottom edge.
         self.fade = BottomFade(area)
         self.fade.hide()
-        self._area = area
-        area.installEventFilter(self)
+        self.fade.attach(self.view)
         return area
 
     def reload(self) -> None:
@@ -681,7 +616,7 @@ class OpenProjectPicker(ThemedWidgetMixin, QWidget):
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
         """
-        Move the selection with Up/Down from the search field; keep the fade placed.
+        Move the selection with Up/Down from the search field.
 
         Args:
             watched: The object the event is for.
@@ -699,28 +634,7 @@ class OpenProjectPicker(ThemedWidgetMixin, QWidget):
         ):
             self._move_selection(-1 if event.key() == Qt.Key.Key_Up else 1)
             return True
-        if watched is self._area and event.type() == QEvent.Type.Resize:
-            self._place_fade()
         return super().eventFilter(watched, event)
-
-    def _place_fade(self) -> None:
-        """Put the fade over the bottom edge of the list."""
-        geometry = self.view.geometry()
-        self.fade.setGeometry(
-            geometry.left(),
-            geometry.bottom() + 1 - BottomFade.HEIGHT,
-            geometry.width(),
-            BottomFade.HEIGHT,
-        )
-        self.fade.raise_()
-
-    def _update_fade(self) -> None:
-        """Show the fade only while more rows are hidden below."""
-        bar = self.view.verticalScrollBar()
-        self._place_fade()
-        self.fade.setVisible(
-            self.view.isVisible() and bar.maximum() > 0 and bar.value() < bar.maximum()
-        )
 
     def _update_empty_state(self) -> None:
         """Show the right message in place of the list when no row shows."""
@@ -732,29 +646,6 @@ class OpenProjectPicker(ThemedWidgetMixin, QWidget):
         )
         self.empty_label.setVisible(shown == 0)
         self.view.setVisible(shown > 0)
-        self._update_fade()
-
-    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
-        """
-        Re-place the fade when the dialog is resized.
-
-        Args:
-            event: The resize event.
-
-        """
-        super().resizeEvent(event)
-        self._update_fade()
-
-    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802
-        """
-        Place the fade once the layout has real geometry.
-
-        Args:
-            event: The show event.
-
-        """
-        super().showEvent(event)
-        self._update_fade()
 
     def on_theme_changed(self, palette: QPalette | Palette) -> None:  # noqa: ARG002
         """

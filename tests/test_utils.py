@@ -4,9 +4,6 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-import pytest
-from PySide6.QtGui import QPixmap
-
 from oeapp.utils import (
     from_utc_iso,
     get_app_data_path,
@@ -15,6 +12,7 @@ from oeapp.utils import (
     migrate_legacy_data_path,
     to_utc_iso,
 )
+from PySide6.QtGui import QPixmap
 
 
 class TestToUtcIso:
@@ -123,6 +121,7 @@ class TestGetLogoPixmap:
 
     def test_returns_none_when_logo_missing(self, qapp, monkeypatch):
         """Test returns None when logo file doesn't exist."""
+
         # Mock get_resource_path to return non-existent path
         def mock_get_resource_path(relative_path):
             return Path("/nonexistent/path/logo.png")
@@ -147,7 +146,6 @@ class TestGetLogoPixmap:
             if pixmap is not None:
                 assert pixmap.width() <= size
                 assert pixmap.height() <= size
-
 
 
 class TestAppDataPath:
@@ -210,3 +208,20 @@ class TestAppDataPath:
         migrate_legacy_data_path()
         assert legacy.exists()
         assert "cross-device" in capsys.readouterr().err
+
+
+def test_fold_for_search():
+    from oeapp.utils import fold_for_search
+
+    assert fold_for_search("ǣr") == "aer"
+    assert fold_for_search("æþele") == "aethele"
+    assert fold_for_search("Ælfric") == "aelfric"
+    assert fold_for_search("ðæt") == "thaet"
+    assert fold_for_search(None) == ""
+
+
+def test_open_project_list_reexports_fold():
+    import oeapp.utils
+    from oeapp.ui.dialogs.open_project_list import fold_for_search
+
+    assert fold_for_search is oeapp.utils.fold_for_search

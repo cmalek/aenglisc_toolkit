@@ -286,6 +286,21 @@ def normalize_old_english(text: str | None) -> str | None:
     return _old_english_comparison_key(text, keep_macrons=False)
 
 
+def fold_for_search(text: str | None) -> str:
+    """
+    Fold text so plain letters match Old English ones.
+
+    Args:
+        text: Text to fold.
+
+    Returns:
+        Lowercase text without diacritics, with ``æ`` as ``ae`` and ``þ`` as ``th``.
+
+    """
+    folded = normalize_old_english(text) or ""
+    return folded.replace("æ", "ae").replace("þ", "th")
+
+
 def partially_normalize_old_english(text: str | None) -> str | None:
     """
     Build a partially normalized Old English spelling.
