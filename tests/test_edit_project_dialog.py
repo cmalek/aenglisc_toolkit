@@ -14,13 +14,22 @@ from oeapp.ui.theming import (
     OE_FAMILY,
     StyleSheetRenderer,
     ThemeAssets,
+    apply_theme,
 )
 from PySide6.QtCore import QRect, Qt
-from PySide6.QtGui import QFont, QShortcut
+from PySide6.QtGui import QColor, QFont, QShortcut
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QDialog, QLabel, QLineEdit, QPushButton, QTextEdit
+from PySide6.QtWidgets import (
+    QApplication,
+    QDialog,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QTextEdit,
+)
 
 from tests.conftest import create_test_project
+from tests.support.pixels import _pixel
 
 QSS = Path(oeapp.__file__).parent / "themes" / "default.qss"
 
@@ -524,3 +533,67 @@ def test_existing_values_round_trip(db_session, mock_main_window, qapp):
     builder.save_project()
     assert project.source == "l1\nl2"
     assert project.notes == "n1\n\nn3"
+
+
+# Theme coverage (ADR 0035, ADR 0026) -------------------------------------------
+
+
+def _colour_near(got, want: str, tol: int = 3) -> bool:
+    return all(
+        abs(a - b) <= tol
+        for a, b in zip(got.getRgb()[:3], QColor(want).getRgb()[:3], strict=True)
+    )
+
+
+@pytest.mark.parametrize(
+    ("scheme", "pal"), [("dark", DARK_PALETTE), ("light", LIGHT_PALETTE)]
+)
+def test_footer_and_fields_follow_theme(
+    qtbot, use_theme, db_session, mock_main_window, scheme, pal
+):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    apply_theme(scheme)
+    qtbot.wait(20)
+    # Row 0 of the footer is the divider, so sample just below it.
+    footer = _pixel(builder.footer, 8, 6)
+    assert _colour_near(footer, pal.toolbar), footer.name()
+    save = builder.save_button
+    assert _colour_near(_pixel(save, 4, save.height() // 2), pal.accent)
+    title = builder.title_edit
+    builder.source_edit.setFocus()
+    qtbot.wait(20)
+    border = _pixel(title, 0, title.height() // 2)
+    assert _colour_near(border, pal.input_border), border.name()
+    title.setFocus()
+    qtbot.wait(20)
+    focus = _pixel(title, 0, title.height() // 2)
+    assert _colour_near(focus, pal.accent), focus.name()
+
+
+def test_theme_switch_keeps_code_fonts_and_colours(
+    qtbot, use_theme, db_session, mock_main_window
+):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    heading = _label(builder, "Edit project")
+    label = _label(builder, "Title")
+    before = (
+        heading.font().pixelSize(),
+        label.font(),
+        builder.source_help.font(),
+        builder.title_edit.font().family(),
+        builder.title_edit.font().pixelSize(),
+    )
+    for scheme, pal in (("light", LIGHT_PALETTE), ("dark", DARK_PALETTE)):
+        apply_theme(scheme)
+        qtbot.wait(20)
+        QApplication.processEvents()
+        after = (
+            heading.font().pixelSize(),
+            label.font(),
+            builder.source_help.font(),
+            builder.title_edit.font().family(),
+            builder.title_edit.font().pixelSize(),
+        )
+        assert after == before
+        footer = _pixel(builder.footer, 8, 6)
+        assert _colour_near(footer, pal.toolbar), (scheme, footer.name())
