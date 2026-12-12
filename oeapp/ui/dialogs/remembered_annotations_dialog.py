@@ -250,7 +250,16 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
         self.table.sortByColumn(0, Qt.SortOrder.AscendingOrder)
         self.table.setMouseTracking(True)
         self.table.entered.connect(self._on_row_entered)
+        self.table.viewportEntered.connect(self._clear_hover)
         self.table.viewport().installEventFilter(self)
+        # A filter, sort or reload moves rows under a resting pointer.
+        for signal in (
+            self.proxy.layoutChanged,
+            self.proxy.modelReset,
+            self.proxy.rowsInserted,
+            self.proxy.rowsRemoved,
+        ):
+            signal.connect(self._clear_hover)
         self.table.doubleClicked.connect(self._edit_selected)
 
     def _configure_headers(self) -> None:
@@ -391,7 +400,7 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
         Handle Esc (clear the filter first) and Return or Enter (edit).
 
         Return or Enter with the table or the search field focused edits the
-        selected row, or does nothing with no row selected; it never presses
+        current row, or does nothing when there is none; it never presses
         the default button.
 
         Args:
@@ -404,8 +413,9 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and (
             self.focusWidget() in (self.table, self.filter_edit)
         ):
-            if self.table.selectionModel().selectedRows():
-                self._edit_selected()
+            # ``_edit_selected`` reads the current index, as ``_selected_entry``
+            # does, and does nothing when there is none.
+            self._edit_selected()
             event.accept()
             return
         super().keyPressEvent(event)
@@ -423,9 +433,22 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
 
         """
         if watched is self.table.viewport() and event.type() == QEvent.Type.Leave:
-            self.delegate.set_hover_row(-1)
-            self.table.viewport().update()
+            self._clear_hover()
         return super().eventFilter(watched, event)
+
+    def _clear_hover(self, *_args: object) -> None:
+        """
+        Forget the hovered row and repaint.
+
+        Runs when the pointer leaves the rows (the viewport, or into its empty
+        space below the last row) and when the proxy's rows change.
+
+        Args:
+            *_args: Ignored signal arguments.
+
+        """
+        self.delegate.set_hover_row(-1)
+        self.table.viewport().update()
 
     def _on_row_entered(self, index: QModelIndex) -> None:
         """

@@ -688,3 +688,64 @@ def test_escape_clears_filter_then_closes(qtbot, three) -> None:
     QTest.keyClick(dialog, Qt.Key.Key_Escape)
     assert dialog.result() == QDialog.DialogCode.Rejected
     assert not dialog.isVisible()
+
+
+# Hover ----------------------------------------------------------------------
+
+
+def _hover_row_2(qtbot, dialog) -> QRect:
+    dialog.source_model.reload_rows(_rows(3))
+    dialog._update_empty_state()
+    viewport = dialog.table.viewport()
+    # Start on row 0: a move to where the cursor already is emits nothing.
+    QTest.mouseMove(
+        viewport, dialog.table.visualRect(dialog.proxy.index(0, 0)).center()
+    )
+    rect = dialog.table.visualRect(dialog.proxy.index(2, 0))
+    QTest.mouseMove(viewport, rect.center())
+    qtbot.waitUntil(lambda: dialog.delegate._hover_row == 2)
+    return rect
+
+
+def test_moving_below_last_row_clears_hover(qtbot, db_session) -> None:
+    dialog = _dialog(qtbot)
+    rect = _hover_row_2(qtbot, dialog)
+    QTest.mouseMove(
+        dialog.table.viewport(), QPoint(rect.center().x(), rect.bottom() + 100)
+    )
+    qtbot.waitUntil(lambda: dialog.delegate._hover_row == -1)
+
+
+def test_filter_change_clears_hover(qtbot, db_session) -> None:
+    dialog = _dialog(qtbot)
+    _hover_row_2(qtbot, dialog)
+    dialog.filter_edit.setText("word001")  # one row left
+    assert dialog.proxy.rowCount() == 1
+    assert dialog.delegate._hover_row == -1
+
+
+def test_sort_change_clears_hover(qtbot, db_session) -> None:
+    dialog = _dialog(qtbot)
+    _hover_row_2(qtbot, dialog)
+    dialog.table.sortByColumn(0, Qt.SortOrder.DescendingOrder)
+    assert dialog.delegate._hover_row == -1
+
+
+def test_return_uses_current_index_like_selected_entry(
+    qtbot, three, monkeypatch
+) -> None:
+    dialog = _dialog(qtbot)
+    opened: list[str] = []
+    monkeypatch.setattr(
+        dialog, "_open_editor", lambda entry: opened.append(entry.token_text)
+    )
+    # A current row with no selection: Return edits what _selected_entry sees.
+    dialog.table.selectionModel().setCurrentIndex(
+        dialog.proxy.index(1, 0),
+        dialog.table.selectionModel().SelectionFlag.NoUpdate,
+    )
+    assert not dialog.table.selectionModel().selectedRows()
+    dialog.filter_edit.setFocus()
+    QTest.keyClick(dialog.filter_edit, Qt.Key.Key_Return)
+    assert opened == [dialog.proxy.index(1, 0).data()]
+    assert dialog.isVisible()
