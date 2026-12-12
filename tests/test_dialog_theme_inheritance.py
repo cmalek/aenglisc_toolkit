@@ -5,6 +5,9 @@ from unittest.mock import patch
 import pytest
 from oeapp.ui.dialogs.new_project import NewProjectDialog
 from oeapp.ui.dialogs.note_dialog import NoteDialog
+from oeapp.ui.dialogs.remembered_annotations_dialog import (
+    RememberedAnnotationsDialog,
+)
 from oeapp.ui.dialogs.restore import RestoreDialog
 from oeapp.ui.dialogs.settings import SettingsDialog
 from oeapp.ui.theming import (
@@ -98,6 +101,10 @@ def new_project_dialog_built(mock_main_window, db_session):
     return _keep(owner.dialog, owner)
 
 
+def remembered_dialog_built(mock_main_window, db_session):  # noqa: ARG001
+    return RememberedAnnotationsDialog(None)
+
+
 def question_message_box(mock_main_window, db_session):
     return QMessageBox(
         QMessageBox.Icon.Question,
@@ -112,6 +119,7 @@ DIALOG_FACTORIES = [
     restore_dialog_built,
     note_dialog_built,
     new_project_dialog_built,
+    remembered_dialog_built,
     question_message_box,
 ]
 
@@ -121,6 +129,7 @@ MIN_EDIT_HEIGHT = 8
 INPUT_DIALOGS = (
     settings_dialog_built,
     new_project_dialog_built,
+    remembered_dialog_built,
 )
 
 SCHEMES = [

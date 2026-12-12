@@ -24,7 +24,6 @@ if TYPE_CHECKING:
     from oeapp.models import Annotation
 
 ROLE_ID = RememberedAnnotationTableModel.ENTRY_ID_ROLE
-ROLE_FILTER = RememberedAnnotationTableModel.FILTER_ROLE
 ROLE_SORT = RememberedAnnotationTableModel.SORT_ROLE
 
 
@@ -66,19 +65,6 @@ def test_entry_id_role_returns_id_on_every_column() -> None:
     assert model.row_id(0) == 42
     assert model.row_id(5) is None
     assert model.row_id(-1) is None
-
-
-def test_filter_role_folds_old_english() -> None:
-    model = _model(_row("ġiefu", id=1), _row("ðæt", id=2), _row("gōd", id=3))
-    assert model.index(0, 0).data(ROLE_FILTER) == "giefu"
-    assert model.index(1, 0).data(ROLE_FILTER) == "þæt"
-    assert model.index(2, 0).data(ROLE_FILTER) == "god"
-
-
-def test_filter_role_returns_only_that_column() -> None:
-    model = _model(_row("ġiefu", meaning="Gift"))
-    assert model.index(0, 4).data(ROLE_FILTER) == "gift"
-    assert "giefu" not in model.index(0, 4).data(ROLE_FILTER)
 
 
 def test_sort_role_orders_like_glossary_collation() -> None:
@@ -229,3 +215,8 @@ def test_importing_oeapp_models_does_not_import_the_qt_submodule() -> None:
         check=False,
     )
     assert result.stdout.strip() == "False", result.stderr
+
+
+def test_filter_role_is_gone() -> None:
+    # The proxy owns filtering (ADR 0034 D2); the model keeps no filter role.
+    assert not hasattr(RememberedAnnotationTableModel, "FILTER_ROLE")

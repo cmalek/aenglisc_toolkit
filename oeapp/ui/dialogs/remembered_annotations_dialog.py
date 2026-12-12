@@ -4,14 +4,16 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
-from PySide6.QtCore import QSortFilterProxyModel, Qt
+from PySide6.QtCore import QEvent, QModelIndex, QObject, QSize, Qt
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,
+    QFrame,
     QHBoxLayout,
+    QHeaderView,
     QInputDialog,
     QLabel,
-    QLineEdit,
     QMessageBox,
     QPushButton,
     QTableView,
@@ -22,23 +24,45 @@ from sqlalchemy.orm import object_session
 
 from oeapp.db import get_runtime_session
 from oeapp.models import RememberedAnnotation
+from oeapp.models.qt.remembered_annotation_proxy import RememberedAnnotationProxy
 from oeapp.models.qt.remembered_annotation_table_model import (
     RememberedAnnotationTableModel,
 )
 from oeapp.models.remembered_annotation import AmbiguousRememberedSpellingError
 from oeapp.services.remembered_annotation_service import RememberedAnnotationService
+from oeapp.ui.bottom_fade import BottomFade
 from oeapp.ui.change_failure import dialog_not_saved_text
 from oeapp.ui.dialogs.annotation_modal import AnnotationModal
+from oeapp.ui.dialogs.remembered_cell_delegate import RememberedCellDelegate
+from oeapp.ui.dialogs.remembered_filter_bar import RememberedFilterBar
+from oeapp.ui.mixins import ThemedWidgetMixin
 from oeapp.ui.screen_fit import ScreenFit
-from oeapp.utils import normalize_old_english
+from oeapp.ui.theming import set_style_property
 
 if TYPE_CHECKING:
-    from PySide6.QtGui import QKeyEvent, QShowEvent
+    from collections.abc import Callable
+
+    from PySide6.QtGui import QKeyEvent, QPalette, QShowEvent
+
+    from oeapp.ui.theming import Palette
+
+#: Default column widths (Token, POS, Summary, Root); Modern English stretches.
+COLUMN_WIDTHS: Final[tuple[int, ...]] = (110, 70, 140, 110)
+#: Height of the table header in pixels.
+HEADER_HEIGHT: Final[int] = 34
+#: Horizontal padding of the heading, help line and filter row, in pixels.
+SIDE_PAD: Final[int] = 20
 
 
-class RememberedAnnotationsDialog(QDialog):
+class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
     """
     Manage remembered annotations for one scope.
+
+    A heading and a scope-dependent help line sit above a filter row (search
+    field and part-of-speech menu), a frameless table painted by
+    :class:`RememberedCellDelegate` and a footer with New, Edit, Delete and
+    Close. Return or Enter in the table or the search field edits the
+    selected row and never closes the dialog.
 
     Args:
         project_id: Project scope to edit, or ``None`` for global entries.
@@ -47,9 +71,23 @@ class RememberedAnnotationsDialog(QDialog):
     """
 
     #: Default dialog width in pixels.
-    DIALOG_WIDTH: Final[int] = 760
+    DIALOG_WIDTH: Final[int] = 920
     #: Default dialog height in pixels.
-    DIALOG_HEIGHT: Final[int] = 420
+    DIALOG_HEIGHT: Final[int] = 600
+    #: Smallest size the dialog asks for (still bounded by the screen).
+    MINIMUM_SIZE: Final[QSize] = QSize(640, 420)
+    #: In-dialog heading, the same for both scopes.
+    HEADING_TEXT: Final[str] = "Remembered annotations"
+    #: Help line of the global scope.
+    GLOBAL_HELP_TEXT: Final[str] = (
+        "Shared by every project. Applied when you choose Tools → Apply "
+        "Remembered Annotations."
+    )
+    #: Help line of a project scope.
+    PROJECT_HELP_TEXT: Final[str] = (
+        "All remembered annotations (Project and Global) are applied when you "
+        "choose Tools → Apply Remembered Annotations."
+    )
     #: Empty-state text when the scope has no entries.
     NO_ENTRIES_TEXT: Final[str] = "No remembered annotations in this scope."
     #: Empty-state text when the filter hides every entry.
@@ -88,65 +126,246 @@ class RememberedAnnotationsDialog(QDialog):
         return "Project Remembered Annotations"
 
     def _build(self) -> None:
-        """Build the remembered annotation management UI."""
+        """Build the heading, filter row, table area and footer."""
+        self.setObjectName("remembered_dialog")
         self.setWindowTitle(self.title)
         self.setModal(True)
-
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(self._build_header())
+        layout.addWidget(self._build_filter_bar())
+        layout.addWidget(self._build_table_area(), 1)
+        layout.addWidget(self._build_footer())
+        self.setTabOrder(self.filter_edit, self.filter_bar.pos_button)
+        self.setTabOrder(self.filter_bar.pos_button, self.table)
+        self.setTabOrder(self.table, self.new_button)
 
-        self.filter_edit = QLineEdit(self)
-        self.filter_edit.setClearButtonEnabled(True)
-        self.filter_edit.setPlaceholderText("Filter entries...")
-        self.filter_edit.setAccessibleName("Filter remembered annotations")
-        self.filter_edit.textChanged.connect(self._on_filter_changed)
-        layout.addWidget(self.filter_edit)
+    def _build_header(self) -> QWidget:
+        """
+        Build the heading and the scope's help line.
 
-        self.empty_label = QLabel(self.NO_ENTRIES_TEXT)
-        layout.addWidget(self.empty_label)
+        Returns:
+            The header widget.
 
-        self._build_table()
-        layout.addWidget(self.table)
+        """
+        header = QWidget(self)
+        box = QVBoxLayout(header)
+        box.setContentsMargins(SIDE_PAD, 20, SIDE_PAD, 0)
+        box.setSpacing(4)
+        #: In-dialog heading.
+        self.heading_label = QLabel(self.HEADING_TEXT, header)
+        self.heading_label.setObjectName("remembered_heading")
+        heading_font = QFont()
+        heading_font.setPixelSize(18)
+        heading_font.setWeight(QFont.Weight.DemiBold)
+        self.heading_label.setFont(heading_font)
+        box.addWidget(self.heading_label)
+        help_text = (
+            self.GLOBAL_HELP_TEXT if self.project_id is None else self.PROJECT_HELP_TEXT
+        )
+        #: Muted line saying how the scope's entries are applied.
+        self.help_label = QLabel(help_text, header)
+        self.help_label.setObjectName("remembered_help")
+        self.help_label.setWordWrap(True)
+        help_font = QFont()
+        help_font.setPixelSize(12)
+        self.help_label.setFont(help_font)
+        box.addWidget(self.help_label)
+        return header
 
-        button_row = QHBoxLayout()
-        new_button = QPushButton("New", self)
-        new_button.clicked.connect(self._create_new)
-        button_row.addWidget(new_button)
-        edit_button = QPushButton("Edit", self)
-        edit_button.clicked.connect(self._edit_selected)
-        button_row.addWidget(edit_button)
-        delete_button = QPushButton("Delete", self)
-        delete_button.clicked.connect(self._delete_selected)
-        button_row.addWidget(delete_button)
-        button_row.addStretch()
-        close_button = QPushButton("Close", self)
-        close_button.clicked.connect(self.accept)
-        button_row.addWidget(close_button)
-        layout.addLayout(button_row)
-        self.setTabOrder(self.filter_edit, self.table)
+    def _build_filter_bar(self) -> QWidget:
+        """
+        Build the filter row: search field and part-of-speech menu.
 
-    def _build_table(self) -> None:
-        """Build the table view over the filter/sort proxy and the source model."""
+        Returns:
+            The padded row holding the filter bar.
+
+        """
+        row = QWidget(self)
+        box = QHBoxLayout(row)
+        box.setContentsMargins(SIDE_PAD, 16, SIDE_PAD, 14)
+        #: Search field and POS menu.
+        self.filter_bar = RememberedFilterBar(row)
+        #: The search field (kept name; an alias of ``filter_bar.search``).
+        self.filter_edit = self.filter_bar.search
+        self.filter_bar.text_changed.connect(self._on_filter_changed)
+        self.filter_bar.pos_changed.connect(self._on_pos_changed)
+        box.addWidget(self.filter_bar)
+        return row
+
+    def _build_table_area(self) -> QWidget:
+        """
+        Build the table, the empty-state label and the bottom fade.
+
+        Returns:
+            The container holding them.
+
+        """
+        area = QWidget(self)
+        box = QVBoxLayout(area)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(0)
+        self._build_table(area)
+        box.addWidget(self.table, 1)
+        self._build_empty_state(area)
+        box.addWidget(self.empty_label, 1)
+        #: Fade over the table's bottom edge while rows are hidden below.
+        self.fade = BottomFade(area)
+        self.fade.hide()
+        self.fade.attach(self.table)
+        return area
+
+    def _build_table(self, parent: QWidget) -> None:
+        """
+        Build the table view over the filter/sort proxy and the source model.
+
+        Args:
+            parent: Container the table (and its fade) sit in.
+
+        """
         #: Source model holding row snapshots.
         self.source_model = RememberedAnnotationTableModel(self)
-        #: Stock proxy: custom roles carry the folded filter text and sort scalar.
-        self.proxy = QSortFilterProxyModel(self)
+        #: Proxy filtering by folded text and POS, sorting with OE collation.
+        self.proxy = RememberedAnnotationProxy(self)
         self.proxy.setSourceModel(self.source_model)
-        self.proxy.setFilterKeyColumn(-1)
-        self.proxy.setFilterRole(RememberedAnnotationTableModel.FILTER_ROLE)
-        self.proxy.setSortRole(RememberedAnnotationTableModel.SORT_ROLE)
-        self.proxy.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-        self.proxy.setSortCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-
-        self.table = QTableView(self)
+        #: The frameless, gridless table of entries.
+        self.table = QTableView(parent)
+        self.table.setObjectName("remembered_table")
         self.table.setModel(self.proxy)
+        #: Delegate painting every cell from the palette.
+        self.delegate = RememberedCellDelegate(self.table)
+        self.table.setItemDelegate(self.delegate)
+        self.table.setFrameShape(QFrame.Shape.NoFrame)
+        self.table.setShowGrid(False)
+        self.table.setAlternatingRowColors(False)
+        self.table.setWordWrap(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.verticalHeader().setVisible(False)
-        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._configure_headers()
         self.table.setSortingEnabled(True)
         self.table.sortByColumn(0, Qt.SortOrder.AscendingOrder)
+        self.table.setMouseTracking(True)
+        self.table.entered.connect(self._on_row_entered)
+        self.table.viewport().installEventFilter(self)
         self.table.doubleClicked.connect(self._edit_selected)
+
+    def _configure_headers(self) -> None:
+        """Fix the row height and style the column header's size and font."""
+        rows = self.table.verticalHeader()
+        rows.setVisible(False)
+        rows.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+        rows.setMinimumSectionSize(RememberedCellDelegate.ROW_HEIGHT)
+        rows.setDefaultSectionSize(RememberedCellDelegate.ROW_HEIGHT)
+        header = self.table.horizontalHeader()
+        self._apply_header_font()
+        header.setFixedHeight(HEADER_HEIGHT)
+        header.setHighlightSections(False)
+        header.setSortIndicatorShown(True)
+        header.setDefaultAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
+        for column, width in enumerate(COLUMN_WIDTHS):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Interactive)
+            header.resizeSection(column, width)
+        header.setSectionResizeMode(len(COLUMN_WIDTHS), QHeaderView.ResizeMode.Stretch)
+
+    def _apply_header_font(self) -> None:
+        """
+        Set the column header's 11 px semibold, uppercase, spaced font.
+
+        Side Effects:
+            Sets the font on the header and on its viewport. The sections
+            paint with the viewport's font, which a stylesheet polish fixes
+            and a theme change resets, so this runs again on every theme
+            change.
+
+        """
+        font = QFont()
+        font.setPixelSize(11)
+        font.setWeight(QFont.Weight.DemiBold)
+        font.setCapitalization(QFont.Capitalization.AllUppercase)
+        font.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 108)
+        header = self.table.horizontalHeader()
+        header.setFont(font)
+        header.viewport().setFont(font)
+
+    def _build_empty_state(self, parent: QWidget) -> None:
+        """
+        Build the centered message shown in place of an empty table.
+
+        Args:
+            parent: Container the label sits in.
+
+        """
+        #: Message shown when there are no entries or the filter hides all.
+        self.empty_label = QLabel(self.NO_ENTRIES_TEXT, parent)
+        self.empty_label.setObjectName("remembered_empty")
+        self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        font = QFont()
+        font.setPointSizeF(13)
+        self.empty_label.setFont(font)
+
+    def _build_footer(self) -> QFrame:
+        """
+        Build the footer: New, Edit and Delete at the left, Close at the right.
+
+        Returns:
+            The footer frame.
+
+        """
+        #: Footer frame holding the action buttons.
+        self.footer = QFrame(self)
+        self.footer.setObjectName("remembered_footer")
+        row = QHBoxLayout(self.footer)
+        row.setContentsMargins(20, 12, 20, 12)
+        row.setSpacing(8)
+        #: Creates a new entry.
+        self.new_button = self._footer_button("+ New", "primary", self._create_new)
+        #: Edits the selected entry.
+        self.edit_button = self._footer_button(
+            "Edit…", "secondary", self._edit_selected
+        )
+        #: Deletes the selected entry after confirmation.
+        self.delete_button = self._footer_button(
+            "Delete", "danger-text", self._delete_selected
+        )
+        #: Closes the dialog; the dialog's default button.
+        self.close_button = self._footer_button("Close", "secondary", self.accept)
+        for button in (self.new_button, self.edit_button, self.delete_button):
+            row.addWidget(button)
+        row.addStretch(1)
+        row.addWidget(self.close_button)
+        self.close_button.setDefault(True)
+        return self.footer
+
+    def _footer_button(
+        self, text: str, variant: str, slot: Callable[[], object]
+    ) -> QPushButton:
+        """
+        Create one 36 px footer button.
+
+        Args:
+            text: Button label.
+            variant: QSS ``variant`` property value.
+            slot: Callable run when the button is clicked.
+
+        Returns:
+            The button, parented to the footer.
+
+        """
+        button = QPushButton(text, self.footer)
+        font = QFont()
+        font.setPointSizeF(13.5)
+        # Font first: a later polish by the stylesheet restores the old font.
+        button.setFont(font)
+        set_style_property(button, "variant", variant)
+        button.setFixedHeight(36)
+        button.clicked.connect(slot)
+        return button
 
     def showEvent(self, event: QShowEvent) -> None:  # noqa: N802
         """
@@ -159,16 +378,21 @@ class RememberedAnnotationsDialog(QDialog):
         super().showEvent(event)
         if not self._geometry_applied:
             self._geometry_applied = True
-            self.setGeometry(
-                ScreenFit.for_widget(self).default_geometry(
-                    self.DIALOG_WIDTH, self.DIALOG_HEIGHT
-                )
+            fit = ScreenFit.for_widget(self)
+            geometry = fit.default_geometry(self.DIALOG_WIDTH, self.DIALOG_HEIGHT)
+            self.setMinimumSize(
+                fit.bound_minimum(self.MINIMUM_SIZE).boundedTo(geometry.size())
             )
+            self.setGeometry(geometry)
         self.filter_edit.setFocus()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802
         """
-        Clear the filter on Esc when it has text; otherwise close as usual.
+        Handle Esc (clear the filter first) and Return or Enter (edit).
+
+        Return or Enter with the table or the search field focused edits the
+        selected row, or does nothing with no row selected; it never presses
+        the default button.
 
         Args:
             event: The key event.
@@ -177,17 +401,75 @@ class RememberedAnnotationsDialog(QDialog):
         if event.key() == Qt.Key.Key_Escape and self.filter_edit.text():
             self.filter_edit.clear()
             return
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and (
+            self.focusWidget() in (self.table, self.filter_edit)
+        ):
+            if self.table.selectionModel().selectedRows():
+                self._edit_selected()
+            event.accept()
+            return
         super().keyPressEvent(event)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
+        """
+        Clear the hovered row when the mouse leaves the table.
+
+        Args:
+            watched: The object the event is for.
+            event: The event.
+
+        Returns:
+            Always ``False``; the event is never consumed.
+
+        """
+        if watched is self.table.viewport() and event.type() == QEvent.Type.Leave:
+            self.delegate.set_hover_row(-1)
+            self.table.viewport().update()
+        return super().eventFilter(watched, event)
+
+    def _on_row_entered(self, index: QModelIndex) -> None:
+        """
+        Record the row under the mouse so the whole row paints hovered.
+
+        Args:
+            index: The cell the mouse entered.
+
+        """
+        self.delegate.set_hover_row(index.row())
+        self.table.viewport().update()
+
+    def on_theme_changed(self, palette: QPalette | Palette) -> None:  # noqa: ARG002
+        """
+        Restore the header font and repaint the cells and the fade.
+
+        Args:
+            palette: The newly active palette (unused; painters read the theme).
+
+        """
+        self._apply_header_font()
+        self.table.viewport().update()
+        self.fade.update()
 
     def _on_filter_changed(self, text: str) -> None:
         """
-        Apply the filter text, folded like project search, to the proxy.
+        Apply the filter text to the proxy.
 
         Args:
-            text: Raw text from the filter box.
+            text: Raw text from the filter box; the proxy folds it.
 
         """
-        self.proxy.setFilterFixedString(normalize_old_english(text) or "")
+        self.proxy.set_text(text)
+        self._update_empty_state()
+
+    def _on_pos_changed(self, code: str | None) -> None:
+        """
+        Apply the part-of-speech filter to the proxy.
+
+        Args:
+            code: Stored POS letter to keep, or ``None`` for every POS.
+
+        """
+        self.proxy.set_pos(code)
         self._update_empty_state()
 
     def _update_empty_state(self) -> None:

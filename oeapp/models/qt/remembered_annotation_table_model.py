@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Any, Final
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt
 
 from oeapp.services.glossary import Glossary
-from oeapp.utils import normalize_old_english
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -85,8 +84,6 @@ class RememberedAnnotationTableModel(QAbstractTableModel):
     COLUMNS: Final[list[str]] = ["Token", "POS", "Summary", "Root", "Modern English"]
     #: Role returning the entry's database id.
     ENTRY_ID_ROLE: Final = Qt.ItemDataRole.UserRole
-    #: Role returning Old English-folded text of the requested column.
-    FILTER_ROLE: Final = Qt.ItemDataRole.UserRole + 1
     #: Role returning a scalar the stock proxy can order.
     SORT_ROLE: Final = Qt.ItemDataRole.UserRole + 2
     #: Role returning the stored POS letter (any column).
@@ -219,7 +216,7 @@ class RememberedAnnotationTableModel(QAbstractTableModel):
         role: int = Qt.ItemDataRole.DisplayRole,
     ) -> Any:
         """
-        Return display, tooltip, id, POS-code, filter or sort data for a cell.
+        Return display, tooltip, id, POS-code or sort data for a cell.
 
         Args:
             index: Cell index.
@@ -241,8 +238,6 @@ class RememberedAnnotationTableModel(QAbstractTableModel):
             return text if column in _TOOLTIP_COLUMNS else None
         if role == self.SORT_ROLE:
             return self._sort_value(column, text)
-        if role == self.FILTER_ROLE:
-            return normalize_old_english(raw) or ""
         return {self.ENTRY_ID_ROLE: row.id, self.POS_CODE_ROLE: row.pos}.get(role)
 
     @staticmethod
