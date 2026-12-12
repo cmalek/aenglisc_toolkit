@@ -4,8 +4,15 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
-from PySide6.QtCore import QEvent, QModelIndex, QObject, QSize, Qt
-from PySide6.QtGui import QFont
+from PySide6.QtCore import (
+    QEvent,
+    QItemSelectionModel,
+    QModelIndex,
+    QObject,
+    QSize,
+    Qt,
+)
+from PySide6.QtGui import QFont, QKeyEvent
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,
@@ -42,7 +49,7 @@ from oeapp.ui.theming import set_style_property
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from PySide6.QtGui import QKeyEvent, QPalette, QShowEvent
+    from PySide6.QtGui import QPalette, QShowEvent
 
     from oeapp.ui.theming import Palette
 
@@ -62,7 +69,13 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
     field and part-of-speech menu), a frameless table painted by
     :class:`RememberedCellDelegate` and a footer with New, Edit, Delete and
     Close. Return or Enter in the table or the search field edits the
-    selected row and never closes the dialog.
+    selected row and never closes the dialog; Up and Down in the search
+    field move the selection.
+
+    The selected entry is the table's current row, mapped through the proxy.
+    It is kept by id across filter changes and reloads; when the filter hides
+    it, the top visible row is selected instead. Edit and Delete are enabled
+    only while an entry is selected.
 
     Args:
         project_id: Project scope to edit, or ``None`` for global entries.
@@ -191,6 +204,7 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
         self.filter_edit = self.filter_bar.search
         self.filter_bar.text_changed.connect(self._on_filter_changed)
         self.filter_bar.pos_changed.connect(self._on_pos_changed)
+        self.filter_edit.installEventFilter(self)
         box.addWidget(self.filter_bar)
         return row
 
@@ -260,7 +274,11 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
             self.proxy.rowsRemoved,
         ):
             signal.connect(self._clear_hover)
-        self.table.doubleClicked.connect(self._edit_selected)
+        # Not ``activated``: it fires with ``doubleClicked`` (ADR 0034 D5).
+        self.table.doubleClicked.connect(self._on_double_clicked)
+        selection = self.table.selectionModel()
+        selection.currentChanged.connect(self._on_current_changed)
+        selection.selectionChanged.connect(self._update_action_state)
 
     def _configure_headers(self) -> None:
         """Fix the row height and style the column header's size and font."""
@@ -400,8 +418,9 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
         Handle Esc (clear the filter first) and Return or Enter (edit).
 
         Return or Enter with the table or the search field focused edits the
-        current row, or does nothing when there is none; it never presses
-        the default button.
+        selected row, or does nothing when there is none; it never presses
+        the default button. A focused footer button handles its own Return
+        (``autoDefault``), so the event does not reach here.
 
         Args:
             event: The key event.
@@ -422,19 +441,45 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
         """
-        Clear the hovered row when the mouse leaves the table.
+        Move the selection on Up/Down in the search field; clear hover on leave.
 
         Args:
             watched: The object the event is for.
             event: The event.
 
         Returns:
-            Always ``False``; the event is never consumed.
+            ``True`` when an Up or Down key press in the search field was
+            consumed, otherwise ``False``.
 
         """
+        if (
+            watched is self.filter_edit
+            and isinstance(event, QKeyEvent)
+            and event.type() == QEvent.Type.KeyPress
+            and event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down)
+        ):
+            self._move_selection(-1 if event.key() == Qt.Key.Key_Up else 1)
+            return True
         if watched is self.table.viewport() and event.type() == QEvent.Type.Leave:
             self._clear_hover()
         return super().eventFilter(watched, event)
+
+    def _move_selection(self, step: int) -> None:
+        """
+        Move the selection up or down, staying within the visible rows.
+
+        With nothing selected, Down selects the first row and Up the last.
+
+        Args:
+            step: ``-1`` for up, ``+1`` for down.
+
+        """
+        count = self.proxy.rowCount()
+        if count == 0:
+            return
+        index = self.table.currentIndex()
+        current = index.row() if index.isValid() else (-1 if step > 0 else count)
+        self._select_row(max(0, min(count - 1, current + step)))
 
     def _clear_hover(self, *_args: object) -> None:
         """
@@ -481,8 +526,7 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
             text: Raw text from the filter box; the proxy folds it.
 
         """
-        self.proxy.set_text(text)
-        self._update_empty_state()
+        self._refilter(lambda: self.proxy.set_text(text))
 
     def _on_pos_changed(self, code: str | None) -> None:
         """
@@ -492,8 +536,27 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
             code: Stored POS letter to keep, or ``None`` for every POS.
 
         """
-        self.proxy.set_pos(code)
+        self._refilter(lambda: self.proxy.set_pos(code))
+
+    def _refilter(self, apply: Callable[[], None]) -> None:
+        """
+        Change the filter and choose the selection explicitly afterwards.
+
+        The selected entry stays selected while it is visible (found by id);
+        otherwise the top visible row is selected, or nothing when no row
+        shows. Qt's own choice of a "next" row is never kept.
+
+        Args:
+            apply: Changes the proxy's filter.
+
+        """
+        kept = self._current_entry_id()
+        apply()
         self._update_empty_state()
+        row = self._row_for_id(kept)
+        if row is None and self.proxy.rowCount() > 0:
+            row = 0
+        self._select_row(row)
 
     def _update_empty_state(self) -> None:
         """Show the right empty-state label and hide the table when nothing shows."""
@@ -506,12 +569,144 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
         self.table.setVisible(shown > 0)
 
     def _reload_entries(self) -> None:
-        """Reload remembered entries for the current scope into the table."""
+        """
+        Reload remembered entries for the current scope into the table.
+
+        Side Effects:
+            Re-selects the previously selected entry by id (and scrolls it into
+            view), or clears the selection when it is gone.
+
+        """
+        kept = self._current_entry_id()
         session = get_runtime_session()
         self.source_model.reload(
             RememberedAnnotation.list_for_scope(self.project_id, session=session)
         )
         self._update_empty_state()
+        self._select_entry_by_id(kept)
+
+    def _row_entry_id(self, row: int) -> int | None:
+        """
+        Return the entry id shown in a proxy row.
+
+        Args:
+            row: Row in the proxy (view) model.
+
+        Returns:
+            The entry id, or ``None`` when the row does not exist.
+
+        """
+        source = self.proxy.mapToSource(self.proxy.index(row, 0))
+        if not source.isValid():
+            return None
+        return self.source_model.row_id(source.row())
+
+    def _row_for_id(self, entry_id: int | None) -> int | None:
+        """
+        Return the visible proxy row showing an entry.
+
+        Args:
+            entry_id: Entry to look for, or ``None``.
+
+        Returns:
+            The proxy row, or ``None`` when the entry is not visible.
+
+        """
+        if entry_id is None:
+            return None
+        for row in range(self.proxy.rowCount()):
+            if self._row_entry_id(row) == entry_id:
+                return row
+        return None
+
+    def _current_entry_id(self) -> int | None:
+        """
+        Return the id of the selected entry: the current row via the proxy.
+
+        Returns:
+            The entry id, or ``None`` when no row is current.
+
+        """
+        index = self.table.currentIndex()
+        if not index.isValid():
+            return None
+        return self._row_entry_id(index.row())
+
+    def _select_row(self, row: int | None) -> None:
+        """
+        Select one proxy row and scroll it into view, or clear the selection.
+
+        Args:
+            row: Proxy row to select, or ``None`` to select nothing.
+
+        """
+        selection = self.table.selectionModel()
+        if row is None:
+            selection.clear()
+        else:
+            index = self.proxy.index(row, 0)
+            selection.setCurrentIndex(
+                index,
+                QItemSelectionModel.SelectionFlag.ClearAndSelect
+                | QItemSelectionModel.SelectionFlag.Rows,
+            )
+            self.table.scrollTo(index)
+        self._update_action_state()
+
+    def _select_entry_by_id(self, entry_id: int | None) -> None:
+        """
+        Select an entry's row by id and scroll it into view.
+
+        Args:
+            entry_id: Entry to select; ``None``, or an entry that is not
+                visible, clears the selection.
+
+        """
+        self._select_row(self._row_for_id(entry_id))
+
+    def _on_current_changed(self, current: QModelIndex, *_args: object) -> None:
+        """
+        Keep the current row selected, so the highlight shows what Edit uses.
+
+        Qt can move the current index without selecting (for example when the
+        table first takes keyboard focus); the row is selected then.
+
+        Args:
+            current: The new current index.
+            *_args: The previous index (ignored).
+
+        """
+        selection = self.table.selectionModel()
+        if current.isValid() and not selection.isRowSelected(current.row()):
+            selection.select(
+                current,
+                QItemSelectionModel.SelectionFlag.ClearAndSelect
+                | QItemSelectionModel.SelectionFlag.Rows,
+            )
+        self._update_action_state()
+
+    def _update_action_state(self, *_args: object) -> None:
+        """
+        Enable Edit and Delete only while an entry is selected.
+
+        Args:
+            *_args: Ignored signal arguments.
+
+        """
+        selected = self._current_entry_id() is not None
+        self.edit_button.setEnabled(selected)
+        self.delete_button.setEnabled(selected)
+
+    def _on_double_clicked(self, index: QModelIndex) -> None:
+        """
+        Select the double-clicked row and edit it.
+
+        Args:
+            index: The double-clicked cell.
+
+        """
+        self._select_row(index.row())
+        self._edit_selected()
 
     def _selected_entry(self) -> RememberedAnnotation | None:
         """
@@ -523,10 +718,7 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
 
         """
         session = get_runtime_session()
-        index = self.table.currentIndex()
-        if not index.isValid():
-            return None
-        entry_id = self.source_model.row_id(self.proxy.mapToSource(index).row())
+        entry_id = self._current_entry_id()
         if entry_id is None:
             return None
         return RememberedAnnotation.get(entry_id, session=session)
@@ -587,7 +779,7 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
         modal = AnnotationModal(remembered_annotation=entry, parent=self)
         if modal.exec():
             try:
-                self.service.save_entry(
+                saved = self.service.save_entry(
                     token_text=entry.token_text,
                     project_id=self.project_id,
                     field_data=entry.annotation_payload(),
@@ -604,14 +796,17 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
                 )
                 return
             self._reload_entries()
+            self._select_entry_by_id(saved.id)
 
     def _delete_selected(self) -> None:
         """
         Delete the currently selected remembered annotation with confirmation.
 
         Side Effects:
-            Deletes and commits the entry. If that fails, rolls the session
-            back and reports it without reloading; the entry stays listed.
+            Deletes and commits the entry, then selects the next row (the
+            previous one when it was last; nothing when none is left). If the
+            delete fails, rolls the session back and reports it without
+            reloading; the entry stays listed and selected.
 
         Raises:
             Exception: The delete failed and there is no main window to report
@@ -628,6 +823,10 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
         )
         if confirmed != QMessageBox.StandardButton.Yes:
             return
+        row = self.table.currentIndex().row()
+        neighbour = self._row_entry_id(
+            row + 1 if row + 1 < self.proxy.rowCount() else row - 1
+        )
         session = object_session(entry)
         assert session is not None  # noqa: S101
         try:
@@ -646,3 +845,4 @@ class RememberedAnnotationsDialog(ThemedWidgetMixin, QDialog):
             )
             return
         self._reload_entries()
+        self._select_entry_by_id(neighbour)

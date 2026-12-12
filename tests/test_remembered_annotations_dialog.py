@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QFrame,
     QHeaderView,
+    QInputDialog,
     QMessageBox,
     QTableView,
 )
@@ -479,7 +480,7 @@ def test_return_in_search_field_never_closes_dialog(qtbot, db_session) -> None:
     assert dialog.result() != QDialog.DialogCode.Accepted
 
 
-def test_return_in_search_field_edits_selected_row(qtbot, three, monkeypatch) -> None:
+def test_return_in_search_field_edits_selected(qtbot, three, monkeypatch) -> None:
     dialog = _dialog(qtbot)
     opened: list[str] = []
     monkeypatch.setattr(
@@ -622,12 +623,13 @@ def test_selected_entry_maps_through_proxy(qtbot, three) -> None:
     assert dialog._selected_entry().token_text == dialog.proxy.index(1, 0).data()
 
 
-def test_delete_selected_acts_on_clicked_row_when_filtered_and_sorted(
+def test_delete_still_acts_on_clicked_row_when_filtered_and_sorted(
     qtbot, three, monkeypatch
 ) -> None:
     dialog = _dialog(qtbot)
     _filtered_descending(dialog)
     clicked = dialog.proxy.index(0, 0).data()
+    survivor = dialog.proxy.index(1, 0).data()
     dialog.table.setCurrentIndex(dialog.proxy.index(0, 0))
     monkeypatch.setattr(
         QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes
@@ -641,14 +643,10 @@ def test_delete_selected_acts_on_clicked_row_when_filtered_and_sorted(
     }
     assert left == {"ġiefu", "god", "þing"} - {clicked}
     assert clicked in {"ġiefu", "þing"}
-
-
-def test_selected_entry_after_reload_is_none(qtbot, three) -> None:
-    dialog = _dialog(qtbot)
-    dialog.table.setCurrentIndex(dialog.proxy.index(0, 0))
-    assert dialog._selected_entry() is not None
-    dialog._reload_entries()
-    assert dialog._selected_entry() is None
+    # The filter and sort stay; the next visible row is now selected.
+    assert dialog.filter_edit.text() == "i"
+    assert _tokens(dialog) == [survivor]
+    assert _selected_token(dialog) == survivor
 
 
 def test_edit_while_filtered_keeps_filter_and_sort(qtbot, three, monkeypatch) -> None:
@@ -739,13 +737,260 @@ def test_return_uses_current_index_like_selected_entry(
     monkeypatch.setattr(
         dialog, "_open_editor", lambda entry: opened.append(entry.token_text)
     )
-    # A current row with no selection: Return edits what _selected_entry sees.
+    # Qt moving the current row without selecting (as on first focus): the
+    # dialog selects it, so the highlight is what Return and _selected_entry use.
     dialog.table.selectionModel().setCurrentIndex(
         dialog.proxy.index(1, 0),
         dialog.table.selectionModel().SelectionFlag.NoUpdate,
     )
-    assert not dialog.table.selectionModel().selectedRows()
+    assert _selected_token(dialog) == dialog.proxy.index(1, 0).data()
     dialog.filter_edit.setFocus()
     QTest.keyClick(dialog.filter_edit, Qt.Key.Key_Return)
     assert opened == [dialog.proxy.index(1, 0).data()]
     assert dialog.isVisible()
+
+
+# Keyboard, selection and actions ----------------------------------------------
+
+
+def _selected_token(dialog) -> str | None:
+    """Return the selected row's token; current index and selection agree."""
+    index = dialog.table.currentIndex()
+    rows = [i.row() for i in dialog.table.selectionModel().selectedRows()]
+    if not index.isValid():
+        assert rows == []
+        return None
+    assert rows == [index.row()]
+    return dialog.proxy.index(index.row(), 0).data()
+
+
+def _proxy_row(dialog, token: str) -> int:
+    return _tokens(dialog).index(token)
+
+
+def _actions_enabled(dialog) -> tuple[bool, bool]:
+    return dialog.edit_button.isEnabled(), dialog.delete_button.isEnabled()
+
+
+def _record_editor(dialog, monkeypatch) -> list[str]:
+    opened: list[str] = []
+    monkeypatch.setattr(
+        dialog, "_open_editor", lambda entry: opened.append(entry.token_text)
+    )
+    return opened
+
+
+def _answer_delete(monkeypatch, answer) -> list[str]:
+    asked: list[str] = []
+
+    def question(parent, title, text, *args, **kwargs):
+        asked.append(text)
+        return answer
+
+    monkeypatch.setattr(QMessageBox, "question", question)
+    return asked
+
+
+def _row_in_view(dialog, token: str) -> bool:
+    rect = dialog.table.visualRect(dialog.proxy.index(_proxy_row(dialog, token), 0))
+    return dialog.table.viewport().rect().contains(rect)
+
+
+def test_return_in_table_edits_selected(qtbot, three, monkeypatch) -> None:
+    dialog = _dialog(qtbot)
+    opened = _record_editor(dialog, monkeypatch)
+    dialog.table.selectRow(1)
+    dialog.table.setFocus()
+    QTest.keyClick(dialog.table, Qt.Key.Key_Return)
+    QTest.keyClick(dialog.table, Qt.Key.Key_Enter)
+    token = dialog.proxy.index(1, 0).data()
+    assert opened == [token, token]
+    assert dialog.isVisible()
+    assert dialog.result() != QDialog.DialogCode.Accepted
+
+
+def test_return_with_no_selection_does_nothing(qtbot, three, monkeypatch) -> None:
+    dialog = _dialog(qtbot)
+    opened = _record_editor(dialog, monkeypatch)
+    assert _selected_token(dialog) is None
+    dialog.filter_edit.setFocus()
+    QTest.keyClick(dialog.filter_edit, Qt.Key.Key_Return)
+    QTest.keyClick(dialog.filter_edit, Qt.Key.Key_Enter)
+    assert opened == []
+    assert dialog.isVisible()
+    assert dialog.result() != QDialog.DialogCode.Accepted
+
+
+def test_double_click_opens_editor_once(qtbot, three, monkeypatch) -> None:
+    dialog = _dialog(qtbot)
+    opened = _record_editor(dialog, monkeypatch)
+    viewport = dialog.table.viewport()
+    point = dialog.table.visualRect(dialog.proxy.index(1, 0)).center()
+    # A real double-click: a click, then the double-click event on the same row.
+    QTest.mouseClick(viewport, Qt.MouseButton.LeftButton, pos=point)
+    QTest.mouseDClick(viewport, Qt.MouseButton.LeftButton, pos=point)
+    assert opened == [dialog.proxy.index(1, 0).data()]
+    assert dialog.isVisible()
+
+
+def test_return_on_focused_footer_button_activates_it(
+    qtbot, three, monkeypatch
+) -> None:
+    asked = _answer_delete(monkeypatch, QMessageBox.StandardButton.No)
+    created: list[str] = []
+
+    def get_text(*args, **kwargs):
+        created.append("asked")
+        return "", False
+
+    monkeypatch.setattr(QInputDialog, "getText", get_text)
+    dialog = _dialog(qtbot)
+    dialog.table.selectRow(0)
+    dialog.activateWindow()
+    qtbot.waitUntil(dialog.isActiveWindow)
+    dialog.delete_button.setFocus()
+    qtbot.waitUntil(dialog.delete_button.hasFocus)
+    QTest.keyClick(dialog.delete_button, Qt.Key.Key_Return)
+    assert len(asked) == 1
+    assert dialog.isVisible()
+    assert dialog.proxy.rowCount() == 3
+    dialog.new_button.setFocus()
+    qtbot.waitUntil(dialog.new_button.hasFocus)
+    QTest.keyClick(dialog.new_button, Qt.Key.Key_Return)
+    assert created == ["asked"]
+    assert dialog.isVisible()
+    assert dialog.result() != QDialog.DialogCode.Accepted
+
+
+def test_up_down_in_search_field_moves_selection(qtbot, three) -> None:
+    dialog = _dialog(qtbot)
+    tokens = _tokens(dialog)
+    dialog.filter_edit.setFocus()
+    QTest.keyClick(dialog.filter_edit, Qt.Key.Key_Down)
+    assert _selected_token(dialog) == tokens[0]
+    QTest.keyClick(dialog.filter_edit, Qt.Key.Key_Down)
+    assert _selected_token(dialog) == tokens[1]
+    QTest.keyClick(dialog.filter_edit, Qt.Key.Key_Down)
+    QTest.keyClick(dialog.filter_edit, Qt.Key.Key_Down)
+    assert _selected_token(dialog) == tokens[2]
+    QTest.keyClick(dialog.filter_edit, Qt.Key.Key_Up)
+    assert _selected_token(dialog) == tokens[1]
+    assert dialog.filter_edit.text() == ""
+    assert dialog.focusWidget() is dialog.filter_edit
+
+
+def test_edit_and_delete_disabled_without_selection(qtbot, three) -> None:
+    dialog = _dialog(qtbot)
+    assert _actions_enabled(dialog) == (False, False)
+    assert dialog.new_button.isEnabled()
+    assert dialog.close_button.isEnabled()
+    dialog.table.selectRow(1)
+    assert _actions_enabled(dialog) == (True, True)
+    dialog._select_entry_by_id(None)
+    assert _selected_token(dialog) is None
+    assert _actions_enabled(dialog) == (False, False)
+
+
+def test_edit_and_delete_disabled_in_empty_scope(qtbot, db_session) -> None:
+    dialog = _dialog(qtbot)
+    assert _actions_enabled(dialog) == (False, False)
+
+
+def test_filter_keeps_visible_selection(qtbot, three) -> None:
+    dialog = _dialog(qtbot)
+    dialog.table.selectRow(_proxy_row(dialog, "þing"))
+    dialog.filter_edit.setText("i")  # ġiefu + þing; þing is not the top row
+    assert _tokens(dialog)[0] != "þing"
+    assert _selected_token(dialog) == "þing"
+
+
+def test_filter_hiding_selection_selects_top_visible(qtbot, three) -> None:
+    dialog = _dialog(qtbot)
+    dialog.table.selectRow(_proxy_row(dialog, "god"))
+    dialog.filter_edit.setText("i")  # hides god
+    assert _selected_token(dialog) == _tokens(dialog)[0]
+    assert _actions_enabled(dialog) == (True, True)
+    _pos_action(dialog, "Verb").trigger()  # hides everything
+    assert _selected_token(dialog) is None
+    _pos_action(dialog, "All").trigger()
+    assert _selected_token(dialog) == _tokens(dialog)[0]
+
+
+def test_filter_hiding_everything_clears_selection_and_disables_actions(
+    qtbot, three
+) -> None:
+    dialog = _dialog(qtbot)
+    dialog.table.selectRow(0)
+    dialog.filter_edit.setText("zzz")
+    assert dialog.proxy.rowCount() == 0
+    assert _selected_token(dialog) is None
+    assert _actions_enabled(dialog) == (False, False)
+    dialog.filter_edit.clear()
+    assert _selected_token(dialog) == _tokens(dialog)[0]
+    assert _actions_enabled(dialog) == (True, True)
+
+
+def _accept_editor(monkeypatch, meaning: str = "changed") -> None:
+    def fake_exec(self) -> bool:
+        self.remembered_annotation.modern_english_meaning = meaning
+        return True
+
+    monkeypatch.setattr(AnnotationModal, "exec", fake_exec)
+
+
+def test_selection_survives_reload_by_id(qtbot, db_session, monkeypatch) -> None:
+    for i in range(30):
+        _save(f"word{i:02d}", modern_english_meaning="m")
+    dialog = _dialog(qtbot)
+    dialog.table.selectRow(_proxy_row(dialog, "word29"))
+    dialog.table.verticalScrollBar().setValue(0)
+    assert not _row_in_view(dialog, "word29")
+    _accept_editor(monkeypatch)
+    dialog._edit_selected()
+    assert _selected_token(dialog) == "word29"
+    row = _proxy_row(dialog, "word29")
+    assert dialog.proxy.index(row, 4).data() == "changed"
+    qtbot.waitUntil(lambda: _row_in_view(dialog, "word29"))
+    assert _actions_enabled(dialog) == (True, True)
+
+
+def test_selection_follows_new_entry_by_id(qtbot, db_session, monkeypatch) -> None:
+    for i in range(30):
+        _save(f"word{i:02d}", modern_english_meaning="m")
+    dialog = _dialog(qtbot)
+    dialog.table.selectRow(0)
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("wordzz", True))
+    _accept_editor(monkeypatch, "new")
+    dialog._create_new()
+    assert _selected_token(dialog) == "wordzz"
+    qtbot.waitUntil(lambda: _row_in_view(dialog, "wordzz"))
+    assert _actions_enabled(dialog) == (True, True)
+
+
+def test_delete_selects_next_row(qtbot, three, monkeypatch) -> None:
+    _answer_delete(monkeypatch, QMessageBox.StandardButton.Yes)
+    dialog = _dialog(qtbot)
+    first, _middle, last = _tokens(dialog)
+    dialog.table.selectRow(1)
+    dialog._delete_selected()
+    assert _tokens(dialog) == [first, last]
+    assert _selected_token(dialog) == last  # the next row
+    dialog._delete_selected()
+    assert _tokens(dialog) == [first]
+    assert _selected_token(dialog) == first  # the previous: it was last
+    dialog._delete_selected()
+    assert _tokens(dialog) == []
+    assert _selected_token(dialog) is None
+    assert _actions_enabled(dialog) == (False, False)
+
+
+def test_delete_asks_for_confirmation_and_cancel_keeps_entry(
+    qtbot, three, monkeypatch
+) -> None:
+    asked = _answer_delete(monkeypatch, QMessageBox.StandardButton.No)
+    dialog = _dialog(qtbot)
+    dialog.table.selectRow(_proxy_row(dialog, "god"))
+    dialog._delete_selected()
+    assert asked == ["Delete remembered annotation for 'god'?"]
+    assert sorted(_tokens(dialog)) == sorted(["ġiefu", "god", "þing"])
+    assert _selected_token(dialog) == "god"
