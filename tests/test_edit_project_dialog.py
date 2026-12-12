@@ -492,15 +492,22 @@ def test_tab_order(qtbot, use_theme, db_session, mock_main_window):
         QTest.keyClick(builder.dialog.focusWidget(), Qt.Key.Key_Tab)
         seen.append(builder.dialog.focusWidget())
     assert seen == expected
+    expected_back = [
+        builder.cancel_button,
+        builder.notes_edit,
+        builder.translator_edit,
+        builder.source_edit,
+        builder.title_edit,
+    ]
     back = []
-    for _ in expected[:-1]:
+    for _ in expected_back:
         QTest.keyClick(
             builder.dialog.focusWidget(),
             Qt.Key.Key_Backtab,
             Qt.KeyboardModifier.ShiftModifier,
         )
         back.append(builder.dialog.focusWidget())
-    assert back == [*reversed(expected[:-1]), builder.title_edit][:4]
+    assert back == expected_back
 
 
 def test_title_has_focus_on_open_without_selection(
@@ -597,3 +604,72 @@ def test_theme_switch_keeps_code_fonts_and_colours(
         assert after == before
         footer = _pixel(builder.footer, 8, 6)
         assert _colour_near(footer, pal.toolbar), (scheme, footer.name())
+        title = builder.title_edit
+        builder.source_edit.setFocus()
+        qtbot.wait(20)
+        border = _pixel(title, 0, title.height() // 2)
+        assert _colour_near(border, pal.input_border), (scheme, border.name())
+        save = builder.save_button
+        accent = _pixel(save, 4, save.height() // 2)
+        assert _colour_near(accent, pal.accent), (scheme, accent.name())
+
+
+# Undo in Source and Notes (final review) ---------------------------------------
+
+
+def _all_blocks_at(edit: QTextEdit, percent: float) -> bool:
+    block = edit.document().begin()
+    while block.isValid():
+        if block.blockFormat().lineHeight() != percent:
+            return False
+        block = block.next()
+    return True
+
+
+def test_empty_notes_undo_redo(qtbot, use_theme, db_session, mock_main_window):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    notes = builder.notes_edit
+    percent = builder.NOTES_LINE_HEIGHT * 100
+    notes.setFocus()
+    QTest.keyClicks(notes, "hello")
+    assert notes.document().availableUndoSteps() == 1
+    notes.undo()
+    assert notes.toPlainText() == ""
+    notes.redo()
+    assert notes.toPlainText() == "hello"
+    notes.selectAll()
+    notes.textCursor().removeSelectedText()
+    notes.document().clearUndoRedoStacks()
+    notes.insertPlainText("1\n2\n3")
+    notes.undo()
+    assert notes.toPlainText() == ""
+    notes.redo()
+    assert notes.toPlainText() == "1\n2\n3"
+    assert _all_blocks_at(notes, percent)
+
+
+def test_blank_line_in_notes(qtbot, use_theme, db_session, mock_main_window):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session, notes="a")
+    notes = builder.notes_edit
+    notes.setFocus()
+    notes.moveCursor(notes.textCursor().MoveOperation.End)
+    QTest.keyClick(notes, Qt.Key.Key_Return)
+    QTest.keyClick(notes, Qt.Key.Key_Return)
+    QTest.keyClicks(notes, "b")
+    assert notes.toPlainText() == "a\n\nb"
+
+
+def test_stored_notes_open_without_undo_step(
+    qtbot, use_theme, db_session, mock_main_window
+):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session, notes="n1\nn2")
+    notes = builder.notes_edit
+    doc = notes.document()
+    assert doc.availableUndoSteps() == 0
+    assert not doc.isModified()
+    assert _all_blocks_at(notes, builder.NOTES_LINE_HEIGHT * 100)
+    notes.setFocus()
+    notes.moveCursor(notes.textCursor().MoveOperation.End)
+    QTest.keyClicks(notes, "x")
+    notes.undo()
+    assert notes.toPlainText() == "n1\nn2"

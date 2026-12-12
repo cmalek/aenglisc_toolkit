@@ -132,3 +132,72 @@ def test_enter_in_empty_edit_inserts_newline(qtbot):
     QTest.keyClick(edit, Qt.Key.Key_Return)
     assert edit.toPlainText() == "\n"
     assert edit.document().blockCount() == 2
+
+
+# Undo and redo in an initially empty edit (final review, Critical 1) ----------
+
+
+def _empty_edit(qtbot) -> QTextEdit:
+    """Build an empty edit with the helper applied, focused for typing."""
+    edit = _make_edit(qtbot)
+    apply_line_height(edit, 1.5)
+    edit.setFocus()
+    return edit
+
+
+def test_empty_edit_type_undo_redo(qtbot):
+    """Typing into an empty edit undoes to empty in one step and redoes."""
+    edit = _empty_edit(qtbot)
+    QTest.keyClicks(edit, "hello")
+    _assert_all_formatted(edit)
+    edit.undo()
+    assert edit.toPlainText() == ""
+    assert edit.document().isRedoAvailable()
+    edit.redo()
+    assert edit.toPlainText() == "hello"
+    _assert_all_formatted(edit)
+
+
+def test_empty_edit_paste_undo_redo(qtbot):
+    """A multi-line paste into an empty edit undoes and redoes, formatted."""
+    edit = _empty_edit(qtbot)
+    edit.insertPlainText("1\n2\n3")
+    _assert_all_formatted(edit)
+    edit.undo()
+    assert edit.toPlainText() == ""
+    edit.redo()
+    assert edit.toPlainText() == "1\n2\n3"
+    assert edit.document().blockCount() == 3
+    _assert_all_formatted(edit)
+
+
+def test_empty_edit_one_undo_step_per_typing_run(qtbot):
+    """Typing into an empty edit adds no extra undo steps for the format."""
+    edit = _empty_edit(qtbot)
+    doc = edit.document()
+    for char in "abc":
+        QTest.keyClicks(edit, char)
+        assert doc.availableUndoSteps() == 1
+
+
+def test_enter_twice_makes_blank_line(qtbot):
+    """Enter on an empty formatted line inserts a newline, not a format reset."""
+    edit = _empty_edit(qtbot)
+    QTest.keyClicks(edit, "x")
+    QTest.keyClick(edit, Qt.Key.Key_Return)
+    QTest.keyClick(edit, Qt.Key.Key_Return)
+    QTest.keyClicks(edit, "y")
+    assert edit.toPlainText() == "x\n\ny"
+    _assert_all_formatted(edit)
+
+
+def test_enter_in_empty_edit_keeps_height(qtbot):
+    """Enter in an empty edit adds a formatted line; undo restores one."""
+    edit = _empty_edit(qtbot)
+    QTest.keyClick(edit, Qt.Key.Key_Return)
+    assert edit.toPlainText() == "\n"
+    _assert_all_formatted(edit)
+    edit.undo()
+    assert edit.toPlainText() == ""
+    edit.redo()
+    assert edit.toPlainText() == "\n"

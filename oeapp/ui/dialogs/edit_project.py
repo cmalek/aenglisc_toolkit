@@ -97,7 +97,9 @@ class _AfterShow(QObject):
 
         """
         if event.type() == QEvent.Type.Show:
-            QTimer.singleShot(0, self._callback)
+            # The filter is a child of the widget: a destroyed widget
+            # cancels the pending call instead of running it.
+            QTimer.singleShot(0, self, self._callback)
         return super().eventFilter(watched, event)
 
 

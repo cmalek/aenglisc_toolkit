@@ -117,8 +117,10 @@ The dialog is 640 by 640, resizable. Its initial size comes from
 the Remembered Annotations dialog does, so it fits 1280 by 720 with the Dock
 showing; the fit is taken for the screen of the parent main window. The minimum
 width is a fixed floor of 540 (a constant, because nothing in the layout
-imposes one) and the minimum height is the layout's own minimum, measured in a
-test (about 587 at 96 dpi offscreen); both are bounded by the same fit. The Source help line has word wrap on,
+imposes one) and the minimum height is the layout's minimum as read when the
+dialog is built, before the stylesheet applies (about 587 at 96 dpi offscreen;
+the styled layout wants about 24 px more, which the Notes field gives up, so the
+footer always stays inside); both are bounded by the same fit. The Source help line has word wrap on,
 so it cannot widen the minimum. The window title "Edit Project" and the heading
 "Edit project" differ on purpose (title case for the window, sentence case for
 the heading, as drawn).
@@ -153,15 +155,28 @@ as the rule; "faint 3 px accent glow" is not.
 **Line height** (1.5 for Source, 1.55 for Notes) uses ``QTextEdit`` because
 ``QPlainTextEdit`` cannot honour it. A small helper
 ``apply_line_height(edit, factor)`` sets a proportional ``QTextBlockFormat``
-line height. To keep undo working it touches only the blocks inside the changed
-range (from ``contentsChange``) whose format differs, wraps each edit in
-``joinPreviousEditBlock``, and has a re-entrancy guard. Re-applying to every
-block on every change was shown to make Undo a no-op and clear Redo, so it is
-forbidden. ``OldEnglishTextEdit._apply_line_height`` is the precedent but runs
-only when undo history is empty, which does not hold here. Tests: block height
-ratio after typing, ``setPlainText`` and a multi-line paste; Undo and Redo
-round-trip after a multi-line paste; the 1.5 and 1.55 ratios are asserted as
-ratios, not pixels (offscreen tests run at 96 dpi).
+line height. It formats the whole document once with undo disabled, an empty
+document included, so typed and pasted text inherits the format inside its own
+undo step (new blocks copy the format of the block they split). Qt treats Enter
+on an empty block with a non-default format as "leave this list": it resets the
+format and drops the newline, which made blank lines impossible and swallowed
+the first Enter in an empty field. The helper therefore handles Enter itself
+(an event filter inserts the block, keeping the format). Blocks that still lack
+the height (``setPlainText`` clears formats) are formatted from
+``contentsChange``: only blocks inside the changed range whose format differs,
+inside ``joinPreviousEditBlock``, with a re-entrancy guard, and never while Redo
+is available (that change is an Undo or Redo, and a new format step would wipe
+Redo). Re-applying to every block on every change was shown to make Undo a
+no-op and clear Redo, so it is forbidden. An earlier version formatted an empty
+field only when text arrived, as a separate undo step; Undo then reverted the
+format alone and the helper re-applied it, clearing Redo.
+``OldEnglishTextEdit._apply_line_height`` is the precedent but runs only when
+undo history is empty, which does not hold here. Tests: block height ratio after
+typing, ``setPlainText`` and a multi-line paste; Undo and Redo round-trip after a
+multi-line paste and in an initially empty field (one undo step per typing run);
+Enter in an empty field and on a blank line; no undo step after opening with
+stored text; the 1.5 and 1.55 ratios are asserted as ratios, not pixels
+(offscreen tests run at 96 dpi).
 
 **Scrollbar.** Notes (and Source if it overflows) use the thin themed scrollbar:
 the 10 px transparent track, 4 px radius ``chip`` handle and ``hover_border``
@@ -309,7 +324,7 @@ Costs and risks:
   old and new widgets, so a save with no edits can still change imported text;
   this is unchanged.
 - The dialog is taller (640) than before; ``ScreenFit`` keeps it on a 720 px
-  display, and the minimum height (540) is what a very short screen gets.
+  display, and on a very short screen the minimum size is capped by the same fit.
 
 Alternatives considered
 =======================
