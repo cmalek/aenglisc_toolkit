@@ -973,3 +973,89 @@ QDialog#remembered_dialog QFrame#remembered_footer QPushButton[variant="danger-t
     border-radius: 9px;
     padding: 0 12px;
 }
+
+/* Edit Project dialog (ADR 0035): heading, labels, help line, fields, thin
+   scrollbars and the footer. Fonts are set in code, never here. */
+QDialog#edit_project_dialog QLabel#edit_heading {
+    color: $text_primary;
+}
+
+QDialog#edit_project_dialog QLabel#edit_label {
+    color: $text_secondary;
+}
+
+QDialog#edit_project_dialog QLabel#edit_help {
+    color: $muted;
+}
+
+QDialog#edit_project_dialog QLineEdit,
+QDialog#edit_project_dialog QTextEdit {
+    background-color: $input;
+    border: 1px solid $input_border;
+    border-radius: 9px;
+}
+
+QDialog#edit_project_dialog QLineEdit {
+    padding: 0 12px;
+}
+
+QDialog#edit_project_dialog QTextEdit#edit_source {
+    padding: 9px 12px;
+}
+
+QDialog#edit_project_dialog QTextEdit#edit_notes {
+    padding: 10px 12px;
+}
+
+QDialog#edit_project_dialog QLineEdit:hover,
+QDialog#edit_project_dialog QTextEdit:hover {
+    border: 1px solid $hover_border;
+}
+
+QDialog#edit_project_dialog QLineEdit:focus,
+QDialog#edit_project_dialog QTextEdit:focus {
+    border: 1px solid $accent;
+}
+
+QDialog#edit_project_dialog QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 0;
+}
+
+QDialog#edit_project_dialog QScrollBar::handle:vertical {
+    background-color: $chip;
+    border-radius: 4px;
+    min-height: 28px;
+    margin: 2px;
+}
+
+QDialog#edit_project_dialog QScrollBar::handle:vertical:hover {
+    background-color: $hover_border;
+}
+
+QDialog#edit_project_dialog QScrollBar::add-line:vertical,
+QDialog#edit_project_dialog QScrollBar::sub-line:vertical {
+    height: 0;
+}
+
+QDialog#edit_project_dialog QScrollBar::add-page:vertical,
+QDialog#edit_project_dialog QScrollBar::sub-page:vertical {
+    background: transparent;
+}
+
+QDialog#edit_project_dialog QFrame#edit_project_footer {
+    background-color: $toolbar;
+    border: none;
+    border-top: 1px solid $divider;
+}
+
+QDialog#edit_project_dialog QFrame#edit_project_footer QPushButton[variant="primary"],
+QDialog#edit_project_dialog QFrame#edit_project_footer QPushButton[variant="secondary"] {
+    border-radius: 9px;
+    padding: 0 18px;
+}
+
+QDialog#edit_project_dialog QFrame#edit_project_footer QPushButton[variant="secondary"] {
+    background-color: transparent;
+}

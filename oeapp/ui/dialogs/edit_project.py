@@ -1,17 +1,25 @@
 from typing import TYPE_CHECKING, Final
 
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QFont, QTextBlockFormat, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (
     QDialog,
-    QDialogButtonBox,
+    QFrame,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
+    QPushButton,
     QTextEdit,
     QVBoxLayout,
+    QWidget,
 )
 
 from oeapp.db import get_runtime_session
 from oeapp.models.project import Project
 from oeapp.ui.change_failure import dialog_not_saved_text
+from oeapp.ui.line_height import apply_line_height
+from oeapp.ui.screen_fit import ScreenFit
+from oeapp.ui.theming import OE_FAMILY, set_style_property
 
 if TYPE_CHECKING:
     from oeapp.ui.main_window import MainWindow
@@ -23,7 +31,9 @@ class EditProjectDialog:
     menu item from the Edit menu.
 
     This dialog allows the user to edit the project title, source, translator,
-    and notes.
+    and notes. It follows the Scriptorium design (ADR 0035): a heading, four
+    label-above fields, a Notes field that takes the spare height, and a footer
+    with Cancel and Save.
 
     Args:
         main_window: Main window instance
@@ -32,9 +42,27 @@ class EditProjectDialog:
     """
 
     #: Dialog width
-    DIALOG_WIDTH: Final[int] = 600
+    DIALOG_WIDTH: Final[int] = 640
     #: Dialog height
-    DIALOG_HEIGHT: Final[int] = 500
+    DIALOG_HEIGHT: Final[int] = 640
+    #: Height of the one-line fields and the footer buttons.
+    CONTROL_HEIGHT: Final[int] = 36
+    #: Lines of text the Source field shows without scrolling.
+    SOURCE_LINES: Final[int] = 3
+    #: Vertical padding of the Source field (from the QSS block).
+    SOURCE_PADDING: Final[int] = 9
+    #: Border width of a field (from the QSS block).
+    FIELD_BORDER: Final[int] = 1
+    #: Line height of Source, as a multiple of the font height.
+    SOURCE_LINE_HEIGHT: Final[float] = 1.5
+    #: Line height of Notes, as a multiple of the font height.
+    NOTES_LINE_HEIGHT: Final[float] = 1.55
+    #: Gap between a label and its field.
+    LABEL_GAP: Final[int] = 6
+    #: Help text shown under the Source field.
+    SOURCE_HELP: Final[str] = (
+        "Shown under the title in the full translation and in exported PDFs."
+    )
 
     def __init__(self, main_window: "MainWindow", project: Project) -> None:
         """
@@ -55,54 +83,264 @@ class EditProjectDialog:
     def build(self) -> None:
         """
         Build the edit project dialog.
+
+        The minimum size is set last, once every widget exists.
         """
+        fit = self._create_layout()
+        self._build_heading()
+        self._build_title_block()
+        self._build_source_block()
+        self._build_translator_block()
+        self._build_notes_block()
+        self._build_footer()
+        self.dialog.setMinimumSize(
+            fit.bound_minimum(self.outer.minimumSize()).boundedTo(self.dialog.size())
+        )
+
+    def _create_layout(self) -> ScreenFit:
+        """
+        Create the dialog, size it to the screen and make the layouts.
+
+        Returns:
+            The screen fit the dialog was sized with.
+
+        """
+        #: The dialog.
         self.dialog = QDialog(self.main_window)
+        self.dialog.setObjectName("edit_project_dialog")
         self.dialog.setWindowTitle("Edit Project")
-        self.dialog.setMinimumSize(self.DIALOG_WIDTH, self.DIALOG_HEIGHT)
-        self.layout = QVBoxLayout(self.dialog)
+        fit = ScreenFit.for_widget(self.main_window)
+        self.dialog.resize(
+            fit.default_geometry(self.DIALOG_WIDTH, self.DIALOG_HEIGHT).size()
+        )
+        #: Outer layout: the body above the footer.
+        self.outer = QVBoxLayout(self.dialog)
+        self.outer.setContentsMargins(0, 0, 0, 0)
+        self.outer.setSpacing(0)
+        #: Body layout holding the heading and the four blocks.
+        self.body = QVBoxLayout()
+        self.body.setContentsMargins(24, 20, 24, 20)
+        self.body.setSpacing(16)
+        self.outer.addLayout(self.body, 1)
+        return fit
 
-        self._add_title_edit()
-        self._add_metadata_fields()
-        self.layout.addStretch()
-        self._add_button_box()
+    @staticmethod
+    def _font(
+        pixels: float | None = None,
+        *,
+        weight: QFont.Weight | None = None,
+        family: str | None = None,
+    ) -> QFont:
+        """
+        Build a font; with no family the application font (Inter) applies.
 
-    def _add_title_edit(self) -> None:
-        """Add title edit."""
+        Args:
+            pixels: Size in pixels (points equal pixels on macOS); whole
+                sizes use pixel size, fractional sizes use point size.
+
+        Keyword Args:
+            weight: Optional weight.
+            family: Optional family.
+
+        Returns:
+            The font.
+
+        """
+        font = QFont(family) if family else QFont()
+        if pixels is not None:
+            if float(pixels).is_integer() and family:
+                font.setPixelSize(int(pixels))
+            else:
+                font.setPointSizeF(pixels)
+        if weight is not None:
+            font.setWeight(weight)
+        return font
+
+    def _build_heading(self) -> None:
+        """Add the "Edit project" heading."""
+        heading = QLabel("Edit project", self.dialog)
+        heading.setObjectName("edit_heading")
+        font = QFont()
+        font.setPixelSize(18)
+        font.setWeight(QFont.Weight.DemiBold)
+        heading.setFont(font)
+        self.body.addWidget(heading)
+
+    def _label(self, text: str, field: QWidget) -> QLabel:
+        """
+        Make a field label that is the field's buddy and accessible name.
+
+        Args:
+            text: Label text.
+            field: The field the label names.
+
+        Returns:
+            The label.
+
+        """
+        label = QLabel(text, self.dialog)
+        label.setObjectName("edit_label")
+        label.setFont(self._font(12.5))
+        label.setBuddy(field)
+        field.setAccessibleName(text)
+        return label
+
+    def _block(self, text: str, field: QWidget, stretch: int = 0) -> QVBoxLayout:
+        """
+        Add a block of label, gap and field to the body.
+
+        Args:
+            text: Label text.
+            field: The field.
+            stretch: Stretch factor of the block in the body.
+
+        Returns:
+            The block layout, so a caller can append to it.
+
+        """
+        block = QVBoxLayout()
+        block.setContentsMargins(0, 0, 0, 0)
+        block.setSpacing(0)
+        block.addWidget(self._label(text, field))
+        block.addSpacing(self.LABEL_GAP)
+        block.addWidget(field)
+        self.body.addLayout(block, stretch)
+        return block
+
+    def _build_title_block(self) -> None:
+        """Add the Title field, in the Old English face."""
+        #: Project title field.
         self.title_edit = QLineEdit(self.dialog)
         self.title_edit.setText(self.project.name)
-        self.layout.addWidget(QLabel("Project Title:"))
-        self.layout.addWidget(self.title_edit)
+        self.title_edit.setFont(self._font(17, family=OE_FAMILY))
+        self.title_edit.setFixedHeight(self.CONTROL_HEIGHT)
+        self._block("Title", self.title_edit)
 
-    def _add_metadata_fields(self) -> None:
-        """Add metadata fields."""
+    def _build_source_block(self) -> None:
+        """Add the Source field (three lines tall) and its help line."""
+        #: Bibliographic source field.
         self.source_edit = QTextEdit(self.dialog)
+        self._configure_text_edit(
+            self.source_edit, "edit_source", self.SOURCE_LINE_HEIGHT
+        )
         self.source_edit.setPlainText(self.project.source or "")
         self.source_edit.setPlaceholderText("Enter bibliographic source...")
-        self.source_edit.setMaximumHeight(100)
-        self.layout.addWidget(QLabel("Source:"))
-        self.layout.addWidget(self.source_edit)
+        self.source_edit.setFixedHeight(self._source_height())
+        block = self._block("Source", self.source_edit)
+        block.addSpacing(self.LABEL_GAP)
+        #: Help line under the Source field.
+        self.source_help = QLabel(self.SOURCE_HELP, self.dialog)
+        self.source_help.setObjectName("edit_help")
+        self.source_help.setFont(self._font(12))
+        self.source_help.setWordWrap(True)
+        self.source_edit.setAccessibleDescription(self.source_help.text())
+        block.addWidget(self.source_help)
 
+    def _build_translator_block(self) -> None:
+        """Add the Translator field."""
+        #: Translator field.
         self.translator_edit = QLineEdit(self.dialog)
         self.translator_edit.setText(self.project.translator or "")
         self.translator_edit.setPlaceholderText("Enter translator name...")
-        self.layout.addWidget(QLabel("Translator:"))
-        self.layout.addWidget(self.translator_edit)
+        self.translator_edit.setFont(self._font(13.5))
+        self.translator_edit.setFixedHeight(self.CONTROL_HEIGHT)
+        self._block("Translator", self.translator_edit)
 
+    def _build_notes_block(self) -> None:
+        """Add the Notes field, which takes all spare height."""
+        #: Project notes field.
         self.notes_edit = QTextEdit(self.dialog)
+        self._configure_text_edit(self.notes_edit, "edit_notes", self.NOTES_LINE_HEIGHT)
         self.notes_edit.setPlainText(self.project.notes or "")
         self.notes_edit.setPlaceholderText("Enter project notes...")
-        self.notes_edit.setMaximumHeight(100)
-        self.layout.addWidget(QLabel("Notes:"))
-        self.layout.addWidget(self.notes_edit)
+        self._block("Notes", self.notes_edit, stretch=1)
 
-    def _add_button_box(self) -> None:
-        """Add button box."""
-        self.button_box = QDialogButtonBox(self.dialog)
-        self.button_box.addButton(QDialogButtonBox.StandardButton.Ok)
-        self.button_box.addButton(QDialogButtonBox.StandardButton.Cancel)
-        self.button_box.accepted.connect(self.save_project)
-        self.button_box.rejected.connect(self.dialog.reject)
-        self.layout.addWidget(self.button_box)
+    def _configure_text_edit(
+        self, edit: QTextEdit, name: str, line_height: float
+    ) -> None:
+        """
+        Apply the settings Source and Notes share.
+
+        Args:
+            edit: The text edit.
+            name: Object name for the QSS rules.
+            line_height: Line height as a multiple of the font height.
+
+        Side Effects:
+            Sets the font, flags and an undo-safe line height on ``edit``.
+
+        """
+        edit.setObjectName(name)
+        edit.setFont(self._font(13.5))
+        edit.setAcceptRichText(False)
+        edit.setTabChangesFocus(True)
+        edit.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        apply_line_height(edit, line_height)
+
+    def _source_height(self) -> int:
+        """
+        Measure the height of a Source field that shows three lines.
+
+        The lines are laid out in a scratch document with the field's font and
+        line height; the field's padding, border and the document margin are
+        added.
+
+        Returns:
+            The field height in pixels.
+
+        """
+        doc = QTextDocument()
+        doc.setDefaultFont(self.source_edit.font())
+        doc.setPlainText("\n".join("Ag" for _ in range(self.SOURCE_LINES)))
+        block_format = QTextBlockFormat()
+        block_format.setLineHeight(
+            self.SOURCE_LINE_HEIGHT * 100,
+            QTextBlockFormat.LineHeightTypes.ProportionalHeight.value,
+        )
+        cursor = QTextCursor(doc)
+        cursor.select(QTextCursor.SelectionType.Document)
+        cursor.mergeBlockFormat(block_format)
+        text_height = int(doc.documentLayout().documentSize().height() + 0.999)
+        return text_height + 2 * (self.SOURCE_PADDING + self.FIELD_BORDER)
+
+    def _build_footer(self) -> None:
+        """Add the footer with Cancel and Save."""
+        #: Footer frame.
+        self.footer = QFrame(self.dialog)
+        self.footer.setObjectName("edit_project_footer")
+        row = QHBoxLayout(self.footer)
+        row.setContentsMargins(20, 12, 20, 12)
+        row.setSpacing(8)
+        row.addStretch(1)
+        #: Cancel button.
+        self.cancel_button = self._footer_button("Cancel", "secondary")
+        self.cancel_button.clicked.connect(self.dialog.reject)
+        #: Save button; the dialog's default.
+        self.save_button = self._footer_button("Save", "primary")
+        self.save_button.clicked.connect(self.save_project)
+        row.addWidget(self.cancel_button)
+        row.addWidget(self.save_button)
+        self.save_button.setDefault(True)
+        self.outer.addWidget(self.footer)
+
+    def _footer_button(self, text: str, variant: str) -> QPushButton:
+        """
+        Make one 36 px footer button.
+
+        Args:
+            text: Button label.
+            variant: QSS ``variant`` property value.
+
+        Returns:
+            The button.
+
+        """
+        button = QPushButton(text, self.footer)
+        button.setAutoDefault(False)
+        button.setFont(self._font(13.5))
+        button.setFixedHeight(self.CONTROL_HEIGHT)
+        set_style_property(button, "variant", variant)
+        return button
 
     def save_project(self) -> None:
         """

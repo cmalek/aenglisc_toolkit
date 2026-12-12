@@ -1,9 +1,27 @@
 """Unit tests for EditProjectDialog."""
 
+import re
+from pathlib import Path
+
+import oeapp
 import pytest
-from oeapp.ui.dialogs.edit_project import EditProjectDialog
 from oeapp.models.project import Project
+from oeapp.ui.dialogs.edit_project import EditProjectDialog
+from oeapp.ui.screen_fit import ScreenFit
+from oeapp.ui.theming import (
+    DARK_PALETTE,
+    LIGHT_PALETTE,
+    OE_FAMILY,
+    StyleSheetRenderer,
+    ThemeAssets,
+)
+from PySide6.QtCore import QRect
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QTextEdit
+
 from tests.conftest import create_test_project
+
+QSS = Path(oeapp.__file__).parent / "themes" / "default.qss"
 
 
 class TestEditProjectDialog:
@@ -125,3 +143,174 @@ def test_failed_save_keeps_other_pending_edits(
     db_session.expire_all()
     assert other.notes == "pending edit"  # committed before the failure
     assert project.name == "Keep Me"  # the failed change was not made
+
+
+# Scriptorium layout (ADR 0035) ------------------------------------------------
+
+
+def _shown(qtbot, use_theme, mock_main_window, db_session, **fields):
+    use_theme("dark")
+    project = create_test_project(db_session, name="Layout", **fields)
+    builder = EditProjectDialog(mock_main_window, project)
+    builder.build()
+    qtbot.addWidget(builder.dialog)
+    builder.dialog.show()
+    qtbot.waitActive(builder.dialog)
+    return builder
+
+
+def _label(builder, text: str) -> QLabel:
+    return next(w for w in builder.dialog.findChildren(QLabel) if w.text() == text)
+
+
+def test_dialog_object_name_and_window_title(db_session, mock_main_window, qapp):
+    project = create_test_project(db_session, name="P")
+    builder = EditProjectDialog(mock_main_window, project)
+    builder.build()
+    assert builder.dialog.objectName() == "edit_project_dialog"
+    assert builder.dialog.windowTitle() == "Edit Project"
+
+
+def test_heading_and_labels(db_session, mock_main_window, qapp):
+    project = create_test_project(db_session, name="P")
+    builder = EditProjectDialog(mock_main_window, project)
+    builder.build()
+    heading = _label(builder, "Edit project")
+    assert heading.font().pixelSize() == 18
+    assert heading.font().weight() == QFont.Weight.DemiBold
+    for text, field in (
+        ("Title", builder.title_edit),
+        ("Source", builder.source_edit),
+        ("Translator", builder.translator_edit),
+        ("Notes", builder.notes_edit),
+    ):
+        assert _label(builder, text).buddy() is field
+    assert (
+        builder.source_help.text()
+        == "Shown under the title in the full translation and in exported PDFs."
+    )
+    assert builder.source_help.wordWrap()
+
+
+def test_fields_types_and_heights(qtbot, use_theme, db_session, mock_main_window):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    assert isinstance(builder.title_edit, QLineEdit)
+    assert isinstance(builder.translator_edit, QLineEdit)
+    assert builder.title_edit.height() == 36
+    assert builder.translator_edit.height() == 36
+    for edit in (builder.source_edit, builder.notes_edit):
+        assert isinstance(edit, QTextEdit)
+        assert edit.acceptRichText() is False
+    assert builder.source_edit.placeholderText() == "Enter bibliographic source..."
+    assert builder.translator_edit.placeholderText() == "Enter translator name..."
+    assert builder.notes_edit.placeholderText() == "Enter project notes..."
+    assert builder.title_edit.font().family() == OE_FAMILY
+    assert builder.title_edit.font().pixelSize() == 17
+
+
+def test_source_shows_three_lines(qtbot, use_theme, db_session, mock_main_window):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    edit = builder.source_edit
+    bar = edit.verticalScrollBar()
+    edit.setPlainText("a\nb\nc")
+    qtbot.wait(20)
+    assert bar.maximum() == 0
+    edit.setPlainText("a\nb\nc\nd")
+    qtbot.wait(20)
+    assert bar.maximum() > 0
+
+
+def test_accessibility(db_session, mock_main_window, qapp):
+    project = create_test_project(db_session, name="P")
+    builder = EditProjectDialog(mock_main_window, project)
+    builder.build()
+    for text, field in (
+        ("Title", builder.title_edit),
+        ("Source", builder.source_edit),
+        ("Translator", builder.translator_edit),
+        ("Notes", builder.notes_edit),
+    ):
+        assert field.accessibleName() == text
+    assert builder.source_edit.accessibleDescription() == builder.source_help.text()
+
+
+def _qss_rules(text: str) -> list[tuple[str, str]]:
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
+    return [
+        (m.group(1).strip(), m.group(2))
+        for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", text)
+    ]
+
+
+def test_qss_block_is_scoped_and_font_free(tmp_path) -> None:
+    rules = [
+        (sel, body)
+        for sel, body in _qss_rules(QSS.read_text())
+        if "#edit_project_dialog" in sel or "#edit_project_footer" in sel
+    ]
+    assert len(rules) >= 10
+    for selector, body in rules:
+        assert "font" not in body, selector
+        for single in selector.split(","):
+            assert single.strip().startswith("QDialog#edit_project_dialog"), single
+    for palette in (DARK_PALETTE, LIGHT_PALETTE):
+        css = StyleSheetRenderer(QSS, ThemeAssets(tmp_path)).render(palette)
+        assert "$" not in css
+        assert "QDialog#edit_project_dialog" in css
+
+
+def test_horizontal_scrollbar_hidden(qtbot, use_theme, db_session, mock_main_window):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    builder.notes_edit.setPlainText("x" * 400)
+    qtbot.wait(20)
+    bar = builder.notes_edit.horizontalScrollBar()
+    assert not bar.isVisible()
+    assert bar.maximum() == 0
+
+
+def test_notes_takes_extra_height(qtbot, use_theme, db_session, mock_main_window):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    builder.dialog.resize(640, 640)
+    qtbot.wait(20)
+    notes, source = builder.notes_edit.height(), builder.source_edit.height()
+    builder.dialog.resize(640, 800)
+    qtbot.wait(20)
+    assert builder.notes_edit.height() >= notes + 150
+    assert builder.source_edit.height() == source
+
+
+def test_notes_scrollbar_only_when_needed(
+    qtbot, use_theme, db_session, mock_main_window
+):
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    bar = builder.notes_edit.verticalScrollBar()
+    assert not bar.isVisible()
+    builder.notes_edit.setPlainText("\n".join(f"line {i}" for i in range(200)))
+    qtbot.wait(20)
+    assert bar.isVisible()
+
+
+def test_fits_1280x720(qtbot, use_theme, db_session, mock_main_window, monkeypatch):
+    fit = ScreenFit(QRect(0, 25, 1280, 650))
+    monkeypatch.setattr(ScreenFit, "for_widget", classmethod(lambda cls, w: fit))
+    builder = _shown(qtbot, use_theme, mock_main_window, db_session)
+    assert builder.dialog.height() <= 650
+    minimum = builder.dialog.minimumSize()
+    assert minimum.width() <= 1280
+    assert minimum.height() <= 650
+
+
+def test_footer_buttons(db_session, mock_main_window, qapp):
+    project = create_test_project(db_session, name="P")
+    builder = EditProjectDialog(mock_main_window, project)
+    builder.build()
+    save, cancel = builder.save_button, builder.cancel_button
+    assert isinstance(save, QPushButton)
+    assert (save.text(), cancel.text()) == ("Save", "Cancel")
+    assert save.property("variant") == "primary"
+    assert cancel.property("variant") == "secondary"
+    assert save.isDefault()
+    assert not save.autoDefault()
+    assert not cancel.autoDefault()
+    assert save.minimumHeight() == save.maximumHeight() == 36
+    assert cancel.minimumHeight() == cancel.maximumHeight() == 36
