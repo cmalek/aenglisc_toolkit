@@ -47,3 +47,4 @@ writing instructions.
    adr_0032_open_dialog_and_breadcrumb_amendments
    adr_0033_scriptorium_preferences_dialog
    adr_0034_scriptorium_remembered_annotations_dialog
+   adr_0035_scriptorium_edit_project_dialog
