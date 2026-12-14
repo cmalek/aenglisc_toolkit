@@ -136,7 +136,7 @@ compile:: sync  ## Run sync to update uv.lock, then rebuild requirements.txt (de
 	uv pip compile pyproject.toml --group=docs --group=test -o requirements.txt
 
 napoleon-gate:
-	@python bin/check_napoleon_gate.py
+	@python bin/check_napoleon_gate.py --target oeapp --target bin --target qtscreenshotter
 
 napoleon-gate-strict:
 	@python bin/check_napoleon_gate.py --strict

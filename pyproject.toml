@@ -67,6 +67,9 @@ test = [
     "pytest-xdist>=3.5.0",
 ]
 
+[project.scripts]
+qtscreenshotter = "qtscreenshotter.cli:main"
+
 [project.urls]
 Repository = "https://github.com/cmalek/aenglisc_toolkit"
 
@@ -229,4 +232,5 @@ ignore = [
 [tool.pytest.ini_options]
 markers = [
     "enable_autosave: run tests with real autosave behavior enabled",
+    "screenshots: needs a real display and Screen Recording permission; run only with QTSCREENSHOTTER_SMOKE=1",
 ]

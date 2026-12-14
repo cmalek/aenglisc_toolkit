@@ -1,0 +1,91 @@
+"""Command-line entry point for qtscreenshotter."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from collections.abc import Callable, Sequence
+from pathlib import Path
+
+#: A command handler receives parsed arguments and returns an exit code.
+Handler = Callable[[argparse.Namespace], int]
+
+#: Subcommand names mapped to their help text.
+COMMANDS: dict[str, str] = {
+    "bootstrap": "create or update the shot list from the app's help topics",
+    "check": "validate the shot list and scenes without capturing",
+    "status": "report which screenshots are stale or missing",
+    "capture": "retake screenshots into the staging area",
+    "promote": "copy staged screenshots into the documentation",
+}
+
+#: Handlers registered by later modules, keyed by command name.
+_HANDLERS: dict[str, Handler] = {}
+
+
+def register_handler(command: str, handler: Handler) -> None:
+    """
+    Register the handler for a subcommand.
+
+    Args:
+        command: One of :data:`COMMANDS`.
+        handler: Callable taking the parsed namespace and returning an exit code.
+
+    Side Effects:
+        Replaces any previously registered handler for ``command``.
+
+    """
+    _HANDLERS[command] = handler
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """
+    Build the argument parser.
+
+    Returns:
+        The configured top-level parser.
+
+    """
+    parser = argparse.ArgumentParser(
+        prog="qtscreenshotter",
+        description="Retake documentation screenshots of the app.",
+    )
+    parser.add_argument(
+        "--shotlist",
+        type=Path,
+        default=Path("doc/screenshots.toml"),
+        help="path to the shot list (default: doc/screenshots.toml)",
+    )
+    parser.add_argument(
+        "--repo",
+        type=Path,
+        default=Path.cwd(),
+        help="repository root (default: current directory)",
+    )
+    sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    for name, help_text in COMMANDS.items():
+        sub.add_parser(name, help=help_text, description=help_text)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """
+    Run the command line.
+
+    Args:
+        argv: Arguments excluding the program name; defaults to ``sys.argv``.
+
+    Returns:
+        The process exit code.
+
+    """
+    args = build_parser().parse_args(argv)
+    handler = _HANDLERS.get(args.command)
+    if handler is None:
+        sys.stderr.write(f"qtscreenshotter {args.command}: not implemented\n")
+        return 2
+    return handler(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

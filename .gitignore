@@ -154,3 +154,6 @@ doc/_build
 
 # backups
 backup.tar.gz
+
+# qtscreenshotter staging
+.qtscreenshotter/
