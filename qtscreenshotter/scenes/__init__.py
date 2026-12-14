@@ -5,13 +5,15 @@ from __future__ import annotations
 import importlib
 import pkgutil
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from PySide6.QtCore import QRect
 
+    from qtscreenshotter.worker.context import SceneContext
+
 #: A scene stages the UI from a context and optionally returns a crop rectangle.
-SceneFn = Callable[[Any], "QRect | None"]
+SceneFn = Callable[["SceneContext"], "QRect | None"]
 
 #: Registered scenes keyed by name.
 _REGISTRY: dict[str, SceneFn] = {}

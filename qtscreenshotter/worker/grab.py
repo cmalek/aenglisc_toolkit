@@ -1,0 +1,196 @@
+"""Grab a rectangle from the real screen at exactly 2x (ADR 0036, D1)."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Protocol, cast
+
+from PIL import Image, ImageStat
+from PySide6.QtGui import QImage
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from PySide6.QtCore import QRect
+    from PySide6.QtGui import QScreen
+    from PySide6.QtWidgets import QWidget
+
+#: Below this per-channel pixel standard deviation a capture counts as blank.
+BLANK_STDDEV = 1.0
+
+
+class GrabError(RuntimeError):
+    """Raised when a screen capture is impossible or came back blank."""
+
+
+class ScreenLike(Protocol):
+    """The parts of ``QScreen`` the grabber reads."""
+
+    def devicePixelRatio(self) -> float:  # noqa: N802
+        """Return the screen's device pixel ratio."""
+
+    def availableGeometry(self) -> QRect:  # noqa: N802
+        """Return the screen area not covered by the menu bar or Dock."""
+
+
+class BlankCheck:
+    """Decide whether a captured image shows nothing but one colour."""
+
+    @staticmethod
+    def is_blank(image: QImage) -> bool:
+        """
+        Return whether every colour channel is (nearly) uniform.
+
+        Args:
+            image: The captured image.
+
+        Returns:
+            True when each RGB channel's standard deviation is below
+            :data:`BLANK_STDDEV`.
+
+        """
+        rgba = image.convertToFormat(QImage.Format.Format_RGBA8888)
+        pil = Image.frombuffer(
+            "RGBA",
+            (rgba.width(), rgba.height()),
+            bytes(rgba.constBits()),
+            "raw",
+            "RGBA",
+            rgba.bytesPerLine(),
+            1,
+        )
+        stddev = ImageStat.Stat(pil.convert("RGB")).stddev
+        return max(stddev) < BLANK_STDDEV
+
+
+class ScreenGrabber:
+    """
+    Capture a global-coordinate rectangle from one screen, never resampled.
+
+    Args:
+        screen: The screen the window is on (or a stand-in).
+        expected_dpr: The device pixel ratio every capture requires.
+
+    Keyword Args:
+        source: Returns the raw image for a rectangle; defaults to
+            ``QScreen.grabWindow(0, x, y, w, h)``.
+
+    """
+
+    def __init__(
+        self,
+        screen: QScreen | ScreenLike,
+        expected_dpr: float = 2.0,
+        *,
+        source: Callable[[QRect], QImage] | None = None,
+    ) -> None:
+        """
+        Store the screen and image source.
+
+        Args:
+            screen: The screen the window is on (or a stand-in).
+            expected_dpr: The device pixel ratio every capture requires.
+
+        Keyword Args:
+            source: Returns the raw image for a rectangle; defaults to
+                ``QScreen.grabWindow(0, x, y, w, h)``.
+
+        """
+        #: The screen captured from.
+        self.screen = screen
+        #: The device pixel ratio every capture requires.
+        self.expected_dpr = expected_dpr
+        #: Returns the raw image for a global rectangle.
+        self.source: Callable[[QRect], QImage] = source or self._grab_screen
+
+    @classmethod
+    def for_window(cls, window: QWidget) -> ScreenGrabber:
+        """
+        Build a grabber for the screen a window is on.
+
+        Args:
+            window: The main window.
+
+        Returns:
+            A grabber on ``window.screen()``.
+
+        """
+        return cls(window.screen())
+
+    def grab(self, rect: QRect) -> QImage:
+        """
+        Capture ``rect`` (global points) from the screen.
+
+        Args:
+            rect: The rectangle to capture, in global coordinates.
+
+        Returns:
+            The captured image at the screen's native 2x resolution.
+
+        Raises:
+            GrabError: If the screen is not 2x, the rectangle does not fit the
+                available geometry, or the capture is blank.
+
+        """
+        self._check_ratio()
+        self._check_fits(rect)
+        image = self.source(rect)
+        if image.isNull() or BlankCheck.is_blank(image):
+            msg = (
+                "Capture came back blank or showing only the desktop; check "
+                "Screen Recording permission for this terminal (System "
+                "Settings > Privacy & Security > Screen Recording)"
+            )
+            raise GrabError(msg)
+        return image
+
+    def _check_ratio(self) -> None:
+        """
+        Fail unless the screen has the expected device pixel ratio.
+
+        Raises:
+            GrabError: If the ratio differs.
+
+        """
+        dpr = self.screen.devicePixelRatio()
+        if dpr != self.expected_dpr:
+            msg = (
+                f"Capture needs a {self.expected_dpr:g}x screen; the window's "
+                f"screen has devicePixelRatio {dpr:g}"
+            )
+            raise GrabError(msg)
+
+    def _check_fits(self, rect: QRect) -> None:
+        """
+        Fail unless ``rect`` lies inside the available geometry.
+
+        Args:
+            rect: The requested rectangle.
+
+        Raises:
+            GrabError: If the rectangle is empty or exceeds the screen.
+
+        """
+        available = self.screen.availableGeometry()
+        if rect.isEmpty() or not available.contains(rect):
+            msg = (
+                f"Shot needs {rect.width()}x{rect.height()}pt at "
+                f"({rect.x()}, {rect.y()}), screen offers "
+                f"{available.width()}x{available.height()}pt at "
+                f"({available.x()}, {available.y()})"
+            )
+            raise GrabError(msg)
+
+    def _grab_screen(self, rect: QRect) -> QImage:
+        """
+        Grab ``rect`` from the real screen.
+
+        Args:
+            rect: The rectangle in global coordinates.
+
+        Returns:
+            The captured image.
+
+        """
+        screen = cast("QScreen", self.screen)
+        pixmap = screen.grabWindow(0, rect.x(), rect.y(), rect.width(), rect.height())
+        return pixmap.toImage()
