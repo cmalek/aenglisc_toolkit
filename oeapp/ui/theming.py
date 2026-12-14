@@ -976,10 +976,14 @@ def default_assets_dir() -> Path:
     Return the per-user directory that receives the themed SVG files.
 
     Returns:
-        ``<CacheLocation>/theme``; the shared temp directory only when the
-        platform reports no cache location.
+        ``<AENGLISC_TOOLKIT_CACHE_PATH>/theme`` when that variable is set,
+        else ``<CacheLocation>/theme``; the shared temp directory only when
+        the platform reports no cache location.
 
     """
+    override = os.environ.get("AENGLISC_TOOLKIT_CACHE_PATH")
+    if override:
+        return Path(override) / "theme"
     cache = QStandardPaths.writableLocation(
         QStandardPaths.StandardLocation.CacheLocation
     )

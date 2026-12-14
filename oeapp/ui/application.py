@@ -1,11 +1,12 @@
 import sys
 
-from PySide6.QtCore import QCoreApplication, QSettings, QTimer
+from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QIcon
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from oeapp import __version__
 from oeapp.db import resolve_project_db_path
+from oeapp.identity import configure_identity
 from oeapp.services.logs import configure_logging, get_logger
 from oeapp.services.single_instance import LockResult, SingleInstanceGuard
 from oeapp.ui.dialogs.instance_lock_notice import InstanceLockNotice
@@ -112,8 +113,7 @@ def create_application() -> QApplication:
         The computed value.
 
     """
-    QCoreApplication.setOrganizationName("Chris Malek")  # Can be any string
-    QCoreApplication.setApplicationName("Ænglisc Toolkit")  # Name in the menu bar
+    configure_identity()
 
     app = QApplication(sys.argv)
     begin_session(app)
