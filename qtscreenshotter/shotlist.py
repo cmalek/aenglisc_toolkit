@@ -545,6 +545,7 @@ class ShotList:
     Args:
         shots: The validated Shots, in file order.
         default_window: Main-window size for Shots without ``window_size``.
+        source: The file the Shots were loaded from, if any.
 
     """
 
@@ -552,6 +553,7 @@ class ShotList:
         self,
         shots: tuple[Shot, ...],
         default_window: tuple[int, int] = FALLBACK_WINDOW,
+        source: Path | None = None,
     ) -> None:
         """
         Store the Shots and index them.
@@ -560,8 +562,11 @@ class ShotList:
             shots: The validated Shots, in file order.
             default_window: Main-window size for Shots without
                 ``window_size``.
+            source: The file the Shots were loaded from, if any.
 
         """
+        #: The absolute file the Shots were loaded from, if any.
+        self.source: Path | None = source
         #: The Shots in file order.
         self.shots: tuple[Shot, ...] = shots
         #: Default main-window size in points.
@@ -604,7 +609,7 @@ class ShotList:
             raise ShotListError(msg)
         shots = tuple(_parse_shot(raw, i) for i, raw in enumerate(raw_shots))
         _check_uniqueness(shots)
-        return cls(shots, _parse_defaults(data.get("defaults")))
+        return cls(shots, _parse_defaults(data.get("defaults")), path.resolve())
 
     def get(self, shot_id: str) -> Shot:
         """
