@@ -87,5 +87,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     return handler(args)
 
 
+def _register_commands() -> None:
+    """
+    Register the handlers of the implemented commands.
+
+    Side Effects:
+        Populates the handler registry.
+
+    """
+    from qtscreenshotter.check import run_check  # noqa: PLC0415
+
+    register_handler("check", run_check)
+
+
+_register_commands()
+
+
 if __name__ == "__main__":
     sys.exit(main())
