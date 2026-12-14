@@ -188,6 +188,8 @@ class SceneRunner:
             # Loading a project can raise the minimum size; re-place and recheck.
             self.place_window()
             self.wait_until_quiet()
+            # macOS can clamp the size asynchronously; recheck after settling.
+            self._check_size()
             return self._run_scene()
         except Exception as exc:
             msg = f"Shot {shot.id!r} failed: {exc}"
@@ -220,6 +222,7 @@ class SceneRunner:
         self.context.pump.wait_idle()
         self.context.pump.settle(WINDOW_SETTLE_MS)
         self.wait_until_quiet()
+        self._check_size()
 
     def place_window(self) -> None:
         """
@@ -236,24 +239,30 @@ class SceneRunner:
 
         """
         window = self.window
-        width, height = self.context.shot.window_size or self.default_window
-        window.resize(width, height)
+        window.resize(*self._window_size())
         window.move(window.screen().availableGeometry().topLeft())
         self.context.pump.wait_idle()
-        self._check_size(width, height)
+        self._check_size()
 
-    def _check_size(self, width: int, height: int) -> None:
+    def _window_size(self) -> tuple[int, int]:
         """
-        Fail if the window did not take the requested size.
+        Return the declared main-window size for the Shot.
 
-        Args:
-            width: Requested width in points.
-            height: Requested height in points.
+        Returns:
+            The Shot's ``window_size``, else the Shot List default.
+
+        """
+        return self.context.shot.window_size or self.default_window
+
+    def _check_size(self) -> None:
+        """
+        Fail if the window does not have the declared size.
 
         Raises:
             WindowSizeError: If a minimum size or the screen constrained it.
 
         """
+        width, height = self._window_size()
         size = self.window.size()
         if (size.width(), size.height()) != (width, height):
             msg = (

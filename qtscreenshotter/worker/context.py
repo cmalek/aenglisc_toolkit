@@ -247,17 +247,18 @@ class SceneContext:
 
     def with_popup(self, anchor: QWidget, popup: QWidget) -> QRect:
         """
-        Return the union of an anchor's region and a popup's geometry.
+        Return the union of an anchor's region and a popup's region.
 
         Args:
             anchor: The widget the popup belongs to.
-            popup: The popup, a top-level window in global coordinates.
+            popup: The popup, top-level or child; both map to global
+                coordinates.
 
         Returns:
             The global rectangle covering both.
 
         """
-        return self.region(anchor).united(popup.geometry())
+        return self.region(anchor).united(self.region(popup))
 
     def capture_while_open(
         self,

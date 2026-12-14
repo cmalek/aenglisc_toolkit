@@ -15,7 +15,7 @@ from qtscreenshotter.worker.locator import LocatorResolver, ResolvedLocation
 from qtscreenshotter.worker.runner import SceneRunner, ShotError, WindowSizeError
 
 from tests.conftest import create_test_project, create_test_sentence
-from tests.test_qtscreenshotter_grab import FakeScreen, noisy_image
+from tests.test_qtscreenshotter_grab import FakeScreen, gradient_image, noisy_image
 
 
 @pytest.fixture
@@ -31,7 +31,7 @@ def isolated_env(tmp_path, monkeypatch):
 def grabber():
     """A grabber on a fake 2x screen returning a noisy image."""
     return ScreenGrabber(
-        FakeScreen(available=QRect(-5000, -5000, 20000, 20000)), source=noisy_image
+        FakeScreen(available=QRect(-5000, -5000, 20000, 20000)), source=gradient_image
     )
 
 
@@ -150,6 +150,12 @@ def test_region_and_with_popup_use_global_coordinates(qapp, grabber, widgets):
     assert ctx.with_popup(child, popup) == ctx.region(child).united(
         QRect(500, 500, 30, 30)
     )
+    inner = QWidget(window)
+    inner.setGeometry(200, 150, 20, 10)
+    inner_origin = inner.mapToGlobal(QPoint(0, 0))
+    assert ctx.with_popup(child, inner) == ctx.region(child).united(
+        QRect(inner_origin, QSize(20, 10))
+    )
 
 
 def test_capture_visible_for_non_modal_window(qapp, grabber, widgets):
@@ -177,17 +183,27 @@ def test_capture_visible_for_non_modal_window(qapp, grabber, widgets):
     assert ctx.captured is image
 
 
+def fitting_size(window: QWidget) -> tuple[int, int]:
+    """Return a size the window accepts: its minimum, at least 560pt tall."""
+    hint = window.minimumSizeHint().expandedTo(window.minimumSize())
+    available = window.screen().availableGeometry()
+    assert hint.width() <= available.width()
+    return hint.width(), min(max(hint.height(), 560), available.height())
+
+
 def test_prepare_window_sizes_and_positions(
-    qapp, isolated_env, db_session, mock_services, grabber
+    qapp, isolated_env, db_session, mock_services, grabber, widgets
 ):
     """The window takes the Shot's size and sits at the available top-left."""
     window = MainWindow(app_context=AppContext(session=db_session))
+    widgets.append(window)
     window.show()
-    shot = Shot(id="s", file="s.png", scene="test", window_size=(760, 560))
+    size = fitting_size(window)
+    shot = Shot(id="s", file="s.png", scene="test", window_size=size)
     runner = SceneRunner(make_context(window, grabber, shot=shot))
     runner.prepare_window()
     available = window.screen().availableGeometry()
-    assert window.size() == QSize(760, 560)
+    assert window.size() == QSize(*size)
     assert window.frameGeometry().topLeft() == available.topLeft()
 
 
@@ -286,12 +302,24 @@ def beowulf(db_session):
 
 
 def test_runner_loads_project_and_navigates_to_sentence(
-    qapp, isolated_env, db_session, mock_services, beowulf, grabber, monkeypatch
+    qapp,
+    isolated_env,
+    db_session,
+    mock_services,
+    beowulf,
+    grabber,
+    widgets,
+    monkeypatch,
 ):
     """The runner loads the located project and navigates to its sentence."""
     window = MainWindow(app_context=AppContext(session=db_session))
+    widgets.append(window)
     window.app_context.current_project_id = beowulf.id
     window.show()
+    # Loading raises the minimum size, so measure the size with it loaded.
+    window.load_project(beowulf)
+    qapp.processEvents()
+    size = fitting_size(window)
     location = LocatorResolver(db_session).resolve("Beowulf", Locator(sentence=2))
     calls: list[tuple] = []
     real_load = window.load_project
@@ -306,7 +334,7 @@ def test_runner_loads_project_and_navigates_to_sentence(
         "navigate_to_sentence",
         lambda *ids: calls.append(("navigate", *ids)) or real_navigate(*ids),
     )
-    shot = Shot(id="s", file="s.png", scene="card", window_size=(798, 600))
+    shot = Shot(id="s", file="s.png", scene="card", window_size=size)
     ctx = make_context(window, grabber, shot=shot, location=location)
     scenes = {"card": lambda c: c.region(c.window.centralWidget())}
     image = SceneRunner(ctx, scenes=scenes.__getitem__).run()

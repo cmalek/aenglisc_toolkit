@@ -128,20 +128,59 @@ class ScreenGrabber:
 
         Raises:
             GrabError: If the screen is not 2x, the rectangle does not fit the
-                available geometry, or the capture is blank.
+                available geometry, the capture is blank, or the image is not
+                exactly ``expected_dpr`` times the rectangle.
 
         """
         self._check_ratio()
         self._check_fits(rect)
         image = self.source(rect)
-        if image.isNull() or BlankCheck.is_blank(image):
+        if image.isNull():
+            raise GrabError(self._blank_message())
+        self._check_image_size(rect, image)
+        if BlankCheck.is_blank(image):
+            raise GrabError(self._blank_message())
+        return image
+
+    @staticmethod
+    def _blank_message() -> str:
+        """
+        Return the blank-capture message naming the permission.
+
+        Returns:
+            The message.
+
+        """
+        return (
+            "Capture came back blank or showing only the desktop; check "
+            "Screen Recording permission for this terminal (System "
+            "Settings > Privacy & Security > Screen Recording)"
+        )
+
+    def _check_image_size(self, rect: QRect, image: QImage) -> None:
+        """
+        Fail unless the image is exactly ``expected_dpr`` times ``rect``.
+
+        Args:
+            rect: The requested rectangle in points.
+            image: The captured image.
+
+        Raises:
+            GrabError: If the pixel size differs; nothing is ever resampled.
+
+        """
+        expected = (
+            round(rect.width() * self.expected_dpr),
+            round(rect.height() * self.expected_dpr),
+        )
+        actual = (image.width(), image.height())
+        if actual != expected:
             msg = (
-                "Capture came back blank or showing only the desktop; check "
-                "Screen Recording permission for this terminal (System "
-                "Settings > Privacy & Security > Screen Recording)"
+                f"Capture is {actual[0]}x{actual[1]}px but must be exactly "
+                f"{self.expected_dpr:g}x the {rect.width()}x{rect.height()}pt "
+                f"rectangle ({expected[0]}x{expected[1]}px); nothing is resampled"
             )
             raise GrabError(msg)
-        return image
 
     def _check_ratio(self) -> None:
         """

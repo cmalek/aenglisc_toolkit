@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import QRect
-from PySide6.QtGui import QColor, QImage
+from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter
 from qtscreenshotter.worker.grab import GrabError, ScreenGrabber
 
 
@@ -48,6 +48,46 @@ def test_grab_returns_image_from_source():
     grabber = ScreenGrabber(FakeScreen(), source=noisy_image)
     image = grabber.grab(rect)
     assert (image.width(), image.height()) == (60, 40)
+
+
+def gradient_image(rect: QRect, scale: float = 2.0) -> QImage:
+    """Return a ``scale``-sized image painted with a fast diagonal gradient."""
+    width, height = round(rect.width() * scale), round(rect.height() * scale)
+    image = QImage(width, height, QImage.Format.Format_RGB32)
+    gradient = QLinearGradient(0, 0, width, height)
+    gradient.setColorAt(0, QColor(0, 0, 0))
+    gradient.setColorAt(1, QColor(255, 200, 100))
+    painter = QPainter(image)
+    painter.fillRect(image.rect(), gradient)
+    painter.end()
+    return image
+
+
+def test_grab_accepts_exact_2x_full_window_size():
+    """A 1337x1006pt rect with a 2674x2012px image passes at that exact size."""
+    screen = FakeScreen(available=QRect(0, 0, 1512, 1100))
+    grabber = ScreenGrabber(screen, source=gradient_image)
+    image = grabber.grab(QRect(0, 0, 1337, 1006))
+    assert (image.width(), image.height()) == (2674, 2012)
+
+
+def test_grab_rejects_image_not_exactly_2x():
+    """A 1x-sized capture fails naming both pixel sizes; nothing is resampled."""
+    grabber = ScreenGrabber(
+        FakeScreen(), source=lambda rect: gradient_image(rect, scale=1.0)
+    )
+    with pytest.raises(GrabError) as exc:
+        grabber.grab(QRect(0, 0, 40, 30))
+    assert "40x30px" in str(exc.value)
+    assert "80x60px" in str(exc.value)
+    assert "resampled" in str(exc.value)
+
+
+def test_null_image_reports_screen_recording_not_size():
+    """A null capture names the permission rather than a size mismatch."""
+    grabber = ScreenGrabber(FakeScreen(), source=lambda _rect: QImage())
+    with pytest.raises(GrabError, match="Screen Recording"):
+        grabber.grab(QRect(0, 0, 40, 30))
 
 
 def test_grab_rejects_non_2x_screen():
