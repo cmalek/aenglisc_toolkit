@@ -63,6 +63,20 @@ wording, optional Modern English translation, and ownership of its tokens,
 idioms, and notes.
 _Avoid_: Line (unscoped), unit, card (UI only)
 
+**Selected Sentence**:
+The one Sentence the translator is working on, shown with its full set of
+actions. At most one Sentence is selected at a time. Clicking a Sentence or
+selecting one of its Tokens selects it; choosing another Sentence or pressing
+Esc deselects it. A Sentence whose Old English is being edited stays selected
+until the edit is saved or cancelled.
+_Avoid_: Focused card, active card, current sentence
+
+**Structure Pill**:
+The label on a Sentence that names its place in the text: its Heading role if
+it has one, otherwise Chapter start, Section start or Paragraph start. It
+opens the Mark as menu.
+_Avoid_: Status, badge, tag, role button
+
 **Heading Sentence**:
 A Sentence the translator has designated as a Chapter Heading, a Section
 Heading, or a Subsection Heading. It is still a Sentence.
@@ -98,6 +112,12 @@ is verse. A chapter heading at the start of a section does not count as
 prose. A text that mixes prose and verse, such as Cædmon's Hymn, is a prose
 project.
 _Avoid_: Section N, section heading
+
+**Stanza**:
+The Sentence that covers one group of Verse Lines in a Verse Section. It is
+still a Sentence, with its own Old English Text, Modern English translation,
+tokens and notes.
+_Avoid_: Verse paragraph, block
 
 **Verse Line**:
 A poetic line number (or inclusive range) associated with a sentence when the
@@ -327,10 +347,29 @@ _Avoid_: Combined, ModE dump, meaning export
 ### Highlighting
 
 **Highlighting Mode**:
-The single choice, made from a drop-down on the sentence card, of what to
-colour across the whole sentence: nothing, part of speech, case, number, or
-Idiom. Exactly one is active at a time.
+The single choice, made from the Highlight control on the selected sentence
+card, of what to colour across the whole sentence: nothing, part of speech,
+case, or number. Exactly one is active at a time. The translator may switch
+individual categories on or off within the active mode.
 _Avoid_: Highlighter type, filter
+
+**Token Decoration**:
+A mark painted over a Token's native tint: the coloured underline, the dashed
+outline for Low Confidence, or the amber ring on the selected word. It is
+drawn on top of the text and never fills, so a search fill stays visible.
+_Avoid_: Overlay, badge
+
+**Low Confidence**:
+An annotation whose confidence is below 50. An unset confidence is not low.
+It is drawn as a dashed outline and dashed underline in the category colour.
+_Avoid_: Uncertain, weak annotation
+
+**Legend**:
+The row of category chips under the Old English text of the selected sentence
+card while a Highlighting Mode is on. A chip hides or shows its category;
+**All** and **None** set every chip at once. It collapses when the card is
+deselected, while the tint and underline stay.
+_Avoid_: Key, filter bar
 
 **Highlight Layer**:
 One independent kind of colouring shown over a sentence's Old English Text.
@@ -353,6 +392,20 @@ above the other layers, because a search match is the most important signal.
 Every match is marked in yellow, except the Current Match.
 _Avoid_: Find highlight, match highlight
 
+**Section Navigator**:
+The single record of which Chapter and Section the translator is in, with the
+steps between them. Stepping to the previous or next Section crosses a Chapter
+boundary and skips empty Chapters, so one Go command always moves through the
+whole text. The toolbar's breadcrumb, the Go menu and the keyboard shortcuts
+all read and change it.
+_Avoid_: Chapter combo, section combo, navigation dropdown
+
+**Search Scope**:
+The part of the project a search looks in: OE Text, ModE text, Notes, or
+All. It is chosen from the chip beside the search field, and the match
+counter counts results within it.
+_Avoid_: Search filter, search mode, scope dropdown
+
 **Current Match**:
 The one match the translator is on, the one `n` and `Shift-n` step from and
 the one the match counter names. It is marked in orange with an underline, in
@@ -362,6 +415,23 @@ only the first occurrence as the Current Match. A note result stands for one
 note, and marks the first occurrence in that note. "Focus" in the app's
 search methods means keyboard focus, not this mark.
 _Avoid_: Active match, selected match, focused match, match focus
+
+### Appearance
+
+**Palette**:
+The named colour roles the whole application draws from, such as the page
+background, text, accents and the colours that mark parts of speech. There is
+one dark Palette and one light Palette; every colour on screen comes from the
+Palette in use, so the two themes stay consistent.
+_Avoid_: Colour scheme, skin, colour theme
+
+**Theme**:
+The translator's choice of appearance: System, Light or Dark. System follows
+the computer's own light or dark appearance and changes with it; Light and
+Dark are fixed. Choosing a Theme takes effect at once, with no restart, and
+the Theme announces the change so that everything on screen redraws in the
+matching Palette.
+_Avoid_: Mode, skin, dark mode (for the whole setting)
 
 ### Backup and transfer
 
@@ -436,3 +506,22 @@ _Avoid_: Message (unscoped), title
 One named value attached to a Log Entry, such as `project_id=21`. A value may
 contain spaces.
 _Avoid_: Parameter, extra, key=value pair (that is how a field is displayed)
+
+### Documentation screenshots
+
+**Shot**:
+One documentation screenshot: a named image file at a fixed size and location,
+captured from the running app in a defined state. The Shot List is the single
+record of which Shots exist and how each is taken.
+_Avoid_: Screenshot (unscoped — it may mean any capture), image, figure
+
+**Shot List**:
+The versioned file that declares every Shot: its filename, destination, pixel
+size, the project and position it shows, and the documentation pages that use it.
+_Avoid_: Shotlist markdown, checklist, manifest
+
+**Snapshot**:
+A consistent copy of the live database taken at the start of a capture run.
+The run works only on the Snapshot, never on the live database, and discards it
+afterwards. Not a Backup: it is not kept or restorable.
+_Avoid_: Backup, clone, test database

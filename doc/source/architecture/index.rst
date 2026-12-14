@@ -48,4 +48,5 @@ writing instructions.
    adr_0033_scriptorium_preferences_dialog
    adr_0034_scriptorium_remembered_annotations_dialog
    adr_0035_scriptorium_edit_project_dialog
+   adr_0036_qtscreenshotter
    adr_0038_scriptorium_logs_window
