@@ -95,9 +95,11 @@ def _register_commands() -> None:
         Populates the handler registry.
 
     """
+    from qtscreenshotter.bootstrap import run_bootstrap  # noqa: PLC0415
     from qtscreenshotter.check import run_check  # noqa: PLC0415
     from qtscreenshotter.status import run_status  # noqa: PLC0415
 
+    register_handler("bootstrap", run_bootstrap)
     register_handler("check", run_check)
     register_handler("status", run_status)
 
