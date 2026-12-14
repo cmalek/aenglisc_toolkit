@@ -1,5 +1,5 @@
 """Tests for ``build_app_for_capture``: the headless build used by qtscreenshotter."""
-# ruff: noqa: S101, ARG001, ARG002, ARG005
+# ruff: noqa: S101, ARG001, ARG005
 
 from __future__ import annotations
 
@@ -80,14 +80,14 @@ def test_capture_build_applies_requested_theme(capture_env, monkeypatch):
 def test_create_application_still_uses_configure_identity(monkeypatch):
     calls = []
 
-    class Stop(Exception):
+    class StopError(Exception):
         pass
 
     def fake_identity():
         calls.append("identity")
-        raise Stop
+        raise StopError
 
     monkeypatch.setattr(application, "configure_identity", fake_identity)
-    with pytest.raises(Stop):
+    with pytest.raises(StopError):
         application.create_application()
     assert calls == ["identity"]
