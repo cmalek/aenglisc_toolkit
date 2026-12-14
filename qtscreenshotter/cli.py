@@ -96,8 +96,10 @@ def _register_commands() -> None:
 
     """
     from qtscreenshotter.check import run_check  # noqa: PLC0415
+    from qtscreenshotter.status import run_status  # noqa: PLC0415
 
     register_handler("check", run_check)
+    register_handler("status", run_status)
 
 
 _register_commands()
