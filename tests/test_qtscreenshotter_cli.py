@@ -29,8 +29,11 @@ def test_unknown_command_exits_2() -> None:
     assert exc.value.code == EXIT_USAGE
 
 
-def test_unregistered_handler_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+def test_unregistered_handler_exits_2(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A known command without a handler reports "not implemented"."""
+    monkeypatch.setattr("qtscreenshotter.cli._HANDLERS", {})
     assert main(["status"]) == EXIT_USAGE
     assert "not implemented" in capsys.readouterr().err
 
