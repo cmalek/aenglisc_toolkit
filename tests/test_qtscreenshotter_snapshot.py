@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import os
 import sqlite3
 from pathlib import Path
 
@@ -76,14 +75,16 @@ def test_snapshot_reads_through_wal_when_app_running(tmp_path: Path) -> None:
     wal = live.with_name("live.db-wal")
     assert wal.exists()
     db_before, wal_before = _sha(live), _sha(wal)
+    listing = {p.name for p in tmp_path.iterdir()}
     Snapshot.take(live, tmp_path / "snap.db")
+    assert {p.name for p in tmp_path.iterdir()} - listing == {"snap.db"}
     assert _rows(tmp_path / "snap.db") == [1, 2]
     assert _sha(live) == db_before
     assert _sha(wal) == wal_before
     writer.close()
 
 
-def test_snapshot_fails_clearly_on_read_only_directory(tmp_path: Path) -> None:
+def test_snapshot_fails_clearly_on_missing_db(tmp_path: Path) -> None:
     ro = tmp_path / "ro"
     ro.mkdir()
     ro.chmod(0o555)
@@ -93,6 +94,39 @@ def test_snapshot_fails_clearly_on_read_only_directory(tmp_path: Path) -> None:
     finally:
         ro.chmod(0o755)
     assert not (ro / "missing.db").exists()
+
+
+def test_snapshot_refuses_stale_wal_without_shm(tmp_path: Path) -> None:
+    live = tmp_path / "live.db"
+    _make_wal_db(live).close()
+    wal = live.with_name("live.db-wal")
+    wal.write_bytes(b"\x00" * 64)
+    shm = live.with_name("live.db-shm")
+    shm.unlink(missing_ok=True)
+    before = _sha(live)
+    with pytest.raises(SnapshotError, match="Stale WAL"):
+        Snapshot.take(live, tmp_path / "snap.db")
+    assert not shm.exists()
+    assert _sha(live) == before
+    assert not (tmp_path / "snap.db").exists()
+
+
+def test_snapshot_refuses_stale_wal_in_read_only_directory(
+    tmp_path: Path,
+) -> None:
+    ro = tmp_path / "ro"
+    ro.mkdir()
+    live = ro / "live.db"
+    _make_wal_db(live).close()
+    live.with_name("live.db-wal").write_bytes(b"\x00" * 64)
+    live.with_name("live.db-shm").unlink(missing_ok=True)
+    ro.chmod(0o555)
+    try:
+        with pytest.raises(SnapshotError):
+            Snapshot.take(live, tmp_path / "snap.db")
+    finally:
+        ro.chmod(0o755)
+    assert not live.with_name("live.db-shm").exists()
 
 
 def test_snapshot_rejects_non_database(tmp_path: Path) -> None:
@@ -166,4 +200,3 @@ def test_resolve_live_db_honours_env(
 ) -> None:
     monkeypatch.setenv("AENGLISC_TOOLKIT_DB_PATH", str(tmp_path / "env.db"))
     assert resolve_live_db(None) == tmp_path / "env.db"
-    assert os.environ["AENGLISC_TOOLKIT_DB_PATH"]

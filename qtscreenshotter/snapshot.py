@@ -72,12 +72,20 @@ class Snapshot:
             Creates or overwrites ``dest``.
 
         Raises:
-            SnapshotError: If the live database is missing, unreadable, or
-                not a SQLite database.
+            SnapshotError: If the live database is missing, unreadable, not
+                a SQLite database, or has a stale ``-wal`` without ``-shm``.
 
         """
         if not live_db.is_file():
             msg = f"Live database not found: {live_db}"
+            raise SnapshotError(msg)
+        wal = live_db.with_name(live_db.name + "-wal")
+        shm = live_db.with_name(live_db.name + "-shm")
+        if wal.exists() and not shm.exists():
+            msg = (
+                f"Stale WAL without shared-memory file next to {live_db}; "
+                "open and close the app once so it checkpoints, then retry."
+            )
             raise SnapshotError(msg)
         src = dst = None
         try:
@@ -85,6 +93,7 @@ class Snapshot:
             dst = sqlite3.connect(dest)
             src.backup(dst, pages=-1)
         except sqlite3.Error as exc:
+            dest.unlink(missing_ok=True)
             msg = f"Cannot snapshot live database {live_db}: {exc}"
             raise SnapshotError(msg) from exc
         finally:
@@ -116,7 +125,9 @@ class LiveFileWitness:
     Records size and mtime of the live database files to detect changes.
 
     A change is informational: the running app legitimately writes its own
-    database; this only shows the tool did not do so unnoticed.
+    database; this only shows the tool did not do so unnoticed. With the app
+    running, ``mode=ro`` reads can update the live ``-shm``, so a ``-shm``
+    change is expected and informational.
 
     Args:
         live_db: The live database file.

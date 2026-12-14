@@ -46,7 +46,7 @@ class ScratchArea:
         Snapshot database path; backups and the lock live beside it.
 
         Returns:
-            The directory path.
+            The database file path.
 
         """
         return self.root / "projects" / "default.db"

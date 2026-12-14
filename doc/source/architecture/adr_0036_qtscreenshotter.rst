@@ -94,7 +94,11 @@ pages=-1)`` in one step. The URI is ``file:<live>?mode=ro`` when
 ``<live>-wal`` exists (the real app is running and already owns the WAL
 files), and ``file:<live>?immutable=1`` when it does not, so no ``-shm`` or
 ``-wal`` file is created beside the live database and nothing is
-checkpointed. This is consistent while the app is open in WAL mode. A live
+checkpointed. A ``-wal`` without a ``-shm`` (a stale WAL left by a crashed
+app) is refused, since opening it would create the ``-shm``; with both
+present the tool treats the app as running and reads with ``mode=ro``, which
+may update the live ``-shm`` but never the ``.db`` or ``-wal`` bytes. This is
+consistent while the app is open in WAL mode. A live
 database on read-only media with a running app fails the run with a clear
 message. The live DB path is the pre-existing
 ``AENGLISC_TOOLKIT_DB_PATH`` if set, else ``resolve_project_db_path()``; a
