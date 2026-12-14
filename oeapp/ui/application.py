@@ -13,7 +13,7 @@ from oeapp.ui.dialogs.instance_lock_notice import InstanceLockNotice
 from oeapp.utils import get_resource_path, migrate_legacy_data_path
 
 from .main_window import MainWindow
-from .theming import apply_theme, migrate_theme_setting
+from .theming import THEME_KEY, apply_theme, migrate_theme_setting
 
 #: Fonts.
 FONTS = [
@@ -157,3 +157,34 @@ def create_application() -> QApplication:
 
     QTimer.singleShot(0, window._show_startup_dialog)
     return app
+
+
+def build_app_for_capture(theme: str) -> tuple[QApplication, MainWindow]:
+    """
+    Build the application and main window for screenshot capture (ADR 0036 D6).
+
+    Unlike :func:`create_application` this takes no instance lock, runs no
+    legacy migration, configures no logging, creates no tray icon and schedules
+    no startup dialog. The caller is responsible for isolation.
+
+    Args:
+        theme: The theme setting to store and apply (``light``, ``dark`` ...).
+
+    Side Effects:
+        Creates the ``QApplication`` when none exists, registers fonts, writes
+        the theme key to ``QSettings``, applies the theme and shows a window.
+
+    Returns:
+        The application and the shown main window.
+
+    """
+    app = QApplication.instance()
+    if not isinstance(app, QApplication):
+        app = QApplication(sys.argv)
+    register_fonts()
+    apply_ui_font(app)
+    QSettings().setValue(THEME_KEY, theme)
+    apply_theme(theme)
+    window = MainWindow()
+    window.show()
+    return app, window
