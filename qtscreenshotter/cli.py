@@ -7,6 +7,8 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from qtscreenshotter.capture import add_capture_arguments
+
 #: A command handler receives parsed arguments and returns an exit code.
 Handler = Callable[[argparse.Namespace], int]
 
@@ -64,7 +66,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     for name, help_text in COMMANDS.items():
-        sub.add_parser(name, help=help_text, description=help_text)
+        subparser = sub.add_parser(name, help=help_text, description=help_text)
+        if name == "capture":
+            add_capture_arguments(subparser)
     return parser
 
 
@@ -96,12 +100,15 @@ def _register_commands() -> None:
 
     """
     from qtscreenshotter.bootstrap import run_bootstrap  # noqa: PLC0415
+    from qtscreenshotter.capture import run_capture, run_promote  # noqa: PLC0415
     from qtscreenshotter.check import run_check  # noqa: PLC0415
     from qtscreenshotter.status import run_status  # noqa: PLC0415
 
     register_handler("bootstrap", run_bootstrap)
     register_handler("check", run_check)
     register_handler("status", run_status)
+    register_handler("capture", run_capture)
+    register_handler("promote", run_promote)
 
 
 _register_commands()

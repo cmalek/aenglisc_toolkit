@@ -46,7 +46,7 @@ height = 360
 id = "dark"
 file = "screenshot-dark.png"
 width = 1337
-height = 1004
+height = 1006
 theme = "dark"
 
 [[shot]]
@@ -187,6 +187,7 @@ id = "themes"
 file = "screenshot-themes.png"
 kind = "composite"
 inputs = ["light", "dark"]
+split = 0.515
 width = 1337
 height = 1006
 

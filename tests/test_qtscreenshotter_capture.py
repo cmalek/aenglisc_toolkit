@@ -1,0 +1,210 @@
+"""Tests for the capture and promote commands, with a fake runner."""
+
+from __future__ import annotations
+
+import json
+from typing import TYPE_CHECKING
+
+from PIL import Image
+from qtscreenshotter.capture import CaptureCommand
+from qtscreenshotter.cli import build_parser
+from qtscreenshotter.runner import ShotResult
+from qtscreenshotter.shotlist import ShotList
+from qtscreenshotter.snapshot import WitnessReport
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from pathlib import Path
+
+    import pytest
+    from qtscreenshotter.scratch import ScratchArea
+
+_TOML = """\
+[[shot]]
+id = "light"
+file = "screenshot-light.png"
+width = 20
+height = 10
+
+[[shot]]
+id = "dark"
+file = "screenshot-dark.png"
+width = 20
+height = 10
+theme = "dark"
+
+[[shot]]
+id = "themes"
+file = "screenshot-themes.png"
+kind = "composite"
+inputs = ["light", "dark"]
+split = 0.5
+width = 20
+height = 10
+
+[[shot]]
+id = "other"
+file = "screenshot-other.png"
+width = 20
+height = 10
+"""
+
+
+def _noisy(path: Path, size: tuple[int, int], seed: int) -> None:
+    img = Image.new("RGBA", size, (5, 5, 5, 255))
+    for x in range(size[0]):
+        img.putpixel((x, x % size[1]), (seed * 30, x * 3 % 255, 99, 255))
+    img.save(path)
+
+
+class FakeRunner:
+    """Writes staged PNGs instead of starting a worker."""
+
+    instances: list[FakeRunner] = []  # noqa: RUF012
+
+    def __init__(
+        self,
+        scratch: ScratchArea,
+        shotlist: ShotList,
+        live_db: Path,
+        size_for: dict[str, tuple[int, int]] | None = None,
+        failing: Sequence[str] = (),
+    ) -> None:
+        self.scratch = scratch
+        self.shotlist = shotlist
+        self.live_db = live_db
+        self.size_for = size_for or {}
+        self.failing = failing
+        self.calls: list[tuple[Sequence[str] | None, Sequence[str]]] = []
+        self.witness: WitnessReport | None = WitnessReport(
+            changed=True, details="default.db-shm: mtime"
+        )
+        FakeRunner.instances.append(self)
+
+    def run(self, ids: Sequence[str] | None, themes: Sequence[str]) -> list[ShotResult]:
+        self.calls.append((ids, themes))
+        staged = self.scratch.staged_dir
+        staged.mkdir(parents=True, exist_ok=True)
+        results = []
+        for shot_id in ids or []:
+            if shot_id in self.failing:
+                results.append(ShotResult(shot_id, ok=False, message="boom"))
+                continue
+            shot = self.shotlist.get(shot_id)
+            size = self.size_for.get(shot_id, (shot.width * 2, shot.height * 2))
+            _noisy(staged / f"{shot_id}.png", size, 1 if shot.theme == "light" else 2)
+            results.append(ShotResult(shot_id, ok=True, message=""))
+        return results
+
+
+def _repo(tmp_path: Path, doc: str = "") -> Path:
+    (tmp_path / "doc" / "source").mkdir(parents=True)
+    (tmp_path / "doc" / "screenshots.toml").write_text(_TOML, encoding="utf-8")
+    if doc:
+        (tmp_path / "doc" / "source" / "page.rst").write_text(doc, encoding="utf-8")
+    return tmp_path
+
+
+def _run(repo: Path, argv: list[str], **runner_kw: object) -> int:
+    FakeRunner.instances.clear()
+
+    def factory(scratch: ScratchArea, shotlist: ShotList, db: Path) -> FakeRunner:
+        return FakeRunner(scratch, shotlist, db, **runner_kw)  # type: ignore[arg-type]
+
+    args = build_parser().parse_args(["--repo", str(repo), "capture", *argv])
+    return CaptureCommand(factory)(args)
+
+
+def test_capture_only_themes_also_captures_inputs(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    code = _run(repo, ["--only", "themes", "--db", str(tmp_path / "x.db")])
+    ids, themes = FakeRunner.instances[0].calls[0]
+    assert sorted(ids or []) == ["dark", "light"]
+    assert list(themes) == ["light", "dark"]
+    assert code == 0
+    assert (repo / ".qtscreenshotter" / "staged" / "themes.png").is_file()
+
+
+def test_page_filter_selects_shots_on_that_page(tmp_path: Path) -> None:
+    repo = _repo(tmp_path, ".. image:: _static/screenshot-other.png\n")
+    _run(repo, ["--page", "page", "--db", str(tmp_path / "x.db")])
+    assert FakeRunner.instances[0].calls[0][0] == ["other"]
+
+
+def test_theme_filter_limits_to_declared_theme(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _run(repo, ["--theme", "dark", "--db", str(tmp_path / "x.db")])
+    assert FakeRunner.instances[0].calls[0] == (["dark"], ["dark"])
+
+
+def test_capture_prints_table_and_witness(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _repo(tmp_path)
+    code = _run(
+        repo,
+        ["--only", "light", "other", "--db", str(tmp_path / "x.db")],
+        failing=["other"],
+    )
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "ok      light" in out
+    assert "FAILED  other  boom" in out
+    assert "live files: changed (informational" in out
+    assert not (repo / "doc" / "source" / "_static").exists()
+
+
+def test_capture_promotes_only_with_flag(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _run(repo, ["--only", "light", "--db", str(tmp_path / "x.db")])
+    assert not (repo / "doc" / "source" / "_static" / "screenshot-light.png").exists()
+    _run(repo, ["--only", "light", "--promote", "--db", str(tmp_path / "x.db")])
+    assert (repo / "doc" / "source" / "_static" / "screenshot-light.png").is_file()
+
+
+def test_accept_size_rewrites_toml_after_validation(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    code = _run(
+        repo,
+        ["--only", "other", "--accept-size", "--db", str(tmp_path / "x.db")],
+        size_for={"other": (60, 40)},
+    )
+    shots = {s.id: s for s in ShotList.load(repo / "doc" / "screenshots.toml").shots}
+    assert (shots["other"].width, shots["other"].height) == (30, 20)
+    assert code == 0
+
+
+def test_size_mismatch_without_accept_size_fails(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    code = _run(
+        repo,
+        ["--only", "other", "--db", str(tmp_path / "x.db")],
+        size_for={"other": (60, 40)},
+    )
+    shots = {s.id: s for s in ShotList.load(repo / "doc" / "screenshots.toml").shots}
+    assert code == 1
+    assert shots["other"].width == 20
+
+
+def test_promote_refuses_shot_with_failed_result_even_if_png_staged(
+    tmp_path: Path,
+) -> None:
+    from qtscreenshotter.capture import run_promote  # noqa: PLC0415
+
+    repo = _repo(tmp_path)
+    staged = repo / ".qtscreenshotter" / "staged"
+    staged.mkdir(parents=True)
+    _noisy(staged / "light.png", (40, 20), 1)
+    _noisy(staged / "other.png", (40, 20), 2)
+    lines = [
+        {"id": "light", "ok": True, "message": ""},
+        {"id": "other", "ok": False, "message": "boom"},
+    ]
+    (staged / "results-light.jsonl").write_text(
+        "\n".join(json.dumps(x) for x in lines), encoding="utf-8"
+    )
+    args = build_parser().parse_args(["--repo", str(repo), "promote"])
+    assert run_promote(args) == 0
+    static = repo / "doc" / "source" / "_static"
+    assert (static / "screenshot-light.png").is_file()
+    assert not (static / "screenshot-other.png").exists()
