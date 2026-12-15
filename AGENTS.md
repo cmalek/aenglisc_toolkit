@@ -130,9 +130,11 @@ Application code logs through structlog only.
   `logger.warning("db.pragma.failed", pragma=name)`. Never use `%s` or f-string
   messages, and never pass `extra={...}` (the JSON file renderer drops it).
 - Do not call `logging.getLogger` in `oeapp/`. The only exceptions are
-  `oeapp/services/logs.py` (logging configuration) and the historical Alembic
-  revision scripts in `oeapp/models/alembic/versions/`, which are shipped history
-  and are not rewritten.
+  `oeapp/services/logs.py` (logging configuration) and `oeapp/models/alembic/`
+  (Alembic's `env.py` and the historical revision scripts, which are shipped
+  history and are not rewritten).
+- Where importing `oeapp.services` would be circular (for example `oeapp/db.py`
+  and `oeapp/commands/abstract.py`), use `structlog.get_logger(__name__)` directly.
 - Records from third-party libraries that use stdlib `logging` are enriched by the
   `foreign_pre_chain` in `configure_logging`; do not add per-library handlers.
 - A guard enforces the ban (ADR 0038, D3). If it fails, convert the call site; do

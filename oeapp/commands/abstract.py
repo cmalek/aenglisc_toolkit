@@ -1,11 +1,12 @@
 """Command pattern for undo/redo functionality."""
 
 import functools
-import logging
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
+
+import structlog
 
 from oeapp.models.mixins import SessionMixin
 
@@ -16,7 +17,7 @@ if TYPE_CHECKING:
 _DEPTH_KEY = "command_unit_of_work_depth"
 
 #: Logger for unit-of-work failures that cannot be raised.
-_LOGGER = logging.getLogger(__name__)
+_LOGGER = structlog.get_logger(__name__)
 
 
 def _unit_of_work(method: Callable[..., bool]) -> Callable[..., bool]:
@@ -137,7 +138,7 @@ def _abandon_unit_of_work(session: "Session", savepoint: "SessionTransaction") -
             savepoint.rollback()
         session.commit()
     except Exception:
-        _LOGGER.exception("Could not close a failed command's unit of work")
+        _LOGGER.exception("command.unit_of_work.close_failed")
         _roll_back_quietly(session)
 
 
@@ -177,7 +178,7 @@ def _roll_back_quietly(session: "Session") -> None:
     try:
         session.rollback()
     except Exception:
-        _LOGGER.exception("Could not roll back the session")
+        _LOGGER.exception("command.session.rollback_failed")
 
 
 @dataclass

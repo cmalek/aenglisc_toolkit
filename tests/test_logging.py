@@ -56,3 +56,41 @@ def test_log_rotation(temp_log_dir):
     # TimedRotatingFileHandler converts interval to seconds internally for certain 'when' values
     assert handler.interval == 21 * 24 * 60 * 60
     assert handler.backupCount == 5
+
+
+def _last_record(log_file: Path) -> dict:
+    for handler in logging.getLogger().handlers:
+        handler.flush()
+    return json.loads(log_file.read_text().strip().splitlines()[-1])
+
+
+def test_stdlib_record_is_enriched(temp_log_dir):
+    """Foreign stdlib records get level, logger and timestamp."""
+    configure_logging()
+    logging.getLogger("lib.x").info("hello")
+    rec = _last_record(get_log_file_path())
+    assert rec["event"] == "hello"
+    assert rec["level"] == "info"
+    assert rec["logger"] == "lib.x"
+    assert "timestamp" in rec
+
+
+def test_stdlib_exception_has_exception_string_not_exc_info_list(temp_log_dir):
+    """Stdlib logging.exception yields an exception string."""
+    configure_logging()
+    try:
+        raise ValueError("x")
+    except ValueError:
+        logging.getLogger("lib.x").exception("boom")
+    rec = _last_record(get_log_file_path())
+    assert "Traceback" in rec["exception"]
+    assert "exc_info" not in rec
+
+
+def test_structlog_record_unchanged(temp_log_dir):
+    """Regression pin: structlog records keep their shape."""
+    configure_logging()
+    get_logger("t").info("evt", a=1)
+    rec = _last_record(get_log_file_path())
+    assert rec["a"] == 1
+    assert rec["logger"] == "t"

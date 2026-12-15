@@ -1,6 +1,5 @@
 """SQLAlchemy database setup for Ænglisc Toolkit."""
 
-import logging
 import os
 import threading
 from collections.abc import Callable, Iterator
@@ -8,6 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, cast
 
+import structlog
 from sqlalchemy import Engine, create_engine, event, inspect, text
 from sqlalchemy.exc import UnboundExecutionError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -47,7 +47,7 @@ DEFAULT_SQLITE_TEMP_STORE: Final[str] = "MEMORY"
 DEFAULT_SQLITE_WAL_AUTOCHECKPOINT_PAGES: Final[int] = 2000
 
 #: Logger.
-_LOGGER = logging.getLogger(__name__)
+_LOGGER = structlog.get_logger(__name__)
 
 
 class _RuntimeState:
@@ -86,15 +86,11 @@ def _parse_env_int(name: str, default: int, minimum: int = 0) -> int:
     try:
         value = int(raw)
     except ValueError:
-        _LOGGER.warning(
-            "Invalid SQLite integer env var; using default",
-            extra={"env_var": name},
-        )
+        _LOGGER.warning("db.sqlite.env_int_invalid", env_var=name)
         return default
     if value < minimum:
         _LOGGER.warning(
-            "SQLite integer env var below minimum; using default",
-            extra={"env_var": name, "minimum": minimum},
+            "db.sqlite.env_int_below_minimum", env_var=name, minimum=minimum
         )
         return default
     return value
@@ -119,8 +115,9 @@ def _parse_env_choice(name: str, default: str, allowed_values: set[str]) -> str:
     value = raw.strip().upper()
     if value not in allowed_values:
         _LOGGER.warning(
-            "Invalid SQLite enum env var; using default",
-            extra={"env_var": name, "allowed_values": sorted(allowed_values)},
+            "db.sqlite.env_choice_invalid",
+            env_var=name,
+            allowed_values=sorted(allowed_values),
         )
         return default
     return value

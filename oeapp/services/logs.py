@@ -4,7 +4,7 @@ import logging
 import logging.handlers
 import os
 import sys
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import structlog
 
@@ -48,7 +48,7 @@ def configure_logging() -> None:
     log_file = get_log_file_path()
 
     # Shared processors for both structlog and standard logging
-    processors = [
+    processors: list[Any] = [
         structlog.stdlib.add_log_level,
         structlog.stdlib.add_logger_name,
         structlog.processors.TimeStamper(fmt="iso"),
@@ -67,6 +67,7 @@ def configure_logging() -> None:
     file_handler.setFormatter(
         structlog.stdlib.ProcessorFormatter(
             processor=structlog.processors.JSONRenderer(),
+            foreign_pre_chain=processors,
         )
     )
     handlers = [file_handler]
@@ -77,6 +78,7 @@ def configure_logging() -> None:
         console_handler.setFormatter(
             structlog.stdlib.ProcessorFormatter(
                 processor=structlog.dev.ConsoleRenderer(),
+                foreign_pre_chain=processors,
             )
         )
         handlers.append(console_handler)  # type: ignore[arg-type]

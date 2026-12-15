@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import logging
 from typing import TYPE_CHECKING, Final
+
+from oeapp.services.logs import get_logger
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -11,7 +12,7 @@ if TYPE_CHECKING:
     from oeapp.ui.sentence_card import SentenceCard
 
 #: Module logger.
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class EditModeGuard:
@@ -92,7 +93,7 @@ class EditModeGuard:
         if not editing:
             self.reset()
             return False
-        logger.debug("Blocked %s: a sentence is in edit mode", what)
+        logger.debug("edit_mode_guard.blocked", what=what)
         for card in editing:
             card.flash_edit_outline()
         self._show_message(self._message)

@@ -172,16 +172,18 @@ Two changes, so every record carries level, logger and time.
 
 1. **Own code moves to structlog.** ``commands/abstract.py``, ``db.py`` and
    ``ui/edit_mode_guard.py`` replace ``logging.getLogger(__name__)`` with
-   ``get_logger(__name__)``. Each call becomes an event name plus bound fields in
+   ``get_logger(__name__)``; ``db.py`` and ``commands/abstract.py`` call
+   ``structlog.get_logger(__name__)`` directly, because importing
+   ``oeapp.services.logs`` from them is circular. Each call becomes an event name plus bound fields in
    the style the rest of the app uses (``logger.warning("db.pragma.failed",
    pragma=name)``), not a formatted string: the window shows fields as
    ``key=value`` and Filter matches them. ``exception`` calls keep their
-   traceback (``logger.exception``). The two historical Alembic revision scripts
-   are **left as they are**: they are shipped, immutable history, and rewriting a
-   revision's body buys nothing the pre-chain below does not give. A guard, agreed with the project owner and recorded as a rule in
-   ``AGENTS.md`` ("Logging"), keeps new code from reintroducing it: either ruff ``TID251`` banning ``logging.getLogger`` in
-   ``oeapp/`` (excluding ``services/logs.py`` and the migration versions) or a
-   repo test; the plan picks the cheaper of the two.
+   traceback (``logger.exception``). Everything under ``oeapp/models/alembic/`` (``env.py`` and the two historical revision scripts)
+   is **left as it is**: they are shipped, immutable history, and rewriting a
+   revision's body buys nothing the pre-chain below does not give. A guard, recorded as a rule in ``AGENTS.md`` ("Logging"), keeps new code from
+   reintroducing it: ``tests/test_no_stdlib_logging.py`` walks ``oeapp/`` with
+   ``ast`` and fails on any stdlib ``getLogger`` outside ``services/logs.py`` and
+   ``models/alembic/``.
 2. **Dependencies' records get a ``foreign_pre_chain``.** ``configure_logging``
    gives both ``ProcessorFormatter`` instances ``foreign_pre_chain=processors``:
    the **whole** shared list it already builds (``add_log_level``,
