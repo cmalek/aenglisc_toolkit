@@ -8,6 +8,15 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from qtscreenshotter.capture import add_capture_arguments
+from qtscreenshotter.log import (
+    DEFAULT_LOG_FORMAT,
+    LOG_FORMATS,
+    configure_logging,
+    get_logger,
+)
+
+#: The module logger.
+log = get_logger(__name__)
 
 #: A command handler receives parsed arguments and returns an exit code.
 Handler = Callable[[argparse.Namespace], int]
@@ -64,6 +73,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path.cwd(),
         help="repository root (default: current directory)",
     )
+    parser.add_argument(
+        "--log-format",
+        choices=LOG_FORMATS,
+        default=DEFAULT_LOG_FORMAT,
+        help="log output: human-readable text (default) or one JSON object per line",
+    )
     sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     for name, help_text in COMMANDS.items():
         subparser = sub.add_parser(name, help=help_text, description=help_text)
@@ -84,9 +99,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     """
     args = build_parser().parse_args(argv)
+    configure_logging(args.log_format)
     handler = _HANDLERS.get(args.command)
     if handler is None:
-        sys.stderr.write(f"qtscreenshotter {args.command}: not implemented\n")
+        log.error("not implemented", command=args.command)
         return 2
     return handler(args)
 

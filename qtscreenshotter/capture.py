@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import dataclasses
-import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -11,12 +10,16 @@ from typing import TYPE_CHECKING, Protocol
 
 from qtscreenshotter.composite import CompositeBuilder
 from qtscreenshotter.docrefs import DocReferenceScanner
+from qtscreenshotter.log import get_logger
 from qtscreenshotter.runner import CaptureRunner, ResultCollector, ShotResult
 from qtscreenshotter.scratch import ScratchArea
 from qtscreenshotter.shotlist import ShotList, ShotListError
 from qtscreenshotter.shotlist_edit import ShotListEditor
 from qtscreenshotter.snapshot import resolve_live_db
 from qtscreenshotter.staging import Promoter, PromoteReport, StagedImageValidator
+
+#: The module logger.
+log = get_logger(__name__)
 
 if TYPE_CHECKING:
     import argparse
@@ -264,9 +267,11 @@ class SizeAcceptor:
         if px_w % _SCALE or px_h % _SCALE:
             return None
         width, height = px_w // _SCALE, px_h // _SCALE
-        sys.stdout.write(
-            f"accept-size {shot.id}: declared size "
-            f"{shot.width}x{shot.height} -> {width}x{height}\n"
+        log.info(
+            "accept-size",
+            shot=shot.id,
+            declared=f"{shot.width}x{shot.height}",
+            accepted=f"{width}x{height}",
         )
         original = self.shotlist_file.read_text(encoding="utf-8")
         try:
@@ -274,7 +279,7 @@ class SizeAcceptor:
             ShotList.load(self.shotlist_file)
         except (KeyError, ShotListError, OSError) as exc:
             self.shotlist_file.write_text(original, encoding="utf-8")
-            sys.stderr.write(f"accept-size {shot.id}: edit failed, restored: {exc}\n")
+            log.error("accept-size edit failed, restored", shot=shot.id, error=str(exc))  # noqa: TRY400 - expected failure, no traceback
             return None
         return dataclasses.replace(shot, width=width, height=height)
 
@@ -298,7 +303,7 @@ def _load_shotlist(args: argparse.Namespace, command: str) -> ShotList | None:
     try:
         return ShotList.load(path)
     except ShotListError as exc:
-        sys.stderr.write(f"qtscreenshotter {command}: {exc}\n")
+        log.error("shot list not loaded", command=command, error=str(exc))  # noqa: TRY400 - expected failure, no traceback
         return None
 
 
@@ -319,7 +324,7 @@ def _write_promote_report(report: PromoteReport) -> None:
         ("skipped", report.skipped),
     ):
         for shot_id in ids:
-            sys.stdout.write(f"promote {label:<9} {shot_id}\n")
+            log.info("promote", outcome=label, shot=shot_id)
 
 
 class CaptureCommand:
@@ -365,10 +370,10 @@ class CaptureCommand:
                 args.only, args.page, args.theme
             )
         except ShotListError as exc:
-            sys.stderr.write(f"qtscreenshotter capture: {exc}\n")
+            log.error("selection failed", command="capture", error=str(exc))  # noqa: TRY400 - expected failure, no traceback
             return 1
         if not selection.ids:
-            sys.stderr.write("qtscreenshotter capture: no Shots selected\n")
+            log.error("no Shots selected", command="capture")
             return 1
         scratch = ScratchArea(args.repo / SCRATCH_DIR)
         runner = self.runner_factory(scratch, shotlist, resolve_live_db(args.db))
@@ -477,7 +482,8 @@ class CaptureCommand:
         for shot_id in selection.ids:
             ok, message = verdicts.get(shot_id, (False, "not captured"))
             state = "ok" if ok else "FAILED"
-            sys.stdout.write(f"{state:<7} {shot_id}  {message}".rstrip() + "\n")
+            emit = log.info if ok else log.error
+            emit("shot", shot=shot_id, state=state, message=message)
 
     @staticmethod
     def _print_witness(witness: WitnessReport | None) -> None:
@@ -494,12 +500,13 @@ class CaptureCommand:
         if witness is None:
             return
         if witness.changed:
-            sys.stdout.write(
-                "live files: changed (informational; -shm changes are expected "
-                f"while the app runs): {witness.details}\n"
+            log.warning(
+                "live files changed (informational; -shm changes are expected "
+                "while the app runs)",
+                details=witness.details,
             )
         else:
-            sys.stdout.write("live files: unchanged\n")
+            log.info("live files unchanged")
 
 
 def run_capture(args: argparse.Namespace) -> int:

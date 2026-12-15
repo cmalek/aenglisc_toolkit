@@ -124,4 +124,4 @@ def test_cli_check_exit_codes(
     assert main(args) == 0
     _doc(tmp_path, "screenshot-x.png")
     assert main(args) == 1
-    assert "unregistered-reference" in capsys.readouterr().out
+    assert "unregistered-reference" in capsys.readouterr().err

@@ -19,8 +19,11 @@ if "QT_QPA_PLATFORM" not in os.environ:
 
 import tempfile
 from pathlib import Path
-from typing import Final
+from collections.abc import Iterator
+from typing import Any, Final
 from unittest.mock import MagicMock, patch
+
+import structlog.testing
 
 # Set a temporary database path for tests before any other imports
 # This prevents oeapp.db from trying to create a directory in the user's home
@@ -839,3 +842,17 @@ def use_theme():
         apply_theme(name)
 
     return _use
+
+
+@pytest.fixture
+def events() -> Iterator[list[Any]]:
+    """
+    Collect structlog events emitted during a test.
+
+    Yields:
+        The live list of event dicts (``event``, ``log_level`` and the bound
+        key/values).
+
+    """
+    with structlog.testing.capture_logs() as captured:
+        yield captured

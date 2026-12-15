@@ -444,7 +444,9 @@ def test_real_worker_exits_3_for_unknown_revision(
     assert result.returncode == EXIT_NEWER_DB, result.stderr
     lines = result.stderr.strip().splitlines()
     assert len(lines) == 1
-    assert "deadbeef0000" in lines[0]
+    record = json.loads(lines[0])
+    assert record["level"] == "error"
+    assert "deadbeef0000" in record["event"]
 
 
 def test_runner_with_real_worker_reports_newer_database(

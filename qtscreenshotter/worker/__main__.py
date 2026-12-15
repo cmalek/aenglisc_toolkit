@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from qtscreenshotter.log import configure_logging, get_logger
 from qtscreenshotter.scratch import ScratchArea
 from qtscreenshotter.shotlist import THEMES, ShotList, ShotListError
 from qtscreenshotter.worker.isolation import (
@@ -282,6 +283,10 @@ class CaptureWorker:
             window.autosave_service.cancel()
 
 
+#: The module logger.
+log = get_logger(__name__)
+
+
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     """
     Parse the worker's command line.
@@ -324,10 +329,10 @@ def isolate(guard: IsolationGuard) -> int | None:
         guard.verify_paths()
         guard.check_revision()
     except IsolationError as exc:
-        sys.stderr.write(" ".join(str(exc).split()) + "\n")
+        log.error(" ".join(str(exc).split()))  # noqa: TRY400 - expected failure, no traceback
         return EXIT_ISOLATION
     except NewerDatabaseError as exc:
-        sys.stderr.write(" ".join(str(exc).split()) + "\n")
+        log.error(" ".join(str(exc).split()))  # noqa: TRY400 - expected failure, no traceback
         return EXIT_NEWER_DB
     return None
 
@@ -348,6 +353,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     """
     args = parse_args(argv)
+    # The parent parses this stream, so the worker always logs JSON.
+    configure_logging("json")
     scratch = ScratchArea(args.scratch)
     code = isolate(IsolationGuard(scratch.root))
     if code is not None:

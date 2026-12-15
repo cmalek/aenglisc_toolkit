@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from PIL import Image
 from qtscreenshotter.capture import CaptureCommand
@@ -137,8 +137,8 @@ def test_theme_filter_limits_to_declared_theme(tmp_path: Path) -> None:
     assert FakeRunner.instances[0].calls[0] == (["dark"], ["dark"])
 
 
-def test_capture_prints_table_and_witness(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+def test_capture_logs_results_and_witness(
+    tmp_path: Path, events: list[dict[str, Any]]
 ) -> None:
     repo = _repo(tmp_path)
     code = _run(
@@ -146,11 +146,14 @@ def test_capture_prints_table_and_witness(
         ["--only", "light", "other", "--db", str(tmp_path / "x.db")],
         failing=["other"],
     )
-    out = capsys.readouterr().out
     assert code == 1
-    assert "ok      light" in out
-    assert "FAILED  other  boom" in out
-    assert "live files: changed (informational" in out
+    shots = {e["shot"]: e for e in events if e["event"] == "shot"}
+    assert shots["light"]["state"] == "ok"
+    assert shots["light"]["log_level"] == "info"
+    assert shots["other"]["state"] == "FAILED"
+    assert shots["other"]["message"] == "boom"
+    assert shots["other"]["log_level"] == "error"
+    assert any(e["event"].startswith("live files changed") for e in events)
     assert not (repo / "doc" / "source" / "_static").exists()
 
 
@@ -262,14 +265,14 @@ def test_accept_size_does_not_match_id_substrings(tmp_path: Path) -> None:
     assert (shots["dark"].width, shots["dark"].height) == (30, 20)
 
 
-def test_accept_size_prints_change_before_writing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_accept_size_logs_change_before_writing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, events: list[dict[str, Any]]
 ) -> None:
     repo = _repo(tmp_path)
-    seen: list[str] = []
+    seen: list[list[dict[str, Any]]] = []
 
     def spy(self: object, shot_id: str, width: int, height: int) -> None:
-        seen.append(capsys.readouterr().out)
+        seen.append(list(events))
 
     monkeypatch.setattr("qtscreenshotter.capture.ShotListEditor.set_size", spy)
     _run(
@@ -277,11 +280,14 @@ def test_accept_size_prints_change_before_writing(
         ["--only", "other", "--accept-size", "--db", str(tmp_path / "x.db")],
         size_for={"other": (60, 40)},
     )
-    assert "accept-size other: declared size 20x10 -> 30x20" in seen[0]
+    logged = [e for e in seen[0] if e["event"] == "accept-size"]
+    assert logged
+    assert logged[0]["shot"] == "other"
+    assert (logged[0]["declared"], logged[0]["accepted"]) == ("20x10", "30x20")
 
 
 def test_accept_size_restores_file_when_edit_breaks_it(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, events: list[dict[str, Any]]
 ) -> None:
     repo = _repo(tmp_path)
 
@@ -296,7 +302,7 @@ def test_accept_size_restores_file_when_edit_breaks_it(
     )
     assert code == 1
     assert (repo / "doc" / "screenshots.toml").read_text(encoding="utf-8") == _TOML
-    assert "restored" in capsys.readouterr().err
+    assert any("restored" in e["event"] for e in events)
 
 
 def test_composite_with_theme_filter_kept_only_when_named(tmp_path: Path) -> None:
@@ -321,7 +327,7 @@ def test_stale_composite_removed_when_inputs_fail(tmp_path: Path) -> None:
 
 
 def test_garbage_staged_image_fails_shot_not_crash(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, events: list[dict[str, Any]]
 ) -> None:
     from qtscreenshotter.capture import run_promote  # noqa: PLC0415
 
@@ -334,12 +340,14 @@ def test_garbage_staged_image_fails_shot_not_crash(
     )
     args = build_parser().parse_args(["--repo", str(repo), "promote"])
     assert run_promote(args) == 0
-    assert "skipped   light" in capsys.readouterr().out
+    assert {"event": "promote", "outcome": "skipped", "shot": "light"}.items() <= next(
+        e for e in events if e["event"] == "promote"
+    ).items()
     assert not (repo / "doc" / "source" / "_static").exists()
 
 
 def test_capture_garbage_image_reported_failed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, events: list[dict[str, Any]]
 ) -> None:
     repo = _repo(tmp_path)
     original = FakeRunner.run
@@ -352,7 +360,9 @@ def test_capture_garbage_image_reported_failed(
     monkeypatch.setattr(FakeRunner, "run", junk_run)
     code = _run(repo, ["--only", "light", "--db", str(tmp_path / "x.db")])
     assert code == 1
-    assert "FAILED  light  cannot read staged image" in capsys.readouterr().out
+    failed = [e for e in events if e["event"] == "shot" and e["state"] == "FAILED"]
+    assert failed[0]["shot"] == "light"
+    assert "cannot read staged image" in failed[0]["message"]
 
 
 def test_promote_composite_path(tmp_path: Path) -> None:

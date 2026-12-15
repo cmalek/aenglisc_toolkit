@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-import sys
+from qtscreenshotter.log import get_logger
+
+#: The module logger.
+log = get_logger(__name__)
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -169,9 +172,9 @@ def run_bootstrap(args: argparse.Namespace) -> int:
     if not target.is_absolute():
         target = args.repo / target
     if target.exists():
-        sys.stderr.write(f"qtscreenshotter bootstrap: {target} already exists\n")
+        log.error("shot list already exists", command="bootstrap", path=str(target))
         return 1
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(Bootstrapper(args.repo).build(), encoding="utf-8")
-    sys.stdout.write(f"wrote {target}\n")
+    log.info("wrote shot list", path=str(target))
     return 0

@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
-import sys
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from PIL import Image
 
 from qtscreenshotter.docrefs import DocReferenceScanner
+from qtscreenshotter.log import get_logger
 from qtscreenshotter.scenes import scene_names
 from qtscreenshotter.shotlist import ShotList, ShotListError
+
+#: The module logger.
+log = get_logger(__name__)
 
 if TYPE_CHECKING:
     import argparse
@@ -239,9 +242,9 @@ def run_check(args: argparse.Namespace) -> int:
     try:
         shotlist = ShotList.load(shotlist_path)
     except ShotListError as exc:
-        sys.stderr.write(f"qtscreenshotter check: {exc}\n")
+        log.error("shot list not loaded", command="check", error=str(exc))  # noqa: TRY400 - expected failure, no traceback
         return 1
     findings = ShotListChecker(args.repo, shotlist, scene_names()).run()
     for finding in findings:
-        sys.stdout.write(f"{finding.code}: {finding.message}\n")
+        log.warning(finding.message, code=finding.code, shot=finding.shot_id)
     return 1 if findings else 0

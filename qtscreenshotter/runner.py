@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from qtscreenshotter.log import message_of
 from qtscreenshotter.snapshot import LiveFileWitness, Snapshot, WitnessReport
 
 if TYPE_CHECKING:
@@ -99,7 +100,7 @@ class WorkerExit:
 
         """
         lines = [line.strip() for line in self.stderr.splitlines() if line.strip()]
-        return lines[-1] if lines else ""
+        return message_of(lines[-1]) if lines else ""
 
 
 class WorkerProcess:

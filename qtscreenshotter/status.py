@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import inspect
 import subprocess
-import sys
 from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from qtscreenshotter.log import get_logger
 from qtscreenshotter.scenes import get_scene
 from qtscreenshotter.shotlist import ShotList, ShotListError
+
+#: The module logger.
+log = get_logger(__name__)
 
 if TYPE_CHECKING:
     import argparse
@@ -293,9 +296,9 @@ def run_status(args: argparse.Namespace) -> int:
         hint = ""
         if not shotlist_path.is_file():
             hint = f" (run 'qtscreenshotter bootstrap' to create {_SHOTLIST_REL})"
-        sys.stderr.write(f"qtscreenshotter status: {exc}{hint}\n")
+        log.error("shot list not loaded", command="status", error=f"{exc}{hint}")  # noqa: TRY400 - expected failure, no traceback
         return 1
     reporter = StatusReporter(args.repo, shotlist, GitChangeClock(args.repo))
     for shot, status in reporter.report():
-        sys.stdout.write(f"{status.value:<12} {shot.id}  {shot.file}\n")
+        log.info("status", shot=shot.id, status=status.value, file=shot.file)
     return 0
