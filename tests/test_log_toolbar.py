@@ -99,3 +99,15 @@ def test_status_bar_live_and_paused_text_and_height(qtbot):
     bar.set_live(False)
     assert bar.text() == "Paused"
     assert not _dot_present(bar)
+
+
+def test_level_button_paints_full_option_text_and_hint_fits_widest(qtbot):
+    button = LevelMenuButton()
+    qtbot.addWidget(button)
+    assert button.label_text() == "Info and above"
+    hint = button.sizeHint().width()
+    button.set_level("warning")
+    assert button.label_text() == "Warning and above"
+    assert button.sizeHint().width() == hint
+    widest = button.fontMetrics().horizontalAdvance("Warning and above")
+    assert hint >= widest + 60

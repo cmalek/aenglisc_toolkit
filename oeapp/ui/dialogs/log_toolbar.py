@@ -96,13 +96,37 @@ class LevelMenuButton(ThemedWidgetMixin, QToolButton):
         group = QActionGroup(menu)
         group.setExclusive(True)
         for name in self.LEVELS:
-            action = menu.addAction(f"{name.capitalize()} and above")
+            action = menu.addAction(self._option_text(name))
             action.setCheckable(True)
             action.setActionGroup(group)
             action.triggered.connect(lambda _c=False, n=name: self.set_level(n))
             self._actions[name] = action
         self._actions[self._level].setChecked(True)
         return menu
+
+    @staticmethod
+    def _option_text(name: str) -> str:
+        """
+        Return the visible text of a level.
+
+        Args:
+            name: Upper-case level name.
+
+        Returns:
+            For example "Info and above".
+
+        """
+        return f"{name.capitalize()} and above"
+
+    def label_text(self) -> str:
+        """
+        Return the value text painted after "Level:".
+
+        Returns:
+            For example "Info and above".
+
+        """
+        return self._option_text(self._level)
 
     def level(self) -> str:
         """
@@ -155,7 +179,10 @@ class LevelMenuButton(ThemedWidgetMixin, QToolButton):
             The size hint at the control height.
 
         """
-        value = max(self.fontMetrics().horizontalAdvance(n) for n in self.LEVELS)
+        value = max(
+            self.fontMetrics().horizontalAdvance(self._option_text(n))
+            for n in self.LEVELS
+        )
         width = 2 * BUTTON_PAD + self._caption_width() + value + 8 + CHEVRON_WIDTH
         return QSize(width, CONTROL_HEIGHT)
 
@@ -185,7 +212,7 @@ class LevelMenuButton(ThemedWidgetMixin, QToolButton):
         frame = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         border = palette.hover_border if self.underMouse() else palette.input_border
         painter.setPen(QPen(QColor(border), 1))
-        painter.setBrush(QColor(palette.input))
+        painter.setBrush(QColor(palette.button))
         painter.drawRoundedRect(frame, 8, 8)
         align = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         x = BUTTON_PAD
@@ -194,7 +221,7 @@ class LevelMenuButton(ThemedWidgetMixin, QToolButton):
         painter.drawText(caption, align, "Level:")
         value = QRectF(x + self._caption_width(), 0, self.width(), self.height())
         painter.setPen(QColor(palette.text_primary))
-        painter.drawText(value, align, self._level)
+        painter.drawText(value, align, self.label_text())
         self._paint_chevron(painter, QColor(palette.muted))
         painter.end()
 
