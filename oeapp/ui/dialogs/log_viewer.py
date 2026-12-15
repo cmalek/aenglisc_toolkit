@@ -426,11 +426,13 @@ class LogViewerDialog(ThemedWidgetMixin, QDialog):
             entry: The entry to show.
 
         Side Effects:
-            Opens a modal :class:`LogEntryDialog` and blocks until it closes.
+            Opens a modal :class:`LogEntryDialog`, blocks until it closes, then
+            schedules it for deletion.
 
         """
         dialog = LogEntryDialog(entry, self, local_time=self.local_time_btn.isChecked())
         dialog.exec()
+        dialog.deleteLater()
 
     def on_theme_changed(self, palette: Palette) -> None:
         """

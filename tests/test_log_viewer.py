@@ -544,7 +544,7 @@ def _append(path, records):
 def _shown(qtbot, dialog):
     dialog.show()
     qtbot.waitExposed(dialog)
-    qtbot.wait(20)
+    qtbot.waitUntil(lambda: not dialog.row_heights._timer.isActive())
     return dialog
 
 
@@ -614,6 +614,9 @@ def opened(monkeypatch):
         def exec(self):
             calls.append("exec")
             return 0
+
+        def deleteLater(self):  # noqa: N802
+            pass
 
     monkeypatch.setattr("oeapp.ui.dialogs.log_viewer.LogEntryDialog", Recorder)
     return calls
@@ -1176,3 +1179,16 @@ def test_logs_qss_leaves_self_painted_widgets_and_fonts_alone():
     )
     assert width is not None
     assert int(width.group(1)) == SCROLLBAR_WIDTH
+
+
+def test_entry_dialog_is_deleted_after_exec(qtbot, log_file, monkeypatch):
+    from oeapp.models.log_entry import LogEntry
+    from oeapp.ui.dialogs.log_entry_dialog import LogEntryDialog
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    window = _dialog(qtbot, log_file, monkeypatch)
+    monkeypatch.setattr(LogEntryDialog, "exec", lambda self: 0)
+    record = {"timestamp": "2026-01-01T10:00:00Z", "level": "info", "event": "e"}
+    window.on_detail_requested(LogEntry.from_record(record))
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert window.findChildren(LogEntryDialog) == []

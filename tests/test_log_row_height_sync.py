@@ -78,6 +78,15 @@ def test_insert_measures_only_inserted_rows(rig):
     assert heights["tall"] > heights["event.number.5000"]
 
 
+def _settle(rig, qtbot):
+    qtbot.waitUntil(lambda: not rig.sync._timer.isActive())
+
+
+def test_debounce_interval_is_the_named_constant(rig):
+    assert RowHeightSync.REMEASURE_DELAY_MS == 40
+    assert rig.sync._timer.interval() == RowHeightSync.REMEASURE_DELAY_MS
+
+
 def test_slots_end_with_the_view(qtbot):
     from shiboken6 import delete
 
@@ -94,7 +103,7 @@ def test_layout_change_remeasures(rig, qtbot):
     for row in range(5):
         rig.view.setRowHeight(row, 7)
     rig.proxy.sort(0, Qt.SortOrder.AscendingOrder)
-    qtbot.wait(20)
+    _settle(rig, qtbot)
     rig.assert_heights()
 
 
@@ -103,7 +112,7 @@ def test_resize_remeasures_once_after_debounce(rig, qtbot):
     before = rig.sync.measure_count
     rig.view.setColumnWidth(MESSAGE_COLUMN, 250)
     qtbot.waitUntil(lambda: rig.sync.measure_count > before)
-    qtbot.wait(20)
+    _settle(rig, qtbot)
     rig.assert_heights()
     assert rig.sync.measure_count - before <= 1000
 
@@ -155,7 +164,7 @@ def test_geometry_for_returns_the_cached_object_for_the_same_serial_and_width(ri
 def test_model_reset_measures_new_rows(rig, qtbot):
     rig.model.set_logs([_record(i) for i in range(50, 80)])
     qtbot.waitUntil(lambda: rig.proxy.rowCount() == 30)
-    qtbot.wait(20)
+    _settle(rig, qtbot)
     rig.assert_heights()
 
 

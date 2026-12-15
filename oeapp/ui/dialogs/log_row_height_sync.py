@@ -32,7 +32,8 @@ class RowHeightSync(QObject):
 
     Inserted rows are measured synchronously inside ``rowsInserted``, so
     heights exist before the event loop turns. Resets, layout changes and
-    Message column resizes re-measure every row once, after a 0 ms debounce.
+    Message column resizes re-measure every row once, after a short
+    debounce (:attr:`REMEASURE_DELAY_MS`).
     Geometry is cached by ``entry.serial`` for the current width. The
     object is a child of the view, so its connections end with the view.
 
@@ -46,6 +47,9 @@ class RowHeightSync(QObject):
 
     #: Cache size above which the cache is emptied.
     MAX_CACHE: int = 2000
+    #: Debounce, in milliseconds, before a full re-measure; a live drag-resize
+    #: would otherwise re-measure every row on each event-loop turn.
+    REMEASURE_DELAY_MS: int = 40
 
     def __init__(
         self,
@@ -80,7 +84,7 @@ class RowHeightSync(QObject):
         #: Single-shot timer that debounces full re-measures.
         self._timer = QTimer(view)
         self._timer.setSingleShot(True)
-        self._timer.setInterval(0)
+        self._timer.setInterval(self.REMEASURE_DELAY_MS)
         self._timer.timeout.connect(self.remeasure_all)
 
     def attach(self) -> None:
