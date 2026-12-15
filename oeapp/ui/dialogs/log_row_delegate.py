@@ -8,6 +8,7 @@ from PySide6.QtCore import (
     QAbstractProxyModel,
     QModelIndex,
     QPersistentModelIndex,
+    QPoint,
     QRect,
     QSize,
 )
@@ -88,6 +89,10 @@ class LogRowDelegate(QStyledItemDelegate):
     BAR_WIDTH: Final = RowChrome.BAR_WIDTH
     #: Alpha (0-255) of the selected row's accent fill.
     FILL_ALPHA: Final = RowChrome.FILL_ALPHA
+    #: Tooltip shown over a detail link (ADR 0038 D10).
+    LINK_TOOLTIP: Final = (
+        "Click, double-click the row or press Enter to view the full text"
+    )
 
     def __init__(self, parent: QTableView | None, sync: RowHeightSync) -> None:
         """
@@ -179,6 +184,35 @@ class LogRowDelegate(QStyledItemDelegate):
             return QRect()
         rect = self.content_rect(_LEVEL, cell_rect)
         return self.badge.badge_rect(rect, entry, self._baseline(entry, rect))
+
+    def link_at(
+        self,
+        index: QModelIndex | QPersistentModelIndex,
+        cell_rect: QRect,
+        point: QPoint,
+    ) -> str | None:
+        """
+        Find the detail link painted under a point.
+
+        Args:
+            index: The cell's index in the proxy.
+            cell_rect: The cell rectangle, in the same coordinates as
+                ``point``.
+            point: The point to test.
+
+        Returns:
+            The link's detail key, or ``None`` when the cell is not a Message
+            cell or no link is under the point.
+
+        """
+        entry = _entry(index)
+        if index.column() != _MESSAGE or entry is None or not entry.details:
+            return None
+        content = self.content_rect(_MESSAGE, cell_rect)
+        geometry = self._sync.geometry_for(entry)
+        return self._sync.layout.hit_link(
+            geometry, point.x() - content.left(), point.y() - content.top()
+        )
 
     def sizeHint(  # noqa: N802
         self,
@@ -293,7 +327,10 @@ class LogRowDelegate(QStyledItemDelegate):
         index: QModelIndex | QPersistentModelIndex,
     ) -> bool:
         """
-        Show the full logger name as a tooltip only when it is elided.
+        Show the full logger name when it is elided, or the link hint.
+
+        Over a detail link in the Message column the tooltip says how to
+        open the full text (ADR 0038 D10).
 
         Args:
             event: The tooltip help event.
@@ -309,6 +346,9 @@ class LogRowDelegate(QStyledItemDelegate):
 
         """
         entry = _entry(index)
+        if self.link_at(index, QRect(option.rect), event.pos()) is not None:
+            QToolTip.showText(event.globalPos(), self.LINK_TOOLTIP, view)
+            return True
         if index.column() == _LOGGER and entry is not None and entry.logger:
             width = self.content_rect(_LOGGER, option.rect).width()
             if self.logger.is_elided(entry, width):

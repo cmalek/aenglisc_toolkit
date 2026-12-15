@@ -172,3 +172,25 @@ def test_filter_changes_give_newly_visible_rows_heights(rig, qtbot):
     qtbot.wait(20)
     assert 0 < rig.proxy.rowCount() < 1000
     rig.assert_heights()
+
+
+def test_measures_at_the_painted_message_content_width(qtbot):
+    """The width measured equals the Message box the delegate paints (ADR D6)."""
+    from oeapp.ui.dialogs.log_row_delegate import LogRowDelegate
+    from PySide6.QtCore import QRect
+
+    rig = Rig(qtbot, count=1, width=430)
+    widths: list[int] = []
+    measure = rig.sync._layout.measure
+
+    def spy(entry, width):
+        widths.append(width)
+        return measure(entry, width)
+
+    rig.sync._layout.measure = spy  # type: ignore[method-assign]
+    rig.sync.clear_cache()
+    rig.sync.geometry_for(rig.entry(0))
+    delegate = LogRowDelegate(rig.view, rig.sync)
+    painted = delegate.content_rect(MESSAGE_COLUMN, QRect(0, 0, 430, 60)).width()
+    assert widths == [416]
+    assert painted == 416

@@ -16,11 +16,11 @@ from oeapp.models.log_entry import LogEntry
 from oeapp.models.qt.log_table_model import LogTableModel
 from oeapp.ui.dialogs.log_message_layout import (
     MIN_ROW_HEIGHT,
-    ROW_PAD_X,
     ROW_PAD_Y,
     MessageGeometry,
     MessageLayout,
 )
+from oeapp.ui.dialogs.log_row_delegate import LogRowDelegate
 
 if TYPE_CHECKING:
     from oeapp.models.qt.log_table_model import LogFilterProxy
@@ -144,6 +144,17 @@ class RowHeightSync(QObject):
         """
         self._apply(0, self._proxy.rowCount() - 1)
 
+    @property
+    def layout(self) -> MessageLayout:
+        """
+        The Message cell layout used to measure.
+
+        Returns:
+            The layout, which also answers link hit tests.
+
+        """
+        return self._layout
+
     def clear_cache(self) -> None:
         """Forget every cached geometry."""
         self._cache.clear()
@@ -153,10 +164,11 @@ class RowHeightSync(QObject):
         Get the Message cell's content width.
 
         Returns:
-            The column width less horizontal padding on both sides.
+            The column width less the delegate's column gap (half on each
+            side), which is the Message box the delegate paints into.
 
         """
-        return self._view.columnWidth(self._column) - 2 * ROW_PAD_X
+        return self._view.columnWidth(self._column) - LogRowDelegate.GAP
 
     def _on_section_resized(self, index: int, _old: int, _new: int) -> None:
         """

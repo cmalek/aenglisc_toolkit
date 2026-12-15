@@ -375,3 +375,42 @@ def test_refresh_repaints_with_new_palette(rig, use_theme) -> None:
     light = rig.render(0, MESSAGE).pixelColor(WIDTHS[MESSAGE] - 3, 2)
     assert near(light, QColor(theme().current().row_hover))
     assert not near(dark, light)
+
+
+def _link_point(rig: Rig, row: int) -> QPoint:
+    """The centre of the row's link item, in cell coordinates."""
+    items = rig.sync.geometry_for(rig.entry(row)).items
+    index = next(i for i, item in enumerate(items) if item.kind is ItemKind.LINK)
+    return _item_rect(rig, row, index).center()
+
+
+def test_link_at_finds_the_link_through_the_content_rect(rig) -> None:
+    row = rig.row_of("boom")
+    option = rig.option(row, MESSAGE)
+    cell = QRect(option.rect)
+    index = rig.proxy.index(row, MESSAGE)
+    assert rig.delegate.link_at(index, cell, _link_point(rig, row)) == "exception"
+    assert rig.delegate.link_at(index, cell, QPoint(2, 2)) is None
+    other = rig.proxy.index(row, LOGGER)
+    assert rig.delegate.link_at(other, cell, _link_point(rig, row)) is None
+
+
+def test_link_shows_the_detail_tooltip(rig, monkeypatch) -> None:
+    shown: list[str] = []
+    hidden: list[bool] = []
+    monkeypatch.setattr(QToolTip, "showText", lambda *a: shown.append(a[1]))
+    monkeypatch.setattr(QToolTip, "hideText", lambda: hidden.append(True))
+    row = rig.row_of("boom")
+    index = rig.proxy.index(row, MESSAGE)
+
+    def fire(point: QPoint) -> bool:
+        event = QHelpEvent(QEvent.Type.ToolTip, point, point)
+        return rig.delegate.helpEvent(event, rig.view, rig.option(row, MESSAGE), index)
+
+    assert fire(_link_point(rig, row)) is True
+    assert shown == [LogRowDelegate.LINK_TOOLTIP]
+    assert "double-click the row or press Enter" in LogRowDelegate.LINK_TOOLTIP
+    shown.clear()
+    assert fire(QPoint(ROW_PAD_X, 2)) is True
+    assert not shown
+    assert hidden
