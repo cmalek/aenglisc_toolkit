@@ -11,9 +11,8 @@ from unittest.mock import MagicMock
 import oeapp
 import pytest
 from oeapp.models.qt.log_table_model import LogFilterProxy, LogTableModel
-from oeapp.ui.dialogs.log_message_layout import ItemKind
+from oeapp.ui.dialogs.log_message_layout import ItemKind, mono_font
 from oeapp.ui.dialogs.log_row_height_sync import RowHeightSync
-from oeapp.ui.dialogs.log_row_painters import mono_font
 from oeapp.ui.dialogs.log_scroll_anchor import ScrollAnchor
 from oeapp.ui.dialogs.log_toolbar import LogStatusBar
 from oeapp.ui.dialogs.log_viewer import SCROLLBAR_WIDTH, LogViewerDialog

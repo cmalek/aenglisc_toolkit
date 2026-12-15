@@ -19,10 +19,10 @@ from oeapp.models.qt.log_table_model import LogFilterProxy, LogTableModel
 from oeapp.services.log_tail import LogTail
 from oeapp.services.logs import get_log_file_path
 from oeapp.ui.dialogs.log_entry_dialog import LogEntryDialog
-from oeapp.ui.dialogs.log_message_layout import MessageLayout, build_fonts
+from oeapp.ui.dialogs.log_message_layout import MessageLayout, build_fonts, mono_font
 from oeapp.ui.dialogs.log_row_delegate import LogRowDelegate
 from oeapp.ui.dialogs.log_row_height_sync import RowHeightSync
-from oeapp.ui.dialogs.log_row_painters import TimestampPainter, mono_font
+from oeapp.ui.dialogs.log_row_painters import TimestampPainter
 from oeapp.ui.dialogs.log_scroll_anchor import ScrollAnchor
 from oeapp.ui.dialogs.log_table_view import LogTableView
 from oeapp.ui.dialogs.log_toolbar import LogStatusBar, LogToolbar
