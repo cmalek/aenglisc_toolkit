@@ -268,5 +268,9 @@ class ScreenGrabber:
 
         """
         screen = cast("QScreen", self.screen)
+        # With window id 0, x/y are global desktop coordinates in points, not
+        # screen-local ones. Verified on macOS (Cocoa) in the Task 14 real
+        # run, including a secondary Retina screen at negative x (-1728);
+        # the result is exactly devicePixelRatio times the rectangle.
         pixmap = screen.grabWindow(0, rect.x(), rect.y(), rect.width(), rect.height())
         return pixmap.toImage()

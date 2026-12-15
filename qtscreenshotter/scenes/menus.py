@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from qtscreenshotter.scenes import scene
-from qtscreenshotter.scenes._cards import focus_card, visible_card
+from qtscreenshotter.scenes._cards import CardSceneError, focus_card, visible_card
 
 if TYPE_CHECKING:
     from qtscreenshotter.worker.context import SceneContext
@@ -19,6 +19,10 @@ def mark_as_menu(ctx: SceneContext) -> None:
     Args:
         ctx: The scene context; its location must name a sentence.
 
+    Raises:
+        CardSceneError: If the card shows no pill (no Mark as menu for this
+            sentence, or the card did not become selected).
+
     Side Effects:
         Selects the card, opens and closes its menu and records the image
         as ``ctx.captured``.
@@ -26,6 +30,12 @@ def mark_as_menu(ctx: SceneContext) -> None:
     """
     card = focus_card(ctx)
     header = card.header
+    if not header.pill_button.isVisible():
+        msg = (
+            "The located card shows no Mark as pill: the sentence has no "
+            "Mark as menu or the card is not selected"
+        )
+        raise CardSceneError(msg)
     ctx.capture_while_open(
         header.pill_button.showMenu,
         lambda: visible_card(ctx, card).united(ctx.region(header.mark_as_menu)),

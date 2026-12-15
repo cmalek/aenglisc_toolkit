@@ -93,10 +93,11 @@ class CaptureWorker:
         Build the app, take every Shot and stop the app's background timers.
 
         Side Effects:
-            Creates the ``QApplication`` and main window, drives the window,
+            Creates the ``QApplication`` and main window, stops its backup
+            timer and autosave before the first Shot, drives the window,
             closes any dialog no scene asked for (failing the Shot it
             interrupted, or the next one), writes staged images and appends
-            to :attr:`results_file`.
+            results and heartbeats to :attr:`results_file`.
 
         """
         from oeapp.db import ui_db_busy  # noqa: PLC0415
@@ -109,16 +110,24 @@ class CaptureWorker:
         )
 
         self.scratch.staged_dir.mkdir(parents=True, exist_ok=True)
+        self.heartbeat("worker-started")
         _, window = build_app_for_capture(self.theme)
         pump = EventPump()
         self.guard = ModalGuard(PopupCloser())
         self.guard.start()
-        pump.wait_until(lambda: not ui_db_busy(), STARTUP_QUIET_MS)
-        for shot_id in self.ids:
-            ok, message = self.take(window, pump, shot_id)
-            self.record(shot_id, ok=ok, message=message)
-        self.guard.stop()
-        self.stop_background(window)
+        try:
+            pump.wait_until(lambda: not ui_db_busy(), STARTUP_QUIET_MS)
+            # The scratch DB is throwaway: no backup or autosave may run (or
+            # post "Saved" / "Backing up…") while Shots are taken.
+            self.stop_background(window)
+            self.heartbeat("startup-done")
+            for shot_id in self.ids:
+                self.heartbeat("shot-started", shot_id)
+                ok, message = self.take(window, pump, shot_id)
+                self.record(shot_id, ok=ok, message=message)
+        finally:
+            self.guard.stop()
+            self.stop_background(window)
 
     def take(self, window: Any, pump: Any, shot_id: str) -> tuple[bool, str]:
         """
@@ -205,8 +214,31 @@ class CaptureWorker:
         context = SceneContext(
             window, location, shot, shot.text, grabber, pump=pump, guard=self.guard
         )
-        runner = SceneRunner(context, default_window=self.shotlist.default_window)
+        runner = SceneRunner(
+            context,
+            default_window=self.shotlist.default_window,
+            on_stage=lambda stage: self.heartbeat(stage, shot.id),
+        )
         return runner.run()
+
+    def heartbeat(self, stage: str, shot_id: str | None = None) -> None:
+        """
+        Append a progress line the parent's stall clock resets on.
+
+        The line has no ``ok`` key, so result readers skip it.
+
+        Args:
+            stage: What just happened, such as ``project-loaded``.
+            shot_id: The Shot in progress, if any.
+
+        Side Effects:
+            Appends a JSON line to :attr:`results_file`.
+
+        """
+        line = json.dumps({"heartbeat": shot_id, "stage": stage})
+        with self.results_file.open("a", encoding="utf-8") as out:
+            out.write(line + "\n")
+            out.flush()
 
     def record(self, shot_id: str, *, ok: bool, message: str) -> None:
         """

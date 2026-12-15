@@ -240,6 +240,8 @@ class SceneContext:
         """
         Tell the guard, for the block's duration, that a popup is wanted.
 
+        Blocks nest: the previous value is restored on exit.
+
         Yields:
             Nothing; the guard leaves popups alone inside the block.
 
@@ -247,11 +249,12 @@ class SceneContext:
         if self.guard is None:
             yield
             return
+        previous = self.guard.expected
         self.guard.expected = True
         try:
             yield
         finally:
-            self.guard.expected = False
+            self.guard.expected = previous
 
     def region(self, widget: QWidget, *, margin: int = 0) -> QRect:
         """

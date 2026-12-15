@@ -42,7 +42,7 @@ _SHOTLIST_REL = "doc/screenshots.toml"
 #: Variables removed from the worker's inherited environment.
 _DROPPED_ENV: tuple[str, ...] = ("QT_QPA_PLATFORM",)
 
-#: Seconds without a new results line before a worker counts as stalled.
+#: Seconds without a new result or heartbeat line before a worker counts as stalled.
 DEFAULT_STALL_S = 90.0
 
 #: How often the parent checks the worker for progress, in seconds.
@@ -107,8 +107,10 @@ class WorkerProcess:
     Runs one worker subprocess with a hard time limit and a stall limit.
 
     The worker starts in its own session so a timeout kills it and anything
-    it spawned. Progress is the size of its results file: when that has not
-    changed for ``stall_s`` seconds the worker is killed early.
+    it spawned. Progress is the size of its results file, which grows with
+    every result and every heartbeat the worker writes at each stage of a
+    Shot: when that has not changed for ``stall_s`` seconds the worker is
+    killed early.
 
     Args:
         command: The full command line.
@@ -332,9 +334,11 @@ class ResultCollector:
     @staticmethod
     def read(results_file: Path) -> dict[str, ShotResult]:
         """
-        Read the results the worker wrote, ignoring malformed lines.
+        Read the results the worker wrote, ignoring every other line.
 
-        A line cut short by a kill is not valid JSON and is skipped.
+        A line cut short by a kill is not valid JSON and is skipped, and a
+        heartbeat line (``{"heartbeat": ..., "stage": ...}``) has no
+        ``id``/``ok`` and is skipped too.
 
         Args:
             results_file: The worker's JSON-lines results file.
@@ -371,8 +375,8 @@ class ResultCollector:
         detail = exit_.last_line
         if exit_.returncode is None and exit_.stalled:
             return (
-                f"Worker for theme {self.theme!r} reported nothing for "
-                f"{self.stall_s:g} s and was killed (a Shot hung)"
+                f"Worker for theme {self.theme!r} sent no heartbeat or result "
+                f"for {self.stall_s:g} s and was killed (a Shot hung)"
             )
         if exit_.returncode is None:
             return (
@@ -405,8 +409,8 @@ class CaptureRunner:
         extra_env: Variables added to the worker's environment last, so they
             win over the scratch variables and the removal of
             ``QT_QPA_PLATFORM``.
-        stall_s: Seconds without a new results line before a worker is
-            killed; ``timeout_s`` stays the outer bound.
+        stall_s: Seconds without a new result or heartbeat line before a
+            worker is killed; ``timeout_s`` stays the outer bound.
 
     """
 
@@ -434,8 +438,8 @@ class CaptureRunner:
             timeout_s: Seconds each worker may run before it is killed.
             worker_module: The module run with ``python -m``.
             extra_env: Variables added to the worker's environment last.
-            stall_s: Seconds without a new results line before a worker is
-                killed.
+            stall_s: Seconds without a new result or heartbeat line before a
+                worker is killed.
 
         """
         #: The scratch area the worker runs in.
@@ -452,7 +456,7 @@ class CaptureRunner:
         self.worker_module = worker_module
         #: Variables added to the worker's environment last.
         self.extra_env: dict[str, str] = dict(extra_env or {})
-        #: Seconds without a new results line before a worker is killed.
+        #: Seconds without a new result or heartbeat line before a worker is killed.
         self.stall_s = stall_s
         #: Whether the live files changed during the last run, once it ends.
         self.witness: WitnessReport | None = None

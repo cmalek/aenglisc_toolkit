@@ -25,6 +25,9 @@ if TYPE_CHECKING:
 #: Pause after the window is placed and activated, in milliseconds.
 WINDOW_SETTLE_MS = 300
 
+#: Pause before grabbing a returned rectangle, after the UI went quiet.
+GRAB_SETTLE_MS = 100
+
 #: Longest wait for background DB work and status messages to clear.
 UI_QUIET_TIMEOUT_MS = 10_000
 
@@ -127,6 +130,9 @@ class SceneRunner:
             no ``window_size``.
         scene_timeout_s: The scene's time limit in seconds.
         scenes: Looks a scene up by name.
+        on_stage: Called with a stage name (``project-loaded``,
+            ``scene-started``, ``grab-done``) as the Shot progresses, so the
+            parent can tell a slow Shot from a hung one.
 
     """
 
@@ -137,6 +143,7 @@ class SceneRunner:
         default_window: tuple[int, int] = FALLBACK_WINDOW,
         scene_timeout_s: float = 60,
         scenes: Callable[[str], SceneFn] = get_scene,
+        on_stage: Callable[[str], None] | None = None,
     ) -> None:
         """
         Store the context and limits.
@@ -149,6 +156,7 @@ class SceneRunner:
                 has no ``window_size``.
             scene_timeout_s: The scene's time limit in seconds.
             scenes: Looks a scene up by name.
+            on_stage: Called with a stage name as the Shot progresses.
 
         """
         #: The Shot's scene context.
@@ -159,6 +167,8 @@ class SceneRunner:
         self.scene_timeout_s = scene_timeout_s
         #: Looks a scene up by name.
         self.scenes = scenes
+        #: Called with a stage name as the Shot progresses.
+        self.on_stage = on_stage or (lambda _stage: None)
 
     @property
     def window(self) -> QMainWindow:
@@ -182,7 +192,8 @@ class SceneRunner:
             ShotError: If any step fails; the cause is chained.
 
         Side Effects:
-            Moves, resizes and drives the main window; moves the pointer.
+            Moves, resizes and drives the main window; moves the pointer;
+            reports each stage to :attr:`on_stage`.
 
         """
         shot = self.context.shot
@@ -193,16 +204,20 @@ class SceneRunner:
             self.open_location()
             self._check_guard()
             self._check_project_open()
+            self.on_stage("project-loaded")
             # Loading a project can raise the minimum size; re-place and recheck.
             self.place_window()
             self.wait_until_quiet()
             self._check_guard()
             # macOS can clamp the size asynchronously; recheck after settling.
             self._check_size()
-            return self._run_scene()
+            self.on_stage("scene-started")
+            image = self._run_scene()
         except Exception as exc:
             msg = f"Shot {shot.id!r} failed: {exc}"
             raise ShotError(msg) from exc
+        self.on_stage("grab-done")
+        return image
 
     def _check_guard(self) -> None:
         """
@@ -415,9 +430,11 @@ class SceneRunner:
             raise self._timeout()
         self._check_guard()
         if isinstance(result, QRect):
-            # A late status message (e.g. an autosave's "Saved") must not be
-            # grabbed with the window.
+            # A late status message must not be grabbed with the window; once
+            # it has cleared, let the repaint that removes it happen.
             self.wait_until_quiet()
+            self.context.pump.wait_idle()
+            self.context.pump.settle(GRAB_SETTLE_MS)
             self._check_guard()
             return self.context.grabber.grab(result)
         if self.context.captured is None:

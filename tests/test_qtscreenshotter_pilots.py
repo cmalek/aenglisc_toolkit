@@ -8,7 +8,14 @@ from pathlib import Path
 
 import pytest
 from qtscreenshotter.check import ShotListChecker
-from qtscreenshotter.scenes import dialogs, get_scene, menus, scene_names, windows
+from qtscreenshotter.scenes import (
+    _cards,
+    dialogs,
+    get_scene,
+    menus,
+    scene_names,
+    windows,
+)
 from qtscreenshotter.shotlist import ShotList
 
 #: The repository root.
@@ -45,7 +52,7 @@ def test_check_reports_no_unknown_scene_for_pilots(shotlist) -> None:
     assert [f for f in unknown if f.shot_id in PILOTS] == []
 
 
-@pytest.mark.parametrize("module", [windows, menus, dialogs])
+@pytest.mark.parametrize("module", [windows, menus, dialogs, _cards])
 def test_scene_modules_import_oeapp_only_inside_functions(module) -> None:
     tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
     top = [n for n in tree.body if isinstance(n, ast.Import | ast.ImportFrom)]

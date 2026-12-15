@@ -10,7 +10,14 @@ import pytest
 from oeapp.state import AppContext
 from oeapp.ui.main_window import MainWindow
 from PySide6.QtCore import QEventLoop, QPoint, QRect, QSize, QTimer
-from PySide6.QtWidgets import QApplication, QMainWindow, QMenu, QMessageBox, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QMainWindow,
+    QMenu,
+    QMessageBox,
+    QPushButton,
+    QWidget,
+)
 from qtscreenshotter.shotlist import Locator, Shot
 from qtscreenshotter.worker.context import SceneContext, SceneTimeout
 from qtscreenshotter.worker.grab import ScreenGrabber
@@ -464,3 +471,46 @@ def test_runner_waits_for_late_status_message_before_grabbing(qapp, widgets):
     ctx = make_context(window, grabber, shot=shot, location=project_only())
     SceneRunner(ctx, scenes={"late": scene}.__getitem__).run()
     assert seen == [""]
+
+
+def test_expecting_popup_nests_and_restores(qapp, grabber, widgets, guard):
+    """An inner expecting_popup block leaves the outer one still expecting."""
+    window = QWidget()
+    widgets.append(window)
+    ctx = SceneContext(window, project_only(), Shot(id="s", file="s.png"), {}, grabber)
+    ctx.guard = guard
+    with ctx.expecting_popup():
+        with ctx.expecting_popup():
+            assert guard.expected
+        assert guard.expected
+    assert not guard.expected
+
+
+def test_runner_reports_stages_in_order(qapp, grabber, widgets):
+    """on_stage hears project-loaded, scene-started and grab-done."""
+    window = FakeMainWindow()
+    widgets.append(window)
+    stages: list[str] = []
+    shot = Shot(id="s", file="s.png", scene="good", window_size=(400, 300))
+    ctx = make_context(window, grabber, shot=shot, location=project_only())
+    SceneRunner(
+        ctx,
+        scenes={"good": lambda c: QRect(0, 0, 5, 5)}.__getitem__,
+        on_stage=stages.append,
+    ).run()
+    assert stages == ["project-loaded", "scene-started", "grab-done"]
+
+
+def test_mark_as_menu_fails_when_pill_is_hidden(qapp, grabber, widgets, monkeypatch):
+    """mark_as_menu refuses to open anything when the card shows no pill."""
+    from qtscreenshotter.scenes import _cards, menus  # noqa: PLC0415
+
+    host = QWidget()
+    widgets.append(host)
+    pill = QPushButton("Mark as", host)
+    pill.hide()
+    card = SimpleNamespace(header=SimpleNamespace(pill_button=pill))
+    monkeypatch.setattr(menus, "focus_card", lambda _ctx: card)
+    ctx = make_context(host, grabber)
+    with pytest.raises(_cards.CardSceneError, match="no Mark as pill"):
+        menus.mark_as_menu(ctx)

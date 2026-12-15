@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 
 import pytest
-from qtscreenshotter.runner import CaptureRunner, ShotResult
+from qtscreenshotter.runner import CaptureRunner, ResultCollector, ShotResult
 from qtscreenshotter.scratch import ScratchArea
 from qtscreenshotter.shotlist import Shot, ShotList
 from qtscreenshotter.worker.isolation import EXIT_ISOLATION, EXIT_NEWER_DB
@@ -61,6 +61,13 @@ _STUB = textwrap.dedent(
         for n, shot_id in enumerate(i for i in a.ids.split(",") if i):
             if plan.get("sleep_at") == n:
                 time.sleep(600)
+            if plan.get("slow_at") == n:
+                end = time.monotonic() + plan["slow_s"]
+                while time.monotonic() < end:
+                    beat = {"heartbeat": shot_id, "stage": "scene-started"}
+                    out.write(json.dumps(beat) + "\\n")
+                    out.flush()
+                    time.sleep(plan["beat_s"])
             ok = shot_id not in plan.get("fail", [])
             if ok:
                 (staged / f"{shot_id}.png").write_bytes(b"fake png")
@@ -226,8 +233,54 @@ def test_stalled_worker_is_killed_at_stall_limit_keeping_earlier_results(
     assert time.monotonic() - start < STALL_KILL_LIMIT_S
     assert by_id["a"].ok
     assert not by_id["b"].ok
-    assert "reported nothing for 1 s" in by_id["b"].message
+    assert "sent no heartbeat or result for 1 s" in by_id["b"].message
     assert (scratch.staged_dir / "a.png").read_bytes() == b"fake png"
+
+
+def test_slow_shot_that_heartbeats_is_not_killed(scratch, shotlist, live_db, stub_dir):
+    """A Shot longer than the stall limit survives while it keeps heartbeating."""
+    plan = {"slow_at": 0, "slow_s": 3, "beat_s": 0.3}
+    runner = _runner(scratch, shotlist, live_db, stub_dir, plan, stall_s=1)
+    by_id = _by_id(runner.run(None, ["light"]))
+    assert by_id["a"] == ShotResult("a", ok=True, message="light db=True")
+    assert by_id["b"].ok
+
+
+def test_result_reader_ignores_heartbeat_lines(tmp_path):
+    results = tmp_path / "results-light.jsonl"
+    results.write_text(
+        '{"heartbeat": null, "stage": "startup-done"}\n'
+        '{"heartbeat": "a", "stage": "project-loaded"}\n'
+        '{"id": "a", "ok": true, "message": ""}\n'
+        '{"heartbeat": "b", "stage": "shot-started"}\n',
+        encoding="utf-8",
+    )
+    assert ResultCollector.read(results) == {"a": ShotResult("a", ok=True, message="")}
+
+
+@pytest.mark.usefixtures("qapp")
+def test_worker_stops_background_before_first_shot(scratch, shotlist, monkeypatch):
+    """Backup timer and autosave are stopped before any Shot is taken."""
+    from unittest.mock import MagicMock  # noqa: PLC0415
+
+    events: list[str] = []
+    window = MagicMock()
+    window.backup_timer.stop.side_effect = lambda: events.append("backup stopped")
+    window.autosave_service.cancel.side_effect = lambda: events.append(
+        "autosave cancelled"
+    )
+    monkeypatch.setattr(
+        "oeapp.ui.application.build_app_for_capture", lambda _theme: (None, window)
+    )
+    worker = _worker(scratch, shotlist)
+    monkeypatch.setattr(
+        worker, "take", lambda _w, _p, i: events.append(f"take {i}") or (True, "")
+    )
+    worker.capture_all()
+    assert events[:3] == ["backup stopped", "autosave cancelled", "take a"]
+    lines = worker.results_file.read_text(encoding="utf-8").splitlines()
+    stages = [json.loads(line).get("stage") for line in lines]
+    assert stages[:3] == ["worker-started", "startup-done", "shot-started"]
 
 
 def test_staged_images_from_earlier_shots_survive_timeout(
