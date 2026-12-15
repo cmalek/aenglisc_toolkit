@@ -98,7 +98,7 @@
 Open it with **View → View Logs**. The window is called Application Logs. It shows the application log, newest entries first. The order is fixed, so the column headers cannot be clicked to sort.
 
 - **Filter** narrows the list to entries that contain your text. Capitalization does not matter. It checks the event name, the extra fields and the logger name.
-- **Level** shows entries at that level or higher. The default is INFO, so debug messages are hidden until you choose DEBUG.
+- **Level** shows entries at that level or above, and its menu reads "Debug and above", "Info and above" and so on up to "Error and above". The default is "Info and above", so debug messages are hidden until you choose "Debug and above". Entries with no level (some library messages) are always shown.
 - **Live** keeps adding new entries at the top as they are logged. Turn it off to freeze the list while you read; the status bar then says **Paused**.
 - **Local time** switches the timestamps between UTC and your computer's time zone. It does not change the order.
 - **Export...** saves the selected rows, or every row that matches your filter when none is selected, in the order shown.
