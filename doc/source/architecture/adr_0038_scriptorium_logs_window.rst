@@ -42,7 +42,7 @@ file, not taken from the brief):
   sort as oldest.
 - **Our own code still uses stdlib ``logging`` in three modules**
   (``oeapp/commands/abstract.py``, ``oeapp/db.py``, ``oeapp/ui/edit_mode_guard.py``;
-  eight call sites, positional ``%s`` style) plus two historical Alembic revision
+  seven call sites, positional ``%s`` style) plus two historical Alembic revision
   scripts (``merge_hyphenated_words.py``, ``7cd945e38aff_...py``). The other 17
   modules that log use ``oeapp.services.logs.get_logger`` (structlog). The stdlib
   call sites emit plain-message records. ``db.py`` passes ``extra={...}``, which
@@ -125,7 +125,10 @@ Logger) but still present in the Export text.
 ``LogEntry`` also provides:
 
 - ``export_line()``: ``[<raw_timestamp>] <LEVEL:8> <event> <k=v ...>`` using
-  ``export_pairs``; for a ``None`` level the level column is eight spaces. The
+  ``export_pairs`` and the **raw** level text as written, upper-cased (``warn``
+  exports as ``WARN``); a record with no level has eight spaces. This is what
+  today's code writes, so Export stays byte-for-byte unchanged even for levels the
+  window normalises or does not recognise. The
   clipboard and Export use this one formatter. ``LogViewerDialog._write_log_line``
   calls it and ``LogTableModel.format_message`` is removed.
 - ``search_text``: the lower-cased haystack, built once: the event, each
@@ -220,10 +223,13 @@ triggers, ``setWordWrap(False)`` since the delegate wraps). The header is the
 stock ``QHeaderView`` styled in QSS (panel background, 1 px bottom divider,
 ``muted``); uppercase, letter-spacing 108 % and 11 px semibold are set in code
 (``QFont.setCapitalization(AllUppercase)``, ``QFont.setLetterSpacing(PercentageSpacing, 108)``), per ADR 0034. Columns are
-``Fixed`` width except Message, which stretches: Timestamp is
-``max(190, advance("2026-12-11 19:14:33.015599") + 4)``, Level 70, Logger 170 (a
-text-width target of 190 only just holds 26 mono characters, so the width is
-measured, not assumed).
+``Fixed`` width except Message, which stretches. The mockup's 190 / 70 / 170 are
+*content* widths with 16 px at the row's outer edges and 14 px between columns,
+so the Qt widths add that space: Timestamp ``max(190, advance("2026-12-11
+19:14:33.015599") in the 12 pt fixed font) + 23``, Level ``70 + 14``, Logger
+``170 + 23`` (a 190 px content width only just holds 26 mono characters, so it is
+measured, not assumed). At 920 px the Message content width is 416 px, as in the
+mockup.
 
 One ``LogRowDelegate(QStyledItemDelegate)`` in
 ``oeapp/ui/dialogs/log_row_delegate.py`` serves every column, switching on the
