@@ -143,7 +143,9 @@ includes each detail's full text, so a search for ``OSError`` finds the row.
   ``export_pairs`` and the **raw** level text as written, upper-cased (``warn``
   exports as ``WARN``); a record with no level has eight spaces. This is what
   today's code writes, so Export stays byte-for-byte unchanged even for levels the
-  window normalises or does not recognise. The
+  window normalises or does not recognise. The one deliberate difference is a
+  JSON ``null`` ``event`` or ``timestamp``, which exports as empty text rather
+  than ``None`` (legacy-shaped records are byte-for-byte unchanged). The
   clipboard and Export use this one formatter. ``LogViewerDialog._write_log_line``
   calls it and ``LogTableModel.format_message`` is removed.
 - ``search_text``: the lower-cased haystack, built once: the event, each
@@ -245,8 +247,10 @@ stock ``QHeaderView`` styled in QSS (panel background, 1 px bottom divider,
 so the Qt widths add that space: Timestamp ``max(190, advance("2026-12-11
 19:14:33.015599") in the 12 pt fixed font) + 23``, Level ``70 + 14``, Logger
 ``170 + 23`` (a 190 px content width only just holds 26 mono characters, so it is
-measured, not assumed). At 920 px the Message content width is 416 px, as in the
-mockup.
+measured, not assumed). At 920 px the Message content width is 416 px without a
+vertical scroll bar, as in the mockup, and 406 px with one (the 10 px scroll bar
+takes its width from the Message column). The Level badge can run about 2 px into
+the 14 px inner gap on its right; that is accepted.
 
 One ``LogRowDelegate(QStyledItemDelegate)`` in
 ``oeapp/ui/dialogs/log_row_delegate.py`` serves every column, switching on the
@@ -281,9 +285,12 @@ A ``MessageLayout`` class (``oeapp/ui/dialogs/log_message_layout.py``) turns
 mirrors the mockup's CSS:
 
 1. The event name is one item: Inter 13.5 px semibold, ``text_primary``.
-2. Each field is one item: ``key=`` in ``muted`` then the value in
-   ``text_secondary``, monospace 12 px, built as one ``QTextLayout`` with two
-   format ranges.
+2. Each field is one item: the text ``key=value`` in the monospace 12 px font,
+   measured as one ``QTextLayout``. The item records ``key_len`` (the length of
+   ``key=``); the painter draws the layout with a ``QTextLayout.FormatRange``
+   selection that colours the key ``muted`` and the rest ``text_secondary`` at
+   paint time. Link items use the monospace font too and are painted in the accent
+   colour with an underline at paint time, from the item's kind.
 3. Items flow left to right, **starting on the event name's line**, with a 10 px
    horizontal and 3 px vertical gap. An item that does not fit the remaining width
    starts a new line. An item wider than the full width is itself wrapped by its
@@ -345,7 +352,7 @@ synchronously in a ``proxy.rowsInserted`` slot:
   after the event loop turns (296 then 297 below the row cap).
 
 ``set_logs`` resets the model and emits no ``rowsInserted``, so ``RowHeightSync``
-must also measure on ``modelReset``.
+must also measure on ``modelReset`` (a requirement the spike surfaced, implemented).
 
 D8 — Toolbar, switches, level menu, status bar
 -------------------------------------------------
@@ -367,6 +374,12 @@ D8 — Toolbar, switches, level menu, status bar
   ``local_time_btn`` are kept (tests use them) and ``isChecked()`` is unchanged.
 - **Export…**: ``variant="secondary"``, right-aligned; behaviour unchanged
   (selected rows, or all visible rows, in display order).
+- **Window lifetime**: the dialog sets ``WA_DeleteOnClose`` (each open builds a
+  fresh dialog) and its minimum width is the fixed columns plus a 240 px Message
+  plus the scroll bar (about 740 px, depending on the timestamp font's advance),
+  bounded by the screen. The poll timer (D9) runs only while the window is shown
+  and Live is on: ``hideEvent`` stops it and ``showEvent`` restarts it with a
+  catch-up poll.
 - **Status bar**: a 30 px frame with a ``positive`` dot and a label: "Live — new
   entries appear at the top" when Live is on, "Paused" when off.
 
