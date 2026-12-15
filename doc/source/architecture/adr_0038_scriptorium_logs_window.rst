@@ -77,6 +77,11 @@ file, not taken from the brief):
 - The mockup's message cell is a flex-wrap row: the event name and every
   ``key=value`` pair are siblings, so **pairs continue on the event name's line**
   and wrap from there. The mockup header reads ``Timestamp (UTC) ▾``.
+- **Multi-line values are mostly not exceptions.** In the author's log, 3 of
+  111,436 records have an ``exception`` field; 22,444 have a multi-line
+  ``text_oe`` and 19,334 a multi-line ``text_modern`` (the translator's own text
+  bound to the record). A traceback's first line is always ``Traceback (most
+  recent call last):``; the useful line is the last (``OSError: [Errno 30] ...``).
 - No SQLAlchemy model changes, so no Alembic migration.
 
 Decision
@@ -121,6 +126,16 @@ copy text keeps exactly that, so **Export is byte-for-byte unchanged**; the
 window's Message column omits ``logger`` because it has its own column. A
 user-bound field literally named ``logger`` is shadowed in the window (it is the
 Logger) but still present in the Export text.
+
+**Detail fields.** A field whose key is ``exception`` or ``stack`` and whose
+value contains a newline is a *detail*: it is kept out of ``fields`` and held in
+``details`` (``tuple[tuple[str, str], ...]``, key and full text). All other
+multi-line values (``text_oe``, ``text_modern``) are ordinary fields and follow
+D7's rules. ``export_pairs`` still carries the full text, so Export is unchanged.
+``LogEntry.summarise(text: str) -> str`` returns the first non-empty line, `` … ``
+and the last non-empty line (just that line when there is only one). ``search_text``
+includes each detail's full text, so a search for ``OSError`` finds the row.
+``display_text`` shows ``exception=<summary>`` for a detail.
 
 ``LogEntry`` also provides:
 
@@ -199,7 +214,7 @@ with a ``lessThan`` that compares source rows. The header text is
 ``Timestamp (UTC) ▾`` (``(local)`` when Local time is on); the glyph is a static
 label that matches the mockup and states the order. ``LogFilterProxy.lessThan``'s
 microsecond comparison is deleted. Tests that pin timestamp ordering are rewritten
-(D10).
+(D11).
 
 D5 — Filtering
 -----------------
@@ -273,8 +288,16 @@ mirrors the mockup's CSS:
    ``QTextLayout`` with ``QTextOption.WrapAtWordBoundaryOrAnywhere``.
 4. Items on a line share a baseline.
 
-**Display text is normalised.** A value or event containing ``\n`` (the
-``exception`` field of a traceback, a stack) would render as one line in a
+**Details collapse.** Each detail is laid out as two items: ``key=`` plus the
+summary (D2's first line, `` … ``, last line), then a link item ``View traceback``
+(``View stack`` for ``stack``) in the accent colour, underlined. A detail
+therefore never adds more than the wrapped summary to the row. ``MessageLayout``
+also answers ``hit_link(geometry, point) -> str | None`` (the detail key under a
+point), which the view uses for the pointing-hand cursor and for clicks.
+
+**Display text is normalised.** An ordinary value or event containing ``\n``
+(the translator's ``text_oe`` or ``text_modern``; details are collapsed above)
+would render as one line in a
 ``QTextLayout``; the layout replaces ``\n`` with U+2028 (a line break) and ``\t``
 with four spaces. Each displayed value is capped at 2000 characters followed by
 ``…`` (a 100 KB unspaced value would otherwise lay out as over 1600 lines). The
@@ -359,7 +382,28 @@ timestamp is the raw timestamp, not the Local time display.
 **Theme switch.** The dialog connects ``theme().changed`` (``theming.py``) to a
 slot that clears the layout cache, re-measures and repaints.
 
-D10 — Tests and docs that come with the change
+D10 — Exception and stack details open in a dialog
+------------------------------------------------------
+
+Opening a detail: clicking the ``View traceback`` link, double-clicking the row,
+or pressing Enter on the selected row emits
+``LogTableView.detail_requested(entry: LogEntry)`` and the dialog opens
+``LogEntryDialog(entry, parent)``; none of these applies to a row with no detail.
+A single click anywhere else only selects, so ⌘C and Export are unaffected, and a
+tooltip on the link says "Click, double-click the row or press Enter to view the
+full text".
+
+``LogEntryDialog`` (``oeapp/ui/dialogs/log_entry_dialog.py``, object name
+``log_entry_dialog``, title "Log entry", sized with
+``ScreenFit.default_geometry(760, 520)``) is read-only. It shows the entry's level
+badge, timestamp (Local time follows the Logs window's switch), logger and event
+name; each ordinary field as a muted key with a monospace value; and each detail in
+its own read-only monospace ``QPlainTextEdit`` (no wrapping, scrolls both ways)
+under its key. The footer has **Copy** (the detail text, joined by a blank line when
+there are two) and **Close** (primary). Fonts follow D7 (``setFamilies([primary,
+"Junicode"])``) and QSS is scoped ``QDialog#log_entry_dialog``.
+
+D11 — Tests and docs that come with the change
 -------------------------------------------------
 
 Existing tests in ``tests/test_log_viewer.py`` that **change** because the
