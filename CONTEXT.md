@@ -411,3 +411,28 @@ _Avoid_: Backup (see Backup), dump, save file, Combined
 Loading a Project Export file into the application, creating a new project
 from it.
 _Avoid_: Restore (reserved for restoring from a Backup), load
+
+### Diagnostics
+
+**Application Log**:
+The running record of what the app did, kept in a rotating file on the
+translator's machine and read in the Application Logs window. It describes the
+app's behaviour, never the translator's linguistic work.
+_Avoid_: Session log (see Undo History), audit trail, history
+
+**Log Entry**:
+One record in the Application Log: when it happened, its level, the Logger that
+wrote it, an Event Name and any Log Fields. An entry from older or non-structured
+sources may lack the level, Logger and time.
+_Avoid_: Log line (that is its Export text), message (that is the Event Name plus
+its Log Fields)
+
+**Event Name**:
+The short phrase that says what happened in a Log Entry, for example
+`project.saved` or `Application starting`.
+_Avoid_: Message (unscoped), title
+
+**Log Field**:
+One named value attached to a Log Entry, such as `project_id=21`. A value may
+contain spaces.
+_Avoid_: Parameter, extra, key=value pair (that is how a field is displayed)
