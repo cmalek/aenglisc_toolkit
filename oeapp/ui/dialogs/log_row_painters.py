@@ -16,7 +16,6 @@ from PySide6.QtCore import QPointF, QRect, QRectF, Qt
 from PySide6.QtGui import (
     QColor,
     QFont,
-    QFontDatabase,
     QFontMetricsF,
     QGuiApplication,
     QPainter,
@@ -25,7 +24,7 @@ from PySide6.QtGui import (
     QTextLayout,
 )
 
-from oeapp.ui.dialogs.log_message_layout import ItemKind
+from oeapp.ui.dialogs.log_message_layout import ItemKind, mono_font
 from oeapp.ui.theming import OE_FAMILY
 
 if TYPE_CHECKING:
@@ -35,23 +34,6 @@ if TYPE_CHECKING:
 
 #: Alpha (0-255) of the badge tints, as in the mockup.
 BADGE_TINT_ALPHA: Final = 0x26
-
-
-def mono_font(point_size: float) -> QFont:
-    """
-    Build the system fixed font at a size, falling back to Junicode.
-
-    Args:
-        point_size: Size in points.
-
-    Returns:
-        The font with ``[primary, OE_FAMILY]`` families.
-
-    """
-    font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
-    font.setPointSizeF(point_size)
-    font.setFamilies([font.family(), OE_FAMILY])
-    return font
 
 
 def centred_baseline(rect: QRect, metrics: QFontMetricsF) -> float:

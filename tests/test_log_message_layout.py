@@ -183,3 +183,13 @@ def test_measure_returns_message_geometry(layout):
     geometry = layout.measure(_entry(), 800)
     assert isinstance(geometry, MessageGeometry)
     assert isinstance(geometry.items, tuple)
+
+
+def test_mono_font_is_the_single_canonical_builder() -> None:
+    from oeapp.ui.dialogs import log_message_layout, log_row_painters
+
+    assert log_row_painters.mono_font is log_message_layout.mono_font
+    font = log_message_layout.mono_font(12)
+    assert font.families()[-1] == OE_FAMILY
+    assert font.pointSizeF() == 12
+    assert build_fonts().mono.families() == log_message_layout.mono_font(12).families()

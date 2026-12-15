@@ -178,6 +178,23 @@ class _Item:
         return self.layout.boundingRect().height()
 
 
+def mono_font(point_size: float) -> QFont:
+    """
+    Build the system fixed font at a size, falling back to Junicode.
+
+    Args:
+        point_size: Size in points.
+
+    Returns:
+        The font with ``[primary, OE_FAMILY]`` families.
+
+    """
+    font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+    font.setPointSizeF(point_size)
+    font.setFamilies([font.family(), OE_FAMILY])
+    return font
+
+
 def build_fonts() -> MessageFonts:
     """
     Build the Message cell's fonts, each falling back to Junicode.
@@ -191,10 +208,7 @@ def build_fonts() -> MessageFonts:
     event.setPointSizeF(_EVENT_POINT_SIZE)
     event.setWeight(QFont.Weight.DemiBold)
     event.setFamilies([event.family(), OE_FAMILY])
-    mono = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
-    mono.setPointSizeF(_MONO_POINT_SIZE)
-    mono.setFamilies([mono.family(), OE_FAMILY])
-    return MessageFonts(event=event, mono=mono)
+    return MessageFonts(event=event, mono=mono_font(_MONO_POINT_SIZE))
 
 
 def _normalise(text: str) -> str:
