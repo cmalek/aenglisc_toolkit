@@ -9,9 +9,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QTimer
+from PySide6.QtCore import QModelIndex, QObject, QPersistentModelIndex, QTimer
 from PySide6.QtWidgets import QHeaderView, QTableView
 
+from oeapp.models.log_entry import LogEntry
+from oeapp.models.qt.log_table_model import LogTableModel
 from oeapp.ui.dialogs.log_message_layout import (
     MIN_ROW_HEIGHT,
     ROW_PAD_X,
@@ -21,18 +23,18 @@ from oeapp.ui.dialogs.log_message_layout import (
 )
 
 if TYPE_CHECKING:
-    from oeapp.models.log_entry import LogEntry
     from oeapp.models.qt.log_table_model import LogFilterProxy
 
 
-class RowHeightSync:
+class RowHeightSync(QObject):
     """
     Measure Message cells and set every row's height explicitly.
 
     Inserted rows are measured synchronously inside ``rowsInserted``, so
     heights exist before the event loop turns. Resets, layout changes and
     Message column resizes re-measure every row once, after a 0 ms debounce.
-    Geometry is cached by ``entry.serial`` for the current width.
+    Geometry is cached by ``entry.serial`` for the current width. The
+    object is a child of the view, so its connections end with the view.
 
     Args:
         view: The table view whose rows are sized.
@@ -62,6 +64,7 @@ class RowHeightSync:
             message_column: The Message column's index.
 
         """
+        super().__init__(view)
         #: The table view whose rows are sized.
         self._view = view
         #: The filter proxy the view shows.
@@ -194,9 +197,7 @@ class RowHeightSync:
             Calls ``setRowHeight`` for each row.
 
         """
-        source = self._proxy.sourceModel()
         for row in range(first, last + 1):
-            index = self._proxy.mapToSource(self._proxy.index(row, 0))
-            entry = source.get_log_at(index.row())  # type: ignore[attr-defined]
-            if entry is not None:
+            entry = self._proxy.index(row, 0).data(LogTableModel.ENTRY_ROLE)
+            if isinstance(entry, LogEntry):
                 self._view.setRowHeight(row, self.row_height_for(entry))

@@ -12,6 +12,7 @@ from oeapp.ui.dialogs.log_message_layout import (
     build_fonts,
 )
 from oeapp.ui.dialogs.log_row_height_sync import RowHeightSync
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QTableView
 
 MESSAGE_COLUMN = 2
@@ -27,13 +28,16 @@ def _record(i: int) -> dict[str, object]:
 
 
 class Rig:
-    def __init__(self, qtbot, count: int = 1000, width: int = 700) -> None:
+    def __init__(
+        self, qtbot, count: int = 1000, width: int = 700, track: bool = True
+    ) -> None:
         self.model = LogTableModel()
         self.model.set_logs([_record(i) for i in range(count)])
         self.proxy = LogFilterProxy()
         self.proxy.setSourceModel(self.model)
         self.view = QTableView()
-        qtbot.addWidget(self.view)
+        if track:
+            qtbot.addWidget(self.view)
         self.view.setModel(self.proxy)
         self.view.resize(1000, 600)
         self.view.setColumnWidth(MESSAGE_COLUMN, width)
@@ -62,11 +66,35 @@ def rig(qtbot) -> Rig:
 def test_insert_measures_only_inserted_rows(rig):
     rig.sync.remeasure_all()
     before = rig.sync.measure_count
-    rig.model.add_logs([_record(5000), _record(5001)])
+    tall = {"event": "tall", "path": "/long/path/segment/" * 40}
+    rig.model.add_logs([_record(5000), tall])
+    # No event-loop turn: heights are set by the time the insert returns.
     assert rig.sync.measure_count - before == 2
-    last = rig.proxy.rowCount() - 1
-    for row in (last - 1, last):
+    heights = {rig.entry(row).event: rig.view.rowHeight(row) for row in (0, 1)}
+    assert set(heights) == {"tall", "event.number.5000"}
+    for row in (0, 1):
         assert rig.view.rowHeight(row) == rig.sync.row_height_for(rig.entry(row))
+    assert heights["tall"] > heights["event.number.5000"]
+
+
+def test_slots_end_with_the_view(qtbot):
+    from shiboken6 import delete
+
+    rig = Rig(qtbot, count=20, track=False)
+    rig.sync.remeasure_all()
+    delete(rig.view)
+    rig.model.add_logs([_record(5000)])
+    rig.model.set_logs([_record(1)])
+    qtbot.wait(10)
+
+
+def test_layout_change_remeasures(rig, qtbot):
+    rig.sync.remeasure_all()
+    for row in range(5):
+        rig.view.setRowHeight(row, 7)
+    rig.proxy.sort(0, Qt.SortOrder.AscendingOrder)
+    qtbot.wait(20)
+    rig.assert_heights()
 
 
 def test_resize_remeasures_once_after_debounce(rig, qtbot):
@@ -103,8 +131,7 @@ def test_cache_is_keyed_by_serial_not_object_id(rig):
 def test_cache_clears_when_it_exceeds_2000_entries(rig):
     for serial in range(100000, 100000 + RowHeightSync.MAX_CACHE + 1):
         rig.sync.geometry_for(LogEntry.from_record({"event": "e"}, serial))
-    assert len(rig.sync._cache) <= RowHeightSync.MAX_CACHE
-    assert len(rig.sync._cache) < RowHeightSync.MAX_CACHE
+    assert len(rig.sync._cache) == 1
 
 
 def test_every_row_has_at_least_min_height(rig):
