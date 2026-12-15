@@ -1,0 +1,68 @@
+name: Windows x64 build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tectonic:
+    name: Prepare offline PDF assets
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - name: Prepare and verify Tectonic
+        run: make tectonic-assets
+      - name: Archive the verified assets
+        run: tar -czf tectonic-assets.tar.gz -C assets tectonic
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tectonic-assets
+          path: tectonic-assets.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  windows:
+    name: Build and archive the Windows application
+    needs: tectonic
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+          architecture: x64
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: false
+      - name: Install locked dependencies
+        run: uv sync --locked --python 3.14 --no-default-groups --group dev
+      - name: Install Qt help tools
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.12.0'
+          arch: win64_msvc2022_64
+      - uses: actions/download-artifact@v4
+        with:
+          name: tectonic-assets
+      - name: Extract the verified assets
+        shell: cmd
+        run: tar -xzf tectonic-assets.tar.gz -C assets
+      - name: Build the Windows application
+        shell: cmd
+        run: build_windows.bat
+      - name: Archive the build directory
+        shell: cmd
+        run: tar -czf aenglisc-toolkit-windows-x64.tar.gz -C dist .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aenglisc-toolkit-windows-x64
+          path: aenglisc-toolkit-windows-x64.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
