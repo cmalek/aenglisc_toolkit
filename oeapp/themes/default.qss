@@ -974,6 +974,139 @@ QDialog#remembered_dialog QFrame#remembered_footer QPushButton[variant="danger-t
     padding: 0 12px;
 }
 
+/* Application Logs window (ADR 0038). The toolbar, status bar, level button
+   and switches paint their own panels, borders and padding from the palette,
+   so no rule here sets them. The table is frameless and transparent: the
+   row delegate paints hover, selection and dividers. Header caps, weight and
+   letter spacing are set on its font in code; the order glyph is part of
+   the header text, so the indicator image is off. */
+QDialog#logs_dialog QLineEdit#log_search {
+    border-radius: 9px;
+    padding: 0 8px 0 4px;
+}
+
+QDialog#logs_dialog QLineEdit#log_search:focus {
+    border: 1px solid $accent;
+}
+
+QDialog#logs_dialog QPushButton[variant="secondary"] {
+    border-radius: 9px;
+    padding: 0 14px;
+    min-height: 34px;
+}
+
+QDialog#logs_dialog QTableView {
+    background-color: transparent;
+    border: none;
+    border-radius: 0px;
+    outline: none;
+    gridline-color: transparent;
+    show-decoration-selected: 0;
+    selection-background-color: transparent;
+}
+
+QDialog#logs_dialog QTableView::item,
+QDialog#logs_dialog QTableView::item:hover,
+QDialog#logs_dialog QTableView::item:selected {
+    background-color: transparent;
+    padding: 0px;
+}
+
+QDialog#logs_dialog QHeaderView {
+    background-color: $toolbar;
+    border: none;
+}
+
+QDialog#logs_dialog QHeaderView::section {
+    background-color: $toolbar;
+    color: $muted;
+    border: none;
+    border-bottom: 1px solid $divider;
+    padding: 6px 7px;
+}
+
+QDialog#logs_dialog QHeaderView::section:first {
+    padding-left: 16px;
+}
+
+QDialog#logs_dialog QHeaderView::section:last {
+    padding-right: 16px;
+}
+
+QDialog#logs_dialog QHeaderView::up-arrow,
+QDialog#logs_dialog QHeaderView::down-arrow {
+    image: none;
+    width: 0px;
+}
+
+QDialog#logs_dialog QScrollBar:vertical,
+QDialog#log_entry_dialog QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 0;
+}
+
+QDialog#logs_dialog QScrollBar:horizontal,
+QDialog#log_entry_dialog QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+    margin: 0;
+}
+
+QDialog#logs_dialog QScrollBar::handle:vertical,
+QDialog#log_entry_dialog QScrollBar::handle:vertical {
+    background-color: $chip;
+    border-radius: 4px;
+    min-height: 28px;
+    margin: 2px;
+}
+
+QDialog#logs_dialog QScrollBar::handle:horizontal,
+QDialog#log_entry_dialog QScrollBar::handle:horizontal {
+    background-color: $chip;
+    border-radius: 4px;
+    min-width: 28px;
+    margin: 2px;
+}
+
+QDialog#logs_dialog QScrollBar::handle:hover,
+QDialog#log_entry_dialog QScrollBar::handle:hover {
+    background-color: $hover_border;
+}
+
+QDialog#logs_dialog QScrollBar::add-line,
+QDialog#logs_dialog QScrollBar::sub-line,
+QDialog#log_entry_dialog QScrollBar::add-line,
+QDialog#log_entry_dialog QScrollBar::sub-line {
+    width: 0;
+    height: 0;
+}
+
+QDialog#logs_dialog QScrollBar::add-page,
+QDialog#logs_dialog QScrollBar::sub-page,
+QDialog#log_entry_dialog QScrollBar::add-page,
+QDialog#log_entry_dialog QScrollBar::sub-page {
+    background: transparent;
+}
+
+/* Log entry dialog (ADR 0038 D10). Its labels are coloured through their
+   QPalette in code, so no QLabel colour rule may be added here. */
+QDialog#log_entry_dialog QPlainTextEdit {
+    border-radius: 9px;
+    padding: 6px 8px;
+}
+
+QDialog#log_entry_dialog QPushButton[variant="primary"],
+QDialog#log_entry_dialog QPushButton[variant="secondary"] {
+    border-radius: 9px;
+    padding: 0 18px;
+    min-height: 34px;
+}
+
+QDialog#log_entry_dialog QPushButton[variant="secondary"] {
+    background-color: transparent;
+}
+
 /* Edit Project dialog (ADR 0035): heading, labels, help line, fields, thin
    scrollbars and the footer. Fonts are set in code, never here. */
 QDialog#edit_project_dialog QLabel#edit_heading {
