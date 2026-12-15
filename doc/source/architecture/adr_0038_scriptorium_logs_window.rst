@@ -328,6 +328,25 @@ cleared when the width changes, on theme or font change, and whenever it grows p
 live insert and per resize at 1000 rows, and proves heights are correct after a
 resize before the delegate is built on this approach.
 
+**Spike result (2026-12-15): GO.** Offscreen run with a ``QTableView`` over
+``LogTableModel`` and ``LogFilterProxy`` at 1,000 entries (multi-line values and
+long paths, 18 distinct row heights from 73 to 396 px), a ``Fixed`` vertical
+header, a counting ``sizeHint`` and a stub measure calling ``setRowHeight``
+synchronously in a ``proxy.rowsInserted`` slot:
+
+- one live insert: 1 measurement and 0 ``sizeHint`` calls; 20 successive inserts:
+  20 measurements and 0 ``sizeHint`` calls;
+- Message column shrunk from 600 to 200 with a 0 ms debounced re-measure: 1,000
+  measurements (one per row, once) and 0 ``sizeHint`` calls;
+- every row height equalled its measured value (0 mismatches of 1,000) right after
+  the re-measure, after a further event pass, and after a later insert;
+- heights set inside ``rowsInserted`` stick (row 0: set 871, actual 871);
+- the scrollbar maximum does not change synchronously on insert and grows only
+  after the event loop turns (296 then 297 below the row cap).
+
+``set_logs`` resets the model and emits no ``rowsInserted``, so ``RowHeightSync``
+must also measure on ``modelReset``.
+
 D8 — Toolbar, switches, level menu, status bar
 -------------------------------------------------
 
