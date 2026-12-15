@@ -11,8 +11,9 @@ from oeapp.ui.dialogs.log_message_layout import (
     MessageLayout,
     build_fonts,
 )
+from oeapp.ui.dialogs.log_row_delegate import LogRowDelegate
 from oeapp.ui.dialogs.log_row_height_sync import RowHeightSync
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRect, Qt
 from PySide6.QtWidgets import QTableView
 
 MESSAGE_COLUMN = 2
@@ -176,8 +177,6 @@ def test_filter_changes_give_newly_visible_rows_heights(rig, qtbot):
 
 def test_measures_at_the_painted_message_content_width(qtbot):
     """The width measured equals the Message box the delegate paints (ADR D6)."""
-    from oeapp.ui.dialogs.log_row_delegate import LogRowDelegate
-    from PySide6.QtCore import QRect
 
     rig = Rig(qtbot, count=1, width=430)
     widths: list[int] = []

@@ -1,142 +1,245 @@
-"""Log viewer dialog for Ænglisc Toolkit."""
+"""The Application Logs window for Ænglisc Toolkit (ADR 0038)."""
 
-import json
+import math
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
-from PySide6.QtCore import QTimer
-from PySide6.QtGui import QShowEvent
+from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtGui import QFont, QFontMetricsF, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
-    QComboBox,
     QDialog,
     QFileDialog,
-    QHBoxLayout,
     QHeaderView,
-    QLabel,
-    QLineEdit,
-    QPushButton,
-    QTableView,
     QVBoxLayout,
 )
 
 from oeapp.models.log_entry import LogEntry
 from oeapp.models.qt.log_table_model import LogFilterProxy, LogTableModel
+from oeapp.services.log_tail import LogTail
 from oeapp.services.logs import get_log_file_path
+from oeapp.ui.dialogs.log_entry_dialog import LogEntryDialog
+from oeapp.ui.dialogs.log_message_layout import MessageLayout, build_fonts
+from oeapp.ui.dialogs.log_row_delegate import LogRowDelegate
+from oeapp.ui.dialogs.log_row_height_sync import RowHeightSync
+from oeapp.ui.dialogs.log_row_painters import TimestampPainter, mono_font
+from oeapp.ui.dialogs.log_scroll_anchor import ScrollAnchor
+from oeapp.ui.dialogs.log_table_view import LogTableView
+from oeapp.ui.dialogs.log_toolbar import LogStatusBar, LogToolbar
+from oeapp.ui.mixins import ThemedWidgetMixin
 from oeapp.ui.screen_fit import ScreenFit
+from oeapp.ui.theming import Palette
+
+#: Widest timestamp text the Timestamp column must hold.
+TIMESTAMP_SAMPLE: Final = "2026-12-11 19:14:33.015599"
+#: Content widths of the fixed columns in the mockup (ADR 0038 D6).
+TIMESTAMP_CONTENT: Final = 190
+#: Content width of the Level column.
+LEVEL_CONTENT: Final = 70
+#: Content width of the Logger column.
+LOGGER_CONTENT: Final = 170
+#: Smallest Message column width the minimum dialog width keeps.
+MESSAGE_MINIMUM: Final = 240
+#: Space added to an outer column: the row edge padding plus half a gap.
+OUTER_PAD: Final = 16 + LogRowDelegate.GAP // 2
+#: Width of the vertical scroll bar the QSS sets, in pixels.
+SCROLLBAR_WIDTH: Final = 10
+#: Polling interval of the live tail, in milliseconds.
+POLL_MS: Final = 2000
 
 
-class LogViewerDialog(QDialog):
+class LogViewerDialog(ThemedWidgetMixin, QDialog):
     """
-    Non-modal dialog for viewing application logs.
+    Non-modal window showing the application log, newest entry first.
+
+    A toolbar (filter, level menu, Live and Local time switches, Export)
+    sits above a frameless table painted by :class:`LogRowDelegate`, and a
+    status bar below it. :class:`LogTail` reads the file; a timer polls it
+    while Live is on.
 
     Args:
         parent: The parent widget.
 
     """
 
+    #: Preferred dialog width in pixels.
+    DIALOG_WIDTH: Final = 920
+    #: Preferred dialog height in pixels.
+    DIALOG_HEIGHT: Final = 620
+    #: Smallest dialog height in pixels.
+    MINIMUM_HEIGHT: Final = 360
+
     def __init__(self, parent: Any = None) -> None:
         """
-        Initialize the instance.
+        Build the window, load the log tail and start polling.
 
         Args:
             parent: Parent.
 
         """
         super().__init__(parent)
+        self.setObjectName("logs_dialog")
         self.setWindowTitle("Application Logs")
         self.setModal(False)
         #: Whether the first-show geometry has been applied.
         self._geometry_applied = False
-
-        #: Log file.
-        self._log_file: Path = get_log_file_path()
-        #: Last position.
-        self._last_position: int = 0
+        #: Reader following the log file.
+        self._tail = LogTail(get_log_file_path())
 
         self.build()
 
-        #: Timer.
+        #: Timer polling the log file while Live is on.
         self._timer = QTimer(self)
         self._timer.timeout.connect(self.update_logs)
-        self._timer.start(2000)  # Check every 2 seconds
+        self._timer.start(POLL_MS)
 
         self.load_initial_logs()
 
+    # -------------------------------------------------------------------------
+    # Building
+    # -------------------------------------------------------------------------
+
     def build(self) -> None:
         """
-        Build the UI for the log viewer dialog.
+        Build the toolbar, the table and the status bar.
 
-        This will create the layout and add the widgets to the dialog.
+        Side Effects:
+            Creates the child widgets, the model and proxy, and connects
+            their signals.
         """
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        #: Filter row: search, level menu, switches and Export.
+        self.toolbar = LogToolbar(self)
+        #: Message filter field.
+        self.search_input = self.toolbar.search_input
+        #: Live switch.
+        self.live_btn = self.toolbar.live_btn
+        #: Local time switch.
+        self.local_time_btn = self.toolbar.local_time_btn
+        #: Export button.
+        self.export_btn = self.toolbar.export_btn
+        layout.addWidget(self.toolbar)
+        self._build_table()
+        layout.addWidget(self.table_view, 1)
+        #: One-line live or paused status.
+        self.status_bar = LogStatusBar(self)
+        layout.addWidget(self.status_bar)
+        self._connect_controls()
 
-        # Filters row
-        filter_layout = QHBoxLayout()
+    def _build_table(self) -> None:
+        """
+        Build the model, proxy, view, delegate and their collaborators.
 
-        filter_layout.addWidget(QLabel("Filter:"))
-        self.search_input = QLineEdit()
-        self.search_input.setPlaceholderText("Search messages...")
-        self.search_input.textChanged.connect(self.on_filter_changed)
-        filter_layout.addWidget(self.search_input)
-
-        filter_layout.addWidget(QLabel("Level:"))
-        self.level_combo = QComboBox()
-        self.level_combo.addItems(["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
-        self.level_combo.setCurrentText("INFO")
-        self.level_combo.currentTextChanged.connect(self.on_filter_changed)
-        filter_layout.addWidget(self.level_combo)
-
-        layout.addLayout(filter_layout)
-
-        # Options row
-        options_layout = QHBoxLayout()
-
-        self.live_btn = QPushButton("Live: ON")
-        self.live_btn.setCheckable(True)
-        self.live_btn.setChecked(True)
-        self.live_btn.toggled.connect(self.on_live_toggled)
-        options_layout.addWidget(self.live_btn)
-
-        self.local_time_btn = QPushButton("Local Time: OFF")
-        self.local_time_btn.setCheckable(True)
-        self.local_time_btn.toggled.connect(self.on_local_time_toggled)
-        options_layout.addWidget(self.local_time_btn)
-
-        options_layout.addStretch()
-
-        self.export_btn = QPushButton("Export...")
-        self.export_btn.clicked.connect(self.on_export_clicked)
-        options_layout.addWidget(self.export_btn)
-
-        layout.addLayout(options_layout)
-
-        # Log table
-        self.table_view = QTableView()
+        Side Effects:
+            Attaches the row height sync before the scroll anchor, so the
+            anchor sees measured heights of inserted rows.
+        """
+        #: Log entries in file order.
         self.model = LogTableModel(self)
         #: Filter and ordering proxy over ``model``.
         self.proxy = LogFilterProxy(self)
         self.proxy.setSourceModel(self.model)
         self.proxy.set_filter("", "INFO")
+        #: The log table.
+        self.table_view = LogTableView(self)
         self.table_view.setModel(self.proxy)
-        self.table_view.horizontalHeader().setSectionResizeMode(
-            QHeaderView.ResizeMode.Interactive
+        message = LogTableModel.COLUMN_INDEXES["Message"]
+        #: Keeps row heights in step with the wrapped Message cells.
+        self.row_heights = RowHeightSync(
+            self.table_view, self.proxy, MessageLayout(build_fonts()), message
         )
-        self.table_view.horizontalHeader().setStretchLastSection(True)
-        self.table_view.verticalHeader().setSectionResizeMode(
-            QHeaderView.ResizeMode.ResizeToContents
-        )
-        self.table_view.setSelectionBehavior(QTableView.SelectionBehavior.SelectRows)
-        self.table_view.setAlternatingRowColors(True)
-        self.table_view.setWordWrap(True)
-        layout.addWidget(self.table_view)
+        #: Paints every cell.
+        self.delegate = LogRowDelegate(self.table_view, self.row_heights)
+        self.table_view.setItemDelegate(self.delegate)
+        self.row_heights.attach()
+        #: Holds the view still when live rows arrive while scrolled.
+        self.scroll_anchor = ScrollAnchor(self.table_view, self.proxy)
+        self.scroll_anchor.attach()
+        self._configure_columns()
+        self._apply_header_font()
 
-        # Initial column widths: the timestamp column fits the full microsecond text
-        sample = "2026-11-29 19:52:53.327359"
-        self.table_view.setColumnWidth(
-            0, self.table_view.fontMetrics().horizontalAdvance(sample) + 24
+    def _configure_columns(self) -> None:
+        """
+        Fix the Timestamp, Level and Logger widths; Message stretches.
+
+        Side Effects:
+            Sets the header's resize modes and section sizes.
+        """
+        header = self.table_view.horizontalHeader()
+        header.setMinimumSectionSize(0)
+        header.setDefaultAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
-        self.table_view.setColumnWidth(1, 80)
+        for column, width in enumerate(self.column_widths()):
+            if width is None:
+                header.setSectionResizeMode(column, QHeaderView.ResizeMode.Stretch)
+                continue
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
+            header.resizeSection(column, width)
+
+    @staticmethod
+    def column_widths() -> tuple[int, int, None, int]:
+        """
+        Get the Qt widths of the columns, content width plus row padding.
+
+        Returns:
+            Timestamp, Level, ``None`` for the stretching Message, Logger.
+
+        """
+        advance = QFontMetricsF(mono_font(TimestampPainter.POINT_SIZE))
+        stamp = max(
+            TIMESTAMP_CONTENT, math.ceil(advance.horizontalAdvance(TIMESTAMP_SAMPLE))
+        )
+        return (
+            stamp + OUTER_PAD,
+            LEVEL_CONTENT + LogRowDelegate.GAP,
+            None,
+            LOGGER_CONTENT + OUTER_PAD,
+        )
+
+    def minimum_width(self) -> int:
+        """
+        Get the narrowest window that keeps Message ``MESSAGE_MINIMUM`` wide.
+
+        Returns:
+            The fixed columns, the Message minimum and the scroll bar.
+
+        """
+        fixed = sum(width for width in self.column_widths() if width is not None)
+        return fixed + MESSAGE_MINIMUM + SCROLLBAR_WIDTH
+
+    def _apply_header_font(self) -> None:
+        """
+        Set the header's 11 px semibold, uppercase, spaced font.
+
+        Side Effects:
+            Sets the font on the header and its viewport; a stylesheet
+            polish resets the viewport's, so this runs on theme changes too.
+        """
+        font = QFont()
+        font.setPixelSize(11)
+        font.setWeight(QFont.Weight.DemiBold)
+        font.setCapitalization(QFont.Capitalization.AllUppercase)
+        font.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 108)
+        header = self.table_view.horizontalHeader()
+        header.setFont(font)
+        header.viewport().setFont(font)
+
+    def _connect_controls(self) -> None:
+        """
+        Connect the toolbar and the view to the dialog's slots.
+
+        Side Effects:
+            Connects signals.
+        """
+        self.toolbar.filter_changed.connect(self.on_filter_changed)
+        self.live_btn.toggled.connect(self.on_live_toggled)
+        self.local_time_btn.toggled.connect(self.on_local_time_toggled)
+        self.export_btn.clicked.connect(self.on_export_clicked)
+        self.table_view.detail_requested.connect(self.on_detail_requested)
+        self.table_view.hover_row_changed.connect(self._on_hover_row)
 
     def showEvent(self, event: QShowEvent) -> None:  # noqa: N802
         """
@@ -149,65 +252,43 @@ class LogViewerDialog(QDialog):
         super().showEvent(event)
         if not self._geometry_applied:
             self._geometry_applied = True
-            self.setGeometry(ScreenFit.for_widget(self).default_geometry(800, 600))
+            fit = ScreenFit.for_widget(self)
+            geometry = fit.default_geometry(self.DIALOG_WIDTH, self.DIALOG_HEIGHT)
+            minimum = fit.bound_minimum(
+                QSize(self.minimum_width(), self.MINIMUM_HEIGHT)
+            )
+            self.setMinimumSize(minimum.boundedTo(geometry.size()))
+            self.setGeometry(geometry)
+
+    # -------------------------------------------------------------------------
+    # Reading the log
+    # -------------------------------------------------------------------------
 
     def load_initial_logs(self) -> None:
         """
-        Load the initial logs from the log file.
+        Load the last records of the log file.
 
-        This will load the last 1000 logs from the log file.
+        Side Effects:
+            Replaces the model's rows.
         """
-        if not self._log_file.exists():
-            return
-
-        logs = []
-        try:
-            with self._log_file.open(encoding="utf-8") as f:
-                for line in f:
-                    try:
-                        logs.append(json.loads(line))
-                    except json.JSONDecodeError:
-                        continue
-            self._last_position = self._log_file.stat().st_size
-        except OSError:
-            return
-
-        # Limit to last 1000 logs
-        self.model.set_logs(logs[-1000:])
+        self.model.set_logs(self._tail.load_initial())
 
     def update_logs(self) -> None:
         """
-        Update the logs from the log file.  This will only update the logs if
-        the "Live" toggle is enabled and the log file exists.
+        Add records appended since the last poll, while Live is on.
 
-        This will read the log file and add the new logs to the model.
+        A truncated, shrunk or replaced file is reloaded in full.
+
+        Side Effects:
+            Adds rows to, or replaces the rows of, the model.
         """
-        if not self.live_btn.isChecked() or not self._log_file.exists():
+        if not self.live_btn.isChecked():
             return
-
-        current_size = self._log_file.stat().st_size
-        if current_size <= self._last_position:
-            if current_size < self._last_position:
-                # File was likely rotated or truncated, reset
-                self._last_position = 0
-                self.load_initial_logs()
-            return
-
-        new_logs = []
-        try:
-            with self._log_file.open(encoding="utf-8") as f:
-                f.seek(self._last_position)
-                for line in f:
-                    try:
-                        new_logs.append(json.loads(line))
-                    except json.JSONDecodeError:
-                        continue
-                self._last_position = f.tell()
-
-            if new_logs:
-                self.model.add_logs(new_logs)
-        except OSError:
-            pass
+        records, reloaded = self._tail.poll()
+        if reloaded:
+            self.model.set_logs(records)
+        elif records:
+            self.model.add_logs(records)
 
     def _write_log_line(self, f: Any, entry: LogEntry) -> None:
         """
@@ -221,50 +302,118 @@ class LogViewerDialog(QDialog):
         f.write(f"{entry.export_line()}\n")
 
     # -------------------------------------------------------------------------
+    # Level
+    # -------------------------------------------------------------------------
+
+    @property
+    def level_name(self) -> str:
+        """
+        The minimum level shown.
+
+        Returns:
+            Upper-case level name, for example ``"INFO"``.
+
+        """
+        return self.toolbar.level_button.level()
+
+    def set_level(self, name: str) -> None:
+        """
+        Show entries at this level and above.
+
+        Args:
+            name: ``DEBUG``, ``INFO``, ``WARNING`` or ``ERROR``, any case;
+                other names are ignored.
+
+        Side Effects:
+            Re-filters the table and scrolls to the top when it changes.
+
+        """
+        self.toolbar.level_button.set_level(name)
+
+    # -------------------------------------------------------------------------
     # Event handlers
     # -------------------------------------------------------------------------
 
-    def on_filter_changed(self) -> None:
+    def on_filter_changed(self, *_args: object) -> None:
         """
-        Handle the filter text and level changes.
+        Apply the filter text and level, then scroll to the top.
 
-        This will update the proxy with the new filter text and level.
+        Args:
+            *_args: Ignored signal arguments.
+
+        Side Effects:
+            Re-filters the proxy and scrolls the table to the top.
 
         """
-        self.proxy.set_filter(self.search_input.text(), self.level_combo.currentText())
+        self.proxy.set_filter(self.search_input.text(), self.level_name)
+        self.table_view.scrollToTop()
 
     def on_live_toggled(self, checked: bool) -> None:
         """
-        Handle the "Live" toggle.
-
-        This will start or stop the live update of the logs.
+        Show the live state and catch up when Live is turned on.
 
         Args:
-            checked: The new live toggle state.
+            checked: The new Live state.
 
         """
+        self.status_bar.set_live(checked)
         if checked:
-            self.live_btn.setText("Live: ON")
             self.update_logs()
-        else:
-            self.live_btn.setText("Live: OFF")
 
     def on_local_time_toggled(self, checked: bool) -> None:
         """
-        Handle the "Local Time" toggle.
-
-        This will toggle the display of the timestamp from UTC to local time and
-        vice versa.
+        Show timestamps in local time or UTC.
 
         Args:
-            checked: The new local time toggle state.
+            checked: Whether to show local time.
 
         """
-        if checked:
-            self.local_time_btn.setText("Local Time: ON")
-        else:
-            self.local_time_btn.setText("Local Time: OFF")
         self.model.set_display_local_time(checked)
+
+    def on_detail_requested(self, entry: LogEntry) -> None:
+        """
+        Open the Log entry dialog for an entry's details.
+
+        Args:
+            entry: The entry to show.
+
+        """
+        dialog = LogEntryDialog(entry, self, local_time=self.local_time_btn.isChecked())
+        dialog.exec()
+
+    def on_theme_changed(self, palette: Palette) -> None:
+        """
+        Re-measure and repaint the table for the new theme.
+
+        Args:
+            palette: The newly active palette.
+
+        Side Effects:
+            Drops cached fonts and row geometry, re-measures every row and
+            re-applies the header font.
+
+        """
+        self.delegate.refresh()
+        self.row_heights.clear_cache()
+        self.row_heights.remeasure_all()
+        self._apply_header_font()
+        self.table_view.viewport().update()
+        super().on_theme_changed(palette)
+
+    def _on_hover_row(self, row: int) -> None:
+        """
+        Paint the hovered row.
+
+        Args:
+            row: Proxy row under the mouse, or ``-1``.
+
+        """
+        self.delegate.set_hover_row(row)
+        self.table_view.viewport().update()
+
+    # -------------------------------------------------------------------------
+    # Export
+    # -------------------------------------------------------------------------
 
     def _export_source_rows(self, selected: list[Any]) -> list[int]:
         """

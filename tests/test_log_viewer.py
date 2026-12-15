@@ -7,9 +7,17 @@ from datetime import datetime
 
 import pytest
 from oeapp.models.qt.log_table_model import LogFilterProxy, LogTableModel
+from oeapp.ui.dialogs.log_message_layout import ItemKind
+from oeapp.ui.dialogs.log_row_height_sync import RowHeightSync
+from oeapp.ui.dialogs.log_row_painters import mono_font
+from oeapp.ui.dialogs.log_scroll_anchor import ScrollAnchor
+from oeapp.ui.dialogs.log_toolbar import LogStatusBar
 from oeapp.ui.dialogs.log_viewer import LogViewerDialog
 from oeapp.ui.screen_fit import ScreenFit
-from PySide6.QtCore import QItemSelectionModel, QModelIndex, QRect, Qt
+from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPoint, QRect, Qt
+from PySide6.QtGui import QFont, QFontMetricsF, QGuiApplication
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QHeaderView
 
 FMT = "%Y-%m-%d %H:%M:%S.%f"
 
@@ -277,7 +285,7 @@ def test_log_viewer_dialog_filtering(qtbot, log_file, monkeypatch):
     assert dialog.proxy.index(0, 2).data() == "Second log user=alice"
 
     dialog.search_input.setText("")
-    dialog.level_combo.setCurrentText("ERROR")
+    dialog.set_level("ERROR")
     assert dialog.proxy.rowCount() == 1
     assert dialog.proxy.index(0, 2).data() == "Third log status=500"
 
@@ -347,7 +355,7 @@ def test_export_with_filter_writes_only_visible_rows_in_display_order(
     qtbot, log_file, tmp_path, monkeypatch
 ):
     dialog = _dialog(qtbot, log_file, monkeypatch)
-    dialog.level_combo.setCurrentText("WARNING")
+    dialog.set_level("WARNING")
     dialog.search_input.setText("log")
     lines = _export(dialog, tmp_path, monkeypatch)
     assert len(lines) == 2
@@ -359,7 +367,7 @@ def test_export_selected_rows_non_contiguous_multi_column(
     qtbot, log_file, tmp_path, monkeypatch
 ):
     dialog = _dialog(qtbot, log_file, monkeypatch)
-    dialog.level_combo.setCurrentText("DEBUG")
+    dialog.set_level("DEBUG")
     sm = dialog.table_view.selectionModel()
     for row in (0, 2):  # newest and oldest; middle row skipped
         for col in range(3):
@@ -377,7 +385,7 @@ def test_export_uses_rows_chosen_before_the_save_dialog_opens(
 ):
     """A live append while the save dialog is open must not change what is exported."""
     dialog = _dialog(qtbot, log_file, monkeypatch)
-    dialog.level_combo.setCurrentText("DEBUG")
+    dialog.set_level("DEBUG")
     dialog.table_view.selectRow(1)  # "Second log", with newest-first order
     export_path = tmp_path / "chosen.txt"
 
@@ -397,23 +405,19 @@ def test_export_uses_rows_chosen_before_the_save_dialog_opens(
     assert "Second log" in lines[0]
 
 
-def test_dialog_geometry_clamped_and_timestamp_column_fits(
-    qtbot, log_file, monkeypatch
-):
+def _screen(monkeypatch, rect):
     monkeypatch.setattr(
-        ScreenFit,
-        "for_widget",
-        classmethod(lambda cls, widget: ScreenFit(QRect(0, 0, 600, 400))),
+        ScreenFit, "for_widget", classmethod(lambda cls, widget: ScreenFit(rect))
     )
+
+
+def test_dialog_geometry_clamped_on_a_small_screen(qtbot, log_file, monkeypatch):
+    _screen(monkeypatch, QRect(0, 0, 600, 400))
     dialog = _dialog(qtbot, log_file, monkeypatch)
     dialog.show()
     qtbot.waitExposed(dialog)
     assert dialog.width() <= int(600 * 0.9)
-    sample = "2026-11-29 19:52:53.327359"
-    assert (
-        dialog.table_view.columnWidth(0)
-        >= dialog.table_view.fontMetrics().horizontalAdvance(sample) + 16
-    )
+    assert dialog.height() <= int(400 * 0.9)
 
 
 def test_log_table_model_ignores_invalid_index():
@@ -494,3 +498,482 @@ def test_header_data_shows_utc_then_local_and_static_arrow():
     model.set_display_local_time(True)
     assert model.headerData(0, horizontal) == "Timestamp (local) ▾"
     assert changed == [(horizontal, 0, 0)]
+
+
+# ---------------------------------------------------------------------------
+# The Scriptorium Logs window (ADR 0038 D1, D6, D8 to D10)
+# ---------------------------------------------------------------------------
+
+#: A traceback as ``format_exc_info`` writes it.
+TRACEBACK = (
+    "Traceback (most recent call last):\n"
+    '  File "backup.py", line 12, in run\n'
+    "OSError: [Errno 30] Read-only file system"
+)
+#: Mono sample the Timestamp column must hold (ADR 0038 D6).
+STAMP_SAMPLE = "2026-12-11 19:14:33.015599"
+
+
+def _write(path, records, tail=""):
+    with open(path, "w", encoding="utf-8") as f:
+        for record in records:
+            text = record if isinstance(record, str) else json.dumps(record)
+            f.write(text + "\n")
+        f.write(tail)
+
+
+def _append(path, records):
+    with open(path, "a", encoding="utf-8") as f:
+        f.writelines(json.dumps(record) + "\n" for record in records)
+
+
+def _shown(qtbot, dialog):
+    dialog.show()
+    qtbot.waitExposed(dialog)
+    qtbot.wait(20)
+    return dialog
+
+
+def _many(i, level="info"):
+    return {
+        "timestamp": f"2026-12-11T19:{i // 60 % 60:02d}:{i % 60:02d}Z",
+        "level": level,
+        "event": f"event.{i}",
+        "path": "/segment/of/a/long/path" * (1 + i % 9),
+    }
+
+
+def _row_of(dialog, entry):
+    for row in range(dialog.proxy.rowCount()):
+        if dialog.proxy.index(row, 0).data(LogTableModel.ENTRY_ROLE) is entry:
+            return row
+    raise AssertionError(entry)
+
+
+def _item_point(dialog, row, kind):
+    """Centre of the first item of ``kind`` in a row's Message cell."""
+    index = dialog.proxy.index(row, 2)
+    entry = index.data(LogTableModel.ENTRY_ROLE)
+    content = dialog.delegate.content_rect(2, dialog.table_view.visualRect(index))
+    items = dialog.row_heights.geometry_for(entry).items
+    item = next(item for item in items if item.kind is kind)
+    line = item.layout.lineAt(0)
+    return QPoint(
+        int(content.left() + item.x + line.naturalTextWidth() / 2),
+        int(content.top() + item.y + line.height() / 2),
+    )
+
+
+@pytest.fixture
+def detail_file(tmp_path):
+    """A log with a plain record (oldest) and a record with a traceback."""
+    path = tmp_path / "detail.log.json"
+    _write(
+        path,
+        [
+            {
+                "timestamp": "2026-12-11T19:14:30Z",
+                "level": "info",
+                "event": "plain.event",
+                "user": "alice",
+            },
+            {
+                "timestamp": "2026-12-11T19:14:33Z",
+                "level": "error",
+                "event": "backup.failed",
+                "exception": TRACEBACK,
+            },
+        ],
+    )
+    return path
+
+
+@pytest.fixture
+def opened(monkeypatch):
+    """Record each Log entry dialog the window opens instead of showing it."""
+    calls = []
+
+    class Recorder:
+        def __init__(self, entry, parent=None, *, local_time=False):
+            calls.append((entry.event, parent, local_time))
+
+        def exec(self):
+            calls.append("exec")
+            return 0
+
+    monkeypatch.setattr("oeapp.ui.dialogs.log_viewer.LogEntryDialog", Recorder)
+    return calls
+
+
+@pytest.fixture
+def detail_dialog(qtbot, detail_file, monkeypatch):
+    _screen(monkeypatch, QRect(0, 0, 1280, 720))
+    return _shown(qtbot, _dialog(qtbot, detail_file, monkeypatch))
+
+
+def test_object_name_and_default_geometry_fits_1280x720(qtbot, log_file, monkeypatch):
+    available = QRect(0, 25, 1280, 695)
+    _screen(monkeypatch, available)
+    dialog = _shown(qtbot, _dialog(qtbot, log_file, monkeypatch))
+    assert dialog.objectName() == "logs_dialog"
+    assert not dialog.isModal()
+    assert (dialog.width(), dialog.height()) == (920, 620)
+    assert available.contains(dialog.geometry())
+    assert dialog.minimumWidth() >= 600
+
+
+def test_header_text_and_static_arrow(qtbot, log_file, monkeypatch):
+    dialog = _dialog(qtbot, log_file, monkeypatch)
+    view = dialog.table_view
+    header = view.horizontalHeader()
+    horizontal = Qt.Orientation.Horizontal
+    assert dialog.proxy.headerData(0, horizontal) == "Timestamp (UTC) ▾"
+    dialog.local_time_btn.click()
+    assert dialog.proxy.headerData(0, horizontal) == "Timestamp (local) ▾"
+    assert not header.sectionsClickable()
+    assert not header.isSortIndicatorShown()
+    left = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+    right = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+    assert header.defaultAlignment() == left
+    align = Qt.ItemDataRole.TextAlignmentRole
+    assert dialog.proxy.headerData(3, horizontal, align) == right
+    assert dialog.proxy.headerData(2, horizontal, align) is None
+    assert not view.isSortingEnabled()
+    assert view.verticalHeader().isHidden()
+    font = header.font()
+    assert font.capitalization() == QFont.Capitalization.AllUppercase
+    assert font.letterSpacingType() == QFont.SpacingType.PercentageSpacing
+    assert font.letterSpacing() == 108
+    assert font.pixelSize() == 11
+    assert font.weight() == QFont.Weight.DemiBold
+    assert header.viewport().font().capitalization() == QFont.AllUppercase
+
+
+def test_columns_fixed_widths_and_timestamp_fits_text(qtbot, log_file, monkeypatch):
+    _screen(monkeypatch, QRect(0, 0, 1280, 720))
+    dialog = _shown(qtbot, _dialog(qtbot, log_file, monkeypatch))
+    view = dialog.table_view
+    header = view.horizontalHeader()
+    advance = QFontMetricsF(mono_font(12)).horizontalAdvance(STAMP_SAMPLE)
+    assert view.columnWidth(0) >= max(190, advance) + 23
+    assert view.columnWidth(1) == 70 + 14
+    assert view.columnWidth(3) == 170 + 23
+    fixed, stretch = QHeaderView.ResizeMode.Fixed, QHeaderView.ResizeMode.Stretch
+    modes = [header.sectionResizeMode(c) for c in range(4)]
+    assert modes == [fixed, fixed, stretch, fixed]
+    assert view.columnWidth(2) >= 240
+    dialog.resize(dialog.minimumWidth(), dialog.height())
+    qtbot.wait(20)
+    assert view.columnWidth(2) >= 240
+
+
+def test_live_toggle_updates_status_text(qtbot, log_file, monkeypatch):
+    dialog = _dialog(qtbot, log_file, monkeypatch)
+    assert dialog.live_btn.isChecked()
+    assert dialog.status_bar.text() == LogStatusBar.LIVE_TEXT
+    dialog.live_btn.click()
+    assert not dialog.live_btn.isChecked()
+    assert dialog.status_bar.text() == LogStatusBar.PAUSED_TEXT
+    _append(log_file, [_line("2026-01-01T10:05:00Z", "While paused")])
+    dialog.update_logs()
+    assert dialog.proxy.rowCount() == 3
+    dialog.live_btn.click()  # turning Live on catches up at once
+    assert dialog.status_bar.text() == LogStatusBar.LIVE_TEXT
+    assert dialog.proxy.rowCount() == 4
+    assert dialog.proxy.index(0, 2).data() == "While paused"
+
+
+def test_dialog_with_only_bare_records_shows_them(qtbot, tmp_path, monkeypatch):
+    path = tmp_path / "bare.log.json"
+    _write(path, [{"event": "Context impl SQLiteImpl."}, {"event": "Will assume."}])
+    dialog = _dialog(qtbot, path, monkeypatch)
+    assert dialog.level_name == "INFO"
+    assert _messages(dialog.proxy) == ["Will assume.", "Context impl SQLiteImpl."]
+
+
+def test_empty_and_missing_log_file_show_no_rows(qtbot, tmp_path, monkeypatch):
+    empty = tmp_path / "empty.log.json"
+    empty.write_text("", encoding="utf-8")
+    assert _dialog(qtbot, empty, monkeypatch).proxy.rowCount() == 0
+    missing = tmp_path / "missing.log.json"
+    dialog = _dialog(qtbot, missing, monkeypatch)
+    assert dialog.proxy.rowCount() == 0
+    dialog.update_logs()
+    assert dialog.proxy.rowCount() == 0
+    _write(missing, [_line("2026-01-01T10:00:00Z", "created later")])
+    dialog.update_logs()
+    assert _messages(dialog.proxy) == ["created later"]
+
+
+def test_non_object_json_lines_do_not_crash_the_window(qtbot, tmp_path, monkeypatch):
+    path = tmp_path / "odd.log.json"
+    _write(
+        path,
+        ["42", "[1]", '"text"', "null", json.dumps({"event": "bare"})],
+        tail='{"event": "trunc',
+    )
+    dialog = _dialog(qtbot, path, monkeypatch)
+    assert _messages(dialog.proxy) == ["bare"]
+    with open(path, "a", encoding="utf-8") as f:
+        f.write('ated"}\n7\n[2, 3]\n')
+    dialog.update_logs()
+    assert _messages(dialog.proxy) == ["truncated", "bare"]
+
+
+def test_copy_puts_export_lines_in_display_order(qtbot, log_file, monkeypatch):
+    dialog = _dialog(qtbot, log_file, monkeypatch)
+    dialog.local_time_btn.click()  # display changes; copied text does not
+    view = dialog.table_view
+    flags = (
+        QItemSelectionModel.SelectionFlag.Select
+        | QItemSelectionModel.SelectionFlag.Rows
+    )
+    for row in (2, 0):
+        view.selectionModel().select(dialog.proxy.index(row, 0), flags)
+    want = (
+        "[2026-01-01T10:02:00Z] ERROR    Third log status=500\n"
+        "[2026-01-01T10:00:00Z] INFO     First log"
+    )
+    assert [e.event for e in view.selected_entries()] == ["Third log", "First log"]
+    clipboard = QGuiApplication.clipboard()
+    clipboard.setText("")
+    view.copy_selected()
+    assert clipboard.text() == want
+    clipboard.setText("")
+    view.setFocus()
+    QTest.keyClick(view, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
+    assert clipboard.text() == want
+
+
+def test_row_height_sync_attaches_before_scroll_anchor(qtbot, log_file, monkeypatch):
+    order = []
+    sync_attach, anchor_attach = RowHeightSync.attach, ScrollAnchor.attach
+
+    def sync(self):
+        order.append("sync")
+        sync_attach(self)
+
+    def anchor(self):
+        order.append("anchor")
+        anchor_attach(self)
+
+    monkeypatch.setattr(RowHeightSync, "attach", sync)
+    monkeypatch.setattr(ScrollAnchor, "attach", anchor)
+    _dialog(qtbot, log_file, monkeypatch)
+    assert order == ["sync", "anchor"]
+
+
+@pytest.fixture
+def many(qtbot, tmp_path, monkeypatch):
+    """A shown window over 500 rows of mixed heights, and its log file."""
+    path = tmp_path / "many.log.json"
+    _write(path, [_many(i) for i in range(500)])
+    _screen(monkeypatch, QRect(0, 0, 1280, 720))
+    dialog = _shown(qtbot, _dialog(qtbot, path, monkeypatch))
+    return dialog, path
+
+
+def _scroll_to_middle(qtbot, dialog):
+    index = dialog.proxy.index(250, 2)
+    dialog.table_view.scrollTo(index, dialog.table_view.ScrollHint.PositionAtTop)
+    qtbot.wait(20)
+    assert dialog.table_view.verticalScrollBar().value() > 0
+    return index
+
+
+def test_scroll_anchor_holds_view_when_scrolled_and_new_rows_arrive(qtbot, many):
+    dialog, path = many
+    view = dialog.table_view
+    index = _scroll_to_middle(qtbot, dialog)
+    entry = index.data(LogTableModel.ENTRY_ROLE)
+    top = view.visualRect(index).top()
+    _append(path, [_many(1000 + i) for i in range(5)])
+    dialog.update_logs()
+    qtbot.wait(50)
+    row = _row_of(dialog, entry)
+    assert row == 255
+    assert abs(view.visualRect(dialog.proxy.index(row, 2)).top() - top) <= 1
+
+
+def test_scroll_anchor_does_nothing_at_top(qtbot, many):
+    dialog, path = many
+    bar = dialog.table_view.verticalScrollBar()
+    assert bar.value() == 0
+    _append(path, [_many(1000 + i) for i in range(5)])
+    dialog.update_logs()
+    qtbot.wait(50)
+    assert bar.value() == 0
+    assert dialog.proxy.index(0, 2).data().startswith("event.1004")
+
+
+def test_hidden_insert_does_not_move_view(qtbot, many):
+    dialog, path = many
+    _scroll_to_middle(qtbot, dialog)
+    bar = dialog.table_view.verticalScrollBar()
+    value = bar.value()
+    _append(path, [_many(1000 + i, level="debug") for i in range(5)])
+    dialog.update_logs()
+    qtbot.wait(50)
+    assert dialog.proxy.rowCount() == 500
+    assert bar.value() == value
+
+
+def test_filter_or_level_change_scrolls_to_top(qtbot, many):
+    dialog, _path = many
+    bar = dialog.table_view.verticalScrollBar()
+    _scroll_to_middle(qtbot, dialog)
+    dialog.search_input.setText("event.")
+    qtbot.wait(20)
+    assert bar.value() == 0
+    _scroll_to_middle(qtbot, dialog)
+    dialog.set_level("DEBUG")
+    assert dialog.level_name == "DEBUG"
+    qtbot.wait(20)
+    assert bar.value() == 0
+
+
+def _pre_change_export_line(log):
+    """The Export formatter as it was before ADR 0038, kept as the reference."""
+    skip = ("event", "level", "timestamp")
+    parts = [f"{k}={v}" for k, v in log.items() if k not in skip]
+    event = str(log.get("event", ""))
+    message = f"{event} {' '.join(parts)}" if parts else event
+    return f"[{log.get('timestamp', '')}] {log.get('level', '').upper():8} {message}\n"
+
+
+def test_export_text_is_byte_identical_to_pre_change_format(
+    qtbot, tmp_path, monkeypatch
+):
+    records = [
+        {
+            "event": "backup.success",
+            "level": "info",
+            "logger": "oeapp.services.backup",
+            "path": "/Users/x/Ænglisc Toolkit/b.db",
+            "timestamp": "2026-12-11T19:14:33.015599Z",
+        },
+        {"event": "careful", "level": "warn", "timestamp": "2026-12-11T19:14:34Z"},
+        {"event": "Context impl SQLiteImpl."},
+        {
+            "event": "project.opened",
+            "level": "info",
+            "logger": "oeapp.ui",
+            "project_name": "The Institutes of Polity (2)",
+            "timestamp": "2026-12-11T19:14:35Z",
+        },
+    ]
+    path = tmp_path / "export.log.json"
+    _write(path, [json.dumps(r, sort_keys=True) for r in records])
+    dialog = _dialog(qtbot, path, monkeypatch)
+    export_path = tmp_path / "out.txt"
+    monkeypatch.setattr(
+        "PySide6.QtWidgets.QFileDialog.getSaveFileName",
+        lambda *a, **k: (str(export_path), "Text Files (*.txt)"),
+    )
+    dialog.on_export_clicked()
+    expected = (
+        "[2026-12-11T19:14:35Z] INFO     project.opened logger=oeapp.ui "
+        "project_name=The Institutes of Polity (2)\n"
+        "[]          Context impl SQLiteImpl.\n"
+        "[2026-12-11T19:14:34Z] WARN     careful\n"
+        "[2026-12-11T19:14:33.015599Z] INFO     backup.success "
+        "logger=oeapp.services.backup path=/Users/x/Ænglisc Toolkit/b.db\n"
+    )
+    assert export_path.read_bytes() == expected.encode("utf-8")
+    reference = "".join(_pre_change_export_line(r) for r in reversed(records))
+    assert expected == reference
+
+
+def test_link_click_opens_entry_dialog(qtbot, detail_dialog, opened):
+    point = _item_point(detail_dialog, 0, ItemKind.LINK)
+    viewport = detail_dialog.table_view.viewport()
+    QTest.mouseClick(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier(0), point)
+    assert opened == [("backup.failed", detail_dialog, False), "exec"]
+
+
+def test_double_click_row_with_exception_opens_dialog(qtbot, detail_dialog, opened):
+    view = detail_dialog.table_view
+    point = view.visualRect(detail_dialog.proxy.index(0, 0)).center()
+    QTest.mouseDClick(
+        view.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier(0), point
+    )
+    assert opened == [("backup.failed", detail_dialog, False), "exec"]
+
+
+def test_enter_on_selected_row_with_exception_opens_dialog(
+    qtbot, detail_dialog, opened
+):
+    view = detail_dialog.table_view
+    view.setFocus()
+    view.selectRow(0)
+    QTest.keyClick(view, Qt.Key.Key_Return)
+    QTest.keyClick(view, Qt.Key.Key_Enter)
+    assert opened == [("backup.failed", detail_dialog, False), "exec"] * 2
+
+
+def test_row_without_exception_ignores_double_click_and_enter(
+    qtbot, detail_dialog, opened
+):
+    view = detail_dialog.table_view
+    point = view.visualRect(detail_dialog.proxy.index(1, 2)).center()
+    QTest.mouseDClick(
+        view.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier(0), point
+    )
+    view.setFocus()
+    view.selectRow(1)
+    QTest.keyClick(view, Qt.Key.Key_Return)
+    assert opened == []
+
+
+def test_single_click_on_the_summary_only_selects(qtbot, detail_dialog, opened):
+    view = detail_dialog.table_view
+    point = _item_point(detail_dialog, 0, ItemKind.DETAIL)
+    QTest.mouseClick(
+        view.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier(0), point
+    )
+    assert opened == []
+    assert [i.row() for i in view.selectionModel().selectedRows()] == [0]
+
+
+def test_link_shows_pointing_hand_cursor(qtbot, detail_dialog):
+    view = detail_dialog.table_view
+    viewport = view.viewport()
+    QTest.mouseMove(viewport, _item_point(detail_dialog, 0, ItemKind.LINK))
+    qtbot.wait(10)
+    assert viewport.cursor().shape() == Qt.CursorShape.PointingHandCursor
+    QTest.mouseMove(viewport, view.visualRect(detail_dialog.proxy.index(1, 0)).center())
+    qtbot.wait(10)
+    assert viewport.cursor().shape() == Qt.CursorShape.ArrowCursor
+
+
+def test_dialog_receives_local_time_state(qtbot, detail_dialog, opened):
+    detail_dialog.local_time_btn.click()
+    view = detail_dialog.table_view
+    view.setFocus()
+    view.selectRow(0)
+    QTest.keyClick(view, Qt.Key.Key_Return)
+    assert opened == [("backup.failed", detail_dialog, True), "exec"]
+
+
+def test_theme_switch_while_open_repaints_and_remeasures(
+    qtbot, detail_dialog, monkeypatch, use_theme
+):
+    use_theme("dark")
+    qtbot.wait(20)
+    refreshed = []
+    refresh = detail_dialog.delegate.refresh
+
+    def spy():
+        refreshed.append(True)
+        refresh()
+
+    monkeypatch.setattr(detail_dialog.delegate, "refresh", spy)
+    before = detail_dialog.row_heights.measure_count
+    use_theme("light")
+    qtbot.wait(20)
+    assert refreshed
+    measured = detail_dialog.row_heights.measure_count - before
+    assert measured >= detail_dialog.proxy.rowCount()
+    font = detail_dialog.table_view.horizontalHeader().font()
+    assert font.capitalization() == QFont.Capitalization.AllUppercase
+    use_theme("dark")

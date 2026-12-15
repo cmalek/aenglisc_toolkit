@@ -117,14 +117,19 @@ class LogTableModel(QAbstractTableModel):
             role: The role of the header.
 
         Returns:
-            The column title for horizontal display headers, else ``None``.
+            The column title for horizontal display headers, right alignment
+            for the Logger title (its cells are right-aligned), else ``None``.
 
         """
-        if (
-            orientation != Qt.Orientation.Horizontal
-            or role != Qt.ItemDataRole.DisplayRole
-            or not 0 <= section < len(self.COLUMNS)
+        if orientation != Qt.Orientation.Horizontal or not (
+            0 <= section < len(self.COLUMNS)
         ):
+            return None
+        if role == Qt.ItemDataRole.TextAlignmentRole:
+            if section == self.COLUMN_INDEXES["Logger"]:
+                return Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            return None
+        if role != Qt.ItemDataRole.DisplayRole:
             return None
         if section == self.COLUMN_INDEXES["Timestamp"]:
             zone = "local" if self._display_local_time else "UTC"
