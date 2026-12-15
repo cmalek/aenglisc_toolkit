@@ -67,7 +67,12 @@ class ShotListEditor:
         if values:
             at = self._insert_point(lines, start, end)
             lines[at:at] = [f"{k} = {v}{newline}" for k, v in values.items()]
-        self.path.write_text("".join(lines), encoding="utf-8")
+        tmp = self.path.with_name(f".{self.path.name}.tmp")
+        try:
+            tmp.write_text("".join(lines), encoding="utf-8")
+            tmp.replace(self.path)
+        finally:
+            tmp.unlink(missing_ok=True)
 
     @staticmethod
     def _block(lines: list[str], shot_id: str) -> tuple[int, int]:

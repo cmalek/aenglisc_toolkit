@@ -14,6 +14,9 @@ if TYPE_CHECKING:
 #: Seam position when a composite declares no ``split``.
 _DEFAULT_SPLIT = 0.5
 
+#: Number of inputs a composite joins.
+_INPUTS = 2
+
 
 class CompositeBuilder:
     """
@@ -58,7 +61,7 @@ class CompositeBuilder:
             Writes ``<staged_dir>/<id>.png``.
 
         """
-        if len(shot.inputs) != len(("left", "right")):
+        if len(shot.inputs) != _INPUTS:
             msg = f"composite '{shot.id}' needs exactly two inputs"
             raise ValueError(msg)
         left_id, right_id = (self.shotlist.get(i).id for i in shot.inputs)
@@ -81,5 +84,8 @@ class CompositeBuilder:
             )
             dpi = left.info.get("dpi")
         target = staged_dir / f"{shot.id}.png"
-        out.save(target, dpi=dpi) if dpi else out.save(target)
+        if dpi:
+            out.save(target, dpi=dpi)
+        else:
+            out.save(target)
         return target

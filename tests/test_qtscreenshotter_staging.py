@@ -147,14 +147,14 @@ def _toml(tmp_path: Path) -> Path:
     return path
 
 
-def test_set_size_rewrites_block(tmp_path: Path) -> None:
+def test_accept_size_rewrites_block(tmp_path: Path) -> None:
     path = _toml(tmp_path)
     ShotListEditor(path).set_size("dark", 70, 80)
     shots = {s.id: s for s in ShotList.load(path).shots}
     assert (shots["dark"].width, shots["dark"].height) == (70, 80)
 
 
-def test_set_size_preserves_comments_and_other_entries(tmp_path: Path) -> None:
+def test_accept_size_preserves_comments_and_other_entries(tmp_path: Path) -> None:
     path = _toml(tmp_path)
     ShotListEditor(path).set_size("dark", 70, 80)
     new = path.read_text(encoding="utf-8").splitlines()
@@ -164,7 +164,7 @@ def test_set_size_preserves_comments_and_other_entries(tmp_path: Path) -> None:
     assert sorted(set(old) - set(new)) == ["height = 60  # old size", "width = 50"]
 
 
-def test_set_size_does_not_match_id_substrings(tmp_path: Path) -> None:
+def test_accept_size_does_not_match_id_substrings(tmp_path: Path) -> None:
     path = _toml(tmp_path)
     ShotListEditor(path).set_size("dark", 70, 80)
     shots = {s.id: s for s in ShotList.load(path).shots}
@@ -173,9 +173,53 @@ def test_set_size_does_not_match_id_substrings(tmp_path: Path) -> None:
         ShotListEditor(path).set_size("ark", 1, 1)
 
 
-def test_set_size_adds_width_height_when_absent(tmp_path: Path) -> None:
+def test_accept_size_adds_width_height_when_absent(tmp_path: Path) -> None:
     path = _toml(tmp_path)
     ShotListEditor(path).set_size("bare", 33, 44)
     shots = {s.id: s for s in ShotList.load(path).shots}
     assert (shots["bare"].width, shots["bare"].height) == (33, 44)
     assert shots["bare"].kind == "manual"
+
+
+def test_validator_reports_garbage_file(tmp_path: Path) -> None:
+    path = tmp_path / "a.png"
+    path.write_bytes(b"this is not a png")
+    message = StagedImageValidator(_shot()).validate(path)
+    assert message is not None
+    assert message.startswith("cannot read staged image")
+
+
+def test_validator_reports_truncated_png(tmp_path: Path) -> None:
+    path = _png(tmp_path / "a.png")
+    path.write_bytes(path.read_bytes()[:-40])
+    message = StagedImageValidator(_shot()).validate(path)
+    assert message is not None
+    assert message.startswith("cannot read staged image")
+
+
+def test_failing_copy_leaves_original_and_no_temp(
+    dirs: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    staged, static = dirs
+    dst = _png(static / "screenshot-s.png", seed=1)
+    _png(staged / "s.png", seed=3)
+    before = dst.read_bytes()
+
+    def broken(src: Path, tmp: Path) -> None:
+        tmp.write_bytes(b"partial")
+        msg = "disk full"
+        raise OSError(msg)
+
+    monkeypatch.setattr("qtscreenshotter.staging.shutil.copyfile", broken)
+    with pytest.raises(OSError, match="disk full"):
+        Promoter(staged, static, _list(_shot())).promote(["s"], {"s": True})
+    assert dst.read_bytes() == before
+    assert [p.name for p in static.iterdir()] == ["screenshot-s.png"]
+
+
+def test_corrupt_existing_destination_is_replaced(dirs: tuple[Path, Path]) -> None:
+    staged, static = dirs
+    (static / "screenshot-s.png").write_bytes(b"corrupt")
+    _png(staged / "s.png")
+    report = Promoter(staged, static, _list(_shot())).promote(["s"], {"s": True})
+    assert report.copied == ["s"]

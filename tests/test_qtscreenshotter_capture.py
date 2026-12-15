@@ -208,3 +208,160 @@ def test_promote_refuses_shot_with_failed_result_even_if_png_staged(
     static = repo / "doc" / "source" / "_static"
     assert (static / "screenshot-light.png").is_file()
     assert not (static / "screenshot-other.png").exists()
+
+
+_TOML_TRAP = """\
+# top comment
+[[shot]]
+id = "heading-dark"  # trap
+file = "screenshot-heading-dark.png"
+width = 20
+height = 10
+theme = "dark"
+
+[[shot]]
+id = "dark"
+file = "screenshot-dark.png"
+width = 20
+height = 10
+theme = "dark"
+"""
+
+
+def _trap_repo(tmp_path: Path) -> Path:
+    (tmp_path / "doc").mkdir()
+    (tmp_path / "doc" / "screenshots.toml").write_text(_TOML_TRAP, encoding="utf-8")
+    return tmp_path
+
+
+def test_accept_size_preserves_comments_and_other_entries(tmp_path: Path) -> None:
+    repo = _trap_repo(tmp_path)
+    _run(
+        repo,
+        ["--only", "dark", "--accept-size", "--db", str(tmp_path / "x.db")],
+        size_for={"dark": (60, 40)},
+    )
+    text = (repo / "doc" / "screenshots.toml").read_text(encoding="utf-8")
+    assert "# top comment" in text
+    assert 'id = "heading-dark"  # trap' in text
+    assert (
+        text.replace("width = 30", "width = 20").replace("height = 20", "height = 10")
+        == _TOML_TRAP
+    )
+
+
+def test_accept_size_does_not_match_id_substrings(tmp_path: Path) -> None:
+    repo = _trap_repo(tmp_path)
+    _run(
+        repo,
+        ["--only", "dark", "--accept-size", "--db", str(tmp_path / "x.db")],
+        size_for={"dark": (60, 40)},
+    )
+    shots = {s.id: s for s in ShotList.load(repo / "doc" / "screenshots.toml").shots}
+    assert (shots["heading-dark"].width, shots["heading-dark"].height) == (20, 10)
+    assert (shots["dark"].width, shots["dark"].height) == (30, 20)
+
+
+def test_accept_size_prints_change_before_writing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _repo(tmp_path)
+    seen: list[str] = []
+
+    def spy(self: object, shot_id: str, width: int, height: int) -> None:
+        seen.append(capsys.readouterr().out)
+
+    monkeypatch.setattr("qtscreenshotter.capture.ShotListEditor.set_size", spy)
+    _run(
+        repo,
+        ["--only", "other", "--accept-size", "--db", str(tmp_path / "x.db")],
+        size_for={"other": (60, 40)},
+    )
+    assert "accept-size other: declared size 20x10 -> 30x20" in seen[0]
+
+
+def test_accept_size_restores_file_when_edit_breaks_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _repo(tmp_path)
+
+    def vandal(self: object, shot_id: str, width: int, height: int) -> None:
+        (repo / "doc" / "screenshots.toml").write_text("garbage [[", encoding="utf-8")
+
+    monkeypatch.setattr("qtscreenshotter.capture.ShotListEditor.set_size", vandal)
+    code = _run(
+        repo,
+        ["--only", "other", "--accept-size", "--db", str(tmp_path / "x.db")],
+        size_for={"other": (60, 40)},
+    )
+    assert code == 1
+    assert (repo / "doc" / "screenshots.toml").read_text(encoding="utf-8") == _TOML
+    assert "restored" in capsys.readouterr().err
+
+
+def test_composite_with_theme_filter_kept_only_when_named(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _run(repo, ["--only", "themes", "--theme", "dark", "--db", str(tmp_path / "x.db")])
+    assert sorted(FakeRunner.instances[0].calls[0][0] or []) == ["dark", "light"]
+    assert (repo / ".qtscreenshotter" / "staged" / "themes.png").is_file()
+
+
+def test_stale_composite_removed_when_inputs_fail(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    staged = repo / ".qtscreenshotter" / "staged"
+    staged.mkdir(parents=True)
+    _noisy(staged / "themes.png", (40, 20), 1)
+    code = _run(
+        repo,
+        ["--only", "themes", "--db", str(tmp_path / "x.db")],
+        failing=["dark"],
+    )
+    assert code == 1
+    assert not (staged / "themes.png").exists()
+
+
+def test_garbage_staged_image_fails_shot_not_crash(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from qtscreenshotter.capture import run_promote  # noqa: PLC0415
+
+    repo = _repo(tmp_path)
+    staged = repo / ".qtscreenshotter" / "staged"
+    staged.mkdir(parents=True)
+    (staged / "light.png").write_bytes(b"junk")
+    (staged / "results-light.jsonl").write_text(
+        json.dumps({"id": "light", "ok": True, "message": ""}), encoding="utf-8"
+    )
+    args = build_parser().parse_args(["--repo", str(repo), "promote"])
+    assert run_promote(args) == 0
+    assert "skipped   light" in capsys.readouterr().out
+    assert not (repo / "doc" / "source" / "_static").exists()
+
+
+def test_capture_garbage_image_reported_failed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _repo(tmp_path)
+    original = FakeRunner.run
+
+    def junk_run(self: FakeRunner, ids: Sequence[str] | None, themes: Sequence[str]):  # type: ignore[no-untyped-def]
+        results = original(self, ids, themes)
+        (self.scratch.staged_dir / "light.png").write_bytes(b"junk")
+        return results
+
+    monkeypatch.setattr(FakeRunner, "run", junk_run)
+    code = _run(repo, ["--only", "light", "--db", str(tmp_path / "x.db")])
+    assert code == 1
+    assert "FAILED  light  cannot read staged image" in capsys.readouterr().out
+
+
+def test_promote_composite_path(tmp_path: Path) -> None:
+    from qtscreenshotter.capture import run_promote  # noqa: PLC0415
+
+    repo = _repo(tmp_path)
+    staged = repo / ".qtscreenshotter" / "staged"
+    staged.mkdir(parents=True)
+    _noisy(staged / "themes.png", (40, 20), 1)
+    args = build_parser().parse_args(["--repo", str(repo), "promote"])
+    assert run_promote(args) == 0
+    assert (repo / "doc" / "source" / "_static" / "screenshot-themes.png").is_file()

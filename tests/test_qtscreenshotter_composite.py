@@ -40,3 +40,19 @@ def test_composite_splits_left_light_right_dark_at_split_fraction(
         assert out.getpixel((39, 55)) == RED
         assert out.getpixel((40, 0)) == BLUE
         assert out.getpixel((99, 55)) == BLUE
+
+
+def test_composite_keeps_dpi_tag(tmp_path: Path) -> None:
+    for name, colour in (("light", RED), ("dark", BLUE)):
+        Image.new("RGBA", (100, 60), colour).save(
+            tmp_path / f"{name}.png", dpi=(144, 144)
+        )
+    shots = (
+        Shot(id="light", file="l.png"),
+        Shot(id="dark", file="d.png", theme="dark"),
+        Shot(id="themes", file="t.png", kind="composite", inputs=("light", "dark")),
+    )
+    shotlist = ShotList(shots)
+    path = CompositeBuilder(shotlist).build(shotlist.get("themes"), tmp_path)
+    with Image.open(path) as out:
+        assert round(out.info["dpi"][0]) == 144

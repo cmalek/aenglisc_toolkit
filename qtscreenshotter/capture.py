@@ -79,7 +79,12 @@ def add_capture_arguments(parser: argparse.ArgumentParser) -> None:
     """
     parser.add_argument("--only", nargs="+", metavar="ID", help="only these Shot ids")
     parser.add_argument("--page", help="only Shots on docs whose path contains PAGE")
-    parser.add_argument("--theme", choices=_THEMES, help="only Shots of this theme")
+    parser.add_argument(
+        "--theme",
+        choices=_THEMES,
+        help="only Shots of this theme (a composite is kept only when named with "
+        "--only, and then its inputs of both themes are captured)",
+    )
     parser.add_argument(
         "--promote", action="store_true", help="copy valid images into the docs"
     )
@@ -181,7 +186,12 @@ class ShotSelector:
             on_page = self._files_on_page(page)
             chosen = [s for s in chosen if s.file in on_page]
         if theme:
-            chosen = [s for s in chosen if s.theme == theme]
+            named = set(only or ())
+            chosen = [
+                s
+                for s in chosen
+                if s.theme == theme or (s.kind == "composite" and s.id in named)
+            ]
         wanted = {s.id for s in chosen}
         for shot in chosen:
             wanted.update(self.shotlist.get(i).id for i in shot.inputs)
@@ -226,21 +236,25 @@ class SizeAcceptor:
         #: The Shot List file.
         self.shotlist_file = shotlist_file
 
-    def accept(self, shot: Shot, image: Path) -> tuple[str, Shot] | None:
+    def accept(self, shot: Shot, image: Path) -> Shot | None:
         """
         Adopt the staged image's size as the Shot's declared size.
+
+        The change is printed before the file is written. If the edited file
+        no longer loads, the original text is restored.
 
         Args:
             shot: The Shot whose size mismatched.
             image: The staged image.
 
         Returns:
-            A description of the change and the Shot with its new size, or
-            ``None`` when the image is not eligible (no mismatch, blank, or
-            an odd pixel size).
+            The Shot with its new size, or ``None`` when the image is not
+            eligible (no mismatch, unreadable, blank, odd pixel size) or the
+            edit failed.
 
         Side Effects:
-            Rewrites the Shot List file.
+            Prints the change, rewrites the Shot List file, and writes
+            errors to standard error.
 
         """
         validator = StagedImageValidator(shot)
@@ -250,11 +264,19 @@ class SizeAcceptor:
         if px_w % _SCALE or px_h % _SCALE:
             return None
         width, height = px_w // _SCALE, px_h // _SCALE
-        ShotListEditor(self.shotlist_file).set_size(shot.id, width, height)
-        change = (
-            f"{shot.id}: declared size {shot.width}x{shot.height} -> {width}x{height}"
+        sys.stdout.write(
+            f"accept-size {shot.id}: declared size "
+            f"{shot.width}x{shot.height} -> {width}x{height}\n"
         )
-        return change, dataclasses.replace(shot, width=width, height=height)
+        original = self.shotlist_file.read_text(encoding="utf-8")
+        try:
+            ShotListEditor(self.shotlist_file).set_size(shot.id, width, height)
+            ShotList.load(self.shotlist_file)
+        except (KeyError, ShotListError, OSError) as exc:
+            self.shotlist_file.write_text(original, encoding="utf-8")
+            sys.stderr.write(f"accept-size {shot.id}: edit failed, restored: {exc}\n")
+            return None
+        return dataclasses.replace(shot, width=width, height=height)
 
 
 def _load_shotlist(args: argparse.Namespace, command: str) -> ShotList | None:
@@ -400,8 +422,7 @@ class CaptureCommand:
             if problem and args.accept_size and acceptor and image.is_file():
                 accepted = acceptor.accept(shot, image)
                 if accepted:
-                    sys.stdout.write(f"accept-size {accepted[0]}\n")
-                    problem = StagedImageValidator(accepted[1]).validate(image)
+                    problem = StagedImageValidator(accepted).validate(image)
             verdicts[shot.id] = (problem is None, problem or result.message)
         return verdicts
 
@@ -427,6 +448,7 @@ class CaptureCommand:
         """
         builder = CompositeBuilder(shotlist)
         for shot in selection.composites:
+            (staged / f"{shot.id}.png").unlink(missing_ok=True)
             bad = [i for i in shot.inputs if not verdicts.get(i, (False, ""))[0]]
             if bad:
                 verdicts[shot.id] = (False, f"input not valid: {', '.join(bad)}")

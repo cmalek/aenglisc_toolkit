@@ -55,7 +55,31 @@ class StagedImageValidator:
         """
         if not path.is_file():
             return f"staged image {path.name} does not exist"
-        return self.size_problem(path) or self.blank_problem(path)
+        return (
+            self.read_problem(path)
+            or self.size_problem(path)
+            or self.blank_problem(path)
+        )
+
+    @staticmethod
+    def read_problem(path: Path) -> str | None:
+        """
+        Check that the image decodes completely.
+
+        Args:
+            path: The staged PNG.
+
+        Returns:
+            A message when it cannot be read (not an image, truncated), else
+            ``None``.
+
+        """
+        try:
+            with Image.open(path) as img:
+                img.load()
+        except (OSError, ValueError, Image.DecompressionBombError) as exc:
+            return f"cannot read staged image: {exc}"
+        return None
 
     def size_problem(self, path: Path) -> str | None:
         """
@@ -71,6 +95,9 @@ class StagedImageValidator:
         width, height = self.shot.width, self.shot.height
         if width is None or height is None:
             return None
+        problem = self.read_problem(path)
+        if problem:
+            return problem
         with Image.open(path) as img:
             actual = img.size
         want = (width * _SCALE, height * _SCALE)
@@ -94,6 +121,9 @@ class StagedImageValidator:
             A message when blank, else ``None``.
 
         """
+        problem = StagedImageValidator.read_problem(path)
+        if problem:
+            return problem
         with Image.open(path) as img:
             colours = img.convert("RGBA").getcolors(maxcolors=1)
         if colours is not None:
@@ -188,14 +218,51 @@ class Promoter:
                 report.skipped.append(shot_id)
                 continue
             dst = self.static_dir / self.shotlist.get(shot_id).file
-            if dst.is_file() and self._pixel_hash(src) == self._pixel_hash(dst):
+            if dst.is_file() and self._same_pixels(src, dst):
                 os.utime(dst)
                 report.unchanged.append(shot_id)
                 continue
-            self.static_dir.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(src, dst)
+            self._replace(src, dst)
             report.copied.append(shot_id)
         return report
+
+    def _same_pixels(self, src: Path, dst: Path) -> bool:
+        """
+        Compare two images' pixels; an unreadable file counts as different.
+
+        Args:
+            src: The staged image.
+            dst: The existing docs image.
+
+        Returns:
+            Whether the pixels match.
+
+        """
+        try:
+            return self._pixel_hash(src) == self._pixel_hash(dst)
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return False
+
+    def _replace(self, src: Path, dst: Path) -> None:
+        """
+        Copy ``src`` over ``dst`` through a temporary file and a rename.
+
+        Args:
+            src: The staged image.
+            dst: The docs image to replace.
+
+        Side Effects:
+            Creates the static directory; writes and removes a temporary
+            file beside ``dst``; the original survives a failed copy.
+
+        """
+        self.static_dir.mkdir(parents=True, exist_ok=True)
+        tmp = dst.with_name(f".{dst.name}.tmp")
+        try:
+            shutil.copyfile(src, tmp)
+            tmp.replace(dst)
+        finally:
+            tmp.unlink(missing_ok=True)
 
     @staticmethod
     def _pixel_hash(path: Path) -> str:
@@ -210,4 +277,7 @@ class Promoter:
 
         """
         with Image.open(path) as img:
-            return hashlib.sha256(img.convert("RGBA").tobytes()).hexdigest()
+            rgba = img.convert("RGBA")
+            digest = hashlib.sha256(f"{rgba.size}{rgba.mode}".encode())
+            digest.update(rgba.tobytes())
+            return digest.hexdigest()
