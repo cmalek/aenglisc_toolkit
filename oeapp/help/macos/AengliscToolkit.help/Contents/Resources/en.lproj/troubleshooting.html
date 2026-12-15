@@ -142,14 +142,16 @@
 <li><strong>Solution</strong>: The application loads all sentences into memory. For very large texts, consider splitting into multiple projects.</li>
 </ul>
 <h3>Log Viewer</h3>
-<p>Open it with <strong>View -&gt; View Logs</strong>. It shows the application log, newest entries first.</p>
+<p>Open it with <strong>View → View Logs</strong>. The window is called Application Logs. It shows the application log, newest entries first. The order is fixed, so the column headers cannot be clicked to sort.</p>
 <ul>
-<li><strong>Filter</strong> narrows the list to messages that contain your text. Capitalization does not matter, and it also searches the extra details after the message.</li>
+<li><strong>Filter</strong> narrows the list to entries that contain your text. Capitalization does not matter. It checks the event name, the extra fields and the logger name.</li>
 <li><strong>Level</strong> shows entries at that level or higher. The default is INFO, so debug messages are hidden until you choose DEBUG.</li>
-<li>Click a column header to change the sort order. Timestamps show microseconds, so entries logged in the same second stay in order.</li>
-<li><strong>Local Time</strong> switches the timestamps between UTC and your computer's time zone. It does not change the order.</li>
+<li><strong>Live</strong> keeps adding new entries at the top as they are logged. Turn it off to freeze the list while you read; the status bar then says <strong>Paused</strong>.</li>
+<li><strong>Local time</strong> switches the timestamps between UTC and your computer's time zone. It does not change the order.</li>
 <li><strong>Export...</strong> saves the selected rows, or every row that matches your filter when none is selected, in the order shown.</li>
 </ul>
+<p>The Message column shows the event name, then its details as <code>key=value</code> pairs. An error with a traceback, or a stack, shows only its first and last lines and a <strong>View traceback</strong> (or <strong>View stack</strong>) link. Click the link, double-click the row, or press <strong>Enter</strong> on the row to open the full text in a Log entry window. It has <strong>Copy</strong> and <strong>Close</strong> buttons.</p>
+<p>To copy rows, select them and press <strong>Cmd+C</strong> (<strong>Ctrl+C</strong> on Windows and Linux). They are copied as the same text that Export... saves.</p>
 <h2>Getting Help</h2>
 <h3>Check Documentation</h3>
 <ol>

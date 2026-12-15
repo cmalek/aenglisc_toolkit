@@ -95,13 +95,17 @@
 
 ### Log Viewer
 
-Open it with **View -> View Logs**. It shows the application log, newest entries first.
+Open it with **View → View Logs**. The window is called Application Logs. It shows the application log, newest entries first. The order is fixed, so the column headers cannot be clicked to sort.
 
-- **Filter** narrows the list to messages that contain your text. Capitalization does not matter, and it also searches the extra details after the message.
+- **Filter** narrows the list to entries that contain your text. Capitalization does not matter. It checks the event name, the extra fields and the logger name.
 - **Level** shows entries at that level or higher. The default is INFO, so debug messages are hidden until you choose DEBUG.
-- Click a column header to change the sort order. Timestamps show microseconds, so entries logged in the same second stay in order.
-- **Local Time** switches the timestamps between UTC and your computer's time zone. It does not change the order.
+- **Live** keeps adding new entries at the top as they are logged. Turn it off to freeze the list while you read; the status bar then says **Paused**.
+- **Local time** switches the timestamps between UTC and your computer's time zone. It does not change the order.
 - **Export...** saves the selected rows, or every row that matches your filter when none is selected, in the order shown.
+
+The Message column shows the event name, then its details as `key=value` pairs. An error with a traceback, or a stack, shows only its first and last lines and a **View traceback** (or **View stack**) link. Click the link, double-click the row, or press **Enter** on the row to open the full text in a Log entry window. It has **Copy** and **Close** buttons.
+
+To copy rows, select them and press **Cmd+C** (**Ctrl+C** on Windows and Linux). They are copied as the same text that Export... saves.
 
 ## Getting Help
 

@@ -32,7 +32,7 @@
 
 **Note:** Copy and Paste annotation shortcuts only work when a token is selected. When editing text fields, these shortcuts work normally for text operations.
 
-**Note:** If copying an annotation shows "Cannot copy annotation: invalid data", nothing was copied and your previous copy is kept. The details are recorded in the application log (open it from **Window > View Logs**); please include the log when you report the problem.
+**Note:** If copying an annotation shows "Cannot copy annotation: invalid data", nothing was copied and your previous copy is kept. The details are recorded in the application log (open it from **View → View Logs**); please include the log when you report the problem.
 
 ## Sentence
 
@@ -71,6 +71,15 @@ Everything works as usual again as soon as the sentence is saved or cancelled.
 | Action | Shortcut |
 |--------|----------|
 | Show or hide Word Details (View > Word Details) | **Ctrl+Shift+D** |
+
+## Application Logs window
+
+These work in the Application Logs window (View → View Logs).
+
+| Action | Shortcut |
+|--------|----------|
+| Copy the selected rows, as the exported text | **Cmd+C** (**Ctrl+C** on Windows and Linux) |
+| Open the full text of the selected entry | **Enter** |
 
 ## Go
 

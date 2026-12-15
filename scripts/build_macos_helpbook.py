@@ -49,6 +49,10 @@ MACOS_KEYBINDING_REWRITES: tuple[tuple[str, str], ...] = (
         "<strong>Command+C</strong>",
     ),
     (
+        "<strong>Cmd+C</strong> (<strong>Ctrl+C</strong> on Windows and Linux)",
+        "<strong>Command+C</strong>",
+    ),
+    (
         "<strong>Cmd+V</strong> / <strong>Ctrl+V</strong>",
         "<strong>Command+V</strong>",
     ),
