@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import QRect
 from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter
-from qtscreenshotter.worker.grab import GrabError, ScreenGrabber
+from qtscreenshotter.worker.grab import GrabError, ScreenGrabber, pick_capture_screen
 
 
 class FakeScreen:
@@ -122,3 +122,21 @@ def test_blank_detection_names_screen_recording_permission(jitter):
     )
     with pytest.raises(GrabError, match="Screen Recording"):
         grabber.grab(QRect(0, 0, 40, 30))
+
+
+def test_pick_capture_screen_keeps_window_screen_when_2x():
+    """A window already on a 2x screen stays there."""
+    current, other = FakeScreen(2.0), FakeScreen(2.0)
+    assert pick_capture_screen([other, current], current, 2.0) is current
+
+
+def test_pick_capture_screen_moves_to_first_2x_screen():
+    """On a desk with a 1x primary monitor the first 2x screen is chosen."""
+    primary, retina, side = FakeScreen(1.0), FakeScreen(2.0), FakeScreen(1.0)
+    assert pick_capture_screen([primary, retina, side], primary, 2.0) is retina
+
+
+def test_pick_capture_screen_falls_back_when_no_2x_screen():
+    """Without a 2x screen the window's screen is kept (grabs then fail)."""
+    primary, side = FakeScreen(1.0), FakeScreen(1.0)
+    assert pick_capture_screen([primary, side], primary, 2.0) is primary

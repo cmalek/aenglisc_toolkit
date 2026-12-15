@@ -5,10 +5,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, cast
 
 from PIL import Image, ImageStat
-from PySide6.QtGui import QImage
+from PySide6.QtGui import QGuiApplication, QImage
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
     from PySide6.QtCore import QRect
     from PySide6.QtGui import QScreen
@@ -16,6 +16,10 @@ if TYPE_CHECKING:
 
 #: Below this per-channel pixel standard deviation a capture counts as blank.
 BLANK_STDDEV = 1.0
+
+
+#: Device pixel ratio every documentation capture requires.
+EXPECTED_DPR = 2.0
 
 
 class GrabError(RuntimeError):
@@ -30,6 +34,31 @@ class ScreenLike(Protocol):
 
     def availableGeometry(self) -> QRect:  # noqa: N802
         """Return the screen area not covered by the menu bar or Dock."""
+
+
+def pick_capture_screen(
+    screens: Sequence[ScreenLike], fallback: ScreenLike, expected_dpr: float
+) -> ScreenLike:
+    """
+    Choose the screen to capture on.
+
+    ``fallback`` wins if it has the ratio, else the first screen that does.
+
+    Args:
+        screens: Every connected screen, in system order.
+        fallback: The window's current screen.
+        expected_dpr: The required device pixel ratio.
+
+    Returns:
+        The chosen screen; ``fallback`` when no screen has the ratio.
+
+    """
+    if fallback.devicePixelRatio() == expected_dpr:
+        return fallback
+    for screen in screens:
+        if screen.devicePixelRatio() == expected_dpr:
+            return screen
+    return fallback
 
 
 class BlankCheck:
@@ -105,16 +134,24 @@ class ScreenGrabber:
     @classmethod
     def for_window(cls, window: QWidget) -> ScreenGrabber:
         """
-        Build a grabber for the screen a window is on.
+        Build a grabber for the screen the window is captured on.
+
+        On a desk with several displays the window may start on a 1x
+        monitor, so the grabber takes the first 2x screen; the runner then
+        places the window there.
 
         Args:
             window: The main window.
 
         Returns:
-            A grabber on ``window.screen()``.
+            A grabber on the first screen of the expected ratio, else on
+            ``window.screen()`` (whose grabs then fail with the ratio error).
 
         """
-        return cls(window.screen())
+        screen = pick_capture_screen(
+            QGuiApplication.screens(), window.screen(), EXPECTED_DPR
+        )
+        return cls(cast("QScreen", screen))
 
     def grab(self, rect: QRect) -> QImage:
         """

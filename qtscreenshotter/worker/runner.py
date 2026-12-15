@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from oeapp.db import ui_db_busy
 from PySide6.QtCore import QPoint, QRect, Qt, QTimer
-from PySide6.QtGui import QCursor
+from PySide6.QtGui import QCursor, QScreen
 
 from qtscreenshotter.scenes import get_scene
 from qtscreenshotter.shotlist import FALLBACK_WINDOW
@@ -214,7 +214,7 @@ class SceneRunner:
         if not window.isVisible():
             window.show()
         self.place_window()
-        screen = window.screen()
+        screen = self.target_screen
         corner = screen.geometry().bottomRight()
         QCursor.setPos(screen, corner - QPoint(POINTER_INSET, POINTER_INSET))
         window.activateWindow()
@@ -226,10 +226,12 @@ class SceneRunner:
 
     def place_window(self) -> None:
         """
-        Size the window and move it to the top-left of the available geometry.
+        Size the window and move it to the top-left of the target screen.
 
         The window takes the Shot's ``window_size`` (or the list default),
-        never the capture size, which is only the grabbed rectangle.
+        never the capture size, which is only the grabbed rectangle. It moves
+        to :attr:`target_screen` before resizing, so a smaller screen it
+        started on cannot clamp the size.
 
         Side Effects:
             Resizes and moves the window; runs the event loop.
@@ -239,10 +241,26 @@ class SceneRunner:
 
         """
         window = self.window
+        window.move(self.target_screen.availableGeometry().topLeft())
         window.resize(*self._window_size())
-        window.move(window.screen().availableGeometry().topLeft())
+        window.move(self.target_screen.availableGeometry().topLeft())
         self.context.pump.wait_idle()
         self._check_size()
+
+    @property
+    def target_screen(self) -> QScreen:
+        """
+        The screen the window is placed and captured on.
+
+        Returns:
+            The grabber's screen when it is a real ``QScreen`` (the 2x
+            screen on a multi-display desk), else the window's screen.
+
+        """
+        screen = self.context.grabber.screen
+        if isinstance(screen, QScreen):
+            return screen
+        return self.window.screen()
 
     def _window_size(self) -> tuple[int, int]:
         """

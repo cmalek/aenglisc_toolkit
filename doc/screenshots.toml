@@ -86,12 +86,20 @@ id = "heading-refused"
 file = "screenshot-heading-refused.png"
 width = 1242
 height = 409
+theme = "light"
+scene = "refused_move_warning"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 
 [[shot]]
 id = "heading-section-menu"
 file = "screenshot-heading-section-menu.png"
-width = 1090
-height = 335
+width = 947
+height = 272
+theme = "light"
+scene = "mark_as_menu"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 2, expect = "Þā wurdon hī æt" }
 
 [[shot]]
 id = "heading-subsection-menu"
@@ -116,6 +124,10 @@ id = "light"
 file = "screenshot-light.png"
 width = 1337
 height = 1006
+theme = "light"
+scene = "main_window"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 
 [[shot]]
 id = "mark-as-menu"
