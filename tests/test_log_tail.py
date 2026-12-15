@@ -108,3 +108,38 @@ def test_poll_keeps_a_partial_last_line_for_the_next_poll(tmp_path: Path) -> Non
     _append(path, '"}\n')
     events, _ = tail.poll()
     assert [e["event"] for e in events] == ["b"]
+
+
+def test_pathologically_nested_line_is_skipped(tmp_path: Path) -> None:
+    path = tmp_path / "a.jsonl"
+    path.write_text("[" * 100_000 + "\n" + _line(1), encoding="utf-8")
+    events = LogTail(path).load_initial()
+    assert [e["event"] for e in events] == ["e1"]
+
+
+def test_crlf_line_endings_are_parsed(tmp_path: Path) -> None:
+    path = tmp_path / "a.jsonl"
+    path.write_bytes(b'{"event": "a"}\r\n{"event": "b"}\r\n')
+    tail = LogTail(path)
+    assert [e["event"] for e in tail.load_initial()] == ["a", "b"]
+    with path.open("ab") as fh:
+        fh.write(b'{"event": "c"}\r\n')
+    events, reset = tail.poll()
+    assert [e["event"] for e in events] == ["c"]
+    assert reset is False
+
+
+def test_non_utf8_bytes_are_replaced_not_fatal(tmp_path: Path) -> None:
+    path = tmp_path / "a.jsonl"
+    path.write_bytes(b'{"event": "caf\xe9"}\n' + _line(2).encode())
+    events = LogTail(path).load_initial()
+    assert [e["event"] for e in events] == ["caf�", "e2"]
+
+
+def test_poll_after_file_removed_returns_nothing(tmp_path: Path) -> None:
+    path = tmp_path / "a.jsonl"
+    _write(path, [_line(1)])
+    tail = LogTail(path)
+    tail.load_initial()
+    path.unlink()
+    assert tail.poll() == ([], False)

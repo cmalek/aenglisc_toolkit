@@ -12,13 +12,21 @@ def find_stdlib_getlogger(source: str, filename: str) -> list[str]:
     tree = ast.parse(source)
     aliases: set[str] = set()
     direct: set[str] = set()
-    for node in ast.walk(tree):
+    hits: list[str] = []
+    nodes = list(ast.walk(tree))
+    for node in nodes:
         if isinstance(node, ast.Import):
-            aliases.update(a.asname or a.name for a in node.names if a.name == "logging")
+            aliases.update(
+                a.asname or "logging"
+                for a in node.names
+                if a.name.split(".")[0] == "logging"
+            )
         elif isinstance(node, ast.ImportFrom) and node.module == "logging":
-            direct.update(a.asname or a.name for a in node.names if a.name == "getLogger")
-    hits = []
-    for node in ast.walk(tree):
+            names = [a for a in node.names if a.name == "getLogger"]
+            direct.update(a.asname or a.name for a in names)
+            if names:
+                hits.append(f"{filename}:{node.lineno}")
+    for node in nodes:
         if isinstance(node, ast.Call):
             f = node.func
             if (
@@ -28,14 +36,7 @@ def find_stdlib_getlogger(source: str, filename: str) -> list[str]:
                 and f.value.id in aliases
             ) or (isinstance(f, ast.Name) and f.id in direct):
                 hits.append(f"{filename}:{node.lineno}")
-    for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.ImportFrom)
-            and node.module == "logging"
-            and any(a.name == "getLogger" for a in node.names)
-        ):
-            hits.append(f"{filename}:{node.lineno}")
-    return sorted(set(hits)) if direct else hits
+    return sorted(set(hits))
 
 
 def test_oeapp_has_no_stdlib_getlogger():
@@ -48,8 +49,15 @@ def test_oeapp_has_no_stdlib_getlogger():
 
 
 def test_guard_detects_violations():
-    assert len(find_stdlib_getlogger('import logging\nlogging.getLogger("x")\n', "a")) == 1
-    assert len(find_stdlib_getlogger('import logging as lg\nlg.getLogger("x")\n', "a")) == 1
+    assert (
+        len(find_stdlib_getlogger('import logging\nlogging.getLogger("x")\n', "a")) == 1
+    )
+    assert (
+        len(find_stdlib_getlogger('import logging as lg\nlg.getLogger("x")\n', "a"))
+        == 1
+    )
     assert len(find_stdlib_getlogger("from logging import getLogger\n", "a")) == 1
+    dotted = 'import logging.handlers\nlogging.getLogger("x")\n'
+    assert len(find_stdlib_getlogger(dotted, "a")) == 1
     clean = "import structlog\nstructlog.get_logger('x')\n"
     assert find_stdlib_getlogger(clean, "a") == []

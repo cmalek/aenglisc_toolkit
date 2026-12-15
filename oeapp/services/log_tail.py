@@ -1,6 +1,7 @@
 """Incremental reader for the JSON-lines application log."""
 
 import json
+import os
 from collections import deque
 from typing import TYPE_CHECKING, Any
 
@@ -55,7 +56,7 @@ class LogTail:
             return None
         try:
             data = json.loads(text)
-        except ValueError:
+        except (ValueError, RecursionError):
             return None
         return data if isinstance(data, dict) else None
 
@@ -89,7 +90,7 @@ class LogTail:
         offset = 0
         try:
             with self.path.open("rb") as fh:
-                inode = self.path.stat().st_ino
+                inode = os.fstat(fh.fileno()).st_ino
                 for line in fh:
                     if not line.endswith(b"\n"):
                         break

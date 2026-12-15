@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 
 import pytest
-
 from oeapp.models.log_entry import LogEntry
 from oeapp.ui.dialogs.log_message_layout import (
     ItemKind,
@@ -15,6 +14,7 @@ from oeapp.ui.dialogs.log_message_layout import (
     build_fonts,
 )
 from oeapp.ui.theming import OE_FAMILY
+from PySide6.QtGui import QFontMetricsF
 
 
 @pytest.fixture
@@ -89,7 +89,12 @@ def test_tiny_width_uses_a_floor_and_stays_bounded(layout, width):
     for item in geometry.items:
         assert math.isfinite(item.x)
         assert math.isfinite(item.y)
-    assert 0 < geometry.height <= 3000
+    # Font-derived upper bound: at worst one character per line.
+    line = max(
+        QFontMetricsF(f).lineSpacing() for f in (layout.fonts.event, layout.fonts.mono)
+    )
+    chars = sum(len(item.layout.text()) for item in geometry.items)
+    assert 0 < geometry.height <= (chars + len(geometry.items)) * line
     floor = layout.measure(entry, MessageLayout.MIN_WIDTH)
     assert geometry.height == floor.height
     assert [(i.x, i.y) for i in geometry.items] == [(i.x, i.y) for i in floor.items]
