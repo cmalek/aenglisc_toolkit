@@ -6,6 +6,7 @@ The runner tests drive a stub worker module put on ``PYTHONPATH`` through
 ``tmp_path``. The real-worker tests only exercise the isolation and
 newer-database exits, which happen before any ``QApplication`` exists.
 """
+# ruff: noqa: S101
 
 from __future__ import annotations
 
@@ -28,6 +29,10 @@ REPO = Path(__file__).resolve().parent.parent
 
 #: A killed worker must be reported well within this many seconds.
 KILL_LIMIT_S = 30
+
+#: A stalled worker (stall limit 1 s) must be killed within this many seconds,
+#: far below the 60 s worker timeout used by the stall test.
+STALL_KILL_LIMIT_S = 20
 
 #: Upper bound for any subprocess a test starts directly.
 SUBPROCESS_LIMIT_S = 120
@@ -133,12 +138,14 @@ def _runner(  # noqa: PLR0913, PLR0917
     stub_dir: Path,
     plan: dict[str, object] | None = None,
     timeout_s: int = 60,
+    stall_s: float = 90,
 ) -> CaptureRunner:
     return CaptureRunner(
         scratch,
         shotlist,
         live_db,
         timeout_s=timeout_s,
+        stall_s=stall_s,
         worker_module="stub_worker",
         extra_env={"PYTHONPATH": str(stub_dir), "STUB_PLAN": json.dumps(plan or {})},
     )
@@ -205,6 +212,22 @@ def test_partial_results_survive_a_kill(scratch, shotlist, live_db, stub_dir):
     assert by_id["a"].ok
     assert not by_id["b"].ok
     assert "timed out" in by_id["b"].message
+
+
+def test_stalled_worker_is_killed_at_stall_limit_keeping_earlier_results(
+    scratch, shotlist, live_db, stub_dir
+):
+    """A Shot that hangs costs the stall limit, not the whole-worker timeout."""
+    runner = _runner(
+        scratch, shotlist, live_db, stub_dir, {"sleep_at": 1}, timeout_s=60, stall_s=1
+    )
+    start = time.monotonic()
+    by_id = _by_id(runner.run(None, ["light"]))
+    assert time.monotonic() - start < STALL_KILL_LIMIT_S
+    assert by_id["a"].ok
+    assert not by_id["b"].ok
+    assert "reported nothing for 1 s" in by_id["b"].message
+    assert (scratch.staged_dir / "a.png").read_bytes() == b"fake png"
 
 
 def test_staged_images_from_earlier_shots_survive_timeout(
@@ -376,9 +399,13 @@ def test_runner_with_real_worker_reports_newer_database(
 ) -> None:
     live = tmp_path / "live" / "default.db"
     _stamp_unknown_revision(live)
-    results = CaptureRunner(scratch, shotlist, live, timeout_s=SUBPROCESS_LIMIT_S).run(
-        ["a"], ["light"]
-    )
+    results = CaptureRunner(
+        scratch,
+        shotlist,
+        live,
+        timeout_s=SUBPROCESS_LIMIT_S,
+        extra_env={"QT_QPA_PLATFORM": "offscreen"},
+    ).run(["a"], ["light"])
     assert len(results) == 1
     assert not results[0].ok
     assert "deadbeef0000" in results[0].message

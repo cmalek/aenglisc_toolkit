@@ -13,6 +13,8 @@ import os
 import signal
 import subprocess
 import sys
+import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -39,6 +41,12 @@ _SHOTLIST_REL = "doc/screenshots.toml"
 
 #: Variables removed from the worker's inherited environment.
 _DROPPED_ENV: tuple[str, ...] = ("QT_QPA_PLATFORM",)
+
+#: Seconds without a new results line before a worker counts as stalled.
+DEFAULT_STALL_S = 90.0
+
+#: How often the parent checks the worker for progress, in seconds.
+_POLL_S = 0.25
 
 
 @dataclass(frozen=True)
@@ -69,6 +77,8 @@ class WorkerExit:
     Args:
         returncode: The exit code; ``None`` when it was killed on timeout.
         stderr: Everything the worker wrote to standard error.
+        stalled: Whether it was killed for making no progress, rather than
+            for reaching its total time limit.
 
     """
 
@@ -76,6 +86,8 @@ class WorkerExit:
     returncode: int | None
     #: Everything the worker wrote to standard error.
     stderr: str
+    #: Whether it was killed for making no progress.
+    stalled: bool = False
 
     @property
     def last_line(self) -> str:
@@ -92,10 +104,11 @@ class WorkerExit:
 
 class WorkerProcess:
     """
-    Runs one worker subprocess with a hard time limit.
+    Runs one worker subprocess with a hard time limit and a stall limit.
 
     The worker starts in its own session so a timeout kills it and anything
-    it spawned.
+    it spawned. Progress is the size of its results file: when that has not
+    changed for ``stall_s`` seconds the worker is killed early.
 
     Args:
         command: The full command line.
@@ -103,10 +116,22 @@ class WorkerProcess:
         cwd: The child's working directory.
         timeout_s: Seconds before the worker is killed.
 
+    Keyword Args:
+        progress_file: The file whose growth counts as progress.
+        stall_s: Seconds without progress before the worker is killed;
+            ``None`` disables the stall check.
+
     """
 
-    def __init__(
-        self, command: Sequence[str], env: Mapping[str, str], cwd: Path, timeout_s: int
+    def __init__(  # noqa: PLR0913
+        self,
+        command: Sequence[str],
+        env: Mapping[str, str],
+        cwd: Path,
+        timeout_s: int,
+        *,
+        progress_file: Path | None = None,
+        stall_s: float | None = None,
     ) -> None:
         """
         Store the launch parameters.
@@ -117,6 +142,10 @@ class WorkerProcess:
             cwd: The child's working directory.
             timeout_s: Seconds before the worker is killed.
 
+        Keyword Args:
+            progress_file: The file whose growth counts as progress.
+            stall_s: Seconds without progress before the worker is killed.
+
         """
         #: The full command line.
         self.command = list(command)
@@ -126,13 +155,18 @@ class WorkerProcess:
         self.cwd = cwd
         #: Seconds before the worker is killed.
         self.timeout_s = timeout_s
+        #: The file whose growth counts as progress.
+        self.progress_file = progress_file
+        #: Seconds without progress before the worker is killed.
+        self.stall_s = stall_s
 
     def run(self) -> WorkerExit:
         """
-        Start the worker and wait for it, killing it on timeout.
+        Start the worker and wait for it, killing it on timeout or stall.
 
         Returns:
-            The exit code (``None`` after a kill) and standard error.
+            The exit code (``None`` after a kill), standard error and whether
+            it stalled.
 
         Side Effects:
             Starts, and possibly kills, a subprocess.
@@ -148,17 +182,75 @@ class WorkerProcess:
             text=True,
             start_new_session=True,
         )
+        chunks: list[str] = []
+        assert proc.stderr is not None  # noqa: S101 - stderr=PIPE
+        stream = proc.stderr
+        reader = threading.Thread(target=lambda: chunks.append(stream.read()))
+        reader.start()
+        killed: str | None = None
         try:
-            _, stderr = proc.communicate(timeout=self.timeout_s)
-        except subprocess.TimeoutExpired:
-            self._kill(proc)
-            _, stderr = proc.communicate()
-            return WorkerExit(None, stderr or "")
+            killed = self._wait(proc)
         finally:
             if proc.poll() is None:
                 self._kill(proc)
                 proc.wait()
-        return WorkerExit(proc.returncode, stderr or "")
+            reader.join()
+        stderr = "".join(chunks)
+        if killed is not None:
+            return WorkerExit(None, stderr, stalled=killed == "stall")
+        return WorkerExit(proc.returncode, stderr)
+
+    def _wait(self, proc: subprocess.Popen[str]) -> str | None:
+        """
+        Wait for the worker, killing it at the time or stall limit.
+
+        Args:
+            proc: The running worker.
+
+        Returns:
+            ``None`` if it exited by itself, else ``"timeout"`` or ``"stall"``.
+
+        Side Effects:
+            May kill the worker's process group.
+
+        """
+        start = last_progress = time.monotonic()
+        size = self._progress_size()
+        while True:
+            try:
+                proc.wait(timeout=_POLL_S)
+            except subprocess.TimeoutExpired:
+                pass
+            else:
+                return None
+            now = time.monotonic()
+            current = self._progress_size()
+            if current != size:
+                size, last_progress = current, now
+            reason = None
+            if now - start >= self.timeout_s:
+                reason = "timeout"
+            elif self.stall_s is not None and now - last_progress >= self.stall_s:
+                reason = "stall"
+            if reason is not None:
+                self._kill(proc)
+                proc.wait()
+                return reason
+
+    def _progress_size(self) -> int:
+        """
+        Return the progress file's size.
+
+        Returns:
+            Its size in bytes, or ``-1`` when it does not exist.
+
+        """
+        if self.progress_file is None:
+            return -1
+        try:
+            return self.progress_file.stat().st_size
+        except OSError:
+            return -1
 
     @staticmethod
     def _kill(proc: subprocess.Popen[str]) -> None:
@@ -188,21 +280,31 @@ class ResultCollector:
         theme: The worker's theme.
         timeout_s: The worker's time limit, for the timeout message.
 
+    Keyword Args:
+        stall_s: The worker's stall limit, for the stall message.
+
     """
 
-    def __init__(self, theme: str, timeout_s: int) -> None:
+    def __init__(
+        self, theme: str, timeout_s: int, *, stall_s: float | None = None
+    ) -> None:
         """
-        Store the theme and limit.
+        Store the theme and limits.
 
         Args:
             theme: The worker's theme.
             timeout_s: The worker's time limit.
+
+        Keyword Args:
+            stall_s: The worker's stall limit.
 
         """
         #: The worker's theme.
         self.theme = theme
         #: The worker's time limit in seconds.
         self.timeout_s = timeout_s
+        #: The worker's stall limit in seconds.
+        self.stall_s = stall_s
 
     def collect(
         self, shots: Sequence[Shot], results_file: Path, exit_: WorkerExit
@@ -267,6 +369,11 @@ class ResultCollector:
 
         """
         detail = exit_.last_line
+        if exit_.returncode is None and exit_.stalled:
+            return (
+                f"Worker for theme {self.theme!r} reported nothing for "
+                f"{self.stall_s:g} s and was killed (a Shot hung)"
+            )
         if exit_.returncode is None:
             return (
                 f"Worker for theme {self.theme!r} timed out after "
@@ -298,6 +405,8 @@ class CaptureRunner:
         extra_env: Variables added to the worker's environment last, so they
             win over the scratch variables and the removal of
             ``QT_QPA_PLATFORM``.
+        stall_s: Seconds without a new results line before a worker is
+            killed; ``timeout_s`` stays the outer bound.
 
     """
 
@@ -310,6 +419,7 @@ class CaptureRunner:
         timeout_s: int = 300,
         worker_module: str = "qtscreenshotter.worker",
         extra_env: Mapping[str, str] | None = None,
+        stall_s: float = DEFAULT_STALL_S,
     ) -> None:
         """
         Store the run's collaborators.
@@ -324,6 +434,8 @@ class CaptureRunner:
             timeout_s: Seconds each worker may run before it is killed.
             worker_module: The module run with ``python -m``.
             extra_env: Variables added to the worker's environment last.
+            stall_s: Seconds without a new results line before a worker is
+                killed.
 
         """
         #: The scratch area the worker runs in.
@@ -340,6 +452,8 @@ class CaptureRunner:
         self.worker_module = worker_module
         #: Variables added to the worker's environment last.
         self.extra_env: dict[str, str] = dict(extra_env or {})
+        #: Seconds without a new results line before a worker is killed.
+        self.stall_s = stall_s
         #: Whether the live files changed during the last run, once it ends.
         self.witness: WitnessReport | None = None
 
@@ -448,13 +562,17 @@ class CaptureRunner:
             "--ids",
             ",".join(s.id for s in shots),
         ]
-        exit_ = WorkerProcess(
-            command, self._child_env(), REPO_ROOT, self.timeout_s
-        ).run()
         results_file = self.scratch.staged_dir / f"results-{theme}.jsonl"
-        return ResultCollector(theme, self.timeout_s).collect(
-            shots, results_file, exit_
-        )
+        exit_ = WorkerProcess(
+            command,
+            self._child_env(),
+            REPO_ROOT,
+            self.timeout_s,
+            progress_file=results_file,
+            stall_s=self.stall_s,
+        ).run()
+        collector = ResultCollector(theme, self.timeout_s, stall_s=self.stall_s)
+        return collector.collect(shots, results_file, exit_)
 
     def _shotlist_file(self) -> Path:
         """

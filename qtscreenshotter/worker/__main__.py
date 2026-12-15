@@ -74,6 +74,8 @@ class CaptureWorker:
         self.theme = theme
         #: The Shot ids to take, in order.
         self.ids = list(ids)
+        #: Closes unexpected dialogs for the whole run; set by capture_all.
+        self.guard: Any = None
 
     @property
     def results_file(self) -> Path:
@@ -92,21 +94,30 @@ class CaptureWorker:
 
         Side Effects:
             Creates the ``QApplication`` and main window, drives the window,
-            writes staged images and appends to :attr:`results_file`.
+            closes any dialog no scene asked for (failing the Shot it
+            interrupted, or the next one), writes staged images and appends
+            to :attr:`results_file`.
 
         """
         from oeapp.db import ui_db_busy  # noqa: PLC0415
         from oeapp.ui.application import build_app_for_capture  # noqa: PLC0415
 
-        from qtscreenshotter.worker.pump import EventPump  # noqa: PLC0415
+        from qtscreenshotter.worker.pump import (  # noqa: PLC0415
+            EventPump,
+            ModalGuard,
+            PopupCloser,
+        )
 
         self.scratch.staged_dir.mkdir(parents=True, exist_ok=True)
         _, window = build_app_for_capture(self.theme)
         pump = EventPump()
+        self.guard = ModalGuard(PopupCloser())
+        self.guard.start()
         pump.wait_until(lambda: not ui_db_busy(), STARTUP_QUIET_MS)
         for shot_id in self.ids:
             ok, message = self.take(window, pump, shot_id)
             self.record(shot_id, ok=ok, message=message)
+        self.guard.stop()
         self.stop_background(window)
 
     def take(self, window: Any, pump: Any, shot_id: str) -> tuple[bool, str]:
@@ -191,7 +202,9 @@ class CaptureWorker:
             shot.project, shot.locator
         )
         grabber = ScreenGrabber.for_window(window)
-        context = SceneContext(window, location, shot, shot.text, grabber, pump=pump)
+        context = SceneContext(
+            window, location, shot, shot.text, grabber, pump=pump, guard=self.guard
+        )
         runner = SceneRunner(context, default_window=self.shotlist.default_window)
         return runner.run()
 

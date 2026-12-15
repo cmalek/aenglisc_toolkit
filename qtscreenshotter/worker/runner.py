@@ -41,6 +41,10 @@ class WindowSizeError(RuntimeError):
     """Raised when the main window cannot take a Shot's window size."""
 
 
+class ProjectNotOpenError(RuntimeError):
+    """Raised when the located project is not open after loading it."""
+
+
 class SceneWatchdog:
     """
     Fail a scene that outlives its time limit inside a nested event loop.
@@ -183,17 +187,55 @@ class SceneRunner:
         """
         shot = self.context.shot
         try:
+            self._check_guard()
             self.prepare_window()
+            self._check_guard()
             self.open_location()
+            self._check_guard()
+            self._check_project_open()
             # Loading a project can raise the minimum size; re-place and recheck.
             self.place_window()
             self.wait_until_quiet()
+            self._check_guard()
             # macOS can clamp the size asynchronously; recheck after settling.
             self._check_size()
             return self._run_scene()
         except Exception as exc:
             msg = f"Shot {shot.id!r} failed: {exc}"
             raise ShotError(msg) from exc
+
+    def _check_guard(self) -> None:
+        """
+        Fail if the guard closed a dialog nobody asked for.
+
+        Raises:
+            UnexpectedDialogError: If one appeared since the last check.
+
+        """
+        if self.context.guard is not None:
+            self.context.guard.raise_if_tripped()
+
+    def _check_project_open(self) -> None:
+        """
+        Fail unless the window reports the located project as open.
+
+        A window without an ``app_context`` (a test stand-in) is not checked.
+
+        Raises:
+            ProjectNotOpenError: If another or no project is open.
+
+        """
+        app_context = getattr(self.window, "app_context", None)
+        if app_context is None:
+            return
+        wanted = self.context.location.project
+        current = app_context.current_project_id
+        if current != wanted.id:
+            msg = (
+                f"Project {wanted.name!r} (id {wanted.id}) is not open in the "
+                f"window after loading; the open project id is {current!r}"
+            )
+            raise ProjectNotOpenError(msg)
 
     def prepare_window(self) -> None:
         """
@@ -348,6 +390,8 @@ class SceneRunner:
 
         Raises:
             SceneTimeout: If the watchdog expired or nothing was captured.
+            UnexpectedDialogError: If a dialog the scene did not expect
+                appeared (it was closed at once).
 
         """
         shot = self.context.shot
@@ -362,12 +406,19 @@ class SceneRunner:
         except Exception as exc:
             if watchdog.expired:
                 raise self._timeout() from exc
+            # A closed unexpected dialog explains the scene's failure best.
+            self._check_guard()
             raise
         finally:
             watchdog.stop()
         if watchdog.expired:
             raise self._timeout()
+        self._check_guard()
         if isinstance(result, QRect):
+            # A late status message (e.g. an autosave's "Saved") must not be
+            # grabbed with the window.
+            self.wait_until_quiet()
+            self._check_guard()
             return self.context.grabber.grab(result)
         if self.context.captured is None:
             msg = "Scene returned no rectangle and captured nothing"

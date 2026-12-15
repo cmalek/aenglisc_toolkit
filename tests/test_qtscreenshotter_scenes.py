@@ -3,15 +3,19 @@
 
 from __future__ import annotations
 
+import time
+from types import SimpleNamespace
+
 import pytest
 from oeapp.state import AppContext
 from oeapp.ui.main_window import MainWindow
 from PySide6.QtCore import QEventLoop, QPoint, QRect, QSize, QTimer
-from PySide6.QtWidgets import QApplication, QMainWindow, QMenu, QWidget
+from PySide6.QtWidgets import QApplication, QMainWindow, QMenu, QMessageBox, QWidget
 from qtscreenshotter.shotlist import Locator, Shot
 from qtscreenshotter.worker.context import SceneContext, SceneTimeout
 from qtscreenshotter.worker.grab import ScreenGrabber
 from qtscreenshotter.worker.locator import LocatorResolver, ResolvedLocation
+from qtscreenshotter.worker.pump import ModalGuard, PopupCloser
 from qtscreenshotter.worker.runner import SceneRunner, ShotError, WindowSizeError
 
 from tests.conftest import create_test_project, create_test_sentence
@@ -360,3 +364,103 @@ def test_runner_skips_navigation_without_sentence(qapp, grabber, widgets):
     runner = SceneRunner(ctx, scenes={"good": lambda c: QRect(0, 0, 5, 5)}.__getitem__)
     runner.run()
     assert window.loaded == ["Proj"]
+
+
+#: Seconds within which an unexpected dialog must fail its Shot.
+FAST_FAIL_S = 2
+
+
+@pytest.fixture
+def guard(qapp):
+    """A started modal guard, stopped after the test."""
+    started = ModalGuard(PopupCloser())
+    started.start()
+    yield started
+    started.stop()
+
+
+def test_unexpected_dialog_fails_shot_fast_and_next_shot_runs(
+    qapp, grabber, widgets, guard
+):
+    """An unasked-for QMessageBox is closed and fails that Shot within ~1 s."""
+    window = FakeMainWindow()
+    widgets.append(window)
+
+    def rude(ctx: SceneContext) -> QRect | None:
+        QMessageBox.warning(ctx.window, "Warning", "No project open")
+        return QRect(0, 0, 5, 5)
+
+    scenes = {"rude": rude, "good": lambda c: QRect(0, 0, 30, 20)}
+    first = Shot(id="first", file="a.png", scene="rude", window_size=(400, 300))
+    ctx = SceneContext(window, project_only(), first, {}, grabber, guard=guard)
+    started = time.monotonic()
+    with pytest.raises(ShotError, match=r"unexpected dialog '.*': No project open"):
+        SceneRunner(ctx, scenes=scenes.__getitem__).run()
+    assert time.monotonic() - started < FAST_FAIL_S
+    assert QApplication.activeModalWidget() is None
+    second = Shot(id="second", file="b.png", scene="good", window_size=(400, 300))
+    ctx2 = SceneContext(window, project_only(), second, {}, grabber, guard=guard)
+    image = SceneRunner(ctx2, scenes=scenes.__getitem__).run()
+    assert (image.width(), image.height()) == (60, 40)
+
+
+def test_expected_dialog_inside_capture_while_open_is_left_alone(
+    qapp, grabber, widgets, guard
+):
+    """A dialog the scene opens through capture_while_open is captured, not failed."""
+    window = FakeMainWindow()
+    widgets.append(window)
+
+    def scene(ctx: SceneContext) -> QRect | None:
+        def opener() -> None:
+            QMessageBox.warning(ctx.window, "T", "expected")
+
+        ctx.capture_while_open(opener, lambda: QRect(0, 0, 10, 10))
+        return None
+
+    shot = Shot(id="s", file="s.png", scene="dlg", window_size=(400, 300))
+    ctx = SceneContext(window, project_only(), shot, {}, grabber, guard=guard)
+    image = SceneRunner(ctx, scenes={"dlg": scene}.__getitem__).run()
+    assert image is ctx.captured
+    assert guard.tripped is None
+    assert QApplication.activeModalWidget() is None
+
+
+def test_runner_fails_when_project_is_not_open(qapp, grabber, widgets):
+    """If loading leaves another project open, the Shot fails before the scene."""
+    window = FakeMainWindow()
+    widgets.append(window)
+    window.app_context = SimpleNamespace(current_project_id=None)
+    project = SimpleNamespace(id=7, name="Beowulf")
+    location = ResolvedLocation(project, None, None, None, None)  # type: ignore[arg-type]
+    shot = Shot(id="s", file="s.png", scene="good", window_size=(400, 300))
+    ran: list[bool] = []
+    scenes = {"good": lambda c: ran.append(True) or QRect(0, 0, 5, 5)}
+    ctx = make_context(window, grabber, shot=shot, location=location)
+    with pytest.raises(ShotError, match="'Beowulf' \\(id 7\\) is not open"):
+        SceneRunner(ctx, scenes=scenes.__getitem__).run()
+    assert ran == []
+
+
+def test_runner_waits_for_late_status_message_before_grabbing(qapp, widgets):
+    """A status message shown during the scene has cleared when the rect is grabbed."""
+    window = FakeMainWindow()
+    widgets.append(window)
+    seen: list[str] = []
+
+    def source(rect: QRect):
+        seen.append(window.statusBar().currentMessage())
+        return gradient_image(rect)
+
+    grabber = ScreenGrabber(
+        FakeScreen(available=QRect(-5000, -5000, 20000, 20000)), source=source
+    )
+
+    def scene(ctx: SceneContext) -> QRect | None:
+        window.statusBar().showMessage("Saved", 300)
+        return QRect(0, 0, 5, 5)
+
+    shot = Shot(id="s", file="s.png", scene="late", window_size=(400, 300))
+    ctx = make_context(window, grabber, shot=shot, location=project_only())
+    SceneRunner(ctx, scenes={"late": scene}.__getitem__).run()
+    assert seen == [""]

@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QElapsedTimer, QPoint, QRect, QTimer
 
-from qtscreenshotter.worker.pump import EventPump, PopupCloser
+from qtscreenshotter.worker.pump import EventPump, ModalGuard, PopupCloser
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable, Iterator, Mapping
 
     from PySide6.QtGui import QImage
     from PySide6.QtWidgets import QWidget
@@ -182,6 +183,8 @@ class SceneContext:
     Keyword Args:
         pump: Runs bounded event-loop waits.
         closer: Closes popups and modals.
+        guard: Closes dialogs nobody asked for; told when a ``capture_*``
+            call expects one.
 
     """
 
@@ -195,6 +198,7 @@ class SceneContext:
         *,
         pump: EventPump | None = None,
         closer: PopupCloser | None = None,
+        guard: ModalGuard | None = None,
     ) -> None:
         """
         Store the scene's collaborators.
@@ -209,6 +213,7 @@ class SceneContext:
         Keyword Args:
             pump: Runs bounded event-loop waits.
             closer: Closes popups and modals.
+            guard: Closes dialogs nobody asked for.
 
         """
         #: The application's main window.
@@ -225,8 +230,28 @@ class SceneContext:
         self.pump = pump or EventPump()
         #: Closes popups and modals.
         self.closer = closer or PopupCloser()
+        #: Closes dialogs nobody asked for; None when no guard runs.
+        self.guard = guard
         #: The image taken by the last ``capture_*`` call, if any.
         self.captured: QImage | None = None
+
+    @contextlib.contextmanager
+    def expecting_popup(self) -> Iterator[None]:
+        """
+        Tell the guard, for the block's duration, that a popup is wanted.
+
+        Yields:
+            Nothing; the guard leaves popups alone inside the block.
+
+        """
+        if self.guard is None:
+            yield
+            return
+        self.guard.expected = True
+        try:
+            yield
+        finally:
+            self.guard.expected = False
 
     def region(self, widget: QWidget, *, margin: int = 0) -> QRect:
         """
@@ -292,8 +317,11 @@ class SceneContext:
         )
         capture.start()
         try:
-            opener()
-            self.pump.wait_until(lambda: capture.finished, timeout_ms + DRAIN_MARGIN_MS)
+            with self.expecting_popup():
+                opener()
+                self.pump.wait_until(
+                    lambda: capture.finished, timeout_ms + DRAIN_MARGIN_MS
+                )
         finally:
             capture.stop()
             self.closer.close_all()
@@ -332,14 +360,15 @@ class SceneContext:
             Closes the window; records the image as :attr:`captured`.
 
         """
-        widget = show()
-        try:
-            if not self.pump.wait_until(widget.isVisible, timeout_ms):
-                msg = f"Window did not become visible within {timeout_ms} ms"
-                raise SceneTimeout(msg)
-            self.pump.wait_idle()
-            image = self.grabber.grab(rect_fn())
-        finally:
-            widget.close()
+        with self.expecting_popup():
+            widget = show()
+            try:
+                if not self.pump.wait_until(widget.isVisible, timeout_ms):
+                    msg = f"Window did not become visible within {timeout_ms} ms"
+                    raise SceneTimeout(msg)
+                self.pump.wait_idle()
+                image = self.grabber.grab(rect_fn())
+            finally:
+                widget.close()
         self.captured = image
         return image
