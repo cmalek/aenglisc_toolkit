@@ -83,6 +83,7 @@ def test_log_table_model_keeps_file_order_and_formats():
     assert model.data(model.index(0, 2)) == "Info message"
     assert model.data(model.index(1, 2)) == "Error message extra=data"
     assert model.data(model.index(1, 1)) == "ERROR"
+    assert model.data(model.index(1, 3)) == ""
 
 
 def test_log_filter_proxy_filters_text_and_level():
@@ -119,16 +120,19 @@ def test_level_threshold_uses_standard_names():
     )
     proxy = _newest_first(model)
     proxy.set_filter("", "WARNING")
-    assert sorted(_messages(proxy)) == ["e", "w"]
+    assert sorted(_messages(proxy)) == ["b", "e", "w"]
     proxy.set_filter("", "WARN")
-    assert sorted(_messages(proxy)) == ["e", "w"]
+    assert sorted(_messages(proxy)) == ["b", "e", "w"]
+    # A level the viewer does not know always passes the threshold.
     proxy.set_filter("", "INFO")
-    assert "b" not in _messages(proxy)
-    # Unknown names rank 0 and only an empty threshold shows them.
+    assert "b" in _messages(proxy)
     proxy.set_filter("", "DEBUG")
-    assert "b" not in _messages(proxy)
+    assert "b" in _messages(proxy)
     proxy.set_filter("", "")
     assert "b" in _messages(proxy)
+    # An unknown threshold name means 0: everything shows.
+    proxy.set_filter("", "nonsense")
+    assert len(_messages(proxy)) == 4
 
 
 def test_timestamp_display_has_microseconds():
@@ -144,24 +148,25 @@ def test_timestamp_display_has_microseconds():
         assert model.data(model.index(row, 0)).endswith(ts[-8:-1])
 
 
-def test_same_second_lines_sort_newest_first():
+def test_proxy_is_newest_first_by_source_row():
     model = LogTableModel()
     model.set_logs(
         [
             _line("2026-11-29T19:52:53.100000Z", "a"),
             _line("2026-11-29T19:52:53.900000Z", "c"),
+            {"event": "bare"},
             _line("2026-11-29T19:52:53.500000Z", "b"),
             _line("2026-11-29T19:52:54.000000Z", "d1"),
             _line("2026-11-29T19:52:54.000000Z", "d2"),
         ]
     )
     proxy = _newest_first(model)
-    # d2 is the later source row with the identical timestamp, so it is newer.
-    assert _messages(proxy) == ["d2", "d1", "c", "b", "a"]
+    # Order is by source row, not by timestamp; a bare record keeps its place.
+    assert _messages(proxy) == ["d2", "d1", "b", "bare", "c", "a"]
     proxy.sort(0, Qt.SortOrder.AscendingOrder)
-    assert _messages(proxy) == ["a", "b", "c", "d1", "d2"]
+    assert _messages(proxy) == ["a", "c", "bare", "b", "d1", "d2"]
     proxy.sort(0, Qt.SortOrder.DescendingOrder)
-    assert _messages(proxy) == ["d2", "d1", "c", "b", "a"]
+    assert _messages(proxy) == ["d2", "d1", "b", "bare", "c", "a"]
 
 
 def test_naive_and_unparseable_timestamps_do_not_raise():
@@ -174,24 +179,21 @@ def test_naive_and_unparseable_timestamps_do_not_raise():
             _line("2026-01-01T09:00:00", "naive"),
         ]
     )
-    proxy = _newest_first(model)
-    proxy.sort(0, Qt.SortOrder.AscendingOrder)
-    assert _messages(proxy) == ["bad", "missing", "naive", "utc"]
-    assert model.data(model.index(1, 0), LogTableModel.SORT_ROLE) == -1
-    assert model.data(model.index(3, 0), LogTableModel.SORT_ROLE) == int(
-        datetime.fromisoformat("2026-01-01T09:00:00+00:00").timestamp() * 1_000_000
-    )
-    model.set_display_local_time(True)
+    for local in (False, True):
+        model.set_display_local_time(local)
+        for row in range(model.rowCount()):
+            assert isinstance(model.data(model.index(row, 0)), str)
     assert model.data(model.index(1, 0)) == "not a date"
+    assert model.data(model.index(2, 0)) == ""
+    assert model.data(model.index(3, 0)) != ""
 
 
 def test_local_time_toggle_does_not_reorder_rows(monkeypatch):
     """
-    Order follows the true instant in both display modes.
+    Order follows the source rows in both display modes.
 
-    The timestamps mix UTC offsets, straddle midnight in New York, and include
-    same-second lines, so a plain string sort or a sort on the displayed text
-    would give a different order.
+    The timestamps mix UTC offsets and straddle midnight in New York, so a sort
+    on the displayed text would reorder them when the toggle changes.
     """
     monkeypatch.setenv("TZ", "America/New_York")
     time.tzset()
@@ -207,11 +209,11 @@ def test_local_time_toggle_does_not_reorder_rows(monkeypatch):
             ]
         )
         proxy = _newest_first(model)
-        newest_first = ["d", "b", "a", "c", "e"]
+        newest_first = ["e", "d", "c", "b", "a"]
         assert _messages(proxy) == newest_first
-        utc_text = proxy.index(1, 0).data()  # row b, written in UTC
+        utc_text = proxy.index(3, 0).data()  # row b, written in UTC
         model.set_display_local_time(True)
-        assert proxy.index(1, 0).data() != utc_text  # the toggle took effect
+        assert proxy.index(3, 0).data() != utc_text  # the toggle took effect
         assert _messages(proxy) == newest_first
         proxy.sort(0, Qt.SortOrder.AscendingOrder)
         assert _messages(proxy) == newest_first[::-1]
@@ -262,10 +264,8 @@ def test_log_viewer_dialog_initial_load(qtbot, log_file, monkeypatch):
 
 def test_default_sort_is_newest_first(qtbot, log_file, monkeypatch):
     dialog = _dialog(qtbot, log_file, monkeypatch)
-    header = dialog.table_view.horizontalHeader()
-    assert header.sortIndicatorSection() == 0
-    assert header.sortIndicatorOrder() == Qt.SortOrder.DescendingOrder
     assert _messages(dialog.proxy)[0] == "Third log status=500"
+    assert dialog.proxy.mapToSource(dialog.proxy.index(0, 0)).row() == 2
 
 
 def test_log_viewer_dialog_filtering(qtbot, log_file, monkeypatch):
@@ -290,7 +290,7 @@ def test_log_viewer_local_time(qtbot, log_file, monkeypatch):
     assert "2026-01-01 10:02:00" in utc_time
 
     dialog.local_time_btn.click()
-    assert dialog.model._display_local_time is True
+    assert dialog.model.display_local_time is True
 
     local_time = dialog.proxy.index(0, 0).data()
     assert local_time is not None
@@ -419,4 +419,78 @@ def test_dialog_geometry_clamped_and_timestamp_column_fits(
 def test_log_table_model_ignores_invalid_index():
     model = LogTableModel()
     assert model.data(QModelIndex()) is None
-    assert model.get_log_at(5) == {}
+    assert model.get_log_at(5) is None
+
+
+def _proxy_for(records, text="", level="DEBUG"):
+    model = LogTableModel()
+    model.set_logs(records)
+    proxy = _newest_first(model)
+    proxy.set_filter(text, level)
+    return proxy
+
+
+def test_bare_and_unknown_levels_pass_any_level_filter():
+    records = [
+        {"event": "bare"},
+        _line("2026-01-01T10:00:00Z", "odd", "bogus"),
+        _line("2026-01-01T10:00:00Z", "low", "info"),
+        _line("2026-01-01T10:00:00Z", "high", "critical"),
+    ]
+    proxy = _proxy_for(records, level="CRITICAL")
+    assert sorted(_messages(proxy)) == ["bare", "high", "odd"]
+
+
+def test_filter_matches_key_value_and_logger():
+    records = [
+        _line("2026-01-01T10:00:00Z", "a", user="alice", logger="oeapp.backup"),
+        _line("2026-01-01T10:00:01Z", "b", user="bob"),
+    ]
+    assert _messages(_proxy_for(records, "user=alice")) == ["a user=alice"]
+    assert _messages(_proxy_for(records, "OEAPP.backup")) == ["a user=alice"]
+    assert _messages(_proxy_for(records, "user=")) == ["b user=bob", "a user=alice"]
+
+
+def test_filter_matches_old_english_without_folding():
+    records = [_line("2026-01-01T10:00:00Z", "e", text="þe")]
+    assert _messages(_proxy_for(records, "þe")) == ["e text=þe"]
+    assert _messages(_proxy_for(records, "Þe")) == ["e text=þe"]
+    assert _messages(_proxy_for(records, "pe")) == []
+
+
+def test_level_display_role_is_upper_case():
+    model = LogTableModel()
+    model.set_logs([_line("2026-01-01T10:00:00Z", "e", "warn"), {"event": "b"}])
+    assert model.data(model.index(0, 1)) == "WARNING"
+    assert model.data(model.index(1, 1)) == "—"
+
+
+def test_message_display_role_contains_fields():
+    model = LogTableModel()
+    model.set_logs([_line("2026-01-01T10:00:00Z", "Third", "error", status=500)])
+    assert "status=500" in model.data(model.index(0, 2))
+
+
+def test_entry_role_returns_the_entry_for_every_column():
+    model = LogTableModel()
+    model.set_logs([_line("2026-01-01T10:00:00Z", "e")])
+    entry = model.get_log_at(0)
+    assert entry is not None
+    for column in range(model.columnCount()):
+        assert model.data(model.index(0, column), LogTableModel.ENTRY_ROLE) is entry
+
+
+def test_header_data_shows_utc_then_local_and_static_arrow():
+    model = LogTableModel()
+    changed = []
+    model.headerDataChanged.connect(lambda *a: changed.append(a))
+    horizontal = Qt.Orientation.Horizontal
+    assert model.headerData(0, horizontal) == "Timestamp (UTC) ▾"
+    assert [model.headerData(i, horizontal) for i in (1, 2, 3)] == [
+        "Level",
+        "Message",
+        "Logger",
+    ]
+    model.set_display_local_time(True)
+    assert model.headerData(0, horizontal) == "Timestamp (local) ▾"
+    assert changed == [(horizontal, 0, 0)]

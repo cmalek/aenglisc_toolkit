@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime, timedelta
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from PySide6.QtCore import (
     QAbstractTableModel,
@@ -14,17 +13,17 @@ from PySide6.QtCore import (
     Qt,
 )
 
-#: Epoch used to turn timestamps into integer microseconds.
-_EPOCH: Final[datetime] = datetime(1970, 1, 1, tzinfo=UTC)
-#: One microsecond, the unit of the timestamp sort role.
-_MICROSECOND: Final[timedelta] = timedelta(microseconds=1)
+from oeapp.models.log_entry import MAX_LOG_ROWS, LogEntry
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
 
 
 class LogTableModel(QAbstractTableModel):
     """
     Table model for displaying log entries in file (chronological) order.
 
-    Filtering and ordering are done by :class:`LogFilterProxy` and the view.
+    Filtering and ordering are done by :class:`LogFilterProxy`.
 
     Args:
         parent: Parent.
@@ -32,15 +31,13 @@ class LogTableModel(QAbstractTableModel):
     """
 
     #: A list of the column names.
-    COLUMNS: Final[list[str]] = ["Timestamp", "Level", "Message"]
+    COLUMNS: Final[list[str]] = ["Timestamp", "Level", "Message", "Logger"]
     #: A dictionary of the column names to their indexes.
     COLUMN_INDEXES: Final[dict[str, int]] = {
         val: index for index, val in enumerate(COLUMNS)
     }
-    #: Timestamp display format, with microseconds.
-    TIMESTAMP_FORMAT: Final[str] = "%Y-%m-%d %H:%M:%S.%f"
-    #: Role giving the integer microsecond sort key of the timestamp column.
-    SORT_ROLE: Final = Qt.ItemDataRole.UserRole
+    #: Role giving the :class:`LogEntry` of a row, for any column.
+    ENTRY_ROLE: Final = Qt.ItemDataRole.UserRole
 
     def __init__(self, parent: Any = None) -> None:
         """
@@ -51,12 +48,25 @@ class LogTableModel(QAbstractTableModel):
 
         """
         super().__init__(parent)
-        #: Log lines, oldest first.
-        self._logs: list[dict[str, Any]] = []
+        #: Log entries, oldest first.
+        self._entries: list[LogEntry] = []
         #: Display local time.
         self._display_local_time = False
-        #: Max lines kept.
-        self._max_lines = 1000
+        #: Max entries kept.
+        self._max_lines = MAX_LOG_ROWS
+        #: The serial number given to the next entry.
+        self._next_serial = 0
+
+    @property
+    def display_local_time(self) -> bool:
+        """
+        Whether timestamps are shown in local time.
+
+        Returns:
+            ``True`` when local time is shown.
+
+        """
+        return self._display_local_time
 
     def rowCount(  # noqa: N802
         self, parent: QModelIndex | QPersistentModelIndex | None = None
@@ -68,12 +78,12 @@ class LogTableModel(QAbstractTableModel):
             parent: The parent index.
 
         Returns:
-            The number of log lines.
+            The number of log entries.
 
         """
         if parent is not None and parent.isValid():
             return 0
-        return len(self._logs)
+        return len(self._entries)
 
     def columnCount(  # noqa: N802
         self, parent: QModelIndex | QPersistentModelIndex | None = None
@@ -111,73 +121,15 @@ class LogTableModel(QAbstractTableModel):
 
         """
         if (
-            orientation == Qt.Orientation.Horizontal
-            and role == Qt.ItemDataRole.DisplayRole
+            orientation != Qt.Orientation.Horizontal
+            or role != Qt.ItemDataRole.DisplayRole
+            or not 0 <= section < len(self.COLUMNS)
         ):
-            return self.COLUMNS[section]
-        return None
-
-    def format_message(self, log: dict[str, Any]) -> str:
-        """
-        Format the log message with extra key-value pairs.
-
-        Args:
-            log: Log.
-
-        Returns:
-            The event text followed by ``key=value`` pairs.
-
-        """
-        event = str(log.get("event", ""))
-        extra_parts = []
-        for key, value in log.items():
-            if key not in ("event", "level", "timestamp"):
-                extra_parts.append(f"{key}={value}")
-
-        if extra_parts:
-            return f"{event} {' '.join(extra_parts)}"
-        return event
-
-    def _timestamp_text(self, log: dict[str, Any]) -> Any:
-        """
-        Format a log's timestamp for display.
-
-        Args:
-            log: The log line.
-
-        Returns:
-            Text with microseconds, or the raw value when it cannot be parsed.
-
-        """
-        ts_str = log.get("timestamp", "")
-        try:
-            dt = datetime.fromisoformat(ts_str)
-        except (ValueError, TypeError):
-            return ts_str
-        if self._display_local_time:
-            dt = dt.astimezone()
-        return dt.strftime(self.TIMESTAMP_FORMAT)
-
-    @staticmethod
-    def _timestamp_micros(log: dict[str, Any]) -> int:
-        """
-        Return the timestamp as integer microseconds since the epoch, in UTC.
-
-        Args:
-            log: The log line.
-
-        Returns:
-            Microseconds; naive timestamps are read as UTC; ``-1`` when the
-            timestamp is missing or unparseable (sorts oldest).
-
-        """
-        try:
-            dt = datetime.fromisoformat(log.get("timestamp", ""))
-        except (ValueError, TypeError):
-            return -1
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=UTC)
-        return (dt - _EPOCH) // _MICROSECOND
+            return None
+        if section == self.COLUMN_INDEXES["Timestamp"]:
+            zone = "local" if self._display_local_time else "UTC"
+            return f"Timestamp ({zone}) ▾"
+        return self.COLUMNS[section]
 
     def data(
         self,
@@ -185,78 +137,101 @@ class LogTableModel(QAbstractTableModel):
         role: int = Qt.ItemDataRole.DisplayRole,
     ) -> Any:
         """
-        Return display text or the timestamp sort key for a cell.
+        Return display text or the entry for a cell.
 
         Args:
             index: Index.
             role: Role.
 
         Returns:
-            Cell text, the integer sort key for ``SORT_ROLE`` on column 0, or
-            ``None``.
+            Cell text, the :class:`LogEntry` for ``ENTRY_ROLE``, or ``None``.
 
         """
-        if not index.isValid() or not (0 <= index.row() < len(self._logs)):
+        if not index.isValid() or not (0 <= index.row() < len(self._entries)):
             return None
-
-        log = self._logs[index.row()]
-        column = index.column()
-        is_display = role == Qt.ItemDataRole.DisplayRole
-        is_sort = role == self.SORT_ROLE
-        if not (is_display or is_sort):
+        entry = self._entries[index.row()]
+        if role == self.ENTRY_ROLE:
+            return entry
+        if role != Qt.ItemDataRole.DisplayRole:
             return None
-        if column == self.COLUMN_INDEXES["Timestamp"]:
-            return self._timestamp_micros(log) if is_sort else self._timestamp_text(log)
-        if column == self.COLUMN_INDEXES["Level"]:
-            return log.get("level", "").upper()
-        return self.format_message(log)
+        cells = (
+            entry.timestamp_text(self._display_local_time),
+            entry.level_text,
+            entry.display_text,
+            entry.logger or "",
+        )
+        return cells[index.column()] if index.column() < len(cells) else None
 
-    def set_logs(self, logs: list[dict[str, Any]]) -> None:
+    def _to_entries(
+        self, logs: Iterable[Mapping[str, Any] | LogEntry]
+    ) -> list[LogEntry]:
         """
-        Replace all log lines.
+        Turn records into entries, numbering the new ones.
 
         Args:
-            logs: The new log lines, oldest first.
+            logs: Records or ready entries.
+
+        Returns:
+            The entries, in order.
 
         """
+        entries: list[LogEntry] = []
+        for log in logs:
+            if isinstance(log, LogEntry):
+                entries.append(log)
+                continue
+            entries.append(LogEntry.from_record(log, self._next_serial))
+            self._next_serial += 1
+        return entries
+
+    def set_logs(self, logs: Iterable[Mapping[str, Any] | LogEntry]) -> None:
+        """
+        Replace all log entries.
+
+        Args:
+            logs: The new records, oldest first.
+
+        """
+        entries = self._to_entries(logs)
         self.beginResetModel()
-        self._logs = list(logs[-self._max_lines :])
+        self._entries = entries[-self._max_lines :]
         self.endResetModel()
 
-    def add_log(self, log: dict[str, Any]) -> None:
+    def add_log(self, log: Mapping[str, Any] | LogEntry) -> None:
         """
-        Append one log line, keeping the line limit.
+        Append one log entry, keeping the line limit.
 
         Args:
-            log: The new log line (``timestamp``, ``level``, ``event`` and any
-                extra keys, which are appended to the message).
+            log: The new record.
 
         """
         self.add_logs([log])
 
-    def add_logs(self, logs: list[dict[str, Any]]) -> None:
+    def add_logs(self, logs: Iterable[Mapping[str, Any] | LogEntry]) -> None:
         """
-        Append log lines without resetting the model, keeping the line limit.
+        Append log entries without resetting the model, keeping the limit.
 
         Oldest rows beyond the limit are removed first (``beginRemoveRows``),
         then the new rows are inserted once (``beginInsertRows``), so views keep
         their selection.
 
         Args:
-            logs: The new log lines, oldest first.
+            logs: The new records, oldest first.
 
         """
-        if not logs:
+        entries = self._to_entries(logs)[-self._max_lines :]
+        if not entries:
             return
-        logs = logs[-self._max_lines :]
-        overflow = min(len(self._logs) + len(logs) - self._max_lines, len(self._logs))
+        overflow = min(
+            len(self._entries) + len(entries) - self._max_lines, len(self._entries)
+        )
         if overflow > 0:
             self.beginRemoveRows(QModelIndex(), 0, overflow - 1)
-            del self._logs[:overflow]
+            del self._entries[:overflow]
             self.endRemoveRows()
-        first = len(self._logs)
-        self.beginInsertRows(QModelIndex(), first, first + len(logs) - 1)
-        self._logs.extend(logs)
+        first = len(self._entries)
+        self.beginInsertRows(QModelIndex(), first, first + len(entries) - 1)
+        self._entries.extend(entries)
         self.endInsertRows()
 
     def set_display_local_time(self, local: bool) -> None:
@@ -268,31 +243,33 @@ class LogTableModel(QAbstractTableModel):
 
         """
         self._display_local_time = local
-        if self._logs:
+        if self._entries:
             self.dataChanged.emit(
                 self.index(0, 0),
-                self.index(len(self._logs) - 1, len(self.COLUMNS) - 1),
+                self.index(len(self._entries) - 1, len(self.COLUMNS) - 1),
             )
+        column = self.COLUMN_INDEXES["Timestamp"]
+        self.headerDataChanged.emit(Qt.Orientation.Horizontal, column, column)
 
-    def get_log_at(self, source_row: int) -> dict[str, Any]:
+    def get_log_at(self, source_row: int) -> LogEntry | None:
         """
-        Get the log line at a source row.
+        Get the entry at a source row.
 
         Args:
             source_row: The row in this (source) model.
 
         Returns:
-            The log, or an empty dict when out of range.
+            The entry, or ``None`` when out of range.
 
         """
-        if 0 <= source_row < len(self._logs):
-            return self._logs[source_row]
-        return {}
+        if 0 <= source_row < len(self._entries):
+            return self._entries[source_row]
+        return None
 
 
 class LogFilterProxy(QSortFilterProxyModel):
     """
-    Filter log rows by minimum level and message text; order by timestamp.
+    Filter log rows by minimum level and text; newest source row first.
 
     Args:
         parent: Parent.
@@ -308,10 +285,11 @@ class LogFilterProxy(QSortFilterProxyModel):
 
         """
         super().__init__(parent)
-        #: Lower-cased message filter text.
+        #: Lower-cased filter text.
         self._text = ""
         #: Minimum level rank (0 shows everything).
         self._min_rank = 0
+        self.sort(0, Qt.SortOrder.DescendingOrder)
 
     @staticmethod
     def _rank(level: str) -> int:
@@ -332,7 +310,7 @@ class LogFilterProxy(QSortFilterProxyModel):
         Set both filters and re-evaluate rows once.
 
         Args:
-            text: Case-insensitive substring of the formatted message.
+            text: Case-insensitive substring of the entry's search text.
             level: Minimum level name, for example ``"WARNING"``.
 
         """
@@ -349,6 +327,8 @@ class LogFilterProxy(QSortFilterProxyModel):
         """
         Accept a row that meets the level threshold and contains the text.
 
+        Entries with no known level always pass the level threshold.
+
         Args:
             source_row: Row in the source model.
             source_parent: Parent index in the source model.
@@ -360,10 +340,13 @@ class LogFilterProxy(QSortFilterProxyModel):
         source = self.sourceModel()
         if not isinstance(source, LogTableModel):
             return True
-        log = source.get_log_at(source_row)
-        if self._rank(str(log.get("level", ""))) < self._min_rank:
+        entry = source.get_log_at(source_row)
+        if entry is None:
             return False
-        return not self._text or self._text in source.format_message(log).lower()
+        rank = entry.rank()
+        if rank is not None and rank < self._min_rank:
+            return False
+        return self._text in entry.search_text
 
     def lessThan(  # noqa: N802
         self,
@@ -371,7 +354,7 @@ class LogFilterProxy(QSortFilterProxyModel):
         right: QModelIndex | QPersistentModelIndex,
     ) -> bool:
         """
-        Order timestamps by integer microseconds, ties by source row.
+        Order rows by source row, so descending is newest first.
 
         Args:
             left: Left source index.
@@ -381,10 +364,4 @@ class LogFilterProxy(QSortFilterProxyModel):
             Whether ``left`` sorts before ``right``.
 
         """
-        if left.column() != LogTableModel.COLUMN_INDEXES["Timestamp"]:
-            return super().lessThan(left, right)
-        a = left.data(LogTableModel.SORT_ROLE)
-        b = right.data(LogTableModel.SORT_ROLE)
-        if a != b:
-            return bool(a < b)
         return left.row() < right.row()

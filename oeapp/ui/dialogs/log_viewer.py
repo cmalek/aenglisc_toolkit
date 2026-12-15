@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QTimer
 from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from oeapp.models.log_entry import LogEntry
 from oeapp.models.qt.log_table_model import LogFilterProxy, LogTableModel
 from oeapp.services.logs import get_log_file_path
 from oeapp.ui.screen_fit import ScreenFit
@@ -118,8 +119,6 @@ class LogViewerDialog(QDialog):
         self.proxy.setSourceModel(self.model)
         self.proxy.set_filter("", "INFO")
         self.table_view.setModel(self.proxy)
-        self.table_view.setSortingEnabled(True)
-        self.table_view.sortByColumn(0, Qt.SortOrder.DescendingOrder)
         self.table_view.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.Interactive
         )
@@ -210,19 +209,16 @@ class LogViewerDialog(QDialog):
         except OSError:
             pass
 
-    def _write_log_line(self, f: Any, log: dict[str, Any]) -> None:
+    def _write_log_line(self, f: Any, entry: LogEntry) -> None:
         """
         Write a log line to the file.
 
         Args:
             f: The file object.
-            log: The log line.
+            entry: The log entry.
 
         """
-        ts = log.get("timestamp", "")
-        level = log.get("level", "").upper()
-        message = self.model.format_message(log)
-        f.write(f"[{ts}] {level:8} {message}\n")
+        f.write(f"{entry.export_line()}\n")
 
     # -------------------------------------------------------------------------
     # Event handlers
@@ -296,8 +292,10 @@ class LogViewerDialog(QDialog):
         # Fix the lines to export now: the live tail can change the rows while
         # the save dialog is open.
         selected = self.table_view.selectionModel().selectedIndexes()
-        logs = [
-            self.model.get_log_at(row) for row in self._export_source_rows(selected)
+        entries = [
+            entry
+            for row in self._export_source_rows(selected)
+            if (entry := self.model.get_log_at(row)) is not None
         ]
 
         file_path, _ = QFileDialog.getSaveFileName(
@@ -314,8 +312,8 @@ class LogViewerDialog(QDialog):
 
         try:
             with _file_path.open(mode="w", encoding="utf-8") as f:
-                for log in logs:
-                    self._write_log_line(f, log)
+                for entry in entries:
+                    self._write_log_line(f, entry)
         except OSError as e:
             app = QApplication.instance()
             if app and hasattr(app, "main_window"):
