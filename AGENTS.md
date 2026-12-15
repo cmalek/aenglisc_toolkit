@@ -120,6 +120,24 @@ Prefer cohesive, human-comprehensible classes over loose function collections, e
 - Put per-run orchestration and mutable run state in a dedicated execution/orchestrator class
 - Prefer stateless collaborators; isolate per-run mutable state in one accumulator/orchestrator
 
+## Logging (Required)
+
+Application code logs through structlog only.
+
+- Get a logger with `from oeapp.services.logs import get_logger` and
+  `logger = get_logger(__name__)`.
+- Log an event name plus bound fields, not a formatted string:
+  `logger.warning("db.pragma.failed", pragma=name)`. Never use `%s` or f-string
+  messages, and never pass `extra={...}` (the JSON file renderer drops it).
+- Do not call `logging.getLogger` in `oeapp/`. The only exceptions are
+  `oeapp/services/logs.py` (logging configuration) and the historical Alembic
+  revision scripts in `oeapp/models/alembic/versions/`, which are shipped history
+  and are not rewritten.
+- Records from third-party libraries that use stdlib `logging` are enriched by the
+  `foreign_pre_chain` in `configure_logging`; do not add per-library handlers.
+- A guard enforces the ban (ADR 0038, D3). If it fails, convert the call site; do
+  not add a suppression.
+
 ## Fat ORM Typing (Required)
 
 Fat ORM models in this repository sometimes define a classmethod named `list`

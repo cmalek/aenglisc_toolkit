@@ -160,10 +160,10 @@ Two changes, so every record carries level, logger and time.
    ``key=value`` and Filter matches them. ``exception`` calls keep their
    traceback (``logger.exception``). The two historical Alembic revision scripts
    are **left as they are**: they are shipped, immutable history, and rewriting a
-   revision's body buys nothing the pre-chain below does not give. A repo test
-   (or ruff ``TID251`` banning ``logging.getLogger`` in ``oeapp/`` except
-   ``services/logs.py`` and the migration versions) keeps new code from
-   reintroducing it; the plan picks the cheaper of the two.
+   revision's body buys nothing the pre-chain below does not give. A guard, agreed with the project owner and recorded as a rule in
+   ``AGENTS.md`` ("Logging"), keeps new code from reintroducing it: either ruff ``TID251`` banning ``logging.getLogger`` in
+   ``oeapp/`` (excluding ``services/logs.py`` and the migration versions) or a
+   repo test; the plan picks the cheaper of the two.
 2. **Dependencies' records get a ``foreign_pre_chain``.** ``configure_logging``
    gives both ``ProcessorFormatter`` instances ``foreign_pre_chain=processors``:
    the **whole** shared list it already builds (``add_log_level``,
