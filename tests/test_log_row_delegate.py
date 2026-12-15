@@ -32,6 +32,7 @@ WIDTHS = (213, 84, 430, 193)
 #: Alpha of the badge tints.
 BADGE_ALPHA = 0x26
 #: Long logger name that cannot fit the Logger column.
+HTML_LOGGER = "oeapp.services.some.really.long.module.<b>bold</b>.overflows.the.cell"
 LONG_LOGGER = "oeapp.services.some.really.long.module.name.that.overflows.the.cell"
 
 #: Records, one per row.
@@ -54,6 +55,7 @@ RECORDS: list[dict[str, Any]] = [
         "exception": "Traceback (most recent call last):\n  File x\nValueError: boom",
     },
     {"level": "info", "event": "long.logger", "logger": LONG_LOGGER},
+    {"level": "info", "event": "html.logger", "logger": HTML_LOGGER},
 ]
 
 
@@ -289,7 +291,7 @@ def test_logger_is_right_aligned_and_elided_with_tooltip(rig, monkeypatch) -> No
         return rig.delegate.helpEvent(event, rig.view, rig.option(row, LOGGER), index)
 
     assert fire(long_row) is True
-    assert shown == [LONG_LOGGER]
+    assert shown == [f"<span>{LONG_LOGGER}</span>"]
     assert not hidden
     shown.clear()
     assert fire(rig.row_of("app.started")) is True
@@ -430,3 +432,17 @@ def test_link_shows_the_detail_tooltip(rig, monkeypatch) -> None:
     assert fire(QPoint(ROW_PAD_X, 2)) is True
     assert not shown
     assert hidden
+
+
+@pytest.mark.usefixtures("themed")
+def test_logger_tooltip_is_escaped_so_html_renders_literally(rig, monkeypatch) -> None:
+    shown: list[str] = []
+    monkeypatch.setattr(QToolTip, "showText", lambda *a: shown.append(a[1]))
+    row = rig.row_of("html.logger")
+    event = QHelpEvent(QEvent.Type.ToolTip, QPoint(5, 5), QPoint(5, 5))
+    rig.delegate.helpEvent(
+        event, rig.view, rig.option(row, LOGGER), rig.proxy.index(row, LOGGER)
+    )
+    assert shown
+    assert "<b>" not in shown[0]
+    assert "&lt;b&gt;bold&lt;/b&gt;" in shown[0]

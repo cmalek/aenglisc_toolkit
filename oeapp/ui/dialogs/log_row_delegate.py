@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from typing import TYPE_CHECKING, Final
 
 from PySide6.QtCore import (
@@ -352,7 +353,10 @@ class LogRowDelegate(QStyledItemDelegate):
         if index.column() == _LOGGER and entry is not None and entry.logger:
             width = self.content_rect(_LOGGER, option.rect).width()
             if self.logger.is_elided(entry, width):
-                QToolTip.showText(event.globalPos(), entry.logger, view)
+                # Qt auto-detects rich text in tooltips; the span forces rich
+                # mode so the escaped logger renders literally.
+                tip = f"<span>{html.escape(entry.logger)}</span>"
+                QToolTip.showText(event.globalPos(), tip, view)
                 return True
         QToolTip.hideText()
         return True

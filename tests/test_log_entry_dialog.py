@@ -8,7 +8,7 @@ from oeapp.ui.dialogs.log_entry_dialog import LogEntryDialog
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QLabel, QPlainTextEdit
+from PySide6.QtWidgets import QLabel, QPlainTextEdit, QScrollArea
 
 TRACE = (
     "Traceback (most recent call last):\n"
@@ -125,3 +125,39 @@ def test_old_english_text_in_a_field_and_detail(qtbot):
     dialog = make(qtbot, entry(word=text, exception=f"{text}\nend"))
     assert text in label_texts(dialog)
     assert dialog.detail_views["exception"].toPlainText().startswith(text)
+
+
+HTML_LOOKING = "<b>event</b> <i>x</i> <img src='x'>"
+
+
+def test_every_label_shows_log_text_as_plain_text(qtbot):
+    dialog = make(
+        qtbot,
+        entry(event=HTML_LOOKING, logger="<u>lg</u>", note=HTML_LOOKING),
+    )
+    labels = dialog.findChildren(QLabel)
+    assert labels
+    for label in labels:
+        assert label.textFormat() == Qt.TextFormat.PlainText, label.text()
+    assert HTML_LOOKING in [label.text() for label in labels]
+    assert "<u>lg</u>" in [label.text() for label in labels]
+
+
+def test_long_entry_scrolls_inside_the_window(qtbot):
+    text = "\n".join(f"line {i}" for i in range(60))
+    dialog = make(qtbot, entry(text_oe=text, exception=TRACE))
+    area = dialog.findChild(QScrollArea)
+    assert area is not None
+    assert dialog.minimumSizeHint().height() <= LogEntryDialog.DIALOG_HEIGHT
+    dialog.resize(760, 520)
+    qtbot.waitUntil(lambda: area.verticalScrollBar().maximum() > 0)
+    joined = "\n".join(label_texts(dialog))
+    assert "line 0" in joined or text in joined
+    assert "line 59" in joined
+    assert dialog.detail_views["exception"].toPlainText() == TRACE
+
+
+def test_long_entry_escape_still_closes(qtbot):
+    dialog = make(qtbot, entry(text_oe="\n".join("x" * 5 for _ in range(60))))
+    QTest.keyClick(dialog, Qt.Key.Key_Escape)
+    assert not dialog.isVisible()
