@@ -2,9 +2,13 @@
 # ruff: noqa: S101, PLR2004, ARG001, ARG005, PTH123
 
 import json
+import re
 import time
 from datetime import datetime
+from pathlib import Path
+from unittest.mock import MagicMock
 
+import oeapp
 import pytest
 from oeapp.models.qt.log_table_model import LogFilterProxy, LogTableModel
 from oeapp.ui.dialogs.log_message_layout import ItemKind
@@ -12,12 +16,22 @@ from oeapp.ui.dialogs.log_row_height_sync import RowHeightSync
 from oeapp.ui.dialogs.log_row_painters import mono_font
 from oeapp.ui.dialogs.log_scroll_anchor import ScrollAnchor
 from oeapp.ui.dialogs.log_toolbar import LogStatusBar
-from oeapp.ui.dialogs.log_viewer import LogViewerDialog
+from oeapp.ui.dialogs.log_viewer import SCROLLBAR_WIDTH, LogViewerDialog
+from oeapp.ui.menus import ViewMenu
 from oeapp.ui.screen_fit import ScreenFit
-from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPoint, QRect, Qt
+from PySide6.QtCore import (
+    QCoreApplication,
+    QEvent,
+    QItemSelectionModel,
+    QModelIndex,
+    QPoint,
+    QRect,
+    Qt,
+)
 from PySide6.QtGui import QFont, QFontMetricsF, QGuiApplication
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QHeaderView
+from shiboken6 import isValid
 
 FMT = "%Y-%m-%d %H:%M:%S.%f"
 
@@ -977,3 +991,188 @@ def test_theme_switch_while_open_repaints_and_remeasures(
     font = detail_dialog.table_view.horizontalHeader().font()
     assert font.capitalization() == QFont.Capitalization.AllUppercase
     use_theme("dark")
+
+
+# ---------------------------------------------------------------------------
+# Review fix round 1
+# ---------------------------------------------------------------------------
+
+
+def _visible_anchor(dialog):
+    """The entry near the top of the viewport and its row's top."""
+    view = dialog.table_view
+    index = view.indexAt(QPoint(5, 40))
+    assert index.isValid()
+    return index.data(LogTableModel.ENTRY_ROLE), view.visualRect(index).top()
+
+
+def _assert_still(dialog, entry, top):
+    row = _row_of(dialog, entry)
+    now = dialog.table_view.visualRect(dialog.proxy.index(row, 0)).top()
+    assert abs(now - top) <= 1, f"moved {now - top} px"
+
+
+@pytest.mark.parametrize("offset", [0, 50])
+def test_scroll_anchor_holds_view_near_the_bottom(qtbot, many, offset):
+    dialog, path = many
+    bar = dialog.table_view.verticalScrollBar()
+    bar.setValue(bar.maximum() - offset)
+    qtbot.wait(20)
+    assert bar.value() > 0
+    entry, top = _visible_anchor(dialog)
+    _append(path, [_many(1000 + i) for i in range(5)])
+    dialog.update_logs()
+    qtbot.wait(50)
+    _assert_still(dialog, entry, top)
+
+
+def test_scroll_anchor_holds_view_for_two_appends_in_one_pass(qtbot, many):
+    dialog, _path = many
+    bar = dialog.table_view.verticalScrollBar()
+    bar.setValue(bar.maximum() - 20)
+    qtbot.wait(20)
+    entry, top = _visible_anchor(dialog)
+    dialog.model.add_logs([_many(2000 + i) for i in range(3)])
+    dialog.model.add_logs([_many(3000 + i) for i in range(4)])
+    qtbot.wait(50)
+    _assert_still(dialog, entry, top)
+
+
+def test_hidden_window_stops_polling_and_reshow_catches_up(qtbot, many):
+    dialog, path = many
+    dialog._timer.setInterval(5)
+    dialog.hide()
+    assert not dialog._timer.isActive()
+    _append(path, [_many(1000)])
+    qtbot.wait(50)
+    assert dialog.proxy.rowCount() == 500
+    dialog.show()
+    assert dialog.proxy.rowCount() == 501
+    assert dialog._timer.isActive()
+
+
+def test_reshow_with_live_off_stays_paused(qtbot, many):
+    dialog, path = many
+    dialog._timer.setInterval(5)
+    dialog.live_btn.click()
+    dialog.hide()
+    _append(path, [_many(1000)])
+    dialog.show()
+    qtbot.wait(50)
+    assert dialog.proxy.rowCount() == 500
+    assert dialog.status_bar.text() == LogStatusBar.PAUSED_TEXT
+
+
+def test_close_stops_polling_and_deletes_the_window(qtbot, log_file, monkeypatch):
+    dialog = _shown(qtbot, _dialog(qtbot, log_file, monkeypatch))
+    assert dialog.testAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+    timer = dialog._timer
+    dialog.close()
+    assert not timer.isActive()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert not isValid(dialog)
+
+
+def test_view_menu_reopens_after_the_window_was_deleted(monkeypatch):
+    made = []
+
+    class Dialog:
+        def __init__(self, parent):  # noqa: ARG002
+            made.append(self)
+
+        def show(self):
+            pass
+
+    class Gone:
+        def isVisible(self):  # noqa: N802
+            msg = "Internal C++ object already deleted."
+            raise RuntimeError(msg)
+
+    monkeypatch.setattr("oeapp.ui.menus.LogViewerDialog", Dialog)
+    menu = ViewMenu.__new__(ViewMenu)
+    menu.main_window = MagicMock()
+    menu._log_viewer = Gone()
+    ViewMenu._show_log_viewer(menu)
+    assert len(made) == 1
+    assert menu._log_viewer is made[0]
+
+
+def test_return_in_the_filter_field_does_not_export(qtbot, log_file, monkeypatch):
+    saves = []
+    monkeypatch.setattr(
+        "PySide6.QtWidgets.QFileDialog.getSaveFileName",
+        lambda *a, **k: saves.append(a) or ("", ""),
+    )
+    dialog = _shown(qtbot, _dialog(qtbot, log_file, monkeypatch))
+    assert not dialog.export_btn.autoDefault()
+    dialog.activateWindow()
+    dialog.search_input.setFocus()
+    QTest.keyClick(dialog.search_input, Qt.Key.Key_Return)
+    QTest.keyClick(dialog.search_input, Qt.Key.Key_Enter)
+    assert saves == []
+    assert dialog.isVisible()
+
+
+def test_hover_is_cleared_when_rows_change(qtbot, detail_dialog, detail_file):
+    view = detail_dialog.table_view
+    # The mouse is not over the table (offscreen state may say otherwise).
+    view.viewport().setAttribute(Qt.WidgetAttribute.WA_UnderMouse, False)  # noqa: FBT003
+    view.hover_row_changed.emit(1)
+    assert detail_dialog.delegate._hover_row == 1
+    _append(detail_file, [_line("2026-12-11T19:15:00Z", "newer")])
+    detail_dialog.update_logs()
+    assert detail_dialog.delegate._hover_row == -1
+    view.hover_row_changed.emit(0)
+    detail_dialog.search_input.setText("plain")
+    assert detail_dialog.delegate._hover_row == -1
+
+
+def test_modified_click_on_link_only_selects(qtbot, detail_dialog, opened):
+    viewport = detail_dialog.table_view.viewport()
+    point = _item_point(detail_dialog, 0, ItemKind.LINK)
+    for modifier in (
+        Qt.KeyboardModifier.ShiftModifier,
+        Qt.KeyboardModifier.ControlModifier,
+        Qt.KeyboardModifier.MetaModifier,
+    ):
+        QTest.mouseClick(viewport, Qt.MouseButton.LeftButton, modifier, point)
+    assert opened == []
+
+
+def test_link_needs_press_and_release_on_the_link(qtbot, detail_dialog, opened):
+    view = detail_dialog.table_view
+    viewport = view.viewport()
+    link = _item_point(detail_dialog, 0, ItemKind.LINK)
+    elsewhere = view.visualRect(detail_dialog.proxy.index(0, 0)).center()
+    left, none = Qt.MouseButton.LeftButton, Qt.KeyboardModifier(0)
+    QTest.mousePress(viewport, left, none, elsewhere)
+    QTest.mouseRelease(viewport, left, none, link)
+    QTest.mousePress(viewport, left, none, link)
+    QTest.mouseRelease(viewport, left, none, elsewhere)
+    assert opened == []
+
+
+def _qss_section(text, start, end):
+    return text[text.index(start) : text.index(end)]
+
+
+def test_logs_qss_leaves_self_painted_widgets_and_fonts_alone():
+    text = (Path(oeapp.__file__).parent / "themes" / "default.qss").read_text()
+    section = _qss_section(
+        text, "/* Application Logs window (ADR 0038)", "/* Edit Project dialog"
+    )
+    assert not re.search(r"\bfont(-[a-z]+)?\s*:", section)
+    for name in ("log_toolbar", "log_status_bar", "log_level_button"):
+        assert name not in section
+    assert "QToolButton" not in section
+    assert "ToggleSwitch" not in section
+    assert "QAbstractButton" not in section
+    for selector, body in re.findall(r"([^{}]+)\{([^}]*)\}", section):
+        if "log_entry_dialog" in selector and "QLabel" in selector:
+            assert "color" not in body, selector
+    width = re.search(
+        r"QDialog#logs_dialog QScrollBar:vertical[^{]*\{[^}]*?width:\s*(\d+)px",
+        section,
+    )
+    assert width is not None
+    assert int(width.group(1)) == SCROLLBAR_WIDTH

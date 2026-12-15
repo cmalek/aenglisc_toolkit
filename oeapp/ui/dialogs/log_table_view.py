@@ -4,8 +4,16 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QEvent, QModelIndex, QObject, QPoint, Qt, Signal
-from PySide6.QtGui import QGuiApplication, QKeySequence
+from PySide6.QtCore import (
+    QAbstractItemModel,
+    QEvent,
+    QModelIndex,
+    QObject,
+    QPoint,
+    Qt,
+    Signal,
+)
+from PySide6.QtGui import QCursor, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import QAbstractItemView, QFrame, QTableView, QWidget
 
 from oeapp.models.log_entry import LogEntry
@@ -46,6 +54,8 @@ class LogTableView(QTableView):
 
         """
         super().__init__(parent)
+        #: Row and detail key of a link under a plain left press, or ``None``.
+        self._pressed_link: tuple[int, str] | None = None
         self.setObjectName("log_table")
         self.setShowGrid(False)
         self.setAlternatingRowColors(False)
@@ -144,9 +154,26 @@ class LogTableView(QTableView):
             self.viewport().unsetCursor()
         super().mouseMoveEvent(event)
 
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        """
+        Select as usual and remember a plain left press on a link.
+
+        Args:
+            event: The mouse event.
+
+        Side Effects:
+            Records the pressed link's row and key, or clears them.
+
+        """
+        self._pressed_link = self._plain_link_hit(event)
+        super().mousePressEvent(event)
+
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         """
         Select as usual, then ask for the details when a link was clicked.
+
+        Only a plain (unmodified) left click whose press and release are
+        both on the same link counts.
 
         Args:
             event: The mouse event.
@@ -156,9 +183,72 @@ class LogTableView(QTableView):
 
         """
         super().mouseReleaseEvent(event)
+        pressed, self._pressed_link = self._pressed_link, None
+        hit = self._plain_link_hit(event)
+        if pressed is not None and hit == pressed:
+            self._request(self.indexAt(event.position().toPoint()))
+
+    def _plain_link_hit(self, event: QMouseEvent) -> tuple[int, str] | None:
+        """
+        Find the link under an unmodified left-button mouse event.
+
+        Args:
+            event: The mouse event.
+
+        Returns:
+            The row and detail key, or ``None`` for other buttons, modified
+            clicks or points off a link.
+
+        """
+        if (
+            event.button() != Qt.MouseButton.LeftButton
+            or event.modifiers() != Qt.KeyboardModifier.NoModifier
+        ):
+            return None
         pos = event.position().toPoint()
-        if event.button() == Qt.MouseButton.LeftButton and self.link_at(pos):
-            self._request(self.indexAt(pos))
+        key = self.link_at(pos)
+        return None if key is None else (self.indexAt(pos).row(), key)
+
+    def setModel(self, model: QAbstractItemModel | None) -> None:  # noqa: N802
+        """
+        Show a model and keep the hovered row in step with its rows.
+
+        Args:
+            model: The model to show.
+
+        Side Effects:
+            Connects the model's row and layout signals to
+            :meth:`refresh_hover`.
+
+        """
+        super().setModel(model)
+        if model is None:
+            return
+        for signal in (
+            model.rowsInserted,
+            model.rowsRemoved,
+            model.layoutChanged,
+            model.modelReset,
+        ):
+            signal.connect(self.refresh_hover)
+
+    def refresh_hover(self, *_args: object) -> None:
+        """
+        Recompute the hovered row from the cursor after rows move.
+
+        Args:
+            *_args: Ignored signal arguments.
+
+        Side Effects:
+            Emits :attr:`hover_row_changed` with the row under the mouse, or
+            ``-1`` when the mouse is not over the viewport.
+
+        """
+        viewport = self.viewport()
+        row = -1
+        if viewport.underMouse():
+            row = self.indexAt(viewport.mapFromGlobal(QCursor.pos())).row()
+        self.hover_row_changed.emit(row)
 
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         """

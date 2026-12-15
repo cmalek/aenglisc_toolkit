@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from PySide6.QtCore import QSize, Qt, QTimer
-from PySide6.QtGui import QFont, QFontMetricsF, QShowEvent
+from PySide6.QtGui import QFont, QFontMetricsF, QHideEvent, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
@@ -42,7 +42,9 @@ LOGGER_CONTENT: Final = 170
 MESSAGE_MINIMUM: Final = 240
 #: Space added to an outer column: the row edge padding plus half a gap.
 OUTER_PAD: Final = 16 + LogRowDelegate.GAP // 2
-#: Width of the vertical scroll bar the QSS sets, in pixels.
+#: Width of the vertical scroll bar, in pixels. Must equal the ``width`` of
+#: ``QDialog#logs_dialog QScrollBar:vertical`` in ``themes/default.qss``
+#: (pinned by ``test_logs_qss_leaves_self_painted_widgets_and_fonts_alone``).
 SCROLLBAR_WIDTH: Final = 10
 #: Polling interval of the live tail, in milliseconds.
 POLL_MS: Final = 2000
@@ -81,6 +83,9 @@ class LogViewerDialog(ThemedWidgetMixin, QDialog):
         self.setObjectName("logs_dialog")
         self.setWindowTitle("Application Logs")
         self.setModal(False)
+        # Closing deletes the window, so hidden copies never pile up under
+        # the main window (the View menu makes a new one on the next open).
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         #: Whether the first-show geometry has been applied.
         self._geometry_applied = False
         #: Reader following the log file.
@@ -88,10 +93,10 @@ class LogViewerDialog(ThemedWidgetMixin, QDialog):
 
         self.build()
 
-        #: Timer polling the log file while Live is on.
+        #: Timer polling the log file; runs only while shown with Live on.
         self._timer = QTimer(self)
+        self._timer.setInterval(POLL_MS)
         self._timer.timeout.connect(self.update_logs)
-        self._timer.start(POLL_MS)
 
         self.load_initial_logs()
 
@@ -243,13 +248,18 @@ class LogViewerDialog(ThemedWidgetMixin, QDialog):
 
     def showEvent(self, event: QShowEvent) -> None:  # noqa: N802
         """
-        Size the dialog to the screen once on first show.
+        Size the dialog once on first show; resume polling while Live.
 
         Args:
             event: The show event.
 
+        Side Effects:
+            Sets the geometry on first show. With Live on, polls once to
+            catch up and starts the poll timer.
+
         """
         super().showEvent(event)
+        self._sync_polling(catch_up=True)
         if not self._geometry_applied:
             self._geometry_applied = True
             fit = ScreenFit.for_widget(self)
@@ -260,9 +270,42 @@ class LogViewerDialog(ThemedWidgetMixin, QDialog):
             self.setMinimumSize(minimum.boundedTo(geometry.size()))
             self.setGeometry(geometry)
 
+    def hideEvent(self, event: QHideEvent) -> None:  # noqa: N802
+        """
+        Stop polling while the window is hidden or closed.
+
+        Args:
+            event: The hide event.
+
+        Side Effects:
+            Stops the poll timer.
+
+        """
+        self._timer.stop()
+        super().hideEvent(event)
+
     # -------------------------------------------------------------------------
     # Reading the log
     # -------------------------------------------------------------------------
+
+    def _sync_polling(self, *, catch_up: bool) -> None:
+        """
+        Run the poll timer only while the window is shown and Live is on.
+
+        Keyword Args:
+            catch_up: Poll once now when polling (re)starts.
+
+        Side Effects:
+            Starts or stops the poll timer; may add rows.
+
+        """
+        if not (self.isVisible() and self.live_btn.isChecked()):
+            self._timer.stop()
+            return
+        if catch_up:
+            self.update_logs()
+        if not self._timer.isActive():
+            self._timer.start()
 
     def load_initial_logs(self) -> None:
         """
@@ -350,15 +393,20 @@ class LogViewerDialog(ThemedWidgetMixin, QDialog):
 
     def on_live_toggled(self, checked: bool) -> None:
         """
-        Show the live state and catch up when Live is turned on.
+        Show the live state; catch up and poll when Live is turned on.
 
         Args:
             checked: The new Live state.
+
+        Side Effects:
+            Updates the status bar, may add rows, and starts or stops the
+            poll timer (it runs only while the window is shown).
 
         """
         self.status_bar.set_live(checked)
         if checked:
             self.update_logs()
+        self._sync_polling(catch_up=False)
 
     def on_local_time_toggled(self, checked: bool) -> None:
         """
@@ -376,6 +424,9 @@ class LogViewerDialog(ThemedWidgetMixin, QDialog):
 
         Args:
             entry: The entry to show.
+
+        Side Effects:
+            Opens a modal :class:`LogEntryDialog` and blocks until it closes.
 
         """
         dialog = LogEntryDialog(entry, self, local_time=self.local_time_btn.isChecked())

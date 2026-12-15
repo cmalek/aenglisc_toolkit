@@ -395,6 +395,22 @@ def test_link_at_finds_the_link_through_the_content_rect(rig) -> None:
     assert rig.delegate.link_at(other, cell, _link_point(rig, row)) is None
 
 
+def test_link_at_maps_points_with_the_painted_insets(rig) -> None:
+    """Just inside the link's painted edges hits; just outside misses."""
+    row = rig.row_of("boom")
+    option = rig.option(row, MESSAGE)
+    cell = QRect(option.rect)
+    index = rig.proxy.index(row, MESSAGE)
+    items = rig.sync.geometry_for(rig.entry(row)).items
+    link = next(i for i, item in enumerate(items) if item.kind is ItemKind.LINK)
+    rect = _item_rect(rig, row, link)
+    middle = rect.center().y()
+    assert rig.delegate.link_at(index, cell, QPoint(rect.left() + 1, middle))
+    assert rig.delegate.link_at(index, cell, QPoint(rect.right() - 1, middle))
+    assert rig.delegate.link_at(index, cell, QPoint(rect.left() - 3, middle)) is None
+    assert rig.delegate.link_at(index, cell, QPoint(rect.right() + 3, middle)) is None
+
+
 def test_link_shows_the_detail_tooltip(rig, monkeypatch) -> None:
     shown: list[str] = []
     hidden: list[bool] = []

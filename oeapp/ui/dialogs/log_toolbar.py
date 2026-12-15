@@ -331,6 +331,8 @@ class LogToolbar(ThemedWidgetMixin, QFrame):
         self.local_time_btn = ToggleSwitch("Local time", self)
         #: Export button.
         self.export_btn = QPushButton("Export…", self)
+        # Not a dialog default: Return in the filter field must not export.
+        self.export_btn.setAutoDefault(False)
         set_style_property(self.export_btn, "variant", "secondary")
         row.addWidget(self.search_input, 1)
         row.addWidget(self.level_button)

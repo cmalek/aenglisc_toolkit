@@ -223,7 +223,11 @@ class ViewMenu:
 
         """
         self.main_window.app_context.typed_run.end()
-        if not hasattr(self, "_log_viewer") or not self._log_viewer.isVisible():
+        try:
+            visible = hasattr(self, "_log_viewer") and self._log_viewer.isVisible()
+        except RuntimeError:  # closed: the window deletes itself on close
+            visible = False
+        if not visible:
             self._log_viewer = LogViewerDialog(self.main_window)
             self._log_viewer.show()
         else:

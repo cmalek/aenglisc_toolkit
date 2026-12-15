@@ -1039,6 +1039,8 @@ QDialog#logs_dialog QHeaderView::down-arrow {
     width: 0px;
 }
 
+/* The 10px width must equal SCROLLBAR_WIDTH in oeapp/ui/dialogs/log_viewer.py
+   (the minimum window width counts it; a test pins the two together). */
 QDialog#logs_dialog QScrollBar:vertical,
 QDialog#log_entry_dialog QScrollBar:vertical {
     background: transparent;

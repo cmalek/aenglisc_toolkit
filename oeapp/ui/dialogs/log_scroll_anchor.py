@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QModelIndex, QObject, QPersistentModelIndex, QTimer
+from PySide6.QtCore import QModelIndex, QObject, QPersistentModelIndex
 
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QTableView
@@ -27,8 +27,9 @@ class ScrollAnchor(QObject):
     anchored; rows a filter change brings back are ignored, because the
     dialog scrolls to the top for those. At scroll position 0 nothing is
     done, so new rows appear at the top. Attach after the row height sync,
-    so inserted rows already have their measured heights. The object is a
-    child of the view, so its connections end with the view.
+    so inserted rows already have their measured heights. The anchor is a
+    child of the view, so it is destroyed with the view and Qt drops its
+    connections then.
 
     Args:
         view: The table view to keep still.
@@ -108,13 +109,15 @@ class ScrollAnchor(QObject):
         Move the scroll position down by the inserted rows' height.
 
         Args:
+            _parent: Parent of the inserted rows (always the root here).
             first: First inserted proxy row.
             last: Last inserted proxy row.
 
         Side Effects:
-            Sets the vertical scroll bar's value now, clamped to its range,
-            and again after a 0 ms single-shot when the range has not yet
-            grown to hold it.
+            Sets the vertical scroll bar's value. When the scroll range has
+            not yet grown to hold it (the view lays out on a deferred timer),
+            the view's geometry is updated first, so the value is never
+            clamped near the bottom.
 
         """
         if not self._source_inserting or self._captured <= 0 or first != 0:
@@ -122,6 +125,6 @@ class ScrollAnchor(QObject):
         added = sum(self._view.rowHeight(row) for row in range(first, last + 1))
         target = self._captured + added
         bar = self._view.verticalScrollBar()
-        bar.setValue(min(target, bar.maximum()))
         if bar.maximum() < target:
-            QTimer.singleShot(0, self, lambda: bar.setValue(target))
+            self._view.updateGeometries()
+        bar.setValue(target)
