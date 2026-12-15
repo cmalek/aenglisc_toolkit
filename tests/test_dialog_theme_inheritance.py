@@ -3,7 +3,9 @@
 from unittest.mock import patch
 
 import pytest
+from oeapp.models.log_entry import LogEntry
 from oeapp.ui.dialogs.edit_project import EditProjectDialog
+from oeapp.ui.dialogs.log_entry_dialog import LogEntryDialog
 from oeapp.ui.dialogs.new_project import NewProjectDialog
 from oeapp.ui.dialogs.note_dialog import NoteDialog
 from oeapp.ui.dialogs.remembered_annotations_dialog import (
@@ -113,6 +115,12 @@ def remembered_dialog_built(mock_main_window, db_session):  # noqa: ARG001
     return RememberedAnnotationsDialog(None)
 
 
+def log_entry_dialog_built(mock_main_window, db_session):  # noqa: ARG001
+    return LogEntryDialog(
+        LogEntry.from_record({"level": "error", "event": "x", "exception": "a\nb"})
+    )
+
+
 def question_message_box(mock_main_window, db_session):
     return QMessageBox(
         QMessageBox.Icon.Question,
@@ -129,6 +137,7 @@ DIALOG_FACTORIES = [
     new_project_dialog_built,
     edit_project_dialog_built,
     remembered_dialog_built,
+    log_entry_dialog_built,
     question_message_box,
 ]
 
