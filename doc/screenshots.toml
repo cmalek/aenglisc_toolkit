@@ -81,20 +81,17 @@ kind = "manual"
 width = 1358
 height = 578
 
-# BLOCKED: "Ælfric's Life of St. Edmund" has no heading sentence, so the
-# refused_move_warning scene refuses to act and this Shot fails; the image is
-# not retaken. The maintainer must choose: mark sentence 1 of this project a
-# chapter heading in the app, or point this Shot at "The Institutes of Polity
-# (2)", whose sentence 1 is a chapter heading.
+# Targets "The Institutes of Polity (2)": sentence 1 is a chapter heading, so the
+# scene's refused move can be captured. (Ælfric's Life of St. Edmund has none.)
 [[shot]]
 id = "heading-refused"
 file = "screenshot-heading-refused.png"
-width = 1242
-height = 409
+width = 947
+height = 445
 theme = "light"
 scene = "refused_move_warning"
-project = "Ælfric's Life of St. Edmund"
-locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+project = "The Institutes of Polity (2)"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "The Institutes" }
 
 # PROVISIONAL: size and content are pending the docs rework. In this project
 # sentence 1 is not a chapter heading, so the open menu shows only "Paragraph

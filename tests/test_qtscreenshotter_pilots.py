@@ -41,7 +41,12 @@ def test_pilot_shot_names_its_registered_scene(shotlist, shot_id) -> None:
     shot = shotlist.get(shot_id)
     assert shot.scene == name
     assert get_scene(name) is fn
-    assert shot.project == "Ælfric's Life of St. Edmund"
+    expected = (
+        "The Institutes of Polity (2)"
+        if shot_id == "heading-refused"
+        else "Ælfric's Life of St. Edmund"
+    )
+    assert shot.project == expected
     assert shot.locator is not None
     assert shot.locator.expect
 
