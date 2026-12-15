@@ -9,8 +9,17 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
-from PySide6.QtCore import QRect, QSize, Qt
-from PySide6.QtGui import QClipboard, QColor, QGuiApplication, QPainter, QPalette
+from PySide6.QtCore import QPointF, QRect, QSize, Qt
+from PySide6.QtGui import (
+    QClipboard,
+    QColor,
+    QFontMetrics,
+    QGuiApplication,
+    QPainter,
+    QPalette,
+    QTextLayout,
+    QTextOption,
+)
 from PySide6.QtWidgets import (
     QDialog,
     QGridLayout,
@@ -19,6 +28,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -73,6 +83,151 @@ class _LevelBadge(ThemedWidgetMixin, QWidget):
         painter = QPainter(self)
         self._painter.paint(painter, self.rect(), self._entry, theme().current())
         painter.end()
+
+
+class _WrapAnywhereLabel(QLabel):
+    """
+    A plain-text label that breaks lines anywhere, even inside one long word.
+
+    A stock wrapping :class:`QLabel` breaks only at word boundaries, so an
+    unbroken run (hex, base64) forces the label, and the scroll content
+    around it, wider than the window. This label never asks for more than
+    the width it is given and keeps its full text, so :meth:`text` returns
+    the original. It is painted by hand and so is not mouse-selectable.
+
+    Args:
+        text: The plain text to show.
+        parent: Parent widget.
+
+    """
+
+    def __init__(self, text: str, parent: QWidget | None = None) -> None:
+        """
+        Make the label ignore its text's width and wrap anywhere.
+
+        Args:
+            text: The plain text to show.
+            parent: Parent widget.
+
+        """
+        super().__init__(text, parent)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setWordWrap(True)
+        policy = QSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
+
+    def hasHeightForWidth(self) -> bool:  # noqa: N802
+        """
+        Report that the height depends on the width.
+
+        Returns:
+            Always ``True``.
+
+        """
+        return True
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        """
+        Allow the label to shrink to any width.
+
+        Returns:
+            A zero-width size one line tall.
+
+        """
+        return QSize(0, QFontMetrics(self.font()).lineSpacing())
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        """
+        Prefer a one-line height; the layout supplies the width.
+
+        Returns:
+            A size with a modest width and one wrapped line of height.
+
+        """
+        return QSize(200, self.heightForWidth(200))
+
+    def heightForWidth(self, width: int) -> int:  # noqa: N802
+        """
+        Get the height the wrapped text needs.
+
+        Args:
+            width: The available width in pixels.
+
+        Returns:
+            The wrapped text's height, including the label margins.
+
+        """
+        margins = self.contentsMargins()
+        inner = max(1, width - margins.left() - margins.right())
+        height = self._layout_text(inner)
+        return int(height) + margins.top() + margins.bottom()
+
+    def paintEvent(self, event: object) -> None:  # noqa: N802, ARG002
+        """
+        Paint the wrapped text in the label's foreground colour.
+
+        Args:
+            event: The paint event (unused).
+
+        """
+        margins = self.contentsMargins()
+        width = max(1, self.width() - margins.left() - margins.right())
+        layout = QTextLayout(self._layout_source(), self.font())
+        self._wrap(layout, width)
+        painter = QPainter(self)
+        painter.setPen(self.palette().color(QPalette.ColorRole.WindowText))
+        layout.draw(painter, QPointF(margins.left(), margins.top()))
+        painter.end()
+
+    def _layout_source(self) -> str:
+        """
+        Get the text with newlines as layout line separators.
+
+        Returns:
+            The text with each newline turned into a forced line break.
+
+        """
+        return self.text().replace("\r\n", "\n").replace("\n", "\u2028")
+
+    def _layout_text(self, width: int) -> float:
+        """
+        Lay the text out at a width.
+
+        Args:
+            width: The wrap width in pixels.
+
+        Returns:
+            The laid-out height in pixels.
+
+        """
+        layout = QTextLayout(self._layout_source(), self.font())
+        return self._wrap(layout, width)
+
+    @staticmethod
+    def _wrap(layout: QTextLayout, width: int) -> float:
+        """
+        Break a text layout into lines no wider than ``width``.
+
+        Args:
+            layout: The layout to fill with lines.
+            width: The wrap width in pixels.
+
+        Returns:
+            The total height of the lines.
+
+        """
+        option = QTextOption()
+        option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+        layout.setTextOption(option)
+        layout.beginLayout()
+        y = 0.0
+        while (line := layout.createLine()).isValid():
+            line.setLineWidth(width)
+            line.setPosition(QPointF(0.0, y))
+            y += line.height()
+        layout.endLayout()
+        return y
 
 
 class LogEntryDialog(ThemedWidgetMixin, QDialog):
@@ -288,10 +443,9 @@ class LogEntryDialog(ThemedWidgetMixin, QDialog):
             grid.addWidget(
                 self._tinted_label(key, "muted"), row, 0, Qt.AlignmentFlag.AlignTop
             )
-            val = self._tinted_label(
-                value, "text_secondary", mono=True, selectable=True
-            )
-            val.setWordWrap(True)
+            val = _WrapAnywhereLabel(value)
+            val.setFont(mono_font(self.MONO_POINT_SIZE))
+            self._tinted.append((val, "text_secondary"))
             grid.addWidget(val, row, 1)
         grid.setColumnStretch(1, 1)
         return grid

@@ -3,6 +3,7 @@
 
 import time
 
+import pytest
 from oeapp.models.log_entry import LogEntry
 from oeapp.ui.dialogs.log_entry_dialog import LogEntryDialog
 from PySide6.QtCore import Qt
@@ -161,3 +162,19 @@ def test_long_entry_escape_still_closes(qtbot):
     dialog = make(qtbot, entry(text_oe="\n".join("x" * 5 for _ in range(60))))
     QTest.keyClick(dialog, Qt.Key.Key_Escape)
     assert not dialog.isVisible()
+
+
+@pytest.mark.parametrize("size", [300, 100_000])
+def test_unbreakable_field_value_stays_within_the_viewport(qtbot, size):
+    value = "ab12" * (size // 4)
+    dialog = make(qtbot, entry(blob=value, exception=TRACE))
+    dialog.resize(760, 520)
+    area = dialog.findChild(QScrollArea)
+    qtbot.wait(50)
+    viewport_width = area.viewport().width()
+    assert area.widget().width() <= viewport_width
+    for view in dialog.detail_views.values():
+        assert view.width() <= viewport_width
+    assert value in label_texts(dialog)
+    assert value in dialog.entry.export_line()
+    assert dialog.detail_views["exception"].toPlainText() == TRACE
