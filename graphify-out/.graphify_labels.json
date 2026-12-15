@@ -1,17 +1,7 @@
 {
   "18": "Start Here",
   "26": ".split_sentences",
-<<<<<<< HEAD
-  "32": "check_napoleon_gate.py",
-  "48": "HelpCenterDialog",
-  "50": "MigrationFailureDialog",
-  "53": "HelpEngine",
-  "85": "7cd945e38aff_repair_declension_and_verb_class_codes.py",
   "95": ".test_line_initial_token_can_be_remembered_from_context_menu",
-  "96": "test_migration_pos_codes.py",
-=======
-  "95": ".test_line_initial_token_can_be_remembered_from_context_menu",
->>>>>>> 022f4d5 (chore(graphify): refresh knowledge graph outputs)
   "105": "ADR NNNN: <short, decision-oriented title>",
   "120": "read_text",
   "132": "Sentence Notes",
