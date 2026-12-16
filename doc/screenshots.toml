@@ -48,6 +48,9 @@ file = "screenshot-dark.png"
 width = 1337
 height = 1006
 theme = "dark"
+scene = "main_window"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 
 [[shot]]
 id = "full-translation"

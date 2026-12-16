@@ -140,3 +140,42 @@ def test_pick_capture_screen_falls_back_when_no_2x_screen():
     """Without a 2x screen the window's screen is kept (grabs then fail)."""
     primary, side = FakeScreen(1.0), FakeScreen(1.0)
     assert pick_capture_screen([primary, side], primary, 2.0) is primary
+
+
+def test_grab_refuses_when_something_else_is_in_view(monkeypatch):
+    """An obstruction fails the grab instead of capturing another window."""
+    monkeypatch.setattr("qtscreenshotter.worker.grab.VISIBLE_WAIT_MS", 40)
+    monkeypatch.setattr("qtscreenshotter.worker.grab.VISIBLE_POLL_MS", 10)
+    raised: list[int] = []
+    grabber = ScreenGrabber(
+        FakeScreen(),
+        source=noisy_image,
+        obstructions=lambda _rect: ["another Space is showing"],
+        bring_forward=lambda: raised.append(1),
+    )
+    with pytest.raises(GrabError, match="another Space is showing"):
+        grabber.grab(QRect(0, 0, 30, 20))
+    assert raised
+
+
+def test_grab_proceeds_once_the_window_is_raised(monkeypatch):
+    """Raising the window clears the obstruction and the grab goes ahead."""
+    monkeypatch.setattr("qtscreenshotter.worker.grab.VISIBLE_POLL_MS", 1)
+    state = {"raised": False}
+    grabber = ScreenGrabber(
+        FakeScreen(),
+        source=noisy_image,
+        obstructions=lambda _rect: [] if state["raised"] else ["covered"],
+        bring_forward=lambda: state.update(raised=True),
+    )
+    assert not grabber.grab(QRect(0, 0, 30, 20)).isNull()
+
+
+def test_grab_discards_image_if_obstructed_during_grab():
+    """Something moving in mid-grab rejects the possibly polluted image."""
+    answers = iter([[], ["covered"]])
+    grabber = ScreenGrabber(
+        FakeScreen(), source=noisy_image, obstructions=lambda _rect: next(answers)
+    )
+    with pytest.raises(GrabError, match="covered"):
+        grabber.grab(QRect(0, 0, 30, 20))

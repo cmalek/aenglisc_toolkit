@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING, Protocol, cast
 
 from PIL import Image, ImageStat
+from PySide6.QtCore import QCoreApplication, QThread
 from PySide6.QtGui import QGuiApplication, QImage
+
+from qtscreenshotter.worker.occlusion import WindowOcclusion
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -20,6 +24,12 @@ BLANK_STDDEV = 1.0
 
 #: Device pixel ratio every documentation capture requires.
 EXPECTED_DPR = 2.0
+
+#: How long to wait for the app window to be the only thing in view, in ms.
+VISIBLE_WAIT_MS = 3000
+
+#: Pause between visibility checks, in milliseconds.
+VISIBLE_POLL_MS = 200
 
 
 class GrabError(RuntimeError):
@@ -102,6 +112,13 @@ class ScreenGrabber:
     Keyword Args:
         source: Returns the raw image for a rectangle; defaults to
             ``QScreen.grabWindow(0, x, y, w, h)``.
+        obstructions: Returns the reasons a rectangle would show something
+            other than the app (another Space, another app's window in
+            front); empty means clear. ``None`` skips the check. The grab
+            reads whatever the display shows, so this is what keeps other
+            applications' windows out of documentation images.
+        bring_forward: Asks the system to raise the app window; called while
+            waiting for ``obstructions`` to clear.
 
     """
 
@@ -111,6 +128,8 @@ class ScreenGrabber:
         expected_dpr: float = 2.0,
         *,
         source: Callable[[QRect], QImage] | None = None,
+        obstructions: Callable[[QRect], list[str]] | None = None,
+        bring_forward: Callable[[], None] | None = None,
     ) -> None:
         """
         Store the screen and image source.
@@ -122,8 +141,15 @@ class ScreenGrabber:
         Keyword Args:
             source: Returns the raw image for a rectangle; defaults to
                 ``QScreen.grabWindow(0, x, y, w, h)``.
+            obstructions: Returns why a rectangle would show something other
+                than the app; ``None`` skips the check.
+            bring_forward: Asks the system to raise the app window.
 
         """
+        #: Returns why a rectangle would not show only the app, or None.
+        self.obstructions = obstructions
+        #: Asks the system to raise the app window.
+        self.bring_forward = bring_forward
         #: The screen captured from.
         self.screen = screen
         #: The device pixel ratio every capture requires.
@@ -151,7 +177,17 @@ class ScreenGrabber:
         screen = pick_capture_screen(
             QGuiApplication.screens(), window.screen(), EXPECTED_DPR
         )
-        return cls(cast("QScreen", screen))
+        occlusion = WindowOcclusion(os.getpid())
+
+        def bring_forward() -> None:
+            window.activateWindow()
+            window.raise_()
+
+        return cls(
+            cast("QScreen", screen),
+            obstructions=occlusion.problems,
+            bring_forward=bring_forward,
+        )
 
     def grab(self, rect: QRect) -> QImage:
         """
@@ -171,13 +207,58 @@ class ScreenGrabber:
         """
         self._check_ratio()
         self._check_fits(rect)
+        self._require_clear(rect, wait=True)
         image = self.source(rect)
+        # If something moved in during the grab, the pixels may be another
+        # app's, so the image is discarded.
+        self._require_clear(rect, wait=False)
         if image.isNull():
             raise GrabError(self._blank_message())
         self._check_image_size(rect, image)
         if BlankCheck.is_blank(image):
             raise GrabError(self._blank_message())
         return image
+
+    def _require_clear(self, rect: QRect, *, wait: bool) -> None:
+        """
+        Fail unless ``rect`` shows only this app.
+
+        Another Space, or another application's window in front, would put
+        that content (possibly private) into the image. When ``wait`` is set,
+        ask the system to raise the window and recheck for a few seconds
+        before giving up; a different Space cannot be fixed from here.
+
+        Args:
+            rect: The region about to be captured, in global points.
+
+        Keyword Args:
+            wait: Whether to try to raise the window and wait, or check once.
+
+        Raises:
+            GrabError: If something other than the app would be captured.
+
+        Side Effects:
+            May raise the window and runs the event loop while waiting.
+
+        """
+        if self.obstructions is None:
+            return
+        problems = self.obstructions(rect)
+        waited = 0
+        while problems and wait and waited < VISIBLE_WAIT_MS:
+            if self.bring_forward is not None:
+                self.bring_forward()
+            QCoreApplication.processEvents()
+            QThread.msleep(VISIBLE_POLL_MS)
+            waited += VISIBLE_POLL_MS
+            problems = self.obstructions(rect)
+        if problems:
+            msg = (
+                "Refusing to capture: " + "; ".join(problems) + ". Stay on the "
+                "Space the app opens on and keep other windows off it, or run "
+                "the capture on a spare Space or display"
+            )
+            raise GrabError(msg)
 
     @staticmethod
     def _blank_message() -> str:

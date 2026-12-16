@@ -17,7 +17,10 @@ Retaking images (steps that say **capture**) needs:
   turned on in System Settings, Privacy & Security
 - the real project the Shot is taken in, in your project database
 - a quiet machine: no notifications, no other windows over the capture area, and
-  your hands off the keyboard and pointer until it finishes
+  your hands off the keyboard and pointer until it finishes. Stay on the macOS
+  Space the app opens on: a capture reads whatever the display shows, so the
+  tool checks that the app window is on screen with nothing in front of it, and
+  refuses the Shot if not
 - the repository venv: ``uv sync``, then run commands from the repo root
 
 Everything else (``status``, ``check``, editing the Shot List, placeholders) needs
@@ -227,6 +230,11 @@ When something fails
    * - Capture is blank, or the message names Screen Recording
      - Allow your terminal under System Settings, Privacy & Security, Screen
        Recording, then quit and reopen the terminal.
+   * - ``Refusing to capture`` with ``another Space`` or ``in front of the app``
+     - The app window was not the only thing on screen, so the image would have
+       held other content. Switch back to the Space the app opened on, close or
+       move the windows in front, and run it again. No image is staged for that
+       Shot.
    * - Every Shot fails and the message mentions the screen scale
      - The window is on a screen that is not 2x. Use a Retina display, or move
        the terminal there.
