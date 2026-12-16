@@ -233,7 +233,9 @@ def test_at_the_minimum_width_every_segment_keeps_a_letter(bar, nav):
         (bar.chapter_button, "X"),
         (bar.section_button, "S"),
     ):
-        assert widget.text().startswith(letter + "…"), widget.text()
+        # Font metrics decide whether one or two letters fit; one is the floor.
+        text = widget.text()
+        assert text.startswith(letter) and "…" in text, text
 
 
 def test_size_hint_is_never_below_the_minimum_with_empty_titles(qtbot, qapp):

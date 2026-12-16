@@ -54,7 +54,7 @@ See :doc:`installation` for the full walkthrough, including the source
 install path for contributors.
 
 Why does macOS say it cannot verify that the app is free of malware?
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 macOS displays this warning because the maintainers do not yet have an Apple
 Developer Program membership, so the downloaded app is not signed with an
@@ -79,7 +79,7 @@ Do not disable Gatekeeper globally, and do not use this workaround for a copy
 obtained from another source.
 
 Is there a Windows or Linux build?
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Not yet — only macOS builds are published today. Windows and Linux support
 is planned; until then you can run the app from source on those platforms

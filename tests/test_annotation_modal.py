@@ -1690,8 +1690,8 @@ class TestAlignInkNeverClips:
         AnnotationModal._align_ink(label)
         shift = -label.contentsMargins().left()
         true_bearing = QFontMetricsF(label.font()).leftBearing(letter)
-        assert shift <= true_bearing
-        assert shift >= 0
+        # A negative bearing (J under FreeType) cannot be shifted into: stay at 0.
+        assert 0 <= shift <= max(true_bearing, 0)
 
 
 class TestAnnotateContentPadding:

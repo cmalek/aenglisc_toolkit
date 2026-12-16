@@ -20,7 +20,7 @@ from PySide6.QtGui import QAction, QCloseEvent, QColor, QKeySequence
 from PySide6.QtWidgets import QDockWidget, QLabel, QStatusBar, QWidget
 
 from tests.conftest import create_test_project, create_test_sentence
-from tests.support.pixels import _dominant_text_color, _pixel
+from tests.support.pixels import _dominant_text_color, _extreme_text_color, _pixel
 
 
 class _OkCommand(Command):
@@ -1007,8 +1007,16 @@ class TestWindowStatePersistence:
         timer = MagicMock()
         timer.stop.side_effect = lambda: calls.append("stop")
         main_window.backup_timer = timer
-        with patch.object(
-            main_window.window_state, "save", side_effect=lambda: calls.append("save")
+        # Pin the two conditions that skip the teardown: this test is about the
+        # order of save and stop, not about busy or unsaved state.
+        with (
+            patch.object(
+                main_window.window_state,
+                "save",
+                side_effect=lambda: calls.append("save"),
+            ),
+            patch("oeapp.ui.main_window.ui_db_busy", return_value=False),
+            patch.object(main_window, "_has_unsaved_work", return_value=False),
         ):
             main_window.closeEvent(QCloseEvent())
 
@@ -1083,9 +1091,9 @@ class TestMainWindowChromeStyling:
         label = main_window.search_counter_label
         assert not _tol_close(QColor(DARK_PALETTE.accent), QColor(LIGHT_PALETTE.accent))
         apply_theme("dark")
-        assert _tol_close(_dominant_text_color(label), QColor(DARK_PALETTE.accent))
+        assert _tol_close(_extreme_text_color(label), QColor(DARK_PALETTE.accent))
         apply_theme("light")
-        assert _tol_close(_dominant_text_color(label), QColor(LIGHT_PALETTE.accent))
+        assert _tol_close(_extreme_text_color(label), QColor(LIGHT_PALETTE.accent))
         assert label.font().bold()
 
     def test_welcome_follows_theme_body(self, main_window):

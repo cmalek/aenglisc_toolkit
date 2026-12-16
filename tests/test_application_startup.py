@@ -233,6 +233,7 @@ def test_create_application_builds_the_app_and_schedules_the_startup_dialog(
             "QT_QPA_PLATFORM": "offscreen",
             "AENGLISC_TOOLKIT_DB_PATH": str(tmp_path / "t.db"),
             "AENGLISC_TOOLKIT_DATA_PATH": str(tmp_path / "data"),
+            "AENGLISC_TOOLKIT_CACHE_PATH": str(tmp_path / "cache"),
         },
         check=False,
         timeout=60,

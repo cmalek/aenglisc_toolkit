@@ -555,7 +555,7 @@ def test_muted_role_renders_muted_color(sidebar_with_token, qapp):
     label = _muted_label(sidebar_with_token)
     # Anti-aliased glyph edges blend with the background, so the dominant
     # pixel is compared within a small tolerance rather than exactly.
-    assert _close(_dominant_text_color(label), QColor(DARK_PALETTE.muted))
+    assert _close(_extreme_text_color(label), QColor(DARK_PALETTE.muted))
 
 
 def test_muted_colors_differ_beyond_tolerance():
@@ -573,7 +573,7 @@ def test_muted_label_rerenders_on_theme_switch(sidebar_with_token, qapp):
     label = _muted_label(sidebar_with_token)
     apply_theme("light")
     QApplication.processEvents()
-    assert _close(_dominant_text_color(label), QColor(LIGHT_PALETTE.muted))
+    assert _close(_extreme_text_color(label), QColor(LIGHT_PALETTE.muted))
 
 
 @pytest.fixture

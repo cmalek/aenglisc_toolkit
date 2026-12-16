@@ -22,8 +22,7 @@ jobs:
         with:
           python-version: "3.14"
       - run: uv sync --frozen --no-default-groups --group test
-      - run: uv run --frozen coverage run -m pytest
-      - run: uv run --frozen coverage xml
+      - run: uv run --frozen pytest -n auto --cov=oeapp --cov-report=xml
       - uses: codecov/codecov-action@v5
         with:
           files: coverage.xml

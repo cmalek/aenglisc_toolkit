@@ -101,6 +101,8 @@ are supported.
 > trigger a Gatekeeper warning. Try to open it once, then go to
 > **System Settings → Privacy & Security** and click **Open Anyway**. You
 > only need to do this once.
+>
+> If **Open Anyway** is not available, see the [FAQ](https://aenglisc-toolkit.readthedocs.io/en/latest/overview/faq.html) for alternative steps.
 
 ### Windows and Linux
 
