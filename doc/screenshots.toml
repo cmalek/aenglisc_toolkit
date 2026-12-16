@@ -192,14 +192,22 @@ needs_review = true
 [[shot]]
 id = "propagate-context-menu"
 file = "screenshot-propagate-context-menu.png"
-width = 951
-height = 319
+width = 212
+height = 148
+scene = "token_context_menu"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+text = { token = "munuc" }
 
 [[shot]]
 id = "remember-context-menu"
 file = "screenshot-remember-context-menu.png"
-width = 951
-height = 303
+width = 212
+height = 148
+scene = "token_context_menu"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+text = { token = "munuc" }
 
 [[shot]]
 id = "remembered-annotations-dialog"

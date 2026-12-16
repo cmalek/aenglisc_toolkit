@@ -284,6 +284,10 @@ Scene names must match a function registered in ``qtscreenshotter/scenes/``.
    * - ``presets_manage_edit``
      - ``remembered.py``
      - The POS Presets window on the tab ``text.pos`` (for example ``Verb (V)``) with the preset ``text.preset`` chosen and Edit clicked.
+   * - ``token_context_menu``
+     - ``selection.py``
+     - The right-click menu on the token ``text.token``, cropped to the menu.
+       The click is a real context-menu event, so the entries match the app.
    * - ``refused_move_warning``
      - ``dialogs.py``
      - The warning shown when Add Sentence, Before is refused on a chapter

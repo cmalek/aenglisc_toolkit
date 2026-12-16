@@ -64,10 +64,10 @@ the sentence-card header and the dialogs.
 | `screenshot-annotation-modal.png` | annotation | Replaced by `annotate-dialog`. The old layout had boxed sections. The dialog is now one scrolling form. |
 | `screenshot-idiom-selection.png` | annotation | Retaken, 947x320 (`idiom_selection_card`). |
 | `screenshot-annotation-sidebar.png` | annotation | Retaken, 1337x1006 (`token_selected_window`), with the Edit annotation button visible. |
-| `screenshot-propagate-context-menu.png` | annotation | Low priority retake. Menu entries are right, card chrome is old. |
+| `screenshot-propagate-context-menu.png` | annotation | Retaken (`token_context_menu`), cropped to the menu. |
 | `screenshot-annotation-preset-dropdown.png` | presets | Replaced by `apply-preset-menu`. |
 | `screenshot-save-as-preset-button.png` | presets | Retake. The button is now **Save as preset** in the dialog footer. |
-| `screenshot-remember-context-menu.png` | remembered_annotations | Low priority retake. Crop to the menu. |
+| `screenshot-remember-context-menu.png` | remembered_annotations | Retaken (`token_context_menu`), cropped to the menu. |
 | `screenshot-apply-remembered-menu.png` | remembered_annotations | Retaken, 263x172 (`apply_remembered_menu`), a free-standing Tools menu. |
 | `screenshot-full-translation.png` | translation | Retake. Old window. Take it in Side by side mode with the new gutter. |
 | `screenshot-notes.png` | translation | Retake. Old card and Notes panel. |

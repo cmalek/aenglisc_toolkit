@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, cast
 
+from PySide6.QtCore import QPoint
+from PySide6.QtGui import QContextMenuEvent
+
 from qtscreenshotter.scenes import scene
 from qtscreenshotter.scenes._cards import (
+    CardSceneError,
     focus_card,
     shot_text,
     token_named,
@@ -14,6 +18,7 @@ from qtscreenshotter.scenes._cards import (
 
 if TYPE_CHECKING:
     from PySide6.QtCore import QRect
+    from PySide6.QtWidgets import QWidget
 
     from qtscreenshotter.worker.context import SceneContext
 
@@ -102,3 +107,63 @@ def details_dock_menu(ctx: SceneContext) -> None:
         button.showMenu,
         lambda: ctx.region(window.token_details_dock).united(ctx.region(menu)),
     )
+
+
+def _token_point(edit: Any, order_index: int) -> QPoint:
+    """
+    Find a point inside a token's rendered text.
+
+    Args:
+        edit: The card's text editor.
+        order_index: The token's order index.
+
+    Returns:
+        A viewport point on the token.
+
+    Raises:
+        CardSceneError: If no position of the document belongs to the token.
+
+    """
+    size = edit.document().characterCount()
+    for position in range(size):
+        if edit.find_token_at_position(position) != order_index:
+            continue
+        cursor = edit.textCursor()
+        cursor.setPosition(position)
+        rect = edit.cursorRect(cursor)
+        return QPoint(rect.right() + 2, rect.center().y())
+    msg = f"No text position belongs to token {order_index}"
+    raise CardSceneError(msg)
+
+
+@scene("token_context_menu")
+def token_context_menu(ctx: SceneContext) -> None:
+    """
+    Right-click a token and capture the context menu, cropped to the menu.
+
+    The click is a real context-menu event on the token's text, so the menu
+    holds the same entries as in the app.
+
+    Args:
+        ctx: The scene context; ``text.token`` names the token.
+
+    Side Effects:
+        Opens and closes the menu and records the image as ``ctx.captured``.
+
+    """
+    card = focus_card(ctx)
+    token = token_named(card, shot_text(ctx, "token"))
+    edit = card.oe_text_edit
+    point = _token_point(edit, token.order_index)
+
+    def rect() -> QRect:
+        menu = cast("QWidget", ctx.closer.active())
+        return ctx.region(menu)
+
+    def opener() -> None:
+        event = QContextMenuEvent(
+            QContextMenuEvent.Reason.Mouse, point, edit.mapToGlobal(point)
+        )
+        edit.contextMenuEvent(event)
+
+    ctx.capture_while_open(opener, rect)
