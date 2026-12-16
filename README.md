@@ -9,9 +9,6 @@
     <a href="https://github.com/cmalek/aenglisc_toolkit/actions/workflows/tests.yml">
         <img src="https://github.com/cmalek/aenglisc_toolkit/actions/workflows/tests.yml/badge.svg" alt="Tests">
     </a>
-    <a href="https://codecov.io/gh/cmalek/aenglisc_toolkit">
-        <img src="https://codecov.io/gh/cmalek/aenglisc_toolkit/graph/badge.svg" alt="Coverage">
-    </a>
     <!-- bumpversion rewrites the version below on each release (see .bumpversion.cfg) -->
     <a href="https://github.com/cmalek/aenglisc_toolkit/releases">
         <img src="https://img.shields.io/badge/release-1.3.1-blue" alt="Latest release">
