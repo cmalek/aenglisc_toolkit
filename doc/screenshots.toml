@@ -385,7 +385,12 @@ needs_review = true
 [[shot]]
 id = "mark-as-pill-states"
 file = "screenshot-mark-as-pill-states.png"
-kind = "manual"
+width = 907
+height = 87
+scene = "mark_as_pill_states"
+project = "The Institutes of Polity (2)"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "The Institutes" }
+needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The single-form Annotate dialog on a noun: word at the top, Grammar section with the POS combo and the Apply preset ▾ button visible.
@@ -547,7 +552,12 @@ needs_review = true
 [[shot]]
 id = "full-translation-modes"
 file = "screenshot-full-translation-modes.png"
-kind = "manual"
+width = 1200
+height = 168
+scene = "full_translation_modes"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: Full Translation with "cyn" typed in search, the counter at "2 / 7", the Current Match orange and underlined and the others yellow.
@@ -583,7 +593,13 @@ needs_review = true
 [[shot]]
 id = "full-translation-details-dock"
 file = "screenshot-full-translation-details-dock.png"
-kind = "manual"
+width = 1574
+height = 832
+scene = "full_translation_details_dock"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+text = { token = "munuc" }
+needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The Project info dialog opened from the Full Translation window.

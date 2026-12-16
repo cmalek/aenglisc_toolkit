@@ -315,6 +315,15 @@ Scene names must match a function registered in ``qtscreenshotter/scenes/``.
    * - ``full_translation_toolbar``
      - ``full_translation.py``
      - The Full Translation toolbar alone.
+   * - ``full_translation_modes``
+     - ``stacked.py``
+     - The Full Translation toolbar in Old English, Side by side and Modern English, stacked into one image.
+   * - ``full_translation_details_dock``
+     - ``stacked.py``
+     - The Full Translation window with the Word details dock open and a word (``text.token``) selected, beside the dock floating on its own.
+   * - ``mark_as_pill_states``
+     - ``stacked.py``
+     - The headers of the project's first three cards, stacked, so the structure pill shows three states.
    * - ``refused_move_warning``
      - ``dialogs.py``
      - The warning shown when Add Sentence, Before is refused on a chapter

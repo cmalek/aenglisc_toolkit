@@ -28,7 +28,7 @@ The menu also has heading items (**Chapter heading**, **Section heading**,
 .. TODO: screenshot mark-as-pill-states, see doc/screenshot_shotlist.md
 .. thumbnail:: /_static/screenshot-mark-as-pill-states.png
    :alt: Three sentence card headers one above the other, with the
-         structure pill reading Mark as, Section start and Chapter heading.
+         structure pill reading Chapter heading, Section heading and Mark as.
 
 These toggle whether the current sentence begins a new paragraph, section,
 or chapter. All of these split/merge actions are undoable with **Ctrl+Z**.

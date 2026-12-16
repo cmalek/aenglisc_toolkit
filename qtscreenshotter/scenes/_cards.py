@@ -43,10 +43,32 @@ def focus_card(ctx: SceneContext) -> Any:
     if location.sentence_id is None:
         msg = "The Shot's locator names no sentence"
         raise CardSceneError(msg)
+    return focus_sentence_card(ctx, location.sentence_id)
+
+
+def focus_sentence_card(ctx: SceneContext, sentence_id: int) -> Any:
+    """
+    Select the card of any sentence and scroll it into view.
+
+    Args:
+        ctx: The scene context.
+        sentence_id: The sentence's id.
+
+    Returns:
+        The ``SentenceCard`` of that sentence.
+
+    Raises:
+        CardSceneError: If the sentence's card is not loaded.
+
+    Side Effects:
+        Scrolls the main column, focuses and selects the card and runs the
+        event loop.
+
+    """
     window = cast("Any", ctx.window)
-    card = window.project_ui.find_sentence_card(location.sentence_id)
+    card = window.project_ui.find_sentence_card(sentence_id)
     if card is None:
-        msg = f"No sentence card is loaded for sentence id {location.sentence_id}"
+        msg = f"No sentence card is loaded for sentence id {sentence_id}"
         raise CardSceneError(msg)
     window.ensure_visible(card)
     # Focus the card the way a click does: the app's SelectionTracker selects
