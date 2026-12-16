@@ -189,6 +189,15 @@ Scene names must match a function registered in ``qtscreenshotter/scenes/``.
    * - ``mark_as_menu``
      - ``menus.py``
      - The located card with its open "Mark as" pill menu.
+   * - ``main_toolbar``
+     - ``windows.py``
+     - The header toolbar. Splits the project into three chapters in the
+       Snapshot first (``ensure_chapters`` in ``scenes/_structure.py``), so the
+       breadcrumb shows its Chapter segment.
+   * - ``go_menu``
+     - ``menus.py``
+     - The Go menu, opened as a free-standing popup (macOS draws menu bar menus
+       itself) on the second of three chapters, with shortcuts shown.
    * - ``refused_move_warning``
      - ``dialogs.py``
      - The warning shown when Add Sentence, Before is refused on a chapter

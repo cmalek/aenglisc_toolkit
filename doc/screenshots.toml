@@ -225,13 +225,16 @@ height = 497
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: Top of the main window: breadcrumb `Project / Chapter ▾ / Section ▾` with the section arrows, the search field with scope chip and match counter, and the Full translation button. Project with 2+ chapters. Replaces chapter-section-toolbar.
-# Project: scratch project with 3 chapters
-# Note: needs the second-chapter helper (split a chapter in the Snapshot)
+# Project: Judith (a verse project with 4 sections); the scene splits it into 3 chapters in the Snapshot
+# Note: second-chapter helper in qtscreenshotter/scenes/_structure.py
 [[shot]]
 id = "main-toolbar"
 file = "screenshot-main-toolbar.png"
 width = 1337
-height = 72
+height = 60
+scene = "main_toolbar"
+project = "Judith"
+locator = { chapter = 1, section = 1 }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -258,13 +261,16 @@ needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The Go menu open: Previous/Next Section and Previous/Next Chapter with their shortcuts.
-# Project: scratch project with 3 chapters
-# Note: popup scene; needs the second-chapter helper
+# Project: Judith; the scene splits it into 3 chapters in the Snapshot
+# Note: popup scene; the menu is opened as a free-standing QMenu because macOS draws menu bar menus itself
 [[shot]]
 id = "go-menu"
 file = "screenshot-go-menu.png"
-width = 420
-height = 260
+width = 200
+height = 98
+scene = "go_menu"
+project = "Judith"
+locator = { chapter = 1, section = 1 }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.

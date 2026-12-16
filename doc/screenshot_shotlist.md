@@ -10,10 +10,10 @@ stands in for each new shot until it is taken. Each shot also has an entry in
 
 | File | Page(s) | Size (pt) | Project and setup | What to capture |
 | --- | --- | --- | --- | --- |
-| `screenshot-main-toolbar.png` | project_organization, quickstart | 1337x72 | scratch project with 3 chapters; needs the second-chapter helper (split a chapter in the Snapshot) | Top of the main window: breadcrumb `Project / Chapter ▾ / Section ▾` with the section arrows, the search field with scope chip and match counter, and the Full translation button. Project with 2+ chapters. Replaces chapter-section-toolbar. |
+| `screenshot-main-toolbar.png` | project_organization, quickstart | 1337x60 | Judith; the scene splits it into 3 chapters in the Snapshot (second-chapter helper) | Top of the main window: breadcrumb `Project / Chapter ▾ / Section ▾` with the section arrows, the search field with scope chip and match counter, and the Full translation button. Project with 2+ chapters. Replaces chapter-section-toolbar. |
 | `screenshot-breadcrumb-one-chapter.png` | project_organization | 1337x72 | any single-chapter project; no setup needed | The same toolbar in a one-chapter project: the Chapter segment is hidden and the breadcrumb reads `Project / Section ▾`. |
 | `screenshot-breadcrumb-section-menu.png` | project_organization, headings | 520x300 | a verse project (Judith, The Seafarer or The Battle of Maldon); popup scene; replaces screenshot-verse-section-menu | The Section drop-down in the breadcrumb open on a verse project, listing `Lines N-M` entries. |
-| `screenshot-go-menu.png` | project_organization | 420x260 | scratch project with 3 chapters; popup scene; needs the second-chapter helper | The Go menu open: Previous/Next Section and Previous/Next Chapter with their shortcuts. |
+| `screenshot-go-menu.png` | project_organization | 200x98 | Judith, split into 3 chapters in the Snapshot, on the second chapter; popup scene; shortcuts shown | The Go menu open: Previous/Next Section and Previous/Next Chapter with their shortcuts. |
 | `screenshot-file-menu.png` | quickstart, projects | 480x420 | popup scene | The File menu open with the Export submenu expanded: Project file..., Old English..., Translation..., DOCX... (Ctrl+Shift+E). |
 | `screenshot-edit-menu.png` | updating, annotation | 520x560 | popup scene | The Edit menu open: Edit Project..., Append OE text... and the sentence actions that used to live in the Sentence menu, with shortcuts. |
 | `screenshot-view-menu.png` | annotation, faq | 420x300 | popup scene | The View menu open: Word Details (Ctrl+Shift+D), Full Translation (Ctrl+Shift+F), View Logs, Reset Layout. |
@@ -41,11 +41,11 @@ stands in for each new shot until it is taken. Each shot also has an entry in
 | `screenshot-restore-dialog.png` | backups | 760x380 | modal dialog scene | Tools -> Restore... with one row selected and OK/Cancel visible. |
 | `screenshot-log-viewer.png` | faq | 1100x700 | window scene | The View Logs window. |
 
-Shots that need two or more chapters (`main-toolbar`, `go-menu`) have no
-suitable real project yet. Use a scratch project, never a real one. Paste a
-text with several sections and mark a section **Chapter Start**
-(**Mark as ...**) until it has three chapters. Automating this is a follow-up:
-a scene helper that splits a chapter in the Snapshot (ADR 0036).
+Shots that need two or more chapters (`main-toolbar`, `go-menu`) are taken in
+Judith. Their scenes call `ensure_chapters` (`qtscreenshotter/scenes/_structure.py`),
+which splits chapters in the Snapshot until there are three. The live database
+is never touched. A verse project's breadcrumb reads `Lines N-M` where a prose
+project's reads `Section N`; the page text covers both.
 
 ## Existing shots to retake
 
