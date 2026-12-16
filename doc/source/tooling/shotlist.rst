@@ -235,6 +235,19 @@ Scene names must match a function registered in ``qtscreenshotter/scenes/``.
    * - ``help_center``
      - ``dialogs.py``
      - The Help Center window.
+   * - ``annotate_dialog``
+     - ``annotation.py``
+     - The Annotate dialog on the token named by ``text.token``, with the part of
+       speech in ``text.pos`` chosen.
+   * - ``annotate_dialog_review``
+     - ``annotation.py``
+     - The same dialog with the confidence slider at 60% and TODO ticked. The
+       dialog's height follows the screen, so a 1280x720 window does not give
+       the small-screen layout on a tall display.
+   * - ``annotate_dialog_idiom``
+     - ``annotation.py``
+     - The dialog for a new idiom over the tokens ``text.start`` to
+       ``text.end``.
    * - ``refused_move_warning``
      - ``dialogs.py``
      - The warning shown when Add Sentence, Before is refused on a chapter

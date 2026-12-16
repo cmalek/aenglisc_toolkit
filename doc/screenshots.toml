@@ -365,8 +365,12 @@ kind = "manual"
 [[shot]]
 id = "annotate-dialog"
 file = "screenshot-annotate-dialog.png"
-width = 640
-height = 760
+width = 560
+height = 792
+scene = "annotate_dialog"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+text = { token = "munuc", pos = "Noun" }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -375,9 +379,13 @@ needs_review = true
 [[shot]]
 id = "annotate-dialog-review"
 file = "screenshot-annotate-dialog-review.png"
-width = 640
-height = 700
+width = 560
+height = 792
 window_size = [1280, 720]
+scene = "annotate_dialog_review"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+text = { token = "munuc", pos = "Noun" }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -386,8 +394,12 @@ needs_review = true
 [[shot]]
 id = "annotate-dialog-idiom"
 file = "screenshot-annotate-dialog-idiom.png"
-width = 640
-height = 760
+width = 560
+height = 792
+scene = "annotate_dialog_idiom"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+text = { start = "swyðe", end = "ġelǣred" }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
