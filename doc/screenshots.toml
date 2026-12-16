@@ -12,18 +12,6 @@
 # Bootstrap cannot infer scenes or locators; add `scene` and `locator` by hand.
 
 [[shot]]
-id = "annotation-modal"
-file = "screenshot-annotation-modal.png"
-width = 501
-height = 793
-
-[[shot]]
-id = "annotation-preset-dropdown"
-file = "screenshot-annotation-preset-dropdown.png"
-width = 502
-height = 791
-
-[[shot]]
 id = "annotation-sidebar"
 file = "screenshot-annotation-sidebar.png"
 width = 1337
@@ -42,12 +30,6 @@ height = 172
 scene = "apply_remembered_menu"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
-
-[[shot]]
-id = "chapter-section-toolbar"
-file = "screenshot-chapter-section-toolbar.png"
-width = 983
-height = 360
 
 [[shot]]
 id = "dark"
@@ -274,12 +256,6 @@ height = 354
 scene = "mark_as_menu"
 project = "Judith"
 locator = { chapter = 1, section = 2, sentence = 1 }
-
-[[shot]]
-id = "verse-section-menu"
-file = "screenshot-verse-section-menu.png"
-width = 1253
-height = 497
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: Top of the main window: breadcrumb `Project / Chapter ▾ / Section ▾` with the section arrows, the search field with scope chip and match counter, and the Full translation button. Project with 2+ chapters. Replaces chapter-section-toolbar.
