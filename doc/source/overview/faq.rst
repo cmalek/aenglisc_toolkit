@@ -26,21 +26,21 @@ Does it require an internet connection?
 
 No. All project data lives in a local SQLite database on your machine, in the OS specific default location for SQLite databases:
 
-- macOS: ``~/Library/Application Support/Ænglisc Toolkit/default.db``
+- macOS: ``~/Library/Application Support/Ænglisc Toolkit/projects/default.db``
 - Windows: ``%LOCALAPPDATA%\Ænglisc Toolkit\projects\default.db``
 - Linux: ``~/.local/share/Ænglisc Toolkit/projects/default.db``
 
 Are the database files backed up automatically?
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Yes. Automatic backups are performed every 24 hours, and written to the same directory as the database file, with a filename like ``backups/default-2026-09-06-12-00-00.db.gz``.
+Yes. Automatic backups run every 12 hours by default (you can change the interval in Preferences), and the last 5 are kept. They are written to the same directory as the database file, with a filename like ``backups/default_2026-09-06_12-00-00-123456.db``.
 
-You can also manually trigger a backup by choosing **Tools → Backup Now**
+You can also manually trigger a backup by choosing **Tools → Backup Now**. **Tools → Restore...** and **Tools → Backups...** restore and list them. See :doc:`/overview/backups`.
 
 How can I backup the database files?
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-You can backup the database files by copying them to a safe location.
+You can backup the database files by copying them to a safe location. To save a single project, use **File → Export → Project file...**.
 
 Installation
 ------------
@@ -92,17 +92,32 @@ What features exist?
 ^^^^^^^^^^^^^^^^^^^^^^
 
 The following major features exist:
+
 - Token-by-token morphological annotation
 - Multi-word idiom annotation
 - Incremental annotation
 - Remembered annotations
 - Word-span notes
-- A side-by-side Full Translation reading/export view
+- A Full Translation table view of the whole project
 - PDF export with auto-generated glossaries
-- DOCX export with annotations as superscripts/subscripts on the Old English text, translation below, for exporting to a word processor for further editing.
+- DOCX export (**File → Export → DOCX...**) with annotations as superscripts/subscripts on the Old English text, translation below, for exporting to a word processor for further editing.
 - JSON project export/import for sharing, backing up a specific project, or moving it between machines.
 - Automatic backups
+
 See :doc:`/overview/annotation` and :doc:`/overview/translation` for the full walkthrough.
+
+Which font is used for Old English?
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The app bundles the Junicode font and uses it for Old English text, so
+letters such as æ, þ, ð and ƿ and length marks display correctly without
+installing anything. Junicode replaces the DOE font used in earlier versions.
+
+How do I reset the window layout?
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Choose **View → Reset Layout**. The app forgets the saved window size and
+dock positions and goes back to the defaults.
 
 Can the app translate or annotate the text for me?
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -122,6 +137,17 @@ covers database, annotation, export, and performance issues with concrete
 fixes.
 
 .. _database-version-mismatch:
+
+Where are my logs?
+^^^^^^^^^^^^^^^^^^
+
+Choose **View → View Logs** to open the Application Logs window. Include
+what it shows when you report a problem.
+
+.. TODO: screenshot log-viewer, see doc/screenshot_shotlist.md
+.. thumbnail:: /_static/screenshot-log-viewer.png
+   :alt: The Application Logs window listing recent log entries.
+   :title: The Application Logs window
 
 Database version mismatch
 ^^^^^^^^^^^^^^^^^^^^^^^^^

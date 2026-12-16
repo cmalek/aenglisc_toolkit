@@ -219,3 +219,304 @@ id = "verse-section-menu"
 file = "screenshot-verse-section-menu.png"
 width = 1253
 height = 497
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: Top of the main window: breadcrumb `Project / Chapter ▾ / Section ▾` with the section arrows, the search field with scope chip and match counter, and the Full translation button. Project with 2+ chapters. Replaces chapter-section-toolbar.
+# Project: scratch project with 3 chapters
+# Note: needs the second-chapter helper (split a chapter in the Snapshot)
+[[shot]]
+id = "main-toolbar"
+file = "screenshot-main-toolbar.png"
+width = 1337
+height = 72
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The same toolbar in a one-chapter project: the Chapter segment is hidden and the breadcrumb reads `Project / Section ▾`.
+# Project: any single-chapter project
+# Note: no setup needed
+[[shot]]
+id = "breadcrumb-one-chapter"
+file = "screenshot-breadcrumb-one-chapter.png"
+width = 1337
+height = 72
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The Section drop-down in the breadcrumb open on a verse project, listing `Lines N-M` entries.
+# Project: a verse project (Judith, The Seafarer or The Battle of Maldon)
+# Note: popup scene; replaces screenshot-verse-section-menu
+[[shot]]
+id = "breadcrumb-section-menu"
+file = "screenshot-breadcrumb-section-menu.png"
+width = 520
+height = 300
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The Go menu open: Previous/Next Section and Previous/Next Chapter with their shortcuts.
+# Project: scratch project with 3 chapters
+# Note: popup scene; needs the second-chapter helper
+[[shot]]
+id = "go-menu"
+file = "screenshot-go-menu.png"
+width = 420
+height = 260
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The File menu open with the Export submenu expanded: Project file..., Old English..., Translation..., DOCX... (Ctrl+Shift+E).
+# Note: popup scene
+[[shot]]
+id = "file-menu"
+file = "screenshot-file-menu.png"
+width = 480
+height = 420
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The Edit menu open: Edit Project..., Append OE text... and the sentence actions that used to live in the Sentence menu, with shortcuts.
+# Note: popup scene
+[[shot]]
+id = "edit-menu"
+file = "screenshot-edit-menu.png"
+width = 520
+height = 560
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The View menu open: Word Details (Ctrl+Shift+D), Full Translation (Ctrl+Shift+F), View Logs, Reset Layout.
+# Note: popup scene
+[[shot]]
+id = "view-menu"
+file = "screenshot-view-menu.png"
+width = 420
+height = 300
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The restyled Open project dialog with several projects listed, the search box, the sort menu, the "+ New project" button and Open.
+# Note: modal dialog scene
+[[shot]]
+id = "open-project-dialog"
+file = "screenshot-open-project-dialog.png"
+width = 760
+height = 520
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The Edit Project dialog with the Source help line and Cancel/Save.
+# Note: modal dialog scene
+[[shot]]
+id = "edit-project-dialog"
+file = "screenshot-edit-project-dialog.png"
+width = 640
+height = 420
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: Three sentence-card headers stacked: the pill reading "Mark as", "Section start" and "Chapter heading".
+# Project: a project with a chapter heading
+# Note: composite of three card headers; make it a composite once scenes exist
+[[shot]]
+id = "mark-as-pill-states"
+file = "screenshot-mark-as-pill-states.png"
+kind = "manual"
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The single-form Annotate dialog on a noun: word at the top, Grammar section with the POS combo and the Apply preset ▾ button visible.
+# Note: modal dialog scene
+[[shot]]
+id = "annotate-dialog"
+file = "screenshot-annotate-dialog.png"
+width = 640
+height = 760
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The Annotate dialog in a 1280x720 window, scrolled to Meaning and Review: Confidence slider at 60%, TODO ticked, pinned footer visible.
+# Note: modal dialog scene; small-screen size
+[[shot]]
+id = "annotate-dialog-review"
+file = "screenshot-annotate-dialog-review.png"
+width = 640
+height = 700
+window_size = [1280, 720]
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The Annotate dialog for an idiom: the "Idiom:" header with the underlined, clickable word buttons.
+# Note: modal dialog scene
+[[shot]]
+id = "annotate-dialog-idiom"
+file = "screenshot-annotate-dialog-idiom.png"
+width = 640
+height = 760
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The Word details dock with a token selected, showing Edit annotation... and the ⋯ menu open with Remember globally, Remember for project, Propagate annotation and Force propagate meaning.
+# Note: popup scene
+[[shot]]
+id = "details-dock-actions"
+file = "screenshot-details-dock-actions.png"
+width = 420
+height = 520
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The information dialog "N words updated to match ..." after Propagate annotation.
+# Note: modal dialog scene
+[[shot]]
+id = "propagate-result-dialog"
+file = "screenshot-propagate-result-dialog.png"
+width = 520
+height = 200
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The Annotate dialog with Noun chosen and the Apply preset ▾ menu open: two presets, a separator, Manage presets... last.
+# Note: popup scene; replaces annotation-preset-dropdown
+[[shot]]
+id = "apply-preset-menu"
+file = "screenshot-apply-preset-menu.png"
+width = 520
+height = 300
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The POS Presets window on the Verb tab with a preset selected and Edit clicked, so the detail form shows its values.
+# Note: modal dialog scene
+[[shot]]
+id = "presets-manage-edit"
+file = "screenshot-presets-manage-edit.png"
+width = 920
+height = 600
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The dialog "Remember Annotation: wæs" with Confidence, TODO and Sense shown and the preset controls disabled.
+# Note: modal dialog scene
+[[shot]]
+id = "remember-mode-dialog"
+file = "screenshot-remember-mode-dialog.png"
+width = 640
+height = 760
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: Project Remembered Annotations with a part-of-speech filter applied, or the "No entries match the filter." state.
+# Note: modal dialog scene
+[[shot]]
+id = "remembered-project-window"
+file = "screenshot-remembered-project-window.png"
+width = 920
+height = 600
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The "Apply Remembered Annotations" summary dialog showing the updated and skipped counts.
+# Note: modal dialog scene
+[[shot]]
+id = "apply-remembered-result"
+file = "screenshot-apply-remembered-result.png"
+width = 520
+height = 220
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The Full Translation window on a verse chapter: verse line numbers in the gutter and the caesura gap.
+# Project: a verse project
+# Note: window scene
+[[shot]]
+id = "full-translation-verse"
+file = "screenshot-full-translation-verse.png"
+width = 1291
+height = 800
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: Three crops of the toolbar switch: Old English, Side by side, Modern English, each with the active segment visible.
+# Note: composite of three crops; make it a composite once scenes exist
+[[shot]]
+id = "full-translation-modes"
+file = "screenshot-full-translation-modes.png"
+kind = "manual"
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: Full Translation with "cyn" typed in search, the counter at "2 / 7", the Current Match orange and underlined and the others yellow.
+# Note: window scene with typed text
+[[shot]]
+id = "full-translation-search"
+file = "screenshot-full-translation-search.png"
+width = 1291
+height = 520
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: Full Translation with the Notes section expanded, pills visible and one note selected; the Notes button with its badge.
+# Note: window scene
+[[shot]]
+id = "full-translation-notes"
+file = "screenshot-full-translation-notes.png"
+width = 1291
+height = 700
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: Two crops: the Word details dock open on the right with a word selected, and the dock detached.
+# Note: composite of two crops; make it a composite once scenes exist
+[[shot]]
+id = "full-translation-details-dock"
+file = "screenshot-full-translation-details-dock.png"
+kind = "manual"
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The Project info dialog opened from the Full Translation window.
+# Note: modal dialog scene
+[[shot]]
+id = "project-info"
+file = "screenshot-project-info.png"
+width = 520
+height = 420
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The Full Translation toolbar with Export PDF highlighted.
+# Note: window scene
+[[shot]]
+id = "export-pdf-button"
+file = "screenshot-export-pdf-button.png"
+width = 1291
+height = 120
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: Tools -> Backups... showing the five-column table of backups.
+# Note: modal dialog scene
+[[shot]]
+id = "backups-dialog"
+file = "screenshot-backups-dialog.png"
+width = 760
+height = 380
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: Tools -> Restore... with one row selected and OK/Cancel visible.
+# Note: modal dialog scene
+[[shot]]
+id = "restore-dialog"
+file = "screenshot-restore-dialog.png"
+width = 760
+height = 380
+needs_review = true
+
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The View Logs window.
+# Note: window scene
+[[shot]]
+id = "log-viewer"
+file = "screenshot-log-viewer.png"
+width = 1100
+height = 700
+needs_review = true

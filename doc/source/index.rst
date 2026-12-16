@@ -65,8 +65,8 @@ and idioms with their:
 
 And use that to write an inline Modern English translation of the original text.
 
-Getting Started
----------------
+Where to start
+--------------
 
 1. **Installation**: :doc:`/overview/installation` (macOS ``.dmg``, or
    source + ``uv``; Python 3.13+)
@@ -87,4 +87,4 @@ For developers, see :doc:`/runbook/contributing` and
 Requirements
 ------------
 
-- Python **3.13** or later
+- Python **3.13** or later (source installs only)

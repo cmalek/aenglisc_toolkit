@@ -31,6 +31,14 @@ Installing the packaged app (macOS)
    for **Ænglisc Toolkit**. You only need to do this once. See
    :doc:`/overview/faq` if **Open Anyway** is unavailable.
 
+On first launch the **New Project** dialog opens if you have no projects yet.
+Otherwise the **Open Project** dialog opens so you can pick one.
+
+.. TODO: screenshot open-project-dialog, see doc/screenshot_shotlist.md
+.. thumbnail:: /_static/screenshot-open-project-dialog.png
+   :alt: The Open Project dialog listing several projects, with a search box, a sort menu, a New project button and an Open button.
+   :title: The Open Project dialog
+
 That's it — no Python, ``git``, or command line required for this path. See
 :doc:`/overview/quickstart` to start your first project.
 
@@ -90,7 +98,7 @@ New to the command line?
 
 - A **terminal** is a text-based window for typing commands instead of
   clicking icons. On macOS, open ``Terminal.app``.
-- Type each ``code-block`` line above exactly as written, then press
+- Type each command above exactly as written, then press
   Enter. Do not type the ``$`` or ``#`` characters some tutorials show —
   they are not part of the command.
 - A **virtual environment** (``.venv``) is a private, disposable copy of

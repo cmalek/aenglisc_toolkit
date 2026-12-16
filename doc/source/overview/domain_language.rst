@@ -48,7 +48,7 @@ Your work
 
 **Verse section**
    A section whose sentences are verse. It may have subsection headings.
-   Its name in the section menu is the line range, ``Lines N-M``. A
+   Its name in the Section drop-down of the breadcrumb is the line range, ``Lines N-M``. A
    chapter heading does not replace that name.
 
 **Verse Line**
@@ -103,13 +103,38 @@ Notes and translation
    The source-language wording and your target-language rendering of a
    sentence (or a whole project, concatenated).
 
+Window and navigation
+-----------------------
+
+**Breadcrumb**
+   The path at the left of the toolbar: ``Project / Chapter ▾ / Section ▾``.
+   The Chapter and Section segments open drop-down menus. With only one
+   chapter, the Chapter segment is hidden.
+
+**Go menu**
+   The menu with Previous Section, Next Section, Previous Chapter and Next
+   Chapter.
+
+**Word details dock**
+   The panel that shows the annotation of the selected word. It can be
+   docked, detached or closed, and is toggled from **View → Word Details**.
+
+**Search scope**
+   The chip in the search field that shows which text a search covers, for
+   example ``OE Text``.
+
+**Current Match**
+   The search result you are on, shown in orange in Full Translation. Other
+   matches are yellow.
+
 Reading and export
 --------------------
 
 **Full Translation**
-   The side-by-side reading view of an entire project's Old English text
-   and Modern English translation, with notes and annotation details
-   available in context.
+   A table view of an entire project. The Old English and Modern English
+   rows are aligned, and a switch chooses Old English only, side by side or
+   Modern English only. Notes and annotation details are available in
+   context.
 
 **Glossary** (exported)
    An inventory of annotated forms and roots generated for reading,
@@ -123,6 +148,7 @@ Backup and transfer
    recovery.
 
 **Project Export** / **Project Import**
-   A single project's complete data as a JSON file, used to share, archive,
+   A single project's complete data as a file (**File → Export → Project
+   file...** and **File → Import...**), used to share, archive,
    or move that one project between installations — distinct from a
    Backup, which covers everything and is restored rather than imported.

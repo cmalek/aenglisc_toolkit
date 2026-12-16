@@ -19,6 +19,27 @@ Your database (all projects, settings, and backups) lives outside the
 application bundle, so updating never touches your data directly — only
 the database migration step described below does.
 
+Upgrading to 1.3.2: what moved
+================================
+
+Version 1.3.2 reorganizes the window. If you used an earlier version, this
+is where things went:
+
+- The **Project**, **Sentence** and **Window** menus are gone. Project
+  actions are under **File**, including **Import...** and the **Export**
+  submenu. Sentence actions and **Edit Project...** are under **Edit**.
+  Window and panel actions are under **View**.
+- The Chapter and Section drop-downs are now a breadcrumb at the left of the
+  toolbar, and the **Go** menu steps between sections and chapters. With
+  only one chapter, the breadcrumb shows ``Project / Section ▾``.
+- DOCX export is under **File → Export → DOCX...**.
+- Junicode replaces the DOE font for Old English text.
+
+.. TODO: screenshot edit-menu, see doc/screenshot_shotlist.md
+.. thumbnail:: /_static/screenshot-edit-menu.png
+   :alt: The Edit menu open, showing Edit Project, Append OE text and the sentence actions with their shortcuts.
+   :title: The Edit menu
+
 Database migrations
 =====================
 
@@ -38,7 +59,7 @@ What happens on startup
    :doc:`/overview/backups`).
 3. **Apply the migrations.**
 4. **On success**, the pre-migration backup is kept and a second backup of
-   the migrated database is added. Both appear in the Restore list and count
+   the migrated database is added. Both appear in the **Tools → Restore...** list and count
    toward the retention limit. The application then starts normally.
 5. **On failure**, the application:
 

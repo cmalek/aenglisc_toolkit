@@ -1,7 +1,86 @@
-# Screenshots to take after heading sentences are implemented
+# Documentation screenshots to take
 
-Replace the gray stand-ins in `doc/source/_static/`. Each filename is the one
-the Headings page already references.
+Every file named here is in `doc/source/_static/`. A gray `PLACEHOLDER` image
+stands in for each new shot until it is taken. Each shot also has an entry in
+`doc/screenshots.toml`; sizes of the new entries are provisional
+(`needs_review = true`). Each page marks a pending image with a
+`.. TODO: screenshot <id>` comment above its `thumbnail`.
+
+## New shots
+
+| File | Page(s) | Size (pt) | Project and setup | What to capture |
+| --- | --- | --- | --- | --- |
+| `screenshot-main-toolbar.png` | project_organization, quickstart | 1337x72 | scratch project with 3 chapters; needs the second-chapter helper (split a chapter in the Snapshot) | Top of the main window: breadcrumb `Project / Chapter ▾ / Section ▾` with the section arrows, the search field with scope chip and match counter, and the Full translation button. Project with 2+ chapters. Replaces chapter-section-toolbar. |
+| `screenshot-breadcrumb-one-chapter.png` | project_organization | 1337x72 | any single-chapter project; no setup needed | The same toolbar in a one-chapter project: the Chapter segment is hidden and the breadcrumb reads `Project / Section ▾`. |
+| `screenshot-breadcrumb-section-menu.png` | project_organization, headings | 520x300 | a verse project (Judith, The Seafarer or The Battle of Maldon); popup scene; replaces screenshot-verse-section-menu | The Section drop-down in the breadcrumb open on a verse project, listing `Lines N-M` entries. |
+| `screenshot-go-menu.png` | project_organization | 420x260 | scratch project with 3 chapters; popup scene; needs the second-chapter helper | The Go menu open: Previous/Next Section and Previous/Next Chapter with their shortcuts. |
+| `screenshot-file-menu.png` | quickstart, projects | 480x420 | popup scene | The File menu open with the Export submenu expanded: Project file..., Old English..., Translation..., DOCX... (Ctrl+Shift+E). |
+| `screenshot-edit-menu.png` | updating, annotation | 520x560 | popup scene | The Edit menu open: Edit Project..., Append OE text... and the sentence actions that used to live in the Sentence menu, with shortcuts. |
+| `screenshot-view-menu.png` | annotation, faq | 420x300 | popup scene | The View menu open: Word Details (Ctrl+Shift+D), Full Translation (Ctrl+Shift+F), View Logs, Reset Layout. |
+| `screenshot-open-project-dialog.png` | projects, installation | 760x520 | modal dialog scene | The restyled Open project dialog with several projects listed, the search box, the sort menu, the "+ New project" button and Open. |
+| `screenshot-edit-project-dialog.png` | projects | 640x420 | modal dialog scene | The Edit Project dialog with the Source help line and Cancel/Save. |
+| `screenshot-mark-as-pill-states.png` | headings, project_organization | 947x300 | a project with a chapter heading; composite of three card headers; make it a composite once scenes exist | Three sentence-card headers stacked: the pill reading "Mark as", "Section start" and "Chapter heading". |
+| `screenshot-annotate-dialog.png` | quickstart, annotation | 640x760 | modal dialog scene | The single-form Annotate dialog on a noun: word at the top, Grammar section with the POS combo and the Apply preset ▾ button visible. |
+| `screenshot-annotate-dialog-review.png` | annotation | 640x700 | modal dialog scene; small-screen size | The Annotate dialog in a 1280x720 window, scrolled to Meaning and Review: Confidence slider at 60%, TODO ticked, pinned footer visible. |
+| `screenshot-annotate-dialog-idiom.png` | annotation | 640x760 | modal dialog scene | The Annotate dialog for an idiom: the "Idiom:" header with the underlined, clickable word buttons. |
+| `screenshot-details-dock-actions.png` | annotation | 420x520 | popup scene | The Word details dock with a token selected, showing Edit annotation... and the ⋯ menu open with Remember globally, Remember for project, Propagate annotation and Force propagate meaning. |
+| `screenshot-propagate-result-dialog.png` | annotation | 520x200 | modal dialog scene | The information dialog "N words updated to match ..." after Propagate annotation. |
+| `screenshot-apply-preset-menu.png` | presets | 520x300 | popup scene; replaces annotation-preset-dropdown | The Annotate dialog with Noun chosen and the Apply preset ▾ menu open: two presets, a separator, Manage presets... last. |
+| `screenshot-presets-manage-edit.png` | presets | 920x600 | modal dialog scene | The POS Presets window on the Verb tab with a preset selected and Edit clicked, so the detail form shows its values. |
+| `screenshot-remember-mode-dialog.png` | remembered_annotations | 640x760 | modal dialog scene | The dialog "Remember Annotation: wæs" with Confidence, TODO and Sense shown and the preset controls disabled. |
+| `screenshot-remembered-project-window.png` | remembered_annotations | 920x600 | modal dialog scene | Project Remembered Annotations with a part-of-speech filter applied, or the "No entries match the filter." state. |
+| `screenshot-apply-remembered-result.png` | remembered_annotations | 520x220 | modal dialog scene | The "Apply Remembered Annotations" summary dialog showing the updated and skipped counts. |
+| `screenshot-full-translation-verse.png` | translation | 1291x800 | a verse project; window scene | The Full Translation window on a verse chapter: verse line numbers in the gutter and the caesura gap. |
+| `screenshot-full-translation-modes.png` | translation | 1291x300 | composite of three crops; make it a composite once scenes exist | Three crops of the toolbar switch: Old English, Side by side, Modern English, each with the active segment visible. |
+| `screenshot-full-translation-search.png` | translation | 1291x520 | window scene with typed text | Full Translation with "cyn" typed in search, the counter at "2 / 7", the Current Match orange and underlined and the others yellow. |
+| `screenshot-full-translation-notes.png` | translation | 1291x700 | window scene | Full Translation with the Notes section expanded, pills visible and one note selected; the Notes button with its badge. |
+| `screenshot-full-translation-details-dock.png` | translation | 1291x700 | composite of two crops; make it a composite once scenes exist | Two crops: the Word details dock open on the right with a word selected, and the dock detached. |
+| `screenshot-project-info.png` | translation | 520x420 | modal dialog scene | The Project info dialog opened from the Full Translation window. |
+| `screenshot-export-pdf-button.png` | translation | 1291x120 | window scene | The Full Translation toolbar with Export PDF highlighted. |
+| `screenshot-backups-dialog.png` | backups | 760x380 | modal dialog scene | Tools -> Backups... showing the five-column table of backups. |
+| `screenshot-restore-dialog.png` | backups | 760x380 | modal dialog scene | Tools -> Restore... with one row selected and OK/Cancel visible. |
+| `screenshot-log-viewer.png` | faq | 1100x700 | window scene | The View Logs window. |
+
+Shots that need two or more chapters (`main-toolbar`, `go-menu`) have no
+suitable real project yet. Use a scratch project, never a real one. Paste a
+text with several sections and mark a section **Chapter Start**
+(**Mark as ...**) until it has three chapters. Automating this is a follow-up:
+a scene helper that splits a chapter in the Snapshot (ADR 0036).
+
+## Existing shots to retake
+
+Taken from the docs audit. The UI refresh changed the toolbar, the menu bar,
+the sentence-card header and the dialogs.
+
+| File | Page | Verdict |
+| --- | --- | --- |
+| `screenshot-themes.png` | index | Retake. Composite of the new light and dark main window. |
+| `screenshot-dark.png` | (themes input) | Retake. Still the old UI. `screenshot-light.png` is current. |
+| `screenshot-mark-as-menu.png` | project_organization | Retake. The card header now has a structure pill, not a Mark as button. Also retake if the open menu lists a heading. **Chapter Start** is the split that begins a new chapter, separate from **Chapter heading**. |
+| `screenshot-chapter-section-toolbar.png` | project_organization | Replaced by `main-toolbar` and `breadcrumb-one-chapter`. |
+| `screenshot-help-center.png` | project_organization | Low priority retake: the topic list has grown. |
+| `screenshot-new-project-dialog.png` | projects | Content accurate. Retake only if the dialog chrome changed. |
+| `screenshot-annotation-modal.png` | annotation | Replaced by `annotate-dialog`. The old layout had boxed sections. The dialog is now one scrolling form. |
+| `screenshot-idiom-selection.png` | annotation | Retake. The selection is right, the card chrome is old. |
+| `screenshot-annotation-sidebar.png` | annotation | Retake. Old full window, no Edit annotation button or ⋯ menu. |
+| `screenshot-propagate-context-menu.png` | annotation | Low priority retake. Menu entries are right, card chrome is old. |
+| `screenshot-annotation-preset-dropdown.png` | presets | Replaced by `apply-preset-menu`. |
+| `screenshot-save-as-preset-button.png` | presets | Retake. The button is now **Save as preset** in the dialog footer. |
+| `screenshot-remember-context-menu.png` | remembered_annotations | Low priority retake. Crop to the menu. |
+| `screenshot-apply-remembered-menu.png` | remembered_annotations | Low priority retake. The menu bar shown is the old one. |
+| `screenshot-full-translation.png` | translation | Retake. Old window. Take it in Side by side mode with the new gutter. |
+| `screenshot-notes.png` | translation | Retake. Old card and Notes panel. |
+| `screenshot-pdf-glossary.png` | translation | Not checked against the app. Look at it when retaking the others. |
+
+Still accurate: `screenshot-light.png`, `screenshot-settings.png`,
+`screenshot-pos-presets-dialog.png`, `screenshot-remembered-annotations-dialog.png`,
+`screenshot-heading-pdf.png`.
+
+## Heading shots
+
+Take these after heading sentences are implemented. The Headings page references
+each filename. All of them also need the new card header, so the retakes in the
+table below are not optional.
 
 | File | What to capture |
 | --- | --- |

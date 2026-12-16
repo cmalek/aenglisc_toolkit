@@ -4,8 +4,9 @@ Headings
 
 A heading is a sentence you mark. The reading prints that sentence once:
 Old English on the Old English side, Modern English on the Modern English
-side. The chapter and section names in the toolbar are not printed again
-above it.
+side. The chapter and section names in the breadcrumb at the top of the
+window are not printed again above it. With only one chapter the breadcrumb
+shows ``Project / Section ▾`` and has no chapter name.
 
 Where a heading can sit
 =======================
@@ -25,7 +26,7 @@ sentence number and no annotation glosses. In Full Translation the first
 heading of the text has that small gap above. A later chapter heading has
 a larger gap above, so it does not sit against the previous sentence.
 
-.. TODO: screenshot shot-heading-chapter-menu, see doc/screenshot_shotlist.md
+.. TODO: screenshot heading-chapter-menu, see doc/screenshot_shotlist.md
 .. thumbnail:: /_static/screenshot-heading-chapter-menu.png
    :alt: Mark as ... open on the first sentence of the first chapter,
          offering Chapter heading. The sentence text on the card is in its
@@ -39,7 +40,7 @@ with the same amount of space above and below. A verse project does not
 offer a section heading. A text that mixes prose and verse is a prose
 project, so its prose sections may.
 
-.. TODO: screenshot shot-heading-section-menu, see doc/screenshot_shotlist.md
+.. TODO: screenshot heading-section-menu, see doc/screenshot_shotlist.md
 .. thumbnail:: /_static/screenshot-heading-section-menu.png
    :alt: Mark as ... open on the second sentence of a prose chapter's first
          section, offering Section heading.
@@ -50,7 +51,7 @@ It cannot be the first sentence of a section. In the section that opens
 a chapter, it cannot be the first or second sentence either. It is
 italic, in its own case, with a smaller equal gap above and below.
 
-.. TODO: screenshot shot-heading-subsection-menu, see doc/screenshot_shotlist.md
+.. TODO: screenshot heading-subsection-menu, see doc/screenshot_shotlist.md
 .. thumbnail:: /_static/screenshot-heading-subsection-menu.png
    :alt: Mark as ... open on a later sentence in a section, offering
          Subsection heading.
@@ -58,18 +59,18 @@ italic, in its own case, with a smaller equal gap above and below.
 A verse project has no section heading. **Mark as ...** does not list one
 on the second sentence of the opening section, or on the first sentence of
 a later section. A later sentence can still be a subsection heading, in
-the same slots as prose. The section menu keeps the line range,
-``Lines N-M``. A chapter heading leaves that name in place. On the first
+the same slots as prose. The **Section** drop-down in the breadcrumb keeps
+the line range, ``Lines N-M``. A chapter heading leaves that name in place. On the first
 sentence of a later chapter, **Chapter heading** waits until every earlier
 chapter already has one. A mixed text such as Cædmon's Hymn offers it
 immediately.
 
-.. TODO: screenshot shot-verse-section-menu, see doc/screenshot_shotlist.md
-.. thumbnail:: /_static/screenshot-verse-section-menu.png
-   :alt: The section dropdown, not Mark as, on a verse section, showing a
-         Lines N-M name.
+.. TODO: screenshot breadcrumb-section-menu, see doc/screenshot_shotlist.md
+.. thumbnail:: /_static/screenshot-breadcrumb-section-menu.png
+   :alt: The Section drop-down in the breadcrumb open on a verse project,
+         listing entries named Lines N-M.
 
-.. TODO: screenshot shot-verse-no-section-heading, see doc/screenshot_shotlist.md
+.. TODO: screenshot verse-no-section-heading, see doc/screenshot_shotlist.md
 .. thumbnail:: /_static/screenshot-verse-no-section-heading.png
    :alt: Mark as ... open on verse lines 101-105, the first sentence of a
          later section. The menu lists Not Paragraph Start, Not Section
@@ -78,20 +79,28 @@ immediately.
 Marking and clearing
 ====================
 
-Open **Mark as ...** on the sentence card. The menu lists the heading
+Open **Mark as ...** on the sentence card (the pill in its header, **Ctrl+Shift+P**,
+or **Edit → Mark as ...**). Once a sentence is a heading, the pill reads
+**Chapter heading**, **Section heading** or **Subsection heading**. The menu lists the heading
 that this slot allows, together with the usual paragraph, section, and
 chapter start commands. The first sentence of a project can be marked as
 a chapter heading.
 
-**Not a heading** clears the role on that sentence. The chapter menu then
-shows ``Chapter N``, or the section menu shows ``Section N``. Those
+.. TODO: screenshot mark-as-pill-states, see doc/screenshot_shotlist.md
+.. thumbnail:: /_static/screenshot-mark-as-pill-states.png
+   :alt: Three sentence card headers one above the other, with the
+         structure pill reading Mark as, Section start and Chapter heading.
+
+**Not a heading** clears the role on that sentence. The **Chapter** drop-down
+in the breadcrumb then shows ``Chapter N``, or the **Section** drop-down
+shows ``Section N``. Those
 generated names are not treated as titles of the text. Clearing a chapter
 heading also clears a section heading on the second sentence, because
 that place is legal only while the chapter heading is there. A dialog
 names that sentence and the new section name. A subsection heading that
 is still in a legal slot stays.
 
-.. TODO: screenshot shot-heading-cleared-dialog, see doc/screenshot_shotlist.md
+.. TODO: screenshot heading-cleared-dialog, see doc/screenshot_shotlist.md
 .. thumbnail:: /_static/screenshot-heading-cleared-dialog.png
    :alt: The dialog shown after clearing a chapter heading that also
          cleared the section heading on the next sentence.
@@ -99,7 +108,7 @@ is still in a legal slot stays.
 These actions are undoable with **Ctrl+Z**, like the other **Mark as ...**
 commands.
 
-The chapter or section name in the toolbar is the heading sentence's Old
+The chapter or section name in the breadcrumb is the heading sentence's Old
 English. Editing that Old English updates the name. Capitals in the
 reading views are display only. The sentence card and the stored text
 keep the case you typed.
@@ -111,7 +120,7 @@ well. Other sentences still show ``[...]`` when the translation is empty.
 How the reading looks
 =====================
 
-.. TODO: screenshot shot-heading-full-translation, see doc/screenshot_shotlist.md
+.. TODO: screenshot heading-full-translation, see doc/screenshot_shotlist.md
 .. thumbnail:: /_static/screenshot-heading-full-translation.png
    :alt: The Full Translation window with a chapter heading in capitals,
          a section heading in bold, a subsection heading in italics, and
@@ -123,7 +132,7 @@ of the text, and both PDF columns start that page together. The Full
 Translation window scrolls, so it does not insert a page break. A later
 chapter heading there has a larger gap above it.
 
-.. TODO: screenshot shot-heading-pdf, see doc/screenshot_shotlist.md
+.. TODO: screenshot heading-pdf, see doc/screenshot_shotlist.md
 .. thumbnail:: /_static/screenshot-heading-pdf.png
    :alt: A PDF page whose top line is a later chapter's heading, in
          capitals, with Old English on the left and Modern English on
@@ -140,7 +149,7 @@ Translation export leaves an untranslated heading empty.
 Deleting a heading, and moves that would break one
 ===================================================
 
-Deleting the sentence removes it. The toolbar name goes back to
+Deleting the sentence removes it. The breadcrumb name goes back to
 ``Chapter N`` or ``Section N``. Every heading in that same section whose
 place changed is checked. One that no longer sits in a legal slot is
 cleared, and the dialog names each of them. Headings in the next chapter
@@ -151,7 +160,7 @@ merging the chapter or section out from under it, is refused while the
 heading would no longer sit in a legal slot. Clear it with **Not a
 heading** first.
 
-.. TODO: screenshot shot-heading-refused, see doc/screenshot_shotlist.md
+.. TODO: screenshot heading-refused, see doc/screenshot_shotlist.md
 .. thumbnail:: /_static/screenshot-heading-refused.png
    :alt: The warning shown when a move would leave a chapter heading
          outside the first sentence of its chapter.

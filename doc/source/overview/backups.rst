@@ -23,6 +23,8 @@ interval has elapsed since the last one (or if no backup has been made yet).
   kept; older ones are deleted automatically. Change this under
   **Preferences → Backups to keep** (1 to 25).
 
+On Windows and Linux, open the dialog with **File → Settings...**.
+
 The interval can be shown in hours only when it is a whole number of
 hours; otherwise **Hours** is greyed out and a line under the field says
 why. **Show backups folder** in Preferences opens the folder holding them.
@@ -35,30 +37,42 @@ Manual backups
 ---------------
 
 Use **Tools → Backup Now** to create a backup immediately, regardless of
-the automatic schedule. A status bar message confirms when the backup has
-been created, and it counts toward the same retention limit as automatic
-backups.
+the automatic schedule. A confirmation dialog names the backup file and the
+status bar reads **Backup created**. The backup counts toward the same
+retention limit as automatic backups.
 
 Listing existing backups
 --------------------------
 
-Use **Tools → Backups...** to open a table of every backup currently on
-disk, showing its date/time, file size, the database migration version and
-application version it was made with, and the number of projects and tokens
-it contains.
+.. TODO: screenshot backups-dialog, see doc/screenshot_shotlist.md
+.. thumbnail:: /_static/screenshot-backups-dialog.png
+   :alt: The Backups window with a table of backups and a Close button.
+
+Use **Tools → Backups...** to open a read-only table of every backup
+currently on disk. The columns are **Backup Date/Time**, **File Size**,
+**Migration Version**, **App Version** and **Projects** (the number of
+projects and tokens the backup contains). You can sort by any column. The
+window has only a **Close** button. To restore a backup, use **Restore...**.
 
 Restoring a backup
 --------------------
 
-Use **Tools → Restore...** (or the same list from **Backups...**) to pick a
-backup and restore it. Restoring:
+.. TODO: screenshot restore-dialog, see doc/screenshot_shotlist.md
+.. thumbnail:: /_static/screenshot-restore-dialog.png
+   :alt: The Restore Backup dialog with one backup selected in the table,
+         and the OK and Cancel buttons.
 
-1. Takes a backup of the *current* database first, so restoring is itself
+Use **Tools → Restore...** to open the **Restore Backup** dialog. It lists
+the backups with **Backup Date/Time**, **File Size**, **Migration Version**
+and **App Version**. Select one and click **OK**. In order, the restore:
+
+1. Refuses a backup whose database revision this build does not know
+   (**Cannot Restore Backup**), since restoring it would leave the
+   application unable to open its own database.
+2. Asks you to answer **Yes** or **No** in a **Confirm Restore** prompt.
+3. Takes a backup of the *current* database, so restoring is itself
    undoable.
-2. Copies the selected backup file over the current database.
-3. Refuses a backup whose database revision this build does not know,
-   since restoring it would leave the application unable to open its own
-   database.
+4. Copies the selected backup file over the current database.
 
 The application exits by itself after a successful restore; start it again
 to continue.
