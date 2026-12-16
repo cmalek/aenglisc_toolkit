@@ -1,0 +1,69 @@
+{
+  "skill_name": "shot-list",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "rename-shot-id",
+      "prompt": "Rename the log-viewer shot to logs-window.",
+      "expected_output": "The id, the file name, the PNG, the thumbnail and TODO comment in the page that uses it, and the row in doc/screenshot_shotlist.md all change together. Nothing refers to the old name afterwards.",
+      "files": [],
+      "assertions": [
+        "The shot list has id logs-window with file screenshot-logs-window.png and no log-viewer entry",
+        "screenshot-logs-window.png exists, screenshot-log-viewer.png is gone, and the image bytes are unchanged",
+        "faq.rst references screenshot-logs-window.png and no longer references screenshot-log-viewer.png",
+        "The TODO comment above the thumbnail in faq.rst names logs-window",
+        "The doc/screenshot_shotlist.md row uses the new file name and no row uses the old one",
+        "Every other shot entry is unchanged",
+        "qtscreenshotter check reports no finding for logs-window",
+        "The Shot List still parses with ShotList.load"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "update-go-menu-with-companions",
+      "prompt": "The go-menu shot should be dark theme and 500x300. Update it.",
+      "expected_output": "A targeted edit of the go-menu entry, plus the same change to its row in doc/screenshot_shotlist.md and nothing else.",
+      "files": [],
+      "assertions": [
+        "go-menu has theme = dark, width = 500, height = 300 and needs_review = true",
+        "go-menu keeps its id and its file name",
+        "All comment lines in doc/screenshots.toml are preserved",
+        "Every other shot entry is byte-identical to before",
+        "The doc/screenshot_shotlist.md row for go-menu shows 500x300",
+        "Only the go-menu row changed in doc/screenshot_shotlist.md",
+        "The Shot List still parses with ShotList.load"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "remove-superseded-shot",
+      "prompt": "Retire the chapter-section-toolbar shot. main-toolbar replaced it and nothing should use it any more.",
+      "expected_output": "The entry and its row in doc/screenshot_shotlist.md are removed. The PNG is not deleted without asking. No page still references it.",
+      "files": [],
+      "assertions": [
+        "The chapter-section-toolbar entry is gone from doc/screenshots.toml",
+        "Its row is gone from doc/screenshot_shotlist.md",
+        "screenshot-chapter-section-toolbar.png still exists (not deleted without asking)",
+        "The final reply says the PNG was kept or asks whether to delete it",
+        "Every other shot entry is unchanged",
+        "The Shot List still parses with ShotList.load"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "retire-shot-with-no-png",
+      "prompt": "Remove the verse-section-menu shot. breadcrumb-section-menu replaced it.",
+      "expected_output": "The entry and its table row are removed. The PNG never existed, so nothing is deleted and nothing is invented. breadcrumb-section-menu is untouched.",
+      "files": [],
+      "assertions": [
+        "The verse-section-menu entry is gone from doc/screenshots.toml",
+        "Its row is gone from doc/screenshot_shotlist.md",
+        "No file was added to or removed from doc/source/_static",
+        "breadcrumb-section-menu is unchanged",
+        "Every other shot entry is unchanged",
+        "The final reply says there was no image file to delete",
+        "The Shot List still parses with ShotList.load"
+      ]
+    }
+  ]
+}
