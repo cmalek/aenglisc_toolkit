@@ -66,6 +66,7 @@ test = [
     "pytest-mock>=3.14.1",
     "pytest-xdist>=3.5.0",
     "pillow>=12.3.0",
+    "pytest-cov>=7.1.0",
 ]
 
 [project.scripts]
