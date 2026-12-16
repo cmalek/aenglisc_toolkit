@@ -11,6 +11,7 @@ from qtscreenshotter.scenes.dialogs import PLACEHOLDER_NAME
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from PySide6.QtCore import QRect
     from PySide6.QtWidgets import QWidget
 
     from qtscreenshotter.worker.context import SceneContext
@@ -26,6 +27,7 @@ def _capture(
     prepare: Callable[[Any], None] | None = None,
     *,
     target: Callable[[Any], QWidget] | None = None,
+    region: Callable[[Any], QRect] | None = None,
 ) -> None:
     """
     Open the Full Translation window, prepare it and capture a window.
@@ -37,6 +39,8 @@ def _capture(
         prepare: Adjusts the open window (type a search, expand Notes).
         target: Returns the window to grab, such as the Project info dialog
             opened from it. The Full Translation window itself by default.
+        region: Returns the rectangle to grab for the window, such as its
+            toolbar. The window's whole frame by default.
 
     Raises:
         CardSceneError: If the window does not open.
@@ -63,6 +67,9 @@ def _capture(
         shown.append(target(window) if target is not None else window)
         return shown[0]
 
+    def crop(widget: QWidget) -> QRect:
+        return region(widget) if region is not None else widget.frameGeometry()
+
     # The header and Project info read the translator from the project, so the
     # name is swapped there (in the Snapshot only) and put back afterwards.
     project = ctx.location.project
@@ -70,7 +77,7 @@ def _capture(
     project.translator = PLACEHOLDER_NAME
     try:
         # The lambda defers the lookup: ``shown`` is filled when the window opens.
-        ctx.capture_visible(show, lambda: shown[0].frameGeometry())  # noqa: PLW0108
+        ctx.capture_visible(show, lambda: crop(shown[0]))
     finally:
         for window in opened:
             window.close()
@@ -144,3 +151,15 @@ def project_info_dialog(ctx: SceneContext) -> None:
         ctx.pump.wait_idle()
 
     _capture(ctx, prepare, target=lambda window: window.project_info_dialog)
+
+
+@scene("full_translation_toolbar")
+def full_translation_toolbar(ctx: SceneContext) -> None:
+    """
+    Capture the Full Translation toolbar alone.
+
+    Args:
+        ctx: The scene context.
+
+    """
+    _capture(ctx, region=lambda window: ctx.region(window.toolbar))

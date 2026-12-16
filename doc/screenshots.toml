@@ -72,20 +72,29 @@ needs_review = true
 [[shot]]
 id = "heading-chapter-menu"
 file = "screenshot-heading-chapter-menu.png"
-width = 1085
-height = 312
+width = 947
+height = 320
+scene = "mark_as_menu"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 
 [[shot]]
 id = "heading-cleared-dialog"
 file = "screenshot-heading-cleared-dialog.png"
-width = 1246
-height = 495
+width = 420
+height = 159
+scene = "heading_cleared_dialog"
+project = "The Institutes of Polity (2)"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "The Institutes" }
 
 [[shot]]
 id = "heading-full-translation"
 file = "screenshot-heading-full-translation.png"
-width = 1422
-height = 805
+width = 1200
+height = 832
+scene = "full_translation_window"
+project = "The Institutes of Polity (2)"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "The Institutes" }
 
 [[shot]]
 id = "heading-pdf"
@@ -122,8 +131,11 @@ locator = { chapter = 1, section = 1, sentence = 2, expect = "Þā wurdon hī æ
 [[shot]]
 id = "heading-subsection-menu"
 file = "screenshot-heading-subsection-menu.png"
-width = 1090
-height = 331
+width = 947
+height = 242
+scene = "mark_as_menu"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 4 }
 
 [[shot]]
 id = "help-center"
@@ -157,8 +169,11 @@ locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣr
 [[shot]]
 id = "mark-as-menu"
 file = "screenshot-mark-as-menu.png"
-width = 960
-height = 280
+width = 947
+height = 219
+scene = "mark_as_menu"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 5 }
 
 [[shot]]
 id = "new-project-dialog"
@@ -172,8 +187,11 @@ locator = { chapter = 1, section = 1 }
 [[shot]]
 id = "notes"
 file = "screenshot-notes.png"
-width = 964
-height = 444
+width = 947
+height = 320
+scene = "sentence_card"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 
 [[shot]]
 id = "pdf-glossary"
@@ -251,8 +269,11 @@ height = 1006
 [[shot]]
 id = "verse-no-section-heading"
 file = "screenshot-verse-no-section-heading.png"
-width = 1225
-height = 423
+width = 947
+height = 354
+scene = "mark_as_menu"
+project = "Judith"
+locator = { chapter = 1, section = 2, sentence = 1 }
 
 [[shot]]
 id = "verse-section-menu"
@@ -607,8 +628,11 @@ needs_review = true
 [[shot]]
 id = "export-pdf-button"
 file = "screenshot-export-pdf-button.png"
-width = 1291
-height = 120
+width = 1200
+height = 56
+scene = "full_translation_toolbar"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.

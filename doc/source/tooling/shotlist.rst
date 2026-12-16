@@ -306,6 +306,15 @@ Scene names must match a function registered in ``qtscreenshotter/scenes/``.
    * - ``breadcrumb_section_menu``
      - ``breadcrumb.py``
      - The toolbar with the Section drop-down open.
+   * - ``heading_cleared_dialog``
+     - ``headings.py``
+     - The dialog after Not a heading on a chapter heading whose next sentence is a section heading. The scene undoes the clear afterwards.
+   * - ``sentence_card``
+     - ``headings.py``
+     - The located sentence card with its notes.
+   * - ``full_translation_toolbar``
+     - ``full_translation.py``
+     - The Full Translation toolbar alone.
    * - ``refused_move_warning``
      - ``dialogs.py``
      - The warning shown when Add Sentence, Before is refused on a chapter

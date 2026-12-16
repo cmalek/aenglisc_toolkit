@@ -36,7 +36,7 @@ stands in for each new shot until it is taken. Each shot also has an entry in
 | `screenshot-full-translation-notes.png` | translation | 1200x832 | window scene | Full Translation with the Notes section expanded, pills visible and one note selected; the Notes button with its badge. |
 | `screenshot-full-translation-details-dock.png` | translation | 1291x700 | composite of two crops; make it a composite once scenes exist | Two crops: the Word details dock open on the right with a word selected, and the dock detached. |
 | `screenshot-project-info.png` | translation | 460x422 | modal dialog scene | The Project info dialog opened from the Full Translation window. |
-| `screenshot-export-pdf-button.png` | translation | 1291x120 | window scene | The Full Translation toolbar with Export PDF highlighted. |
+| `screenshot-export-pdf-button.png` | translation | 1200x56 | window scene | The Full Translation toolbar with Export PDF highlighted. |
 | `screenshot-backups-dialog.png` | backups | 800x632 | modal dialog scene | Tools -> Backups... showing the five-column table of backups. |
 | `screenshot-restore-dialog.png` | backups | 700x532 | modal dialog scene | Tools -> Restore... with one row selected and OK/Cancel visible. |
 | `screenshot-log-viewer.png` | faq | 920x652 | window scene | The View Logs window. |
@@ -57,7 +57,7 @@ the sentence-card header and the dialogs.
 | --- | --- | --- |
 | `screenshot-themes.png` | index | Retake. Composite of the new light and dark main window. |
 | `screenshot-dark.png` | (themes input) | Retake. Still the old UI. `screenshot-light.png` is current. |
-| `screenshot-mark-as-menu.png` | project_organization | Retake. The card header now has a structure pill, not a Mark as button. Also retake if the open menu lists a heading. **Chapter Start** is the split that begins a new chapter, separate from **Chapter heading**. |
+| `screenshot-mark-as-menu.png` | project_organization | Retaken, 947x219 (`mark_as_menu` on the first sentence of Edmund's second paragraph, so the menu lists Section Start; Chapter Start shows only where a split is allowed). Was: the card header now has a structure pill, not a Mark as button. Also retake if the open menu lists a heading. **Chapter Start** is the split that begins a new chapter, separate from **Chapter heading**. |
 | `screenshot-chapter-section-toolbar.png` | project_organization | Replaced by `main-toolbar` and `breadcrumb-one-chapter`. |
 | `screenshot-help-center.png` | project_organization | 1200x832
 | `screenshot-new-project-dialog.png` | projects | 600x776
@@ -70,7 +70,7 @@ the sentence-card header and the dialogs.
 | `screenshot-remember-context-menu.png` | remembered_annotations | Retaken (`token_context_menu`), cropped to the menu. |
 | `screenshot-apply-remembered-menu.png` | remembered_annotations | Retaken, 263x172 (`apply_remembered_menu`), a free-standing Tools menu. |
 | `screenshot-full-translation.png` | translation | Retaken, 1200x832 (`full_translation_window`), Side by side with the new gutter. |
-| `screenshot-notes.png` | translation | Retake. Old card and Notes panel. |
+| `screenshot-notes.png` | translation | Retaken, 947x320 (`sentence_card`). |
 | `screenshot-pdf-glossary.png` | translation | Not checked against the app. Look at it when retaking the others. |
 
 Still accurate: `screenshot-light.png`, `screenshot-settings.png`,
