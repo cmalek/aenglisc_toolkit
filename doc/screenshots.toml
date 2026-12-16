@@ -223,20 +223,6 @@ locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣr
 needs_review = true
 
 [[shot]]
-id = "save-as-preset-button"
-file = "screenshot-save-as-preset-button.png"
-width = 1199
-height = 816
-# Two windows side by side are wider than the default main window, so the
-# window is made nearly screen wide to keep the desktop out of the image.
-window_size = [1728, 1000]
-scene = "save_as_preset_dialog"
-project = "Ælfric's Life of St. Edmund"
-locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
-text = { token = "cōm", pos = "Verb" }
-needs_review = true
-
-[[shot]]
 id = "settings"
 file = "screenshot-settings.png"
 width = 560
@@ -440,21 +426,6 @@ scene = "annotate_dialog_idiom"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 text = { start = "swyðe", end = "ġelǣred" }
-needs_review = true
-
-# NEW (docs rework): placeholder image until retaken. Size is provisional.
-# Shows: The Word details dock with a token selected, showing Edit annotation... and the ⋯ menu open with Remember globally, Remember for project, Propagate annotation and Force propagate meaning.
-# Note: popup scene; the window is nearly screen-wide so the menu opens leftwards inside it instead of over the desktop
-[[shot]]
-id = "details-dock-actions"
-file = "screenshot-details-dock-actions.png"
-width = 350
-height = 918
-window_size = [1728, 1000]
-scene = "details_dock_menu"
-project = "Ælfric's Life of St. Edmund"
-locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
-text = { token = "munuc" }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -671,4 +642,37 @@ height = 652
 scene = "log_viewer"
 project = "Judith"
 locator = { chapter = 1, section = 1 }
+needs_review = true
+
+# Kept last with the other large-window Shot: shrinking the window back to the
+# default size right after one of these hangs the next Shot.
+# NEW (docs rework): placeholder image until retaken. Size is provisional.
+# Shows: The Word details dock with a token selected, showing Edit annotation... and the ⋯ menu open with Remember globally, Remember for project, Propagate annotation and Force propagate meaning.
+# Note: popup scene; the window is nearly screen-wide so the menu opens leftwards inside it instead of over the desktop
+[[shot]]
+id = "details-dock-actions"
+file = "screenshot-details-dock-actions.png"
+width = 350
+height = 918
+window_size = [1728, 1000]
+scene = "details_dock_menu"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+text = { token = "munuc" }
+needs_review = true
+
+# Kept last: the two-window layout leaves the next dialog placed off screen, so
+# no other Shot may follow it in the same worker run.
+[[shot]]
+id = "save-as-preset-button"
+file = "screenshot-save-as-preset-button.png"
+width = 1199
+height = 816
+# Two windows side by side are wider than the default main window, so the
+# window is made nearly screen wide to keep the desktop out of the image.
+window_size = [1728, 1000]
+scene = "save_as_preset_dialog"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+text = { token = "cōm", pos = "Verb" }
 needs_review = true
