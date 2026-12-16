@@ -231,7 +231,7 @@ Scene names must match a function registered in ``qtscreenshotter/scenes/``.
      - The annotation presets management dialog.
    * - ``log_viewer``
      - ``dialogs.py``
-     - The View Logs window (a non-modal window, grabbed with its frame). It is empty in a fresh Snapshot, so the image is not yet usable.
+     - The View Logs window (a non-modal window, grabbed with its frame). A fresh Snapshot has no log file, and a real one holds the person's paths, so the scene fills the window with sample rows that use the app's own event names, and turns Live off.
    * - ``help_center``
      - ``dialogs.py``
      - The Help Center window.
@@ -324,6 +324,9 @@ Scene names must match a function registered in ``qtscreenshotter/scenes/``.
    * - ``mark_as_pill_states``
      - ``stacked.py``
      - The headers of the project's first three cards, stacked, so the structure pill shows three states.
+   * - ``save_as_preset_dialog``
+     - ``remembered.py``
+     - The Annotate dialog on ``text.token`` with ``text.pos`` chosen, and the POS Presets save window beside it. Needs a nearly screen-wide ``window_size`` so no desktop shows.
    * - ``refused_move_warning``
      - ``dialogs.py``
      - The warning shown when Add Sentence, Before is refused on a chapter

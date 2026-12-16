@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import getpass
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 
 from PySide6.QtWidgets import QLineEdit, QTableWidget, QTextEdit
@@ -276,6 +277,38 @@ def pos_presets_dialog(ctx: SceneContext) -> None:
     capture_modal(ctx, _window(ctx).main_menu.tools_menu._show_pos_presets_dialog)
 
 
+#: Sample log rows: (minutes ago, level, event, logger, extra fields).
+_SAMPLE_LOGS: tuple[tuple[int, str, str, str, dict[str, str]], ...] = (
+    (42, "info", "autosave.saved", "oeapp.services.autosave", {"project_id": "16"}),
+    (38, "info", "backup.success", "oeapp.services.backup", {"kind": "scheduled"}),
+    (31, "warning", "backup.cleanup.failed", "oeapp.services.backup", {"kept": "10"}),
+    (27, "info", "autosave.saved", "oeapp.services.autosave", {"project_id": "16"}),
+    (12, "error", "migration.restore.failed", "oeapp.db", {"revision": "head"}),
+    (6, "info", "autosave.saved", "oeapp.services.autosave", {"project_id": "16"}),
+)
+
+
+def sample_log_records() -> list[dict[str, str]]:
+    """
+    Build the sample rows the View Logs Shot shows.
+
+    Returns:
+        Log records with timestamps counted back from now.
+
+    """
+    now = datetime.now(tz=UTC)
+    return [
+        {
+            "timestamp": (now - timedelta(minutes=ago)).isoformat(),
+            "level": level,
+            "event": event,
+            "logger": logger,
+            **fields,
+        }
+        for ago, level, event, logger, fields in _SAMPLE_LOGS
+    ]
+
+
 @scene("log_viewer")
 def log_viewer(ctx: SceneContext) -> None:
     """
@@ -289,7 +322,13 @@ def log_viewer(ctx: SceneContext) -> None:
 
     def show() -> QWidget:
         view_menu._show_log_viewer()
-        return cast("QWidget", view_menu._log_viewer)
+        viewer = cast("Any", view_menu._log_viewer)
+        # A fresh Snapshot has no log file to show, and a real one holds the
+        # person's paths, so the window gets sample rows with the app's own
+        # event names. Live is turned off so a poll does not replace them.
+        viewer.live_btn.setChecked(False)
+        viewer.model.set_logs(sample_log_records())
+        return cast("QWidget", viewer)
 
     capture_window(ctx, show)
 

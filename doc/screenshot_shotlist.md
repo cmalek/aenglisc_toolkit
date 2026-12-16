@@ -39,7 +39,7 @@ stands in for each new shot until it is taken. Each shot also has an entry in
 | `screenshot-export-pdf-button.png` | translation | 1200x56 | window scene | The Full Translation toolbar with Export PDF highlighted. |
 | `screenshot-backups-dialog.png` | backups | 800x632 | modal dialog scene | Tools -> Backups... showing the five-column table of backups. |
 | `screenshot-restore-dialog.png` | backups | 700x532 | modal dialog scene | Tools -> Restore... with one row selected and OK/Cancel visible. |
-| `screenshot-log-viewer.png` | faq | 920x652 | window scene | The View Logs window. |
+| `screenshot-log-viewer.png` | faq | 920x652 | window scene; sample rows, Live off | The View Logs window. |
 
 Shots that need two or more chapters (`main-toolbar`, `go-menu`) are taken in
 Judith. Their scenes use `split_into_chapters` (`qtscreenshotter/scenes/_structure.py`),
@@ -63,7 +63,7 @@ the sentence-card header and the dialogs.
 | `screenshot-idiom-selection.png` | annotation | Retaken, 947x320 (`idiom_selection_card`). |
 | `screenshot-annotation-sidebar.png` | annotation | Retaken, 1337x1006 (`token_selected_window`), with the Edit annotation button visible. |
 | `screenshot-propagate-context-menu.png` | annotation | Retaken (`token_context_menu`), cropped to the menu. |
-| `screenshot-save-as-preset-button.png` | presets | Retake. The button is now **Save as preset** in the dialog footer. |
+| `screenshot-save-as-preset-button.png` | presets | Retaken, 1199x816 (`save_as_preset_dialog`): the footer button and the save window beside it. |
 | `screenshot-remember-context-menu.png` | remembered_annotations | Retaken (`token_context_menu`), cropped to the menu. |
 | `screenshot-apply-remembered-menu.png` | remembered_annotations | Retaken, 263x172 (`apply_remembered_menu`), a free-standing Tools menu. |
 | `screenshot-full-translation.png` | translation | Retaken, 1200x832 (`full_translation_window`), Side by side with the new gutter. |

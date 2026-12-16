@@ -32,6 +32,8 @@ if TYPE_CHECKING:
 
 #: Pause after a nested popup opens, so it finishes drawing, in milliseconds.
 NESTED_SETTLE_MS = 250
+#: Space between the Annotate dialog and the save window, in points.
+SAVE_WINDOW_GAP = 16
 
 
 def _window(ctx: SceneContext) -> Any:
@@ -307,3 +309,61 @@ def presets_manage_edit(ctx: SceneContext) -> None:
         edit.click()
 
     capture_modal(ctx, tools._show_pos_presets_dialog, prepare=prepare)
+
+
+@scene("save_as_preset_dialog")
+def save_as_preset_dialog(ctx: SceneContext) -> None:
+    """
+    Capture the Annotate dialog and the POS Presets save window beside it.
+
+    The button opens its window with ``exec()``, which would block the
+    capture, so the same window is built with the same arguments and shown
+    without blocking.
+
+    Args:
+        ctx: The scene context; ``text`` names the ``token`` and its ``pos``.
+
+    Side Effects:
+        Opens and closes both windows and records the image as
+        ``ctx.captured``.
+
+    """
+    from oeapp.ui.dialogs.annotation_preset_management import (  # noqa: PLC0415
+        AnnotationPresetManagementDialog,
+    )
+
+    card = focus_card(ctx)
+    token = token_named(card, shot_text(ctx, "token"))
+    saved: list[Any] = []
+
+    def rect() -> QRect:
+        dialog = ctx.closer.active()
+        if dialog is None:
+            msg = "No dialog was open when the capture was due"
+            raise CardSceneError(msg)
+        choose_pos(dialog, ctx)
+        modal = cast("Any", dialog)
+        window = _window(ctx)
+        save = AnnotationPresetManagementDialog(
+            save_mode=True,
+            initial_pos=modal._chosen_pos(),
+            initial_field_values=modal.part_of_speech_manager.extract_values(),
+            parent=window,
+        )
+        saved.append(save)
+        # Centred on the window, the pair would run past the screen's edge.
+        dialog.move(window.frameGeometry().left() + SAVE_WINDOW_GAP, dialog.y())
+        frame = dialog.frameGeometry()
+        save.move(frame.right() + SAVE_WINDOW_GAP, frame.top())
+        save.show()
+        ctx.pump.settle(NESTED_SETTLE_MS)
+        margin = DIALOG_MARGIN
+        return frame.united(save.frameGeometry()).adjusted(
+            -margin, -margin, margin, margin
+        )
+
+    try:
+        ctx.capture_while_open(lambda: card.controller.open_token_modal(token), rect)
+    finally:
+        for window in saved:
+            window.close()

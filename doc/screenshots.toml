@@ -225,8 +225,15 @@ needs_review = true
 [[shot]]
 id = "save-as-preset-button"
 file = "screenshot-save-as-preset-button.png"
-width = 1029
-height = 791
+width = 1199
+height = 816
+# Two windows side by side are wider than the default main window, so the
+# window is made nearly screen wide to keep the desktop out of the image.
+window_size = [1728, 1000]
+scene = "save_as_preset_dialog"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+text = { token = "cōm", pos = "Verb" }
 needs_review = true
 
 [[shot]]
