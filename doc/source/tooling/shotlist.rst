@@ -192,12 +192,22 @@ Scene names must match a function registered in ``qtscreenshotter/scenes/``.
    * - ``main_toolbar``
      - ``windows.py``
      - The header toolbar. Splits the project into three chapters in the
-       Snapshot first (``ensure_chapters`` in ``scenes/_structure.py``), so the
-       breadcrumb shows its Chapter segment.
+       Snapshot first (``split_into_chapters`` in ``scenes/_structure.py``), so
+       the breadcrumb shows its Chapter segment, and undoes the splits after.
    * - ``go_menu``
      - ``menus.py``
      - The Go menu, opened as a free-standing popup (macOS draws menu bar menus
        itself) on the second of three chapters, with shortcuts shown.
+   * - ``file_menu``
+     - ``menus.py``
+     - The File menu with its Export submenu open.
+   * - ``edit_menu``
+     - ``menus.py``
+     - The Edit menu with the located sentence selected, so the sentence
+       actions are enabled.
+   * - ``view_menu``
+     - ``menus.py``
+     - The View menu.
    * - ``refused_move_warning``
      - ``dialogs.py``
      - The warning shown when Add Sentence, Before is refused on a chapter

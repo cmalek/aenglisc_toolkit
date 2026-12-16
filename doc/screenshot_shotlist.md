@@ -14,9 +14,9 @@ stands in for each new shot until it is taken. Each shot also has an entry in
 | `screenshot-breadcrumb-one-chapter.png` | project_organization | 1337x72 | any single-chapter project; no setup needed | The same toolbar in a one-chapter project: the Chapter segment is hidden and the breadcrumb reads `Project / Section ▾`. |
 | `screenshot-breadcrumb-section-menu.png` | project_organization, headings | 520x300 | a verse project (Judith, The Seafarer or The Battle of Maldon); popup scene; replaces screenshot-verse-section-menu | The Section drop-down in the breadcrumb open on a verse project, listing `Lines N-M` entries. |
 | `screenshot-go-menu.png` | project_organization | 200x98 | Judith, split into 3 chapters in the Snapshot, on the second chapter; popup scene; shortcuts shown | The Go menu open: Previous/Next Section and Previous/Next Chapter with their shortcuts. |
-| `screenshot-file-menu.png` | quickstart, projects | 480x420 | popup scene | The File menu open with the Export submenu expanded: Project file..., Old English..., Translation..., DOCX... (Ctrl+Shift+E). |
-| `screenshot-edit-menu.png` | updating, annotation | 520x560 | popup scene | The Edit menu open: Edit Project..., Append OE text... and the sentence actions that used to live in the Sentence menu, with shortcuts. |
-| `screenshot-view-menu.png` | annotation, faq | 420x300 | popup scene | The View menu open: Word Details (Ctrl+Shift+D), Full Translation (Ctrl+Shift+F), View Logs, Reset Layout. |
+| `screenshot-file-menu.png` | quickstart, projects | 344x220 | Judith; popup scene; Export submenu opened | The File menu open with the Export submenu expanded: Project file..., Old English..., Translation..., DOCX... (Ctrl+Shift+E). |
+| `screenshot-edit-menu.png` | updating, annotation | 248x372 | Judith, second sentence selected; popup scene | The Edit menu open: Edit Project..., Append OE text... and the sentence actions that used to live in the Sentence menu, with shortcuts. |
+| `screenshot-view-menu.png` | annotation, faq | 209x124 | Judith; popup scene | The View menu open: Word Details (Ctrl+Shift+D), Full Translation (Ctrl+Shift+F), View Logs, Reset Layout. |
 | `screenshot-open-project-dialog.png` | projects, installation | 760x520 | modal dialog scene | The restyled Open project dialog with several projects listed, the search box, the sort menu, the "+ New project" button and Open. |
 | `screenshot-edit-project-dialog.png` | projects | 640x420 | modal dialog scene | The Edit Project dialog with the Source help line and Cancel/Save. |
 | `screenshot-mark-as-pill-states.png` | headings, project_organization | 947x300 | a project with a chapter heading; composite of three card headers; make it a composite once scenes exist | Three sentence-card headers stacked: the pill reading "Mark as", "Section start" and "Chapter heading". |
@@ -42,8 +42,9 @@ stands in for each new shot until it is taken. Each shot also has an entry in
 | `screenshot-log-viewer.png` | faq | 1100x700 | window scene | The View Logs window. |
 
 Shots that need two or more chapters (`main-toolbar`, `go-menu`) are taken in
-Judith. Their scenes call `ensure_chapters` (`qtscreenshotter/scenes/_structure.py`),
-which splits chapters in the Snapshot until there are three. The live database
+Judith. Their scenes use `split_into_chapters` (`qtscreenshotter/scenes/_structure.py`),
+which splits chapters in the Snapshot until there are three and undoes the
+splits afterwards, so later Shots in the same run are not affected. The live database
 is never touched. A verse project's breadcrumb reads `Lines N-M` where a prose
 project's reads `Section N`; the page text covers both.
 

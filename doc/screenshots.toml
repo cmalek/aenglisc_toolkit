@@ -275,12 +275,15 @@ needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The File menu open with the Export submenu expanded: Project file..., Old English..., Translation..., DOCX... (Ctrl+Shift+E).
-# Note: popup scene
+# Note: popup scene; opened as a free-standing QMenu because macOS draws menu bar menus itself
 [[shot]]
 id = "file-menu"
 file = "screenshot-file-menu.png"
-width = 480
-height = 420
+width = 344
+height = 220
+scene = "file_menu"
+project = "Judith"
+locator = { chapter = 1, section = 1 }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -289,8 +292,11 @@ needs_review = true
 [[shot]]
 id = "edit-menu"
 file = "screenshot-edit-menu.png"
-width = 520
-height = 560
+width = 248
+height = 372
+scene = "edit_menu"
+project = "Judith"
+locator = { chapter = 1, section = 1, sentence = 2 }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -299,8 +305,11 @@ needs_review = true
 [[shot]]
 id = "view-menu"
 file = "screenshot-view-menu.png"
-width = 420
-height = 300
+width = 209
+height = 124
+scene = "view_menu"
+project = "Judith"
+locator = { chapter = 1, section = 1 }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
