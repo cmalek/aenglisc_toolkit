@@ -70,6 +70,7 @@ docs = [
 ]
 test = [
     { name = "coverage" },
+    { name = "pillow" },
     { name = "pytest" },
     { name = "pytest-env" },
     { name = "pytest-mock" },
@@ -109,6 +110,7 @@ docs = [
 ]
 test = [
     { name = "coverage", specifier = ">=7.6.12" },
+    { name = "pillow", specifier = ">=12.3.0" },
     { name = "pytest", specifier = ">=8.4.2" },
     { name = "pytest-env", specifier = ">=1.2.0" },
     { name = "pytest-mock", specifier = ">=3.14.1" },
