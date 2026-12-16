@@ -260,6 +260,30 @@ Scene names must match a function registered in ``qtscreenshotter/scenes/``.
      - ``selection.py``
      - The Word details dock with the more actions menu open. Needs a
        ``window_size`` near the screen width so the menu stays inside the window.
+   * - ``remembered_dialog_global``
+     - ``remembered.py``
+     - The Global Remembered Annotations dialog, opened from the Tools menu.
+   * - ``remembered_dialog_project``
+     - ``remembered.py``
+     - The Project Remembered Annotations dialog. ``text.pos`` (a part-of-speech letter) sets the filter and ``text.filter`` fills the search field.
+   * - ``apply_remembered_menu``
+     - ``remembered.py``
+     - The Tools menu, which holds Apply Remembered Annotations.
+   * - ``apply_remembered_result``
+     - ``remembered.py``
+     - The summary dialog after Apply Remembered Annotations. The scene undoes the applied annotations afterwards.
+   * - ``propagate_result_dialog``
+     - ``remembered.py``
+     - The summary dialog after Propagate annotation, on the first token in the project that has matching words. The scene undoes the change afterwards.
+   * - ``remember_mode_dialog``
+     - ``remembered.py``
+     - The Annotate dialog in Remember mode for the global entry named by ``text.token``.
+   * - ``apply_preset_menu``
+     - ``remembered.py``
+     - The Annotate dialog on ``text.token`` with ``text.pos`` chosen and the Apply preset menu open.
+   * - ``presets_manage_edit``
+     - ``remembered.py``
+     - The POS Presets window on the tab ``text.pos`` (for example ``Verb (V)``) with the preset ``text.preset`` chosen and Edit clicked.
    * - ``refused_move_warning``
      - ``dialogs.py``
      - The warning shown when Add Sentence, Before is refused on a chapter

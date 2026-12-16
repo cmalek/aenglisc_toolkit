@@ -37,8 +37,11 @@ needs_review = true
 [[shot]]
 id = "apply-remembered-menu"
 file = "screenshot-apply-remembered-menu.png"
-width = 571
-height = 273
+width = 263
+height = 172
+scene = "apply_remembered_menu"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 
 [[shot]]
 id = "chapter-section-toolbar"
@@ -202,7 +205,10 @@ height = 303
 id = "remembered-annotations-dialog"
 file = "screenshot-remembered-annotations-dialog.png"
 width = 920
-height = 600
+height = 632
+scene = "remembered_dialog_global"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 needs_review = true
 
 [[shot]]
@@ -431,8 +437,11 @@ needs_review = true
 [[shot]]
 id = "propagate-result-dialog"
 file = "screenshot-propagate-result-dialog.png"
-width = 520
-height = 200
+width = 345
+height = 178
+scene = "propagate_result_dialog"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -441,8 +450,12 @@ needs_review = true
 [[shot]]
 id = "apply-preset-menu"
 file = "screenshot-apply-preset-menu.png"
-width = 520
-height = 300
+width = 584
+height = 816
+scene = "apply_preset_menu"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+text = { token = "munuc", pos = "Noun" }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -451,8 +464,12 @@ needs_review = true
 [[shot]]
 id = "presets-manage-edit"
 file = "screenshot-presets-manage-edit.png"
-width = 920
-height = 600
+width = 600
+height = 788
+scene = "presets_manage_edit"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+text = { pos = "Verb (V)", preset = "past:ind:pl" }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -461,8 +478,12 @@ needs_review = true
 [[shot]]
 id = "remember-mode-dialog"
 file = "screenshot-remember-mode-dialog.png"
-width = 640
-height = 760
+width = 560
+height = 792
+scene = "remember_mode_dialog"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+text = { token = "wæs" }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -472,7 +493,11 @@ needs_review = true
 id = "remembered-project-window"
 file = "screenshot-remembered-project-window.png"
 width = 920
-height = 600
+height = 632
+scene = "remembered_dialog_project"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+text = { pos = "V" }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -481,8 +506,11 @@ needs_review = true
 [[shot]]
 id = "apply-remembered-result"
 file = "screenshot-apply-remembered-result.png"
-width = 520
-height = 220
+width = 420
+height = 335
+scene = "apply_remembered_result"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.

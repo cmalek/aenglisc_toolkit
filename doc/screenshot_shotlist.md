@@ -24,12 +24,12 @@ stands in for each new shot until it is taken. Each shot also has an entry in
 | `screenshot-annotate-dialog-review.png` | annotation | 560x792 | modal dialog scene; small-screen size | The Annotate dialog in a 1280x720 window, scrolled to Meaning and Review: Confidence slider at 60%, TODO ticked, pinned footer visible. |
 | `screenshot-annotate-dialog-idiom.png` | annotation | 560x792 | modal dialog scene | The Annotate dialog for an idiom: the "Idiom:" header with the underlined, clickable word buttons. |
 | `screenshot-details-dock-actions.png` | annotation | 357x918 | popup scene; main window 1728x1000 so the menu stays on screen | The Word details dock with a token selected, showing Edit annotation... and the ⋯ menu open with Remember globally, Remember for project, Propagate annotation and Force propagate meaning. |
-| `screenshot-propagate-result-dialog.png` | annotation | 520x200 | modal dialog scene | The information dialog "N words updated to match ..." after Propagate annotation. |
-| `screenshot-apply-preset-menu.png` | presets | 520x300 | popup scene; replaces annotation-preset-dropdown | The Annotate dialog with Noun chosen and the Apply preset ▾ menu open: two presets, a separator, Manage presets... last. |
-| `screenshot-presets-manage-edit.png` | presets | 920x600 | modal dialog scene | The POS Presets window on the Verb tab with a preset selected and Edit clicked, so the detail form shows its values. |
-| `screenshot-remember-mode-dialog.png` | remembered_annotations | 640x760 | modal dialog scene | The dialog "Remember Annotation: wæs" with Confidence, TODO and Sense shown and the preset controls disabled. |
-| `screenshot-remembered-project-window.png` | remembered_annotations | 920x600 | modal dialog scene | Project Remembered Annotations with a part-of-speech filter applied, or the "No entries match the filter." state. |
-| `screenshot-apply-remembered-result.png` | remembered_annotations | 520x220 | modal dialog scene | The "Apply Remembered Annotations" summary dialog showing the updated and skipped counts. |
+| `screenshot-propagate-result-dialog.png` | annotation | 345x178 | modal dialog scene | The information dialog "N words updated to match ..." after Propagate annotation. |
+| `screenshot-apply-preset-menu.png` | presets | 584x816 | popup scene; replaces annotation-preset-dropdown | The Annotate dialog with Noun chosen and the Apply preset ▾ menu open: two presets, a separator, Manage presets... last. |
+| `screenshot-presets-manage-edit.png` | presets | 600x788 | modal dialog scene | The POS Presets window on the Verb tab with a preset selected and Edit clicked, so the detail form shows its values. |
+| `screenshot-remember-mode-dialog.png` | remembered_annotations | 560x792 | modal dialog scene | The dialog "Remember Annotation: wæs" with Confidence, TODO and Sense shown and the preset controls disabled. |
+| `screenshot-remembered-project-window.png` | remembered_annotations | 920x632 | modal dialog scene | Project Remembered Annotations with a part-of-speech filter applied, or the "No entries match the filter." state. |
+| `screenshot-apply-remembered-result.png` | remembered_annotations | 420x335 | modal dialog scene | The "Apply Remembered Annotations" summary dialog showing the updated and skipped counts. |
 | `screenshot-full-translation-verse.png` | translation | 1291x800 | a verse project; window scene | The Full Translation window on a verse chapter: verse line numbers in the gutter and the caesura gap. |
 | `screenshot-full-translation-modes.png` | translation | 1291x300 | composite of three crops; make it a composite once scenes exist | Three crops of the toolbar switch: Old English, Side by side, Modern English, each with the active segment visible. |
 | `screenshot-full-translation-search.png` | translation | 1291x520 | window scene with typed text | Full Translation with "cyn" typed in search, the counter at "2 / 7", the Current Match orange and underlined and the others yellow. |
@@ -68,7 +68,7 @@ the sentence-card header and the dialogs.
 | `screenshot-annotation-preset-dropdown.png` | presets | Replaced by `apply-preset-menu`. |
 | `screenshot-save-as-preset-button.png` | presets | Retake. The button is now **Save as preset** in the dialog footer. |
 | `screenshot-remember-context-menu.png` | remembered_annotations | Low priority retake. Crop to the menu. |
-| `screenshot-apply-remembered-menu.png` | remembered_annotations | Low priority retake. The menu bar shown is the old one. |
+| `screenshot-apply-remembered-menu.png` | remembered_annotations | Retaken, 263x172 (`apply_remembered_menu`), a free-standing Tools menu. |
 | `screenshot-full-translation.png` | translation | Retake. Old window. Take it in Side by side mode with the new gutter. |
 | `screenshot-notes.png` | translation | Retake. Old card and Notes panel. |
 | `screenshot-pdf-glossary.png` | translation | Not checked against the app. Look at it when retaking the others. |

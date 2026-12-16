@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 REVIEW_CONFIDENCE = 60
 
 
-def _choose_pos(dialog: QWidget, ctx: SceneContext) -> None:
+def choose_pos(dialog: QWidget, ctx: SceneContext) -> None:
     """
     Pick the part of speech the Shot asks for, if it names one.
 
@@ -55,7 +55,7 @@ def _open_token_dialog(ctx: SceneContext, *, review: bool) -> None:
     token = token_named(card, shot_text(ctx, "token"))
 
     def prepare(dialog: QWidget) -> None:
-        _choose_pos(dialog, ctx)
+        choose_pos(dialog, ctx)
         if review:
             modal = cast("Any", dialog)
             modal.confidence_slider.setValue(REVIEW_CONFIDENCE)
