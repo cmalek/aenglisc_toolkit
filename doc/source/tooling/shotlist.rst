@@ -208,6 +208,33 @@ Scene names must match a function registered in ``qtscreenshotter/scenes/``.
    * - ``view_menu``
      - ``menus.py``
      - The View menu.
+   * - ``open_project_dialog``
+     - ``dialogs.py``
+     - The Open Project dialog (File, Open Project).
+   * - ``new_project_dialog``
+     - ``dialogs.py``
+     - The New Project dialog, with the login name in Translator replaced by a placeholder.
+   * - ``edit_project_dialog``
+     - ``dialogs.py``
+     - The Edit Project dialog for the located project, with the translator's name replaced by a placeholder.
+   * - ``backups_dialog``
+     - ``dialogs.py``
+     - The Backups dialog (Tools, Backups).
+   * - ``restore_dialog``
+     - ``dialogs.py``
+     - The Restore dialog with the first backup selected.
+   * - ``settings_dialog``
+     - ``dialogs.py``
+     - The Preferences dialog.
+   * - ``pos_presets_dialog``
+     - ``dialogs.py``
+     - The annotation presets management dialog.
+   * - ``log_viewer``
+     - ``dialogs.py``
+     - The View Logs window (a non-modal window, grabbed with its frame). It is empty in a fresh Snapshot, so the image is not yet usable.
+   * - ``help_center``
+     - ``dialogs.py``
+     - The Help Center window.
    * - ``refused_move_warning``
      - ``dialogs.py``
      - The warning shown when Add Sentence, Before is refused on a chapter

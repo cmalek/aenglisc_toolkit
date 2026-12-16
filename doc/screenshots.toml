@@ -118,8 +118,11 @@ height = 331
 [[shot]]
 id = "help-center"
 file = "screenshot-help-center.png"
-width = 1201
-height = 829
+width = 1200
+height = 832
+scene = "help_center"
+project = "Judith"
+locator = { chapter = 1, section = 1 }
 
 [[shot]]
 id = "idiom-selection"
@@ -146,8 +149,11 @@ height = 280
 [[shot]]
 id = "new-project-dialog"
 file = "screenshot-new-project-dialog.png"
-width = 602
-height = 784
+width = 600
+height = 776
+scene = "new_project_dialog"
+project = "Judith"
+locator = { chapter = 1, section = 1 }
 
 [[shot]]
 id = "notes"
@@ -165,8 +171,11 @@ height = 1007
 [[shot]]
 id = "pos-presets-dialog"
 file = "screenshot-pos-presets-dialog.png"
-width = 601
-height = 730
+width = 600
+height = 788
+scene = "pos_presets_dialog"
+project = "Judith"
+locator = { chapter = 1, section = 1 }
 needs_review = true
 
 [[shot]]
@@ -199,7 +208,10 @@ needs_review = true
 id = "settings"
 file = "screenshot-settings.png"
 width = 560
-height = 500
+height = 532
+scene = "settings_dialog"
+project = "Judith"
+locator = { chapter = 1, section = 1 }
 needs_review = true
 
 [[shot]]
@@ -318,8 +330,11 @@ needs_review = true
 [[shot]]
 id = "open-project-dialog"
 file = "screenshot-open-project-dialog.png"
-width = 760
-height = 520
+width = 620
+height = 592
+scene = "open_project_dialog"
+project = "Judith"
+locator = { chapter = 1, section = 1 }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -329,7 +344,10 @@ needs_review = true
 id = "edit-project-dialog"
 file = "screenshot-edit-project-dialog.png"
 width = 640
-height = 420
+height = 672
+scene = "edit_project_dialog"
+project = "Judith"
+locator = { chapter = 1, section = 1 }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -515,8 +533,11 @@ needs_review = true
 [[shot]]
 id = "backups-dialog"
 file = "screenshot-backups-dialog.png"
-width = 760
-height = 380
+width = 800
+height = 632
+scene = "backups_dialog"
+project = "Judith"
+locator = { chapter = 1, section = 1 }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -525,8 +546,11 @@ needs_review = true
 [[shot]]
 id = "restore-dialog"
 file = "screenshot-restore-dialog.png"
-width = 760
-height = 380
+width = 700
+height = 532
+scene = "restore_dialog"
+project = "Judith"
+locator = { chapter = 1, section = 1 }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -535,6 +559,9 @@ needs_review = true
 [[shot]]
 id = "log-viewer"
 file = "screenshot-log-viewer.png"
-width = 1100
-height = 700
+width = 920
+height = 652
+scene = "log_viewer"
+project = "Judith"
+locator = { chapter = 1, section = 1 }
 needs_review = true

@@ -17,8 +17,8 @@ stands in for each new shot until it is taken. Each shot also has an entry in
 | `screenshot-file-menu.png` | quickstart, projects | 344x220 | Judith; popup scene; Export submenu opened | The File menu open with the Export submenu expanded: Project file..., Old English..., Translation..., DOCX... (Ctrl+Shift+E). |
 | `screenshot-edit-menu.png` | updating, annotation | 248x372 | Judith, second sentence selected; popup scene | The Edit menu open: Edit Project..., Append OE text... and the sentence actions that used to live in the Sentence menu, with shortcuts. |
 | `screenshot-view-menu.png` | annotation, faq | 209x124 | Judith; popup scene | The View menu open: Word Details (Ctrl+Shift+D), Full Translation (Ctrl+Shift+F), View Logs, Reset Layout. |
-| `screenshot-open-project-dialog.png` | projects, installation | 760x520 | modal dialog scene | The restyled Open project dialog with several projects listed, the search box, the sort menu, the "+ New project" button and Open. |
-| `screenshot-edit-project-dialog.png` | projects | 640x420 | modal dialog scene | The Edit Project dialog with the Source help line and Cancel/Save. |
+| `screenshot-open-project-dialog.png` | projects, installation | 620x592 | modal dialog scene | The restyled Open project dialog with several projects listed, the search box, the sort menu, the "+ New project" button and Open. |
+| `screenshot-edit-project-dialog.png` | projects | 640x672 | modal dialog scene | The Edit Project dialog with the Source help line and Cancel/Save. |
 | `screenshot-mark-as-pill-states.png` | headings, project_organization | 947x300 | a project with a chapter heading; composite of three card headers; make it a composite once scenes exist | Three sentence-card headers stacked: the pill reading "Mark as", "Section start" and "Chapter heading". |
 | `screenshot-annotate-dialog.png` | quickstart, annotation | 640x760 | modal dialog scene | The single-form Annotate dialog on a noun: word at the top, Grammar section with the POS combo and the Apply preset ▾ button visible. |
 | `screenshot-annotate-dialog-review.png` | annotation | 640x700 | modal dialog scene; small-screen size | The Annotate dialog in a 1280x720 window, scrolled to Meaning and Review: Confidence slider at 60%, TODO ticked, pinned footer visible. |
@@ -37,9 +37,9 @@ stands in for each new shot until it is taken. Each shot also has an entry in
 | `screenshot-full-translation-details-dock.png` | translation | 1291x700 | composite of two crops; make it a composite once scenes exist | Two crops: the Word details dock open on the right with a word selected, and the dock detached. |
 | `screenshot-project-info.png` | translation | 520x420 | modal dialog scene | The Project info dialog opened from the Full Translation window. |
 | `screenshot-export-pdf-button.png` | translation | 1291x120 | window scene | The Full Translation toolbar with Export PDF highlighted. |
-| `screenshot-backups-dialog.png` | backups | 760x380 | modal dialog scene | Tools -> Backups... showing the five-column table of backups. |
-| `screenshot-restore-dialog.png` | backups | 760x380 | modal dialog scene | Tools -> Restore... with one row selected and OK/Cancel visible. |
-| `screenshot-log-viewer.png` | faq | 1100x700 | window scene | The View Logs window. |
+| `screenshot-backups-dialog.png` | backups | 800x632 | modal dialog scene | Tools -> Backups... showing the five-column table of backups. |
+| `screenshot-restore-dialog.png` | backups | 700x532 | modal dialog scene | Tools -> Restore... with one row selected and OK/Cancel visible. |
+| `screenshot-log-viewer.png` | faq | 920x652 | window scene | The View Logs window. |
 
 Shots that need two or more chapters (`main-toolbar`, `go-menu`) are taken in
 Judith. Their scenes use `split_into_chapters` (`qtscreenshotter/scenes/_structure.py`),
@@ -59,8 +59,8 @@ the sentence-card header and the dialogs.
 | `screenshot-dark.png` | (themes input) | Retake. Still the old UI. `screenshot-light.png` is current. |
 | `screenshot-mark-as-menu.png` | project_organization | Retake. The card header now has a structure pill, not a Mark as button. Also retake if the open menu lists a heading. **Chapter Start** is the split that begins a new chapter, separate from **Chapter heading**. |
 | `screenshot-chapter-section-toolbar.png` | project_organization | Replaced by `main-toolbar` and `breadcrumb-one-chapter`. |
-| `screenshot-help-center.png` | project_organization | Low priority retake: the topic list has grown. |
-| `screenshot-new-project-dialog.png` | projects | Content accurate. Retake only if the dialog chrome changed. |
+| `screenshot-help-center.png` | project_organization | 1200x832
+| `screenshot-new-project-dialog.png` | projects | 600x776
 | `screenshot-annotation-modal.png` | annotation | Replaced by `annotate-dialog`. The old layout had boxed sections. The dialog is now one scrolling form. |
 | `screenshot-idiom-selection.png` | annotation | Retake. The selection is right, the card chrome is old. |
 | `screenshot-annotation-sidebar.png` | annotation | Retake. Old full window, no Edit annotation button or ⋯ menu. |
