@@ -26,6 +26,7 @@ COMMANDS: dict[str, str] = {
     "bootstrap": "create the shot list from existing screenshot PNGs",
     "check": "validate the shot list and scenes without capturing",
     "status": "report which screenshots are stale or missing",
+    "accept": "record that every screenshot was reviewed, clearing 'stale'",
     "capture": "retake screenshots into the staging area",
     "promote": "copy staged screenshots into the documentation",
 }
@@ -118,11 +119,12 @@ def _register_commands() -> None:
     from qtscreenshotter.bootstrap import run_bootstrap  # noqa: PLC0415
     from qtscreenshotter.capture import run_capture, run_promote  # noqa: PLC0415
     from qtscreenshotter.check import run_check  # noqa: PLC0415
-    from qtscreenshotter.status import run_status  # noqa: PLC0415
+    from qtscreenshotter.status import run_accept, run_status  # noqa: PLC0415
 
     register_handler("bootstrap", run_bootstrap)
     register_handler("check", run_check)
     register_handler("status", run_status)
+    register_handler("accept", run_accept)
     register_handler("capture", run_capture)
     register_handler("promote", run_promote)
 

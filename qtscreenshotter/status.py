@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 import subprocess
+from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -23,6 +24,10 @@ if TYPE_CHECKING:
 
 #: Directory, relative to the repo root, holding the documentation images.
 STATIC_DIR = "doc/source/_static"
+
+#: Stamp file, inside :data:`STATIC_DIR`, written by ``accept``. Images count
+#: as no older than its last change, so a person's review clears "stale".
+ACCEPT_STAMP = "screenshots.accepted"
 
 #: Source trees whose change makes every window Shot stale.
 _WATCHED = ("oeapp/ui", "oeapp/themes")
@@ -311,8 +316,37 @@ def run_status(args: argparse.Namespace) -> int:
         args.repo,
         shotlist,
         git_clock,
-        lambda png: git_clock.latest([png]) or png.stat().st_mtime,
+        lambda png: max(
+            git_clock.latest([png]) or png.stat().st_mtime,
+            git_clock.latest([args.repo / STATIC_DIR / ACCEPT_STAMP]),
+        ),
     )
     for shot, status in reporter.report():
         log.info("status", shot=shot.id, status=status.value, file=shot.file)
+    return 0
+
+
+def run_accept(args: argparse.Namespace) -> int:
+    """
+    Run the ``accept`` command: record that a person reviewed every image.
+
+    Args:
+        args: Parsed arguments with ``repo``.
+
+    Returns:
+        ``0``.
+
+    Side Effects:
+        Rewrites the stamp file in the documentation image directory; commit
+        it for ``status`` to treat every image as current.
+
+    """
+    stamp = args.repo / STATIC_DIR / ACCEPT_STAMP
+    stamp.write_text(
+        "Written by 'qtscreenshotter accept'. Images are treated as no older "
+        "than this file's last commit.\n"
+        f"Accepted: {datetime.now(tz=UTC).isoformat(timespec='seconds')}\n",
+        encoding="utf-8",
+    )
+    log.info("accepted", stamp=str(stamp))
     return 0

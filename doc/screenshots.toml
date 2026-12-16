@@ -20,7 +20,6 @@ scene = "token_selected_window"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 text = { token = "munuc" }
-needs_review = true
 
 [[shot]]
 id = "apply-remembered-menu"
@@ -49,7 +48,6 @@ height = 832
 scene = "full_translation_window"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
-needs_review = true
 
 [[shot]]
 id = "heading-chapter-menu"
@@ -190,7 +188,6 @@ height = 788
 scene = "pos_presets_dialog"
 project = "Judith"
 locator = { chapter = 1, section = 1 }
-needs_review = true
 
 [[shot]]
 id = "propagate-context-menu"
@@ -220,7 +217,6 @@ height = 632
 scene = "remembered_dialog_global"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
-needs_review = true
 
 [[shot]]
 id = "settings"
@@ -230,7 +226,6 @@ height = 532
 scene = "settings_dialog"
 project = "Judith"
 locator = { chapter = 1, section = 1 }
-needs_review = true
 
 [[shot]]
 id = "themes"
@@ -262,7 +257,6 @@ height = 60
 scene = "main_toolbar"
 project = "Judith"
 locator = { chapter = 1, section = 1 }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The same toolbar in a one-chapter project: the Chapter segment is hidden and the breadcrumb reads `Project / Section ▾`.
@@ -276,7 +270,6 @@ height = 60
 scene = "breadcrumb_toolbar"
 project = "Judith"
 locator = { chapter = 1, section = 1 }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The Section drop-down in the breadcrumb open on a verse project, listing `Lines N-M` entries.
@@ -290,7 +283,6 @@ height = 136
 scene = "breadcrumb_section_menu"
 project = "Judith"
 locator = { chapter = 1, section = 1 }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The Go menu open: Previous/Next Section and Previous/Next Chapter with their shortcuts.
@@ -304,7 +296,6 @@ height = 98
 scene = "go_menu"
 project = "Judith"
 locator = { chapter = 1, section = 1 }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The File menu open with the Export submenu expanded: Project file..., Old English..., Translation..., DOCX... (Ctrl+Shift+E).
@@ -317,7 +308,6 @@ height = 220
 scene = "file_menu"
 project = "Judith"
 locator = { chapter = 1, section = 1 }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The Edit menu open: Edit Project..., Append OE text... and the sentence actions that used to live in the Sentence menu, with shortcuts.
@@ -330,7 +320,6 @@ height = 372
 scene = "edit_menu"
 project = "Judith"
 locator = { chapter = 1, section = 1, sentence = 2 }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The View menu open: Word Details (Ctrl+Shift+D), Full Translation (Ctrl+Shift+F), View Logs, Reset Layout.
@@ -343,7 +332,6 @@ height = 124
 scene = "view_menu"
 project = "Judith"
 locator = { chapter = 1, section = 1 }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The restyled Open project dialog with several projects listed, the search box, the sort menu, the "+ New project" button and Open.
@@ -356,7 +344,6 @@ height = 592
 scene = "open_project_dialog"
 project = "Judith"
 locator = { chapter = 1, section = 1 }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The Edit Project dialog with the Source help line and Cancel/Save.
@@ -369,7 +356,6 @@ height = 672
 scene = "edit_project_dialog"
 project = "Judith"
 locator = { chapter = 1, section = 1 }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: Three sentence-card headers stacked: the pill reading "Mark as", "Section start" and "Chapter heading".
@@ -383,7 +369,6 @@ height = 87
 scene = "mark_as_pill_states"
 project = "The Institutes of Polity (2)"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "The Institutes" }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The single-form Annotate dialog on a noun: word at the top, Grammar section with the POS combo and the Apply preset ▾ button visible.
@@ -397,7 +382,6 @@ scene = "annotate_dialog"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 text = { token = "munuc", pos = "Noun" }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The Annotate dialog in a 1280x720 window, scrolled to Meaning and Review: Confidence slider at 60%, TODO ticked, pinned footer visible.
@@ -412,7 +396,6 @@ scene = "annotate_dialog_review"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 text = { token = "munuc", pos = "Noun" }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The Annotate dialog for an idiom: the "Idiom:" header with the underlined, clickable word buttons.
@@ -426,7 +409,6 @@ scene = "annotate_dialog_idiom"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 text = { start = "swyðe", end = "ġelǣred" }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The information dialog "N words updated to match ..." after Propagate annotation.
@@ -439,7 +421,6 @@ height = 178
 scene = "propagate_result_dialog"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The Annotate dialog with Noun chosen and the Apply preset ▾ menu open: two presets, a separator, Manage presets... last.
@@ -453,7 +434,6 @@ scene = "apply_preset_menu"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 text = { token = "munuc", pos = "Noun" }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The POS Presets window on the Verb tab with a preset selected and Edit clicked, so the detail form shows its values.
@@ -467,7 +447,6 @@ scene = "presets_manage_edit"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 text = { pos = "Verb (V)", preset = "past:ind:pl" }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The dialog "Remember Annotation: wæs" with Confidence, TODO and Sense shown and the preset controls disabled.
@@ -481,7 +460,6 @@ scene = "remember_mode_dialog"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 text = { token = "wæs" }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: Project Remembered Annotations with a part-of-speech filter applied, or the "No entries match the filter." state.
@@ -495,7 +473,6 @@ scene = "remembered_dialog_project"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 text = { pos = "V" }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The "Apply Remembered Annotations" summary dialog showing the updated and skipped counts.
@@ -508,7 +485,6 @@ height = 335
 scene = "apply_remembered_result"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The Full Translation window on a verse chapter: verse line numbers in the gutter and the caesura gap.
@@ -522,7 +498,6 @@ height = 832
 scene = "full_translation_window"
 project = "Judith"
 locator = { chapter = 1, section = 1 }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: Three crops of the toolbar switch: Old English, Side by side, Modern English, each with the active segment visible.
@@ -535,7 +510,6 @@ height = 168
 scene = "full_translation_modes"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: Full Translation with "cyn" typed in search, the counter at "2 / 7", the Current Match orange and underlined and the others yellow.
@@ -549,7 +523,6 @@ scene = "full_translation_search"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 text = { query = "cyn" }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: Full Translation with the Notes section expanded, pills visible and one note selected; the Notes button with its badge.
@@ -563,7 +536,6 @@ scene = "full_translation_notes"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 text = { note = "1" }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: Two crops: the Word details dock open on the right with a word selected, and the dock detached.
@@ -577,7 +549,6 @@ scene = "full_translation_details_dock"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 text = { token = "munuc" }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The Project info dialog opened from the Full Translation window.
@@ -590,7 +561,6 @@ height = 422
 scene = "project_info_dialog"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The Full Translation toolbar with Export PDF highlighted.
@@ -603,7 +573,6 @@ height = 56
 scene = "full_translation_toolbar"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: Tools -> Backups... showing the five-column table of backups.
@@ -616,7 +585,6 @@ height = 632
 scene = "backups_dialog"
 project = "Judith"
 locator = { chapter = 1, section = 1 }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: Tools -> Restore... with one row selected and OK/Cancel visible.
@@ -629,7 +597,6 @@ height = 532
 scene = "restore_dialog"
 project = "Judith"
 locator = { chapter = 1, section = 1 }
-needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The View Logs window.
@@ -642,7 +609,6 @@ height = 652
 scene = "log_viewer"
 project = "Judith"
 locator = { chapter = 1, section = 1 }
-needs_review = true
 
 # Kept last with the other large-window Shot: shrinking the window back to the
 # default size right after one of these hangs the next Shot.
@@ -659,7 +625,6 @@ scene = "details_dock_menu"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 text = { token = "munuc" }
-needs_review = true
 
 # Kept last: the two-window layout leaves the next dialog placed off screen, so
 # no other Shot may follow it in the same worker run.
@@ -675,4 +640,3 @@ scene = "save_as_preset_dialog"
 project = "Ælfric's Life of St. Edmund"
 locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 text = { token = "cōm", pos = "Verb" }
-needs_review = true
