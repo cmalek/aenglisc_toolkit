@@ -26,8 +26,12 @@ height = 791
 [[shot]]
 id = "annotation-sidebar"
 file = "screenshot-annotation-sidebar.png"
-width = 1336
-height = 1004
+width = 1337
+height = 1006
+scene = "token_selected_window"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+text = { token = "munuc" }
 needs_review = true
 
 [[shot]]
@@ -127,8 +131,12 @@ locator = { chapter = 1, section = 1 }
 [[shot]]
 id = "idiom-selection"
 file = "screenshot-idiom-selection.png"
-width = 968
-height = 318
+width = 947
+height = 320
+scene = "idiom_selection_card"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+text = { start = "swyðe", end = "ġelǣred" }
 
 [[shot]]
 id = "light"
@@ -404,12 +412,17 @@ needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
 # Shows: The Word details dock with a token selected, showing Edit annotation... and the ⋯ menu open with Remember globally, Remember for project, Propagate annotation and Force propagate meaning.
-# Note: popup scene
+# Note: popup scene; the window is nearly screen-wide so the menu opens leftwards inside it instead of over the desktop
 [[shot]]
 id = "details-dock-actions"
 file = "screenshot-details-dock-actions.png"
-width = 420
-height = 520
+width = 350
+height = 918
+window_size = [1728, 1000]
+scene = "details_dock_menu"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+text = { token = "munuc" }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.

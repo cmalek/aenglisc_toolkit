@@ -248,6 +248,18 @@ Scene names must match a function registered in ``qtscreenshotter/scenes/``.
      - ``annotation.py``
      - The dialog for a new idiom over the tokens ``text.start`` to
        ``text.end``.
+   * - ``token_selected_window``
+     - ``selection.py``
+     - The main window with the token named by ``text.token`` selected and the
+       Word details dock filled in.
+   * - ``idiom_selection_card``
+     - ``selection.py``
+     - One sentence card with the tokens ``text.start`` to ``text.end``
+       highlighted as an idiom selection.
+   * - ``details_dock_menu``
+     - ``selection.py``
+     - The Word details dock with the more actions menu open. Needs a
+       ``window_size`` near the screen width so the menu stays inside the window.
    * - ``refused_move_warning``
      - ``dialogs.py``
      - The warning shown when Add Sentence, Before is refused on a chapter

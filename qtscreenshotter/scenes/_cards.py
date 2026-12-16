@@ -77,3 +77,47 @@ def visible_card(ctx: SceneContext, card: QWidget) -> QRect:
     """
     viewport = cast("Any", ctx.window).main_column.viewport()
     return ctx.region(card).intersected(ctx.region(viewport))
+
+
+def token_named(card: Any, surface: str) -> Any:
+    """
+    Return the card's sentence token with the given surface form.
+
+    Args:
+        card: The sentence card.
+        surface: The token's surface text.
+
+    Returns:
+        The token.
+
+    Raises:
+        CardSceneError: If the sentence has no such token.
+
+    """
+    for token in card.sentence.tokens:
+        if token.surface == surface:
+            return token
+    msg = f"The located sentence has no token {surface!r}"
+    raise CardSceneError(msg)
+
+
+def shot_text(ctx: SceneContext, key: str) -> str:
+    """
+    Return a required entry of the Shot's ``text`` table.
+
+    Args:
+        ctx: The scene context.
+        key: The entry's name.
+
+    Returns:
+        The entry's value.
+
+    Raises:
+        CardSceneError: If the Shot does not provide it.
+
+    """
+    try:
+        return ctx.text[key]
+    except KeyError:
+        msg = f"The Shot's text table has no {key!r} entry"
+        raise CardSceneError(msg) from None

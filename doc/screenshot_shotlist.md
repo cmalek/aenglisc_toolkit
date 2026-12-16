@@ -23,7 +23,7 @@ stands in for each new shot until it is taken. Each shot also has an entry in
 | `screenshot-annotate-dialog.png` | quickstart, annotation | 560x792 | modal dialog scene | The single-form Annotate dialog on a noun: word at the top, Grammar section with the POS combo and the Apply preset ▾ button visible. |
 | `screenshot-annotate-dialog-review.png` | annotation | 560x792 | modal dialog scene; small-screen size | The Annotate dialog in a 1280x720 window, scrolled to Meaning and Review: Confidence slider at 60%, TODO ticked, pinned footer visible. |
 | `screenshot-annotate-dialog-idiom.png` | annotation | 560x792 | modal dialog scene | The Annotate dialog for an idiom: the "Idiom:" header with the underlined, clickable word buttons. |
-| `screenshot-details-dock-actions.png` | annotation | 420x520 | popup scene | The Word details dock with a token selected, showing Edit annotation... and the ⋯ menu open with Remember globally, Remember for project, Propagate annotation and Force propagate meaning. |
+| `screenshot-details-dock-actions.png` | annotation | 357x918 | popup scene; main window 1728x1000 so the menu stays on screen | The Word details dock with a token selected, showing Edit annotation... and the ⋯ menu open with Remember globally, Remember for project, Propagate annotation and Force propagate meaning. |
 | `screenshot-propagate-result-dialog.png` | annotation | 520x200 | modal dialog scene | The information dialog "N words updated to match ..." after Propagate annotation. |
 | `screenshot-apply-preset-menu.png` | presets | 520x300 | popup scene; replaces annotation-preset-dropdown | The Annotate dialog with Noun chosen and the Apply preset ▾ menu open: two presets, a separator, Manage presets... last. |
 | `screenshot-presets-manage-edit.png` | presets | 920x600 | modal dialog scene | The POS Presets window on the Verb tab with a preset selected and Edit clicked, so the detail form shows its values. |
@@ -62,8 +62,8 @@ the sentence-card header and the dialogs.
 | `screenshot-help-center.png` | project_organization | 1200x832
 | `screenshot-new-project-dialog.png` | projects | 600x776
 | `screenshot-annotation-modal.png` | annotation | Replaced by `annotate-dialog`. The old layout had boxed sections. The dialog is now one scrolling form. |
-| `screenshot-idiom-selection.png` | annotation | Retake. The selection is right, the card chrome is old. |
-| `screenshot-annotation-sidebar.png` | annotation | Retake. Old full window, no Edit annotation button or ⋯ menu. |
+| `screenshot-idiom-selection.png` | annotation | Retaken, 947x320 (`idiom_selection_card`). |
+| `screenshot-annotation-sidebar.png` | annotation | Retaken, 1337x1006 (`token_selected_window`), with the Edit annotation button visible. |
 | `screenshot-propagate-context-menu.png` | annotation | Low priority retake. Menu entries are right, card chrome is old. |
 | `screenshot-annotation-preset-dropdown.png` | presets | Replaced by `apply-preset-menu`. |
 | `screenshot-save-as-preset-button.png` | presets | Retake. The button is now **Save as preset** in the dialog footer. |
