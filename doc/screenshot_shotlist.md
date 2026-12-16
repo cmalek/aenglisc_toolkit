@@ -11,8 +11,8 @@ stands in for each new shot until it is taken. Each shot also has an entry in
 | File | Page(s) | Size (pt) | Project and setup | What to capture |
 | --- | --- | --- | --- | --- |
 | `screenshot-main-toolbar.png` | project_organization, quickstart | 1337x60 | Judith; the scene splits it into 3 chapters in the Snapshot (second-chapter helper) | Top of the main window: breadcrumb `Project / Chapter ▾ / Section ▾` with the section arrows, the search field with scope chip and match counter, and the Full translation button. Project with 2+ chapters. Replaces chapter-section-toolbar. |
-| `screenshot-breadcrumb-one-chapter.png` | project_organization | 1337x72 | any single-chapter project; no setup needed | The same toolbar in a one-chapter project: the Chapter segment is hidden and the breadcrumb reads `Project / Section ▾`. |
-| `screenshot-breadcrumb-section-menu.png` | project_organization, headings | 520x300 | a verse project (Judith, The Seafarer or The Battle of Maldon); popup scene; replaces screenshot-verse-section-menu | The Section drop-down in the breadcrumb open on a verse project, listing `Lines N-M` entries. |
+| `screenshot-breadcrumb-one-chapter.png` | project_organization | 1337x60 | any single-chapter project; no setup needed | The same toolbar in a one-chapter project: the Chapter segment is hidden and the breadcrumb reads `Project / Section ▾`. |
+| `screenshot-breadcrumb-section-menu.png` | project_organization, headings | 1337x136 | a verse project (Judith, The Seafarer or The Battle of Maldon); popup scene; replaces screenshot-verse-section-menu | The Section drop-down in the breadcrumb open on a verse project, listing `Lines N-M` entries. |
 | `screenshot-go-menu.png` | project_organization | 200x98 | Judith, split into 3 chapters in the Snapshot, on the second chapter; popup scene; shortcuts shown | The Go menu open: Previous/Next Section and Previous/Next Chapter with their shortcuts. |
 | `screenshot-file-menu.png` | quickstart, projects | 344x220 | Judith; popup scene; Export submenu opened | The File menu open with the Export submenu expanded: Project file..., Old English..., Translation..., DOCX... (Ctrl+Shift+E). |
 | `screenshot-edit-menu.png` | updating, annotation | 248x372 | Judith, second sentence selected; popup scene | The Edit menu open: Edit Project..., Append OE text... and the sentence actions that used to live in the Sentence menu, with shortcuts. |
@@ -30,12 +30,12 @@ stands in for each new shot until it is taken. Each shot also has an entry in
 | `screenshot-remember-mode-dialog.png` | remembered_annotations | 560x792 | modal dialog scene | The dialog "Remember Annotation: wæs" with Confidence, TODO and Sense shown and the preset controls disabled. |
 | `screenshot-remembered-project-window.png` | remembered_annotations | 920x632 | modal dialog scene | Project Remembered Annotations with a part-of-speech filter applied, or the "No entries match the filter." state. |
 | `screenshot-apply-remembered-result.png` | remembered_annotations | 420x335 | modal dialog scene | The "Apply Remembered Annotations" summary dialog showing the updated and skipped counts. |
-| `screenshot-full-translation-verse.png` | translation | 1291x800 | a verse project; window scene | The Full Translation window on a verse chapter: verse line numbers in the gutter and the caesura gap. |
+| `screenshot-full-translation-verse.png` | translation | 1200x832 | a verse project; window scene | The Full Translation window on a verse chapter: verse line numbers in the gutter and the caesura gap. |
 | `screenshot-full-translation-modes.png` | translation | 1291x300 | composite of three crops; make it a composite once scenes exist | Three crops of the toolbar switch: Old English, Side by side, Modern English, each with the active segment visible. |
-| `screenshot-full-translation-search.png` | translation | 1291x520 | window scene with typed text | Full Translation with "cyn" typed in search, the counter at "2 / 7", the Current Match orange and underlined and the others yellow. |
-| `screenshot-full-translation-notes.png` | translation | 1291x700 | window scene | Full Translation with the Notes section expanded, pills visible and one note selected; the Notes button with its badge. |
+| `screenshot-full-translation-search.png` | translation | 1200x832 | window scene with typed text | Full Translation with "cyn" typed in search, the counter at "2 / 17", the Current Match orange and underlined and the others yellow. |
+| `screenshot-full-translation-notes.png` | translation | 1200x832 | window scene | Full Translation with the Notes section expanded, pills visible and one note selected; the Notes button with its badge. |
 | `screenshot-full-translation-details-dock.png` | translation | 1291x700 | composite of two crops; make it a composite once scenes exist | Two crops: the Word details dock open on the right with a word selected, and the dock detached. |
-| `screenshot-project-info.png` | translation | 520x420 | modal dialog scene | The Project info dialog opened from the Full Translation window. |
+| `screenshot-project-info.png` | translation | 460x422 | modal dialog scene | The Project info dialog opened from the Full Translation window. |
 | `screenshot-export-pdf-button.png` | translation | 1291x120 | window scene | The Full Translation toolbar with Export PDF highlighted. |
 | `screenshot-backups-dialog.png` | backups | 800x632 | modal dialog scene | Tools -> Backups... showing the five-column table of backups. |
 | `screenshot-restore-dialog.png` | backups | 700x532 | modal dialog scene | Tools -> Restore... with one row selected and OK/Cancel visible. |
@@ -69,7 +69,7 @@ the sentence-card header and the dialogs.
 | `screenshot-save-as-preset-button.png` | presets | Retake. The button is now **Save as preset** in the dialog footer. |
 | `screenshot-remember-context-menu.png` | remembered_annotations | Retaken (`token_context_menu`), cropped to the menu. |
 | `screenshot-apply-remembered-menu.png` | remembered_annotations | Retaken, 263x172 (`apply_remembered_menu`), a free-standing Tools menu. |
-| `screenshot-full-translation.png` | translation | Retake. Old window. Take it in Side by side mode with the new gutter. |
+| `screenshot-full-translation.png` | translation | Retaken, 1200x832 (`full_translation_window`), Side by side with the new gutter. |
 | `screenshot-notes.png` | translation | Retake. Old card and Notes panel. |
 | `screenshot-pdf-glossary.png` | translation | Not checked against the app. Look at it when retaking the others. |
 

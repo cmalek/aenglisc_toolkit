@@ -62,8 +62,11 @@ locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣr
 [[shot]]
 id = "full-translation"
 file = "screenshot-full-translation.png"
-width = 1291
-height = 952
+width = 1200
+height = 832
+scene = "full_translation_window"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 needs_review = true
 
 [[shot]]
@@ -279,7 +282,10 @@ needs_review = true
 id = "breadcrumb-one-chapter"
 file = "screenshot-breadcrumb-one-chapter.png"
 width = 1337
-height = 72
+height = 60
+scene = "breadcrumb_toolbar"
+project = "Judith"
+locator = { chapter = 1, section = 1 }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -289,8 +295,11 @@ needs_review = true
 [[shot]]
 id = "breadcrumb-section-menu"
 file = "screenshot-breadcrumb-section-menu.png"
-width = 520
-height = 300
+width = 1337
+height = 136
+scene = "breadcrumb_section_menu"
+project = "Judith"
+locator = { chapter = 1, section = 1 }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -528,8 +537,11 @@ needs_review = true
 [[shot]]
 id = "full-translation-verse"
 file = "screenshot-full-translation-verse.png"
-width = 1291
-height = 800
+width = 1200
+height = 832
+scene = "full_translation_window"
+project = "Judith"
+locator = { chapter = 1, section = 1 }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -546,8 +558,12 @@ kind = "manual"
 [[shot]]
 id = "full-translation-search"
 file = "screenshot-full-translation-search.png"
-width = 1291
-height = 520
+width = 1200
+height = 832
+scene = "full_translation_search"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+text = { query = "cyn" }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -556,8 +572,12 @@ needs_review = true
 [[shot]]
 id = "full-translation-notes"
 file = "screenshot-full-translation-notes.png"
-width = 1291
-height = 700
+width = 1200
+height = 832
+scene = "full_translation_notes"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+text = { note = "1" }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.
@@ -574,8 +594,11 @@ kind = "manual"
 [[shot]]
 id = "project-info"
 file = "screenshot-project-info.png"
-width = 520
-height = 420
+width = 460
+height = 422
+scene = "project_info_dialog"
+project = "Ælfric's Life of St. Edmund"
+locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
 needs_review = true
 
 # NEW (docs rework): placeholder image until retaken. Size is provisional.

@@ -117,7 +117,7 @@ searched.
 .. TODO: screenshot full-translation-search, see doc/screenshot_shotlist.md
 .. thumbnail:: /_static/screenshot-full-translation-search.png
    :alt: The Full Translation window with a search term typed, the counter
-         at 2 / 7, the Current Match in orange and the others in yellow.
+         at 2 / 17, the Current Match in orange and the others in yellow.
 
 Notes
 -----

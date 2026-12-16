@@ -288,6 +288,24 @@ Scene names must match a function registered in ``qtscreenshotter/scenes/``.
      - ``selection.py``
      - The right-click menu on the token ``text.token``, cropped to the menu.
        The click is a real context-menu event, so the entries match the app.
+   * - ``full_translation_window``
+     - ``full_translation.py``
+     - The Full Translation window on the located project. The translator's name is swapped for a placeholder in the Snapshot while the window is open.
+   * - ``full_translation_search``
+     - ``full_translation.py``
+     - The window with ``text.query`` typed in the search box and the second match shown.
+   * - ``full_translation_notes``
+     - ``full_translation.py``
+     - The window with the Notes section open and note ``text.note`` chosen.
+   * - ``project_info_dialog``
+     - ``full_translation.py``
+     - The Project info dialog opened from the Full Translation window.
+   * - ``breadcrumb_toolbar``
+     - ``breadcrumb.py``
+     - The header toolbar as the project is. Use a one-chapter project for the Project / Section form.
+   * - ``breadcrumb_section_menu``
+     - ``breadcrumb.py``
+     - The toolbar with the Section drop-down open.
    * - ``refused_move_warning``
      - ``dialogs.py``
      - The warning shown when Add Sentence, Before is refused on a chapter
