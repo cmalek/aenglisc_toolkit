@@ -1,0 +1,207 @@
+.. _tooling__shotlist:
+
+=====================
+Shot List file format
+=====================
+
+The Shot List is ``doc/screenshots.toml``. It is plain TOML with an optional
+``[defaults]`` table and one ``[[shot]]`` table per image. The loader is strict:
+a key it does not know, a wrong type, a duplicate ``id`` or ``file``, or a
+composite that names a missing input is an error, and every command that reads
+the file stops with a message naming the Shot and the key.
+
+Comments carry the reasons for sizes and project choices, so edit the file by
+hand or with the :doc:`shot_list_skill`. Do not load it and dump it back: that
+deletes every comment.
+
+A complete example
+==================
+
+.. code-block:: toml
+
+   [defaults]
+   window = [1337, 1006]
+
+   # Whole main window, light theme. Pilot Shot for the plain-window case.
+   [[shot]]
+   id = "light"
+   file = "screenshot-light.png"
+   scene = "main_window"
+   width = 1337
+   height = 1006
+   project = "Ælfric's Life of St. Edmund"
+   locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+
+   # Dark twin of the Shot above.
+   [[shot]]
+   id = "dark"
+   file = "screenshot-dark.png"
+   scene = "main_window"
+   theme = "dark"
+   width = 1337
+   height = 1006
+   project = "Ælfric's Life of St. Edmund"
+   locator = { chapter = 1, section = 1, sentence = 1, expect = "Sum swyðe ġelǣred munuc" }
+
+   # Light and dark joined at a seam.
+   [[shot]]
+   id = "themes"
+   file = "screenshot-themes.png"
+   kind = "composite"
+   inputs = ["light", "dark"]
+   split = 0.515
+   width = 1337
+   height = 1006
+
+Top-level keys
+==============
+
+Only ``shot`` and ``defaults`` are allowed at the top level.
+
+``[defaults]``
+--------------
+
+``window``
+    ``[width, height]`` in points: the main window size used by Shots that do not
+    set ``window_size``. If absent, ``[1337, 1006]``.
+
+``[[shot]]`` keys
+=================
+
+.. list-table::
+   :header-rows: 1
+   :widths: 18 14 68
+
+   * - Key
+     - Type
+     - Meaning
+   * - ``id``
+     - string
+     - Required. Unique. By convention the filename without ``screenshot-`` and
+       ``.png``. Used by ``--only``.
+   * - ``file``
+     - string
+     - Required. Unique. Output filename in ``doc/source/_static/``, named
+       ``screenshot-<id>.png``.
+   * - ``kind``
+     - string
+     - ``window`` (default), ``composite`` or ``manual``. See below.
+   * - ``width``, ``height``
+     - integers
+     - Size in points, at least 1. Required for ``window`` and ``composite``. The
+       image is exactly twice this in pixels.
+   * - ``window_size``
+     - ``[w, h]``
+     - Main window size for this Shot, overriding ``[defaults]``. Use it when a
+       dialog or panel needs a bigger window than the default.
+   * - ``theme``
+     - string
+     - ``light`` (default) or ``dark``. Decides which worker takes the Shot.
+   * - ``scene``
+     - string
+     - Name of a registered scene function. Without it a ``window`` Shot reports
+       ``needs-scene`` and cannot be retaken. Not allowed on a composite.
+   * - ``project``
+     - string
+     - Name of the project in your live database that the Shot is taken in.
+   * - ``locator``
+     - inline table
+     - Where in the project to look. See below.
+   * - ``text``
+     - table of strings
+     - Text a scene types into the UI, for scenes that need it, such as the New
+       Project dialog.
+   * - ``inputs``
+     - list of ids
+     - Composite only, and required there. The Shots it is built from.
+   * - ``split``
+     - number
+     - Composite with exactly two inputs only. Where the seam falls, as a
+       fraction of the width, strictly between 0 and 1.
+   * - ``size_tolerance``
+     - integer
+     - Points of slack allowed between the captured and declared size. Default
+       0. Use it for popups that size themselves to their content.
+   * - ``needs_review``
+     - boolean
+     - ``true`` when the size is a guess or has not been confirmed from a real
+       capture. A flag for people; it does not change what the tool does.
+
+Kinds
+-----
+
+``window``
+    Needs ``width``, ``height`` and, to be retaken, a ``scene``.
+
+``composite``
+    Needs ``width``, ``height`` and ``inputs``. It never has a scene and is built
+    from the staged images of its inputs. ``capture --only <composite>``
+    captures its inputs too.
+
+``manual``
+    Needs nothing else. Listed so ``status`` reports it, and never retaken.
+
+Locator
+-------
+
+.. code-block:: toml
+
+   locator = { chapter = 1, section = 2, sentence = 3, expect = "text in that sentence" }
+
+``chapter``, ``section`` and ``sentence`` are numbers in the order the app shows
+them. ``expect`` is a substring the located sentence's Old English must contain.
+If the project or position does not exist, or ``expect`` is not found, the Shot
+fails with a message saying what was found and what was expected. It never
+captures the wrong sentence. Without ``expect`` a locator still has to resolve,
+but a moved sentence would go unnoticed, so set it for any Shot that shows
+specific text.
+
+Sizes
+-----
+
+Sizes are in points. The captured image must be exactly 2x, and is checked
+against the declared size without any resizing. Three things change a size:
+
+- ``size_tolerance`` allows a few points of difference.
+- ``qtscreenshotter capture --accept-size`` rewrites ``width`` and ``height`` in
+  the file from the captured image, after you have looked at it.
+- Editing the numbers by hand.
+
+``qtscreenshotter bootstrap`` halves the pixel size of a 144 dpi image. For
+images without that tag it records the pixel size and sets ``needs_review =
+true``.
+
+Scenes that exist today
+=======================
+
+Scene names must match a function registered in ``qtscreenshotter/scenes/``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 20 55
+
+   * - Scene
+     - Module
+     - What it captures
+   * - ``main_window``
+     - ``windows.py``
+     - The main window's client area at the located project.
+   * - ``mark_as_menu``
+     - ``menus.py``
+     - The located card with its open "Mark as" pill menu.
+   * - ``refused_move_warning``
+     - ``dialogs.py``
+     - The warning shown when Add Sentence, Before is refused on a chapter
+       heading.
+
+Run ``qtscreenshotter check`` to find any Shot that names a scene that is not
+registered. For how to add a scene, see :ref:`runbook__screenshots_scene`.
+
+How the Shot List relates to the docs
+=====================================
+
+The pages that use a Shot are not stored in the file. ``check`` and ``status``
+find them by scanning ``doc/source/**/*.rst`` for ``thumbnail``, ``image`` and
+``figure`` directives and ``README.md`` for ``![...](...)``, limited to files
+named ``screenshot-*.png``. That keeps the list from going out of date. Prose
+mentions of an image, and ``doc/screenshot_shotlist.md``, are ignored.

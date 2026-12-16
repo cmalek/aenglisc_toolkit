@@ -23,7 +23,7 @@ Handler = Callable[[argparse.Namespace], int]
 
 #: Subcommand names mapped to their help text.
 COMMANDS: dict[str, str] = {
-    "bootstrap": "create or update the shot list from the app's help topics",
+    "bootstrap": "create the shot list from existing screenshot PNGs",
     "check": "validate the shot list and scenes without capturing",
     "status": "report which screenshots are stale or missing",
     "capture": "retake screenshots into the staging area",

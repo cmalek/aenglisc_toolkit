@@ -36,6 +36,14 @@
    runbook/contributing
    runbook/coding_standards
    runbook/packaging
+   runbook/screenshots
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Tooling
+   :hidden:
+
+   tooling/index
 
 .. toctree::
    :maxdepth: 2
