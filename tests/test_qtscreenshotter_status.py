@@ -120,3 +120,13 @@ def test_status_command_without_shotlist(
     err = capsys.readouterr().err
     assert "doc/screenshots.toml" in err
     assert "bootstrap" in err
+
+
+def test_image_clock_decides_image_age(tmp_path: Path) -> None:
+    """An image committed after its sources is fresh whatever its mtime."""
+    _png(tmp_path, "screenshot-a.png", 1.0)
+    shot = Shot(id="a", file="screenshot-a.png", scene="status-test-scene")
+    reporter = StatusReporter(
+        tmp_path, ShotList((shot,)), _clock(50.0), lambda _png: 100.0
+    )
+    assert reporter.report()[0][1] is ShotStatus.FRESH

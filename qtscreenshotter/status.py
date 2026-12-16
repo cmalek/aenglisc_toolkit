@@ -188,6 +188,9 @@ class StatusReporter:
         repo_root: Repository root directory.
         shotlist: The loaded Shot List.
         clock: Returns the latest change time of the given paths.
+        image_clock: Returns when an image last changed; defaults to its
+            mtime. Pass the git clock so a fresh checkout, which resets
+            mtimes, does not make every committed image look old.
 
     """
 
@@ -196,6 +199,7 @@ class StatusReporter:
         repo_root: Path,
         shotlist: ShotList,
         clock: Callable[[Sequence[Path]], float],
+        image_clock: Callable[[Path], float] | None = None,
     ) -> None:
         """
         Store collaborators.
@@ -204,6 +208,8 @@ class StatusReporter:
             repo_root: Repository root directory.
             shotlist: The loaded Shot List.
             clock: Returns the latest change time of the given paths.
+            image_clock: Returns when an image last changed; defaults to its
+                mtime.
 
         """
         #: Repository root directory.
@@ -212,6 +218,8 @@ class StatusReporter:
         self.shotlist = shotlist
         #: Latest-change-time function.
         self.clock = clock
+        #: When an image last changed.
+        self.image_clock = image_clock or (lambda png: png.stat().st_mtime)
 
     def report(self) -> list[tuple[Shot, ShotStatus]]:
         """
@@ -248,7 +256,7 @@ class StatusReporter:
         ]
         if scene_file is not None:
             sources.insert(0, scene_file)
-        if png.stat().st_mtime < self.clock(sources):
+        if self.image_clock(png) < self.clock(sources):
             return ShotStatus.STALE
         return ShotStatus.FRESH
 
@@ -298,7 +306,13 @@ def run_status(args: argparse.Namespace) -> int:
             hint = f" (run 'qtscreenshotter bootstrap' to create {_SHOTLIST_REL})"
         log.error("shot list not loaded", command="status", error=f"{exc}{hint}")  # noqa: TRY400 - expected failure, no traceback
         return 1
-    reporter = StatusReporter(args.repo, shotlist, GitChangeClock(args.repo))
+    git_clock = GitChangeClock(args.repo)
+    reporter = StatusReporter(
+        args.repo,
+        shotlist,
+        git_clock,
+        lambda png: git_clock.latest([png]) or png.stat().st_mtime,
+    )
     for shot, status in reporter.report():
         log.info("status", shot=shot.id, status=status.value, file=shot.file)
     return 0
