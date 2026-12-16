@@ -22,4 +22,4 @@ jobs:
         with:
           python-version: "3.14"
       - run: uv sync --frozen --no-default-groups --group test
-      - run: uv run --frozen pytest -n auto
+      - run: uv run --frozen pytest
