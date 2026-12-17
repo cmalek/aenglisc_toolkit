@@ -11,7 +11,7 @@
     </a>
     <!-- bumpversion rewrites the version below on each release (see .bumpversion.cfg) -->
     <a href="https://github.com/cmalek/aenglisc_toolkit/releases">
-        <img src="https://img.shields.io/badge/release-1.3.1-blue" alt="Latest release">
+        <img src="https://img.shields.io/badge/release-1.4.0-blue" alt="Latest release">
     </a>
     <a href="https://aenglisc-toolkit.readthedocs.io">
         <img src="https://img.shields.io/badge/docs-readthedocs-informational" alt="Documentation">
