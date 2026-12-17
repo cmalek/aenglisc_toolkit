@@ -1,57 +1,61 @@
 CHANGELOG
 =========
 
-1.3.2 (unreleased)
+1.4.0 (2026-12-17)
 ------------------
 
 Enhancements
 ^^^^^^^^^^^^
 
-- The Full Translation window is rebuilt as a table: a gutter with paragraph
-  and verse line numbers, Old English and Modern English columns whose rows line
-  up, and a switch between Old English, Side by side and Modern English. It has
-  a search counter with previous and next, a collapsible Notes section, a
-  Project info dialog, and a Word details dock that can be detached.
-- Old English text now uses the Junicode font (SIL Open Font License) in place
-  of DOE, whose GPL licence does not allow bundling it. All Old English letters
-  and marks in use are covered; line spacing is unchanged.
-- Search now marks the Current Match: the match that **n** and **Shift+n**
-  step from is orange with an underline, and the other matches stay yellow.
-- **n** and **Shift+n** bring the match into view, including across chapters
-  and sections, and say when the search wraps around (ADR 0025).
-- The search counter now counts results (the stops **n** visits), not
-  occurrences, so ``6 / 6`` is the last stop.
-- Reloads (undo, redo, section changes) keep the Current Match instead of
-  returning to the first one.
-- Leaving a search with **Esc** or **Clear** now brings the sentence you were
-  working on back into view, instead of leaving the top of the section showing.
-- The main window has one toolbar: a breadcrumb for Chapter and Section, the
-  search field with its scope chip and match counter, and the Full
-  translation button. The
-  Chapter and Section drop-downs are gone.
-- New Go menu with Previous and Next Section and Chapter. Stepping crosses
-  chapter boundaries; stepping by section skips empty chapters.
-- The menu bar is now File, Edit, View, Go, Tools, Help. **File → Import...**
-  and **File → Export** (Project file..., Old English..., Translation...,
-  DOCX... with **Ctrl+Shift+E**) replace the Project menu's Import and Export
-  and File's DOCX Export.... **Edit** gains Edit Project..., Append OE
-  text... and all the former Sentence menu actions. **View** gains Full
-  Translation and View Logs. The Project, Sentence and Window menus are gone.
-- **Shift+Enter** in the search field steps back to the previous match.
-- The details dock has an **Edit annotation** button and a menu of token actions.
-- The Annotate dialog is a single scrolling form (Grammar, Meaning, Review)
-  that fits a small screen, with the root definition in a wrapping field and a
-  preset menu with Manage presets.
-- Open Project is restyled to match the rest of the application.
-- While a sentence is in Old English edit mode, section and chapter
-  navigation (breadcrumb, Go menu and its shortcuts), search, and the details
-  dock's Edit annotation and ``...`` menu stay enabled but are blocked: the
-  sentence's outline flashes and the status bar says to finish editing first.
-  The third attempt in a row explains how to Save or Cancel. This also fixes
-  an edit being lost, and search staying off, after Previous or Next Section
-  during an edit.
+- **New look.** Light and dark themes are redesigned, with Inter as the interface font and a new **System** option, now the default, that follows your operating system. Old English text now uses the Junicode font (SIL Open Font License), which covers every Old English letter and mark in use.
+- **One toolbar.** A breadcrumb for Chapter and Section (hidden for a one-chapter project), the search field with its scope chip and match counter, and the Full translation button replace the Chapter and Section drop-downs.
+- **New menu bar:** File, Edit, View, Go, Tools, Help. **File → Import...** and **File → Export** (Project file..., Old English..., Translation..., DOCX... with **Ctrl+Shift+E**) replace the old Project menu. **Edit** gains Edit Project..., Append OE text... and the former Sentence menu actions. **View** gains Full Translation and View Logs. The new **Go** menu steps through Previous and Next Section and Chapter, across chapter boundaries and past empty chapters.
+- **Full Translation is rebuilt as a table:** a gutter with paragraph and verse line numbers, Old English and Modern English columns whose rows line up, and a switch between Old English, Side by side and Modern English. It has a search counter with previous and next, a collapsible Notes section, a Project info dialog and a Word details dock that can be detached.
+- **Search shows where you are.** The Current Match, the one **n** and **Shift+n** step from, is orange with an underline. **n**, **Shift+n** and **Shift+Enter** bring the match into view across chapters and sections, and say when the search wraps. The counter counts stops, so ``6 / 6`` is the last one. Undo, redo and section changes keep the Current Match, and leaving a search with **Esc** or **Clear** returns you to the sentence you were working on (ADR 0025).
+- **Highlighting.** A Highlight menu on each card offers four modes with a legend and a Low confidence key. **View → Clear Highlighting** removes them.
+- **Sentence cards.** Edit and Add Note are icon buttons with shortcut tooltips, card actions have keyboard shortcuts, and **Esc** cancels an edit, then clears the selection. Notes appear as footnotes under the card, with small numbered badges in the text. The Modern English box fits the whole translation.
+- **Annotate dialog.** One scrolling form (Grammar, Meaning, Review) that fits a small screen, a wrapping root definition field, and an **Apply preset** menu with Manage presets. The details dock has an **Edit annotation** button and a menu of token actions.
+- **Restyled dialogs.** Open Project, Edit Project (**Ctrl+Enter** saves, titles stay on one line), Preferences (live theme preview, backup limits and a link to the backups folder) and the Remembered Annotations dialogs (filtering ignores case and length marks, sorting by part of speech, full keyboard use).
+- **Application Logs window** (**View → View Logs**): filter by level, wrapped messages, a local-time switch, and a dialog that shows an entry's exception and stack.
+- **No lost edits.** While a sentence is in Old English edit mode, navigation, search and the dock's Edit annotation and ``...`` menu are blocked: the sentence's outline flashes and the status bar says to finish editing first. A third attempt in a row explains how to Save or Cancel.
+- Header buttons show a keyboard focus ring, and the breadcrumb's accessible names carry the full chapter and section titles.
 
-1.3.0 (unreleased)
+Fixes
+^^^^^
+
+- Only one token is highlighted at a time. Closing the Annotate dialog any way, or working in another card, ends the selection, and a card stays selected across reloads.
+- An edit is no longer lost, and search no longer stays off, after Previous or Next Section during an edit.
+- A note span is two **Shift+click** presses of its own, and a one-token note highlights as a span.
+- Undo and redo work in empty Edit Project fields.
+- In the Remembered Annotations dialogs, Edit and Delete are disabled once a row is deselected, and the hover highlight clears when the pointer leaves the rows.
+- The details sidebar shows the part of speech without its shortcut letter.
+- In Full Translation, headings put Old English on the left and Modern English on the right, and switching view mode is fast.
+- The header toolbar can no longer be hidden from the dock menu or a saved window state.
+
+1.3.1 (2026-12-02)
+------------------
+
+Enhancements
+^^^^^^^^^^^^
+
+- Typing in the search box now scrolls the first match into view and shows
+  its chapter or section, without moving your cursor out of the search box.
+  **Enter** focuses the current match, and emptying the box returns you to
+  where the search began (ADR 0022).
+
+Fixes
+^^^^^
+
+- A split, merge or delete that fails part-way no longer leaves partial
+  changes behind.
+- A change that cannot be saved now tells you, shows your saved work, and
+  lets you copy an error report for a bug report.
+- The window now asks before closing when your work could not be saved.
+- Merging two sentences no longer loses a note or idiom that covers several
+  words, and undoing the merge puts those notes and idioms back.
+- The Bosworth-Toller button stays visible when the details dock is narrowed.
+
+1.3.0 (2026-11-30)
 ------------------
 
 Breaking changes
@@ -75,10 +79,6 @@ Breaking changes
 Enhancements
 ^^^^^^^^^^^^
 
-- Typing in the search box now scrolls the first match into view and shows
-  its chapter or section, without moving your cursor out of the search box.
-  **Enter** focuses the current match, and emptying the box returns you to
-  where the search began (ADR 0022).
 - The main window now remembers its size, position, and the details dock, and
   reopens the way you left it (ADR 0017).
 - The token details sidebar is now a dock. Hide it from **View > Word
@@ -113,13 +113,6 @@ Fixes
   example Command+S, Command+E, Command+C and Command+V) instead of Ctrl, keeps
   doing so when it is rebuilt, and its search finds the new Opening and
   Deleting Projects section.
-- A split, merge or delete that fails part-way no longer leaves partial
-  changes behind.
-- A change that cannot be saved now tells you, shows your saved work, and
-  lets you copy an error report for a bug report.
-- The window now asks before closing when your work could not be saved.
-- Merging two sentences no longer loses a note or idiom that covers several
-  words, and undoing the merge puts those notes and idioms back.
 
 Changed
 ^^^^^^^
