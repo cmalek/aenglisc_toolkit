@@ -108,6 +108,7 @@ class TestThemeControl:
         d.dialog.show()
         qapp.processEvents()
         d.theme_control.buttons["light"].click()
+        assert theme().setting == "light"
         d.cancel_button.click()
         qapp.processEvents()
         assert theme().setting == "dim"

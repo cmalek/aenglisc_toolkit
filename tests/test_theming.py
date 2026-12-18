@@ -527,42 +527,40 @@ def test_category_tint_over_card_meets_aa_with_default_text(pal):
     assert failing == []
 
 
+_PALETTES = [DARK_PALETTE, DIM_PALETTE, LIGHT_PALETTE]
+_PALETTE_IDS = ["dark", "dim", "light"]
+_DIM_SPAN_XFAIL = pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "SPAN_COLOR/SPAN_IDIOM_COLOR are theme-independent and give "
+        "3.8/3.7:1 with text_primary over the Dim card; open decision, "
+        "see ADR 0039 D6 accepted gaps"
+    ),
+)
+
+
+def _assert_aa_on_card(pal, bg, fg):
+    ratio = contrast_ratio(composite(QColor(pal.card), bg), fg)
+    assert ratio >= 4.5, (bg.name(), round(ratio, 2))
+
+
+@pytest.mark.parametrize("pal", _PALETTES, ids=_PALETTE_IDS)
+def test_accent_and_search_styles_meet_aa(pal):
+    mixin = AnnotationLookupsMixin
+    _assert_aa_on_card(pal, pal.tint(QColor(pal.accent)), QColor(pal.text_primary))
+    _assert_aa_on_card(pal, mixin.SEARCH_COLOR, mixin.SEARCH_TEXT_COLOR)
+    _assert_aa_on_card(pal, mixin.CURRENT_SEARCH_COLOR, mixin.SEARCH_TEXT_COLOR)
+
+
 @pytest.mark.parametrize(
     "pal",
-    [
-        DARK_PALETTE,
-        pytest.param(
-            DIM_PALETTE,
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason=(
-                    "SPAN_COLOR/SPAN_IDIOM_COLOR are theme-independent and give "
-                    "3.8/3.7:1 with text_primary over the Dim card; open decision, "
-                    "see ADR 0039 D6 accepted gaps"
-                ),
-            ),
-        ),
-        LIGHT_PALETTE,
-    ],
-    ids=["dark", "dim", "light"],
+    [DARK_PALETTE, pytest.param(DIM_PALETTE, marks=_DIM_SPAN_XFAIL), LIGHT_PALETTE],
+    ids=_PALETTE_IDS,
 )
-def test_constant_and_accent_styles_meet_aa(pal):
-    card = QColor(pal.card)
-    default = QColor(pal.text_primary)
-    mixin = AnnotationLookupsMixin
-    cases = [  # (background, foreground)
-        (pal.tint(QColor(pal.accent)), default),
-        (mixin.SPAN_COLOR, default),
-        (mixin.SPAN_IDIOM_COLOR, default),
-        (mixin.SEARCH_COLOR, mixin.SEARCH_TEXT_COLOR),
-        (mixin.CURRENT_SEARCH_COLOR, mixin.SEARCH_TEXT_COLOR),
-    ]
-    bad = [
-        (bg.name(), round(contrast_ratio(composite(card, bg), fg), 2))
-        for bg, fg in cases
-        if contrast_ratio(composite(card, bg), fg) < 4.5
-    ]
-    assert bad == []
+@pytest.mark.parametrize("name", ["SPAN_COLOR", "SPAN_IDIOM_COLOR"])
+def test_constant_and_accent_styles_meet_aa(pal, name):
+    bg = getattr(AnnotationLookupsMixin, name)
+    _assert_aa_on_card(pal, bg, QColor(pal.text_primary))
 
 
 @pytest.mark.parametrize("palette", [DARK_PALETTE, LIGHT_PALETTE])

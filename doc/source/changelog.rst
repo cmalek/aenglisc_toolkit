@@ -7,7 +7,7 @@ Unreleased
 Enhancements
 ^^^^^^^^^^^^
 
-- **Dim theme.** A new **Dim** theme sits between Dark and Light and is chosen in Preferences. **System** still follows your operating system and never picks Dim.
+- **Dim theme.** A new **Dim** theme sits between Dark and Light and is chosen in Preferences. **System** still follows your operating system and never picks Dim. Its stored setting name is ``dim``.
 
 1.4.0 (2026-12-17)
 ------------------
