@@ -527,7 +527,25 @@ def test_category_tint_over_card_meets_aa_with_default_text(pal):
     assert failing == []
 
 
-@pytest.mark.parametrize("pal", [DARK_PALETTE, LIGHT_PALETTE], ids=["dark", "light"])
+@pytest.mark.parametrize(
+    "pal",
+    [
+        DARK_PALETTE,
+        pytest.param(
+            DIM_PALETTE,
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason=(
+                    "SPAN_COLOR/SPAN_IDIOM_COLOR are theme-independent and give "
+                    "3.8/3.7:1 with text_primary over the Dim card; open decision, "
+                    "see ADR 0039 D6 accepted gaps"
+                ),
+            ),
+        ),
+        LIGHT_PALETTE,
+    ],
+    ids=["dark", "dim", "light"],
+)
 def test_constant_and_accent_styles_meet_aa(pal):
     card = QColor(pal.card)
     default = QColor(pal.text_primary)
