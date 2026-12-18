@@ -60,6 +60,8 @@ Current version is |release|.
 
    The Ænglisc Toolkit main window, showing both the light and dark themes.
 
+A Dim theme sits between them and is chosen in Preferences.
+
 ``Ænglisc Toolkit`` is a desktop application for translating Old English /
 Anglo-Saxon source material to Modern English and persisting the original text
 and translation to a local database.  It is built for scholars first: preserve

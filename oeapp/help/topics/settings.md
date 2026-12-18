@@ -13,9 +13,11 @@ Use Preferences to control the application theme and automatic backups. The dial
 
 ### Appearance
 
-- **Theme**: choose **Dark**, **Light** or **System** with the segmented control. These store the names `dark`, `light` and `system`:
+- **Theme**: choose **Dark**, **Dim**, **Light** or **System** with the segmented control. These store the names `dark`, `dim`, `light` and `system`:
+  - `dim` is a softer dark theme between Dark and Light.
   - `system` follows your computer's light or dark appearance and changes with it. If the app cannot tell what your computer is using, it shows the dark theme.
-  - `light` and `dark` always use that theme, whatever your computer is set to.
+  - `light`, `dim` and `dark` always use that theme, whatever your computer is set to.
+  - System chooses Dark or Light and never Dim.
 
 The theme is previewed live as soon as you pick it, in every open window. Click **Save** to keep it. If you click **Cancel**, press `Esc` or close the dialog, the theme reverts to the one you had when you opened Preferences. Themes saved by older versions are mapped to `light` or `dark` automatically, and a missing or unrecognised value becomes `system`.
 

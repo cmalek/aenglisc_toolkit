@@ -9,6 +9,7 @@ import pytest
 from oeapp.ui.mixins import AnnotationLookupsMixin
 from oeapp.ui.theming import (
     DARK_PALETTE,
+    DIM_PALETTE,
     LIGHT_PALETTE,
     THEME_KEY,
     QPaletteBuilder,
@@ -63,8 +64,35 @@ def test_palette_values(i, pal):
     assert pal.tint_alpha == (0x70, 0x4D)[i]
 
 
+DIM_VALUES = {
+    "window": "#2e2b27", "title_bar": "#24221f", "toolbar": "#292723",
+    "card": "#34312c", "dialog": "#2e2b27", "input": "#26241f",
+    "button": "#34312c", "chip": "#3d3933", "divider": "#3d3934",
+    "input_border": "#4a453d", "hover_border": "#6b6458", "row_hover": "#3a3631",
+    "text_primary": "#eee8dc", "text_body": "#e6e0d4", "text_secondary": "#d4cdbf",
+    "text_modern": "#c9c2b4", "muted": "#a59d8f", "faint": "#8e8679",
+    "raised_segment": "#4a453e", "text_heading": "#f4efe4",
+    "card_active_outline": "#9a8b73", "tint_alpha": 0x5B,
+}
+
+
+def test_palette_values_dim():
+    assert DIM_PALETTE.name == "dim"
+    for field, want in DIM_VALUES.items():
+        assert getattr(DIM_PALETTE, field) == want, field
+    for field in ("accent", "on_accent", "positive", "danger", "categories"):
+        assert getattr(DIM_PALETTE, field) == getattr(DARK_PALETTE, field), field
+
+
+def test_new_fields_match_current_dark_light_rendering():
+    for pal in (DARK_PALETTE, LIGHT_PALETTE):
+        assert pal.raised_segment == pal.chip
+        assert pal.text_heading == pal.text_primary
+
+
 def test_is_dark_and_unknown_key():
     assert DARK_PALETTE.is_dark and not LIGHT_PALETTE.is_dark
+    assert DIM_PALETTE.is_dark
     with pytest.raises(KeyError):
         DARK_PALETTE.category_color("pos", "X")
 
@@ -76,7 +104,7 @@ def test_tint_keeps_hue_sets_alpha():
 
 @pytest.mark.parametrize("stored,want", [
     ("nord", "dark"), ("modern_light", "light"), ("dark", "dark"), ("light", "light"),
-    ("system", "system"), ("Dark", "dark"), (" light ", "light"), ("", "system"), ("chartreuse", "system"),
+    ("system", "system"), ("dim", "dim"), ("Dim", "dim"), (" DIM ", "dim"), ("Dark", "dark"), (" light ", "light"), ("", "system"), ("chartreuse", "system"),
 ])
 def test_normalize(stored, want):
     assert normalize_theme_setting(stored) == want
@@ -88,9 +116,52 @@ def test_migrate_rewrites_legacy_value(tmp_path):
     assert migrate_theme_setting(s) == "dark" and s.value(THEME_KEY) == "dark"
 
 
+def test_migrate_keeps_dim(tmp_path):
+    s = QSettings(str(tmp_path / "t.ini"), QSettings.Format.IniFormat)
+    s.setValue(THEME_KEY, "dim")
+    assert migrate_theme_setting(s) == "dim" and s.value(THEME_KEY) == "dim"
+
+
 def test_migrate_fresh_install_defaults_to_system_without_writing(tmp_path):
     s = QSettings(str(tmp_path / "t.ini"), QSettings.Format.IniFormat)
     assert migrate_theme_setting(s) == "system" and not s.contains(THEME_KEY)
+
+
+@pytest.mark.parametrize("scheme,want", [
+    (Qt.ColorScheme.Light, "light"),
+    (Qt.ColorScheme.Dark, "dark"),
+    (Qt.ColorScheme.Unknown, "dark"),
+])
+def test_system_never_resolves_to_dim(qapp, monkeypatch, scheme, want):
+    monkeypatch.setattr(Theme, "_set_color_scheme", lambda self, s: None)
+    monkeypatch.setattr(Theme, "system_scheme", lambda self: scheme)
+    assert apply_theme("system") == want
+
+
+def test_dim_requests_dark_scheme(qapp, monkeypatch):
+    asked = []
+    monkeypatch.setattr(Theme, "_set_color_scheme", lambda self, s: asked.append(s))
+    assert apply_theme("dim") == "dim"
+    assert asked[-1] == Qt.ColorScheme.Dark
+    assert theme().current() is DIM_PALETTE
+
+
+def test_os_scheme_change_keeps_dim(qapp, monkeypatch):
+    monkeypatch.setattr(Theme, "_set_color_scheme", lambda self, s: None)
+    apply_theme("dim")
+    monkeypatch.setattr(Theme, "system_scheme", lambda self: Qt.ColorScheme.Light)
+    theme()._on_scheme_changed()
+    assert theme().current() is DIM_PALETTE
+    assert theme().setting == "dim"
+
+
+def test_dim_renders_and_writes_own_assets(tmp_path):
+    css = StyleSheetRenderer(
+        Path("oeapp/themes/default.qss"), ThemeAssets(tmp_path)
+    ).render(DIM_PALETTE)
+    assert "#4a453e" in css and "#f4efe4" in css
+    for name in ("combo-arrow-dim", "check-dim", "spin-up-dim", "spin-down-dim"):
+        assert (tmp_path / f"{name}.svg").exists(), name
 
 
 def test_apply_sets_fusion_palette_and_requests_scheme(qapp, monkeypatch):
@@ -386,7 +457,7 @@ def test_variant_property_change_repaints(qapp, qtbot):
     assert px() != before
 
 
-@pytest.mark.parametrize("name", ["dark", "light"])
+@pytest.mark.parametrize("name", ["dark", "dim", "light"])
 def test_checkbox_indicator_is_stable_and_draws_check(qapp, qtbot, name):
     apply_theme(name)
     box = QCheckBox("Label")
@@ -440,7 +511,9 @@ def test_composite_does_not_mutate_arguments():
     assert tint.getRgb() == (200, 100, 50, 90)
 
 
-@pytest.mark.parametrize("pal", [DARK_PALETTE, LIGHT_PALETTE], ids=["dark", "light"])
+@pytest.mark.parametrize(
+    "pal", [DARK_PALETTE, DIM_PALETTE, LIGHT_PALETTE], ids=["dark", "dim", "light"]
+)
 def test_category_tint_over_card_meets_aa_with_default_text(pal):
     card, text = QColor(pal.card), QColor(pal.text_primary)
     failing = []
@@ -454,24 +527,21 @@ def test_category_tint_over_card_meets_aa_with_default_text(pal):
     assert failing == []
 
 
-@pytest.mark.parametrize("pal", [DARK_PALETTE, LIGHT_PALETTE], ids=["dark", "light"])
-def test_constant_and_accent_styles_meet_aa(pal):
-    card = QColor(pal.card)
-    default = QColor(pal.text_primary)
+_PALETTES = [DARK_PALETTE, DIM_PALETTE, LIGHT_PALETTE]
+_PALETTE_IDS = ["dark", "dim", "light"]
+
+
+def _assert_aa_on_card(pal, bg, fg):
+    ratio = contrast_ratio(composite(QColor(pal.card), bg), fg)
+    assert ratio >= 4.5, (bg.name(), round(ratio, 2))
+
+
+@pytest.mark.parametrize("pal", _PALETTES, ids=_PALETTE_IDS)
+def test_accent_and_search_styles_meet_aa(pal):
     mixin = AnnotationLookupsMixin
-    cases = [  # (background, foreground)
-        (pal.tint(QColor(pal.accent)), default),
-        (mixin.SPAN_COLOR, default),
-        (mixin.SPAN_IDIOM_COLOR, default),
-        (mixin.SEARCH_COLOR, mixin.SEARCH_TEXT_COLOR),
-        (mixin.CURRENT_SEARCH_COLOR, mixin.SEARCH_TEXT_COLOR),
-    ]
-    bad = [
-        (bg.name(), round(contrast_ratio(composite(card, bg), fg), 2))
-        for bg, fg in cases
-        if contrast_ratio(composite(card, bg), fg) < 4.5
-    ]
-    assert bad == []
+    _assert_aa_on_card(pal, pal.tint(QColor(pal.accent)), QColor(pal.text_primary))
+    _assert_aa_on_card(pal, mixin.SEARCH_COLOR, mixin.SEARCH_TEXT_COLOR)
+    _assert_aa_on_card(pal, mixin.CURRENT_SEARCH_COLOR, mixin.SEARCH_TEXT_COLOR)
 
 
 @pytest.mark.parametrize("palette", [DARK_PALETTE, LIGHT_PALETTE])

@@ -13,7 +13,7 @@ import oeapp.ui.dialogs.settings as settings_module
 from oeapp.services.backup_interval import IntervalUnit
 from oeapp.ui.dialogs.settings import SettingsDialog
 from oeapp.ui.screen_fit import ScreenFit
-from oeapp.ui.theming import apply_theme, theme
+from oeapp.ui.theming import apply_theme, migrate_theme_setting, theme
 
 
 @pytest.fixture(autouse=True)
@@ -61,7 +61,12 @@ class TestSettingsDialog:
 class TestThemeControl:
     @pytest.mark.parametrize(
         ("stored", "want"),
-        [("nord", "dark"), ("modern_light", "light"), ("bogus", "system")],
+        [
+            ("nord", "dark"),
+            ("modern_light", "light"),
+            ("bogus", "system"),
+            ("dim", "dim"),
+        ],
     )
     def test_stored_maps_to_segment(self, mock_main_window, qapp, stored, want):
         d = SettingsDialog(mock_main_window)
@@ -79,9 +84,41 @@ class TestThemeControl:
     def test_options_in_order(self, mock_main_window, qapp):
         d = SettingsDialog(mock_main_window)
         d.build()
-        assert list(d.theme_control.buttons) == ["dark", "light", "system"]
+        assert list(d.theme_control.buttons) == ["dark", "dim", "light", "system"]
         labels = [b.text() for b in d.theme_control.buttons.values()]
-        assert labels == ["Dark", "Light", "System"]
+        assert labels == ["Dark", "Dim", "Light", "System"]
+
+    def test_help_text(self, mock_main_window, qapp):
+        d = SettingsDialog(mock_main_window)
+        d.build()
+        texts = [lbl.text() for lbl in d.dialog.findChildren(QLabel, "setting_help")]
+        assert "Dim sits between Dark and Light. Applies to every window." in texts
+
+    def test_choosing_dim_applies_live_and_saves(self, opened):
+        opened.theme_control.buttons["dim"].click()
+        assert theme().setting == "dim"
+        opened.save_button.click()
+        assert opened.settings.value("theme/name") == "dim"
+
+    def test_cancel_restores_dim(self, mock_main_window, qapp):
+        QSettings().setValue("theme/name", "dim")
+        apply_theme("dim")
+        d = SettingsDialog(mock_main_window)
+        d.build()
+        d.dialog.show()
+        qapp.processEvents()
+        d.theme_control.buttons["light"].click()
+        assert theme().setting == "light"
+        d.cancel_button.click()
+        qapp.processEvents()
+        assert theme().setting == "dim"
+        QSettings().remove("theme/name")
+
+    def test_dim_persists_across_restart(self, opened):
+        opened.theme_control.buttons["dim"].click()
+        opened.save_button.click()
+        assert migrate_theme_setting(QSettings()) == "dim"
+        assert apply_theme("dim") == "dim"
 
     def test_no_theme_apply_on_open(self, mock_main_window, qapp):
         with patch("oeapp.ui.dialogs.settings.apply_theme") as mock_apply:

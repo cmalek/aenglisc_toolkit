@@ -140,7 +140,7 @@ def has(image: QImage, rect: QRect, colour: str | QColor, tol: int = 6) -> bool:
     return False
 
 
-@pytest.fixture(params=["dark", "light"])
+@pytest.fixture(params=["dark", "dim", "light"])
 def themed(request, use_theme) -> str:
     """Run the test in both themes."""
     use_theme(request.param)

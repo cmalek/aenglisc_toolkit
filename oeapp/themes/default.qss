@@ -642,7 +642,7 @@ QLabel[role="status"] {
 }
 
 QLabel[role="heading"] {
-    color: $text_primary;
+    color: $text_heading;
 }
 
 /* Annotate dialog (ADR 0029 D5): Grammar, Meaning and Review headings. */
@@ -740,7 +740,7 @@ QToolButton#breadcrumb_segment:disabled {
 
 QLabel#dock_title {
     background: transparent;
-    color: $text_primary;
+    color: $text_heading;
 }
 
 /* Preferences dialog */
@@ -784,7 +784,7 @@ QDialog#preferences_dialog QPushButton#segment_button {
 }
 
 QDialog#preferences_dialog QPushButton#segment_button:checked {
-    background-color: $chip;
+    background-color: $raised_segment;
     color: $text_primary;
 }
 
@@ -859,7 +859,7 @@ QDialog#preferences_dialog QPushButton#prefs_cancel {
    The header's caps and letter spacing are set on its font in code; the
    sort arrow is a glyph in the header text, so the indicator image is off. */
 QDialog#remembered_dialog QLabel#remembered_heading {
-    color: $text_primary;
+    color: $text_heading;
 }
 
 QDialog#remembered_dialog QLabel#remembered_help,
@@ -1112,7 +1112,7 @@ QDialog#log_entry_dialog QPushButton[variant="secondary"] {
 /* Edit Project dialog (ADR 0035): heading, labels, help line, fields, thin
    scrollbars and the footer. Fonts are set in code, never here. */
 QDialog#edit_project_dialog QLabel#edit_heading {
-    color: $text_primary;
+    color: $text_heading;
 }
 
 QDialog#edit_project_dialog QLabel#edit_label {

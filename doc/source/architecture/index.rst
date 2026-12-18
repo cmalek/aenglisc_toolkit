@@ -51,3 +51,4 @@ writing instructions.
    adr_0036_qtscreenshotter
    adr_0037_multilingual_annotations
    adr_0038_scriptorium_logs_window
+   adr_0039_dim_theme

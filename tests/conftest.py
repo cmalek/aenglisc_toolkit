@@ -693,6 +693,7 @@ UOW_GUARDED_MODULES: Final[frozenset[str]] = frozenset(
         "test_change_failure",
         "test_save_truthfulness",
         "test_dialog_theme_inheritance",
+        "test_dim_theme_windows",
         "test_undo_navigation",
         "test_wrapped_line_edit",
         "test_application_capture_build",

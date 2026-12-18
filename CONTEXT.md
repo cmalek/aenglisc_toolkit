@@ -421,14 +421,15 @@ _Avoid_: Active match, selected match, focused match, match focus
 **Palette**:
 The named colour roles the whole application draws from, such as the page
 background, text, accents and the colours that mark parts of speech. There is
-one dark Palette and one light Palette; every colour on screen comes from the
-Palette in use, so the two themes stay consistent.
+one dark, one dim and one light Palette; every colour on screen comes from the
+Palette in use, so the themes stay consistent.
 _Avoid_: Colour scheme, skin, colour theme
 
 **Theme**:
-The translator's choice of appearance: System, Light or Dark. System follows
-the computer's own light or dark appearance and changes with it; Light and
-Dark are fixed. Choosing a Theme takes effect at once, with no restart, and
+The translator's choice of appearance: Dark, Dim, Light or System. System
+follows the computer's own light or dark appearance and changes with it (it
+never picks Dim); Dark, Dim and Light are fixed. Dim sits between Dark and
+Light in lightness. Choosing a Theme takes effect at once, with no restart, and
 the Theme announces the change so that everything on screen redraws in the
 matching Palette.
 _Avoid_: Mode, skin, dark mode (for the whole setting)

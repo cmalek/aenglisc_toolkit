@@ -43,7 +43,7 @@ def token_ids(card):
 class TestHighlightLayers:
     def test_entry_resolves_to_token_range_and_colour(self, card, token_ids):
         layers = HighlightLayers(card.oe_text_edit)
-        style = HighlightStyle("constant", "SPAN_COLOR")
+        style = HighlightStyle("constant", "SEARCH_COLOR")
         layers.set_layer(
             HighlightLayer.SPAN, [HighlightEntry(token_ids[1], token_ids[1], style)]
         )
@@ -52,7 +52,7 @@ class TestHighlightLayers:
 
         assert selection_ranges(selections) == [(3, 9)]
         assert (
-            selections[0].format.background().color() == AnnotationLookupsMixin.SPAN_COLOR
+            selections[0].format.background().color() == AnnotationLookupsMixin.SEARCH_COLOR
         )
 
     def test_range_entry_spans_first_to_last_token(self, card, token_ids):
@@ -80,8 +80,8 @@ class TestHighlightLayers:
         layers.set_layer(
             HighlightLayer.SPAN,
             [
-                HighlightEntry(999_999, 999_999, HighlightStyle("constant", "SPAN_COLOR")),
-                HighlightEntry(token_ids[0], token_ids[0], HighlightStyle("constant", "SPAN_COLOR")),
+                HighlightEntry(999_999, 999_999, HighlightStyle("constant", "SEARCH_COLOR")),
+                HighlightEntry(token_ids[0], token_ids[0], HighlightStyle("constant", "SEARCH_COLOR")),
             ],
         )
 
@@ -95,7 +95,7 @@ class TestHighlightLayers:
         )
         layers.set_layer(
             HighlightLayer.SPAN,
-            [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("constant", "SPAN_COLOR"))],
+            [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("constant", "SEARCH_COLOR"))],
         )
         layers.set_layer(
             HighlightLayer.MODE,
@@ -104,14 +104,14 @@ class TestHighlightLayers:
 
         colours = [s.format.background().color() for s in layers.compose()]
 
-        assert colours[1] == AnnotationLookupsMixin.SPAN_COLOR
+        assert colours[1] == AnnotationLookupsMixin.SEARCH_COLOR
         assert colours[2] == AnnotationLookupsMixin.SEARCH_COLOR
 
     def test_compose_is_empty_while_editable(self, card, token_ids, monkeypatch):
         layers = HighlightLayers(card.oe_text_edit)
         layers.set_layer(
             HighlightLayer.SPAN,
-            [HighlightEntry(token_ids[0], token_ids[0], HighlightStyle("constant", "SPAN_COLOR"))],
+            [HighlightEntry(token_ids[0], token_ids[0], HighlightStyle("constant", "SEARCH_COLOR"))],
         )
         monkeypatch.setattr(
             type(card.oe_text_edit), "in_edit_mode", property(lambda self: True)
@@ -165,7 +165,7 @@ class TestEditorLayerApi:
         edit = card.oe_text_edit
         edit.set_layer(
             HighlightLayer.SPAN,
-            [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("constant", "SPAN_COLOR"))],
+            [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("constant", "SEARCH_COLOR"))],
         )
 
         assert selection_ranges(edit.extraSelections()) == [(3, 9)]
@@ -174,7 +174,7 @@ class TestEditorLayerApi:
         edit = card.oe_text_edit
         edit.set_layer(
             HighlightLayer.SPAN,
-            [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("constant", "SPAN_COLOR"))],
+            [HighlightEntry(token_ids[1], token_ids[1], HighlightStyle("constant", "SEARCH_COLOR"))],
         )
         edit.set_layer(
             HighlightLayer.SEARCH, [HighlightEntry(token_ids[0], token_ids[0], SEARCH_STYLE)]
@@ -798,9 +798,9 @@ def test_card_editor_search_ranges_are_unchanged(card):
 
 def test_range_selection_builds_a_styled_extra_selection(card):
     layers = card.oe_text_edit.highlight_layers
-    selection = layers.range_selection(0, 2, HighlightStyle("constant", "SPAN_COLOR"))
+    selection = layers.range_selection(0, 2, HighlightStyle("constant", "SEARCH_COLOR"))
     assert (selection.cursor.selectionStart(), selection.cursor.selectionEnd()) == (
         0,
         2,
     )
-    assert selection.format.background().color() == AnnotationLookupsMixin.SPAN_COLOR
+    assert selection.format.background().color() == AnnotationLookupsMixin.SEARCH_COLOR
