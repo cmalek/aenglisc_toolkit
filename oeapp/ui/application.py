@@ -168,7 +168,7 @@ def build_app_for_capture(theme: str) -> tuple[QApplication, MainWindow]:
     no startup dialog. The caller is responsible for isolation.
 
     Args:
-        theme: The theme setting to store and apply (``light``, ``dark`` ...).
+        theme: The theme setting to store and apply (``light``, ``dim``, ``dark`` ...).
 
     Side Effects:
         Creates the ``QApplication`` when none exists, registers fonts, writes

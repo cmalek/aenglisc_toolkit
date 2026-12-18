@@ -40,8 +40,8 @@ class SettingsDialog:
     """
     Preferences dialog for backup and theme configuration.
 
-    The theme setting is ``"system"``, ``"light"`` or ``"dark"``; legacy
-    stored names are mapped on read. Choosing a theme previews it live;
+    The theme setting is ``"system"``, ``"light"``, ``"dim"`` or ``"dark"``;
+    legacy stored names are mapped on read. Choosing a theme previews it live;
     Cancel, Esc or closing the dialog reverts to the theme at open, and Save
     keeps it.
 
@@ -182,7 +182,12 @@ class SettingsDialog:
         self.body.addWidget(section_label("Appearance", self.dialog))
         #: Segmented control choosing the theme.
         self.theme_control = SegmentedControl(
-            [("dark", "Dark"), ("light", "Light"), ("system", "System")],
+            [
+                ("dark", "Dark"),
+                ("dim", "Dim"),
+                ("light", "Light"),
+                ("system", "System"),
+            ],
             self.dialog,
         )
         self.theme_control.set_value(stored)
@@ -191,7 +196,10 @@ class SettingsDialog:
         self.theme_control.value_changed.connect(self._on_theme_chosen)
         self.body.addWidget(
             SettingRow(
-                "Theme", "Applies to every window.", self.theme_control, self.dialog
+                "Theme",
+                "Dim sits between Dark and Light. Applies to every window.",
+                self.theme_control,
+                self.dialog,
             )
         )
 
