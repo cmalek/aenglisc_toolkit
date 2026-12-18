@@ -1399,8 +1399,24 @@ def test_leaving_search_returns_the_origin_sentence_to_view(
     _wait_until_still(scroller, window)
     card = window.project_ui.find_sentence_card(origin.sentence.id)
     assert card is not None
-    value = window.main_column.verticalScrollBar().value()
-    top = card.mapTo(content, QPoint(0, 0)).y() - value
+
+    def top_in_viewport() -> int:
+        value = window.main_column.verticalScrollBar().value()
+        return card.mapTo(content, QPoint(0, 0)).y() - value
+
+    def in_view() -> bool:
+        top = top_in_viewport()
+        return (
+            0 <= top and top + card.height() <= window.main_column.viewport().height()
+        )
+
+    # The origin is restored by a queued callback that can land after the
+    # layout reads as still on a slow runner, so poll for the outcome.
+    for _ in range(60):
+        if in_view():
+            break
+        QTest.qWait(50)
+    top = top_in_viewport()
     assert 0 <= top
     assert top + card.height() <= window.main_column.viewport().height()
 

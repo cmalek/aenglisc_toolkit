@@ -231,11 +231,13 @@ def db_session():
     yield session
 
     try:
-        from PySide6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication, QWidget
 
         app = QApplication.instance()
         if app is not None:
             for widget in app.topLevelWidgets():
+                if not isinstance(widget, QWidget):
+                    continue  # a stale wrapper (e.g. a QWidgetItem) after a failed test
                 try:
                     widget.close()
                     widget.deleteLater()
