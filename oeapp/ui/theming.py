@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from PySide6.QtCore import QSettings
 
 #: Name of a selectable concrete theme.
-ThemeName = Literal["light", "dark"]
+ThemeName = Literal["light", "dim", "dark"]
 
 #: Highlight category kinds that have palette colors.
 CategoryKind = Literal["pos", "case", "number"]
@@ -31,7 +31,7 @@ CategoryKind = Literal["pos", "case", "number"]
 THEME_KEY: Final = "theme/name"
 
 #: User-facing theme setting values.
-SettingValue = Literal["system", "light", "dark"]
+SettingValue = Literal["system", "light", "dim", "dark"]
 
 #: Legacy theme names from the old palette package, mapped to their setting value.
 _LEGACY_SETTINGS: Final[dict[str, SettingValue]] = {
@@ -48,7 +48,7 @@ def normalize_theme_setting(stored: str) -> SettingValue:
         stored: Raw value read from ``QSettings``.
 
     Returns:
-        ``"system"``, ``"light"`` or ``"dark"``; legacy names are mapped and
+        ``"system"``, ``"light"``, ``"dim"`` or ``"dark"``; legacy names are mapped and
         anything unrecognized becomes ``"system"``.
 
     """
@@ -57,6 +57,8 @@ def normalize_theme_setting(stored: str) -> SettingValue:
         return _LEGACY_SETTINGS[value]
     if value == "light":
         return "light"
+    if value == "dim":
+        return "dim"
     if value == "dark":
         return "dark"
     return "system"
@@ -90,7 +92,7 @@ class Palette:
     Immutable set of semantic colors for one concrete theme.
 
     Args:
-        name: Theme name, ``"dark"`` or ``"light"``.
+        name: Theme name, ``"dark"``, ``"dim"`` or ``"light"``.
         window: Main window background hex.
         title_bar: Title bar background hex.
         toolbar: Toolbar background hex.
@@ -99,11 +101,13 @@ class Palette:
         input: Text input background hex.
         button: Button background hex.
         chip: Chip background hex.
+        raised_segment: Background hex of a checked segment button.
         divider: Divider line hex.
         input_border: Input border hex.
         hover_border: Hover border hex.
         row_hover: Hover background hex of a list row.
         text_primary: Primary text hex.
+        text_heading: Heading and title text hex.
         text_body: Body text hex.
         text_secondary: Secondary text hex.
         text_modern: Modern-English text hex.
@@ -137,6 +141,8 @@ class Palette:
     button: str
     #: Hex color for ``chip``.
     chip: str
+    #: Hex color for ``raised_segment``.
+    raised_segment: str
     #: Hex color for ``divider``.
     divider: str
     #: Hex color for ``input_border``.
@@ -147,6 +153,8 @@ class Palette:
     row_hover: str
     #: Hex color for ``text_primary``.
     text_primary: str
+    #: Hex color for ``text_heading``.
+    text_heading: str
     #: Hex color for ``text_body``.
     text_body: str
     #: Hex color for ``text_secondary``.
@@ -175,13 +183,13 @@ class Palette:
     @property
     def is_dark(self) -> bool:
         """
-        Report whether this is the dark palette.
+        Report whether this is a dark-family palette.
 
         Returns:
-            ``True`` for the dark palette.
+            ``True`` for the dark and dim palettes.
 
         """
-        return self.name == "dark"
+        return self.name in {"dark", "dim"}
 
     def category_color(self, kind: CategoryKind, key: str) -> QColor:
         """
@@ -227,11 +235,13 @@ DARK_PALETTE: Final[Palette] = Palette(
     input="#1d2128",
     button="#1a1d24",
     chip="#262b35",
+    raised_segment="#262b35",
     divider="#23272f",
     input_border="#2c313b",
     hover_border="#434b5a",
     row_hover="#21252d",
     text_primary="#f0ece2",
+    text_heading="#f0ece2",
     text_body="#e7e4dc",
     text_secondary="#d6d2c8",
     text_modern="#c4c9d2",
@@ -283,11 +293,13 @@ LIGHT_PALETTE: Final[Palette] = Palette(
     input="#ffffff",
     button="#ffffff",
     chip="#ece7dd",
+    raised_segment="#ece7dd",
     divider="#e3ded3",
     input_border="#d8d2c5",
     hover_border="#b9b1a2",
     row_hover="#f1ece3",
     text_primary="#24211c",
+    text_heading="#24211c",
     text_body="#2a2722",
     text_secondary="#3b3832",
     text_modern="#4a4740",
@@ -328,9 +340,42 @@ LIGHT_PALETTE: Final[Palette] = Palette(
     },
 )
 
+#: Scriptorium dim palette: warm charcoal, sharing dark's accents and hues.
+DIM_PALETTE: Final[Palette] = Palette(
+    name="dim",
+    window="#2e2b27",
+    title_bar="#24221f",
+    toolbar="#292723",
+    card="#34312c",
+    dialog="#2e2b27",
+    input="#26241f",
+    button="#34312c",
+    chip="#3d3933",
+    raised_segment="#4a453e",
+    divider="#3d3934",
+    input_border="#4a453d",
+    hover_border="#6b6458",
+    row_hover="#3a3631",
+    text_primary="#eee8dc",
+    text_heading="#f4efe4",
+    text_body="#e6e0d4",
+    text_secondary="#d4cdbf",
+    text_modern="#c9c2b4",
+    muted="#a59d8f",
+    faint="#8e8679",
+    accent=DARK_PALETTE.accent,
+    on_accent=DARK_PALETTE.on_accent,
+    positive=DARK_PALETTE.positive,
+    danger=DARK_PALETTE.danger,
+    card_active_outline="#9a8b73",
+    tint_alpha=0x5B,
+    categories=DARK_PALETTE.categories,
+)
+
 #: Palettes keyed by theme name.
 PALETTES: Final[Mapping[ThemeName, Palette]] = {
     "dark": DARK_PALETTE,
+    "dim": DIM_PALETTE,
     "light": LIGHT_PALETTE,
 }
 
@@ -824,7 +869,7 @@ class Theme(QObject):
             stored: Raw stored setting value.
 
         Returns:
-            ``"light"`` or ``"dark"``, the palette that was applied.
+            ``"light"``, ``"dim"`` or ``"dark"``, the palette that was applied.
 
         Side Effects:
             Sets Fusion, the application palette and color scheme; emits
@@ -866,11 +911,14 @@ class Theme(QObject):
             setting: Normalized setting.
 
         Returns:
-            ``"light"`` or ``"dark"``; an unknown system scheme is dark.
+            ``"light"``, ``"dim"`` or ``"dark"``; ``"system"`` never resolves to
+            ``"dim"`` and an unknown system scheme is dark.
 
         """
         if setting == "light":
             return "light"
+        if setting == "dim":
+            return "dim"
         if setting == "dark":
             return "dark"
         if self.system_scheme() == Qt.ColorScheme.Light:
@@ -964,6 +1012,7 @@ class Theme(QObject):
 _SCHEMES: Final[Mapping[SettingValue, Qt.ColorScheme]] = {
     "system": Qt.ColorScheme.Unknown,
     "light": Qt.ColorScheme.Light,
+    "dim": Qt.ColorScheme.Dark,
     "dark": Qt.ColorScheme.Dark,
 }
 
@@ -1014,7 +1063,7 @@ def apply_theme(stored: str) -> str:
         stored: Raw stored setting value.
 
     Returns:
-        ``"light"`` or ``"dark"``.
+        ``"light"``, ``"dim"`` or ``"dark"``.
 
     """
     return theme().apply(stored)

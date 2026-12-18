@@ -13,7 +13,7 @@ from oeapp.ui.theming import (
     ThemeAssets,
 )
 from oeapp.utils import get_resource_path
-from PySide6.QtGui import QPalette
+from PySide6.QtGui import QColor, QPalette
 
 FIXTURES = Path(__file__).parent / "fixtures" / "theme_baseline"
 PALETTES = {"dark": DARK_PALETTE, "light": LIGHT_PALETTE}
@@ -44,7 +44,7 @@ def render_baseline(name: str, assets_dir: Path) -> tuple[str, dict[str, str]]:
 
     Returns:
         Stylesheet text with the asset directory replaced by ``@ASSETS@``, and
-        a ``{"<group>.<role>": "#rrggbbaa"}`` palette dump.
+        a ``{"<group>.<role>": "#aarrggbb"}`` palette dump.
 
     """
     palette = PALETTES[name]
@@ -55,7 +55,7 @@ def render_baseline(name: str, assets_dir: Path) -> tuple[str, dict[str, str]]:
     qt = QPaletteBuilder().build(palette)
     dump = {
         f"{group.name}.{role.name}": qt.color(group, role).name(
-            qt.color(group, role).NameFormat.HexArgb
+            QColor.NameFormat.HexArgb
         )
         for group in GROUPS
         for role in _roles()
