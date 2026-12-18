@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dim theme plan</title>
+<meta name="claude:search" content="Implementation plan for adding a third, Dim colour theme between Dark and Light to a desktop translation tool, with the palette swatches, seven ordered tasks, test names, review focus and quality gates. Read-only reference page; also called a theming plan or ADR 0039 work breakdown.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one reading column, a swatch strip up top, tasks as ruled sections with a mono file list. */
+:root {
+  --bg: #f7f6f3;
+  --surface: #ffffff;
+  --ink: #1f1d1a;
+  --muted: #6a655c;
+  --rule: #dcd8cf;
+  --accent: #a85f1b;
+  --ok: #2c7a4b;
+  --warn: #9a5b00;
+  --code-bg: #efece5;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #2e2b27; --surface: #34312c; --ink: #eee8dc; --muted: #a59d8f; --rule: #4a453d;
+    --accent: #e0a458; --ok: #6cc4b8; --warn: #e0a458; --code-bg: #26241f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #2e2b27; --surface: #34312c; --ink: #eee8dc; --muted: #a59d8f; --rule: #4a453d;
+  --accent: #e0a458; --ok: #6cc4b8; --warn: #e0a458; --code-bg: #26241f;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 400 16px/1.6 var(--font-body); }
+main { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: 30px; font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 20px; font-weight: 600; margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--rule); }
+h3 { font-size: 17px; font-weight: 600; }
+p { margin: 8px 0; max-width: 68ch; }
+code { font-family: var(--font-mono); font-size: 0.88em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.pill { font-size: 13px; padding: 2px 10px; border: 1px solid var(--rule); border-radius: 999px; background: var(--surface); color: var(--muted); }
+.pill b { color: var(--ink); font-weight: 500; }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-top: 16px; }
+.sw { border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; background: var(--surface); font-size: 12px; }
+.sw i { display: block; height: 38px; }
+.sw span { display: block; padding: 6px 8px; line-height: 1.3; }
+.sw em { display: block; font-style: normal; font-family: var(--font-mono); color: var(--muted); }
+.table-wrap { overflow-x: auto; margin-top: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.task { margin-top: 28px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; }
+.task header { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.num-badge { font-family: var(--font-mono); font-size: 13px; color: var(--accent); font-weight: 500; }
+.files { margin: 10px 0 0; padding: 0; list-style: none; font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+.files li { padding: 1px 0; }
+.files b { font-weight: 500; color: var(--ink); }
+ol.steps { margin: 12px 0 0; padding-left: 22px; }
+ol.steps li { margin: 6px 0; }
+.commit { margin-top: 12px; font-size: 13.5px; color: var(--muted); }
+.callout { margin-top: 14px; padding: 12px 16px; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 8px 8px 0; }
+.callout.warn { border-left-color: var(--warn); }
+ul.tight { margin: 8px 0; padding-left: 20px; }
+ul.tight li { margin: 4px 0; }
+.status { color: var(--ok); font-weight: 500; }
+a { color: var(--accent); }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 480px) { h1 { font-size: 25px; } .task { padding: 14px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dim theme: implementation plan</h1>
+  <p class="lede">Add a third theme between Dark and Light, choose it in Preferences as <code>Dark | Dim | Light | System</code>, and keep Dark and Light pixel-identical.</p>
+  <div class="meta">
+    <span class="pill">ADR 0039 <b class="status">Accepted</b></span>
+    <span class="pill">Plan <b>awaiting your approval</b></span>
+    <span class="pill">7 tasks</span>
+    <span class="pill">Tier 2 gauntlet at the end</span>
+  </div>
+
+  <h2>Approach</h2>
+  <p>Dim is a third frozen <code>Palette</code>, rendered through the unchanged <code>default.qss</code>. Two new palette fields, <code>raised_segment</code> and <code>text_heading</code>, carry Dark and Light values equal to what those themes draw today, so only Dim changes. A baseline of Dark and Light captured from <code>master</code> before any edit proves nothing else moved.</p>
+
+  <h2>Dim palette</h2>
+  <p>Values from ADR 0039 D3. Accent, on-accent, positive, danger and the ten highlight colours are copied from Dark.</p>
+  <div class="swatches" role="list">
+    <div class="sw" role="listitem"><i style="background:#2e2b27"></i><span>window, dialog<em>#2e2b27</em></span></div>
+    <div class="sw" role="listitem"><i style="background:#24221f"></i><span>title_bar<em>#24221f</em></span></div>
+    <div class="sw" role="listitem"><i style="background:#292723"></i><span>toolbar<em>#292723</em></span></div>
+    <div class="sw" role="listitem"><i style="background:#34312c"></i><span>card, button<em>#34312c</em></span></div>
+    <div class="sw" role="listitem"><i style="background:#26241f"></i><span>input<em>#26241f</em></span></div>
+    <div class="sw" role="listitem"><i style="background:#3d3933"></i><span>chip<em>#3d3933</em></span></div>
+    <div class="sw" role="listitem"><i style="background:#4a453e"></i><span>raised_segment (new)<em>#4a453e</em></span></div>
+    <div class="sw" role="listitem"><i style="background:#3a3631"></i><span>row_hover<em>#3a3631</em></span></div>
+    <div class="sw" role="listitem"><i style="background:#3d3934"></i><span>divider<em>#3d3934</em></span></div>
+    <div class="sw" role="listitem"><i style="background:#4a453d"></i><span>input_border<em>#4a453d</em></span></div>
+    <div class="sw" role="listitem"><i style="background:#6b6458"></i><span>hover_border<em>#6b6458</em></span></div>
+    <div class="sw" role="listitem"><i style="background:#9a8b73"></i><span>card_active_outline (derived)<em>#9a8b73</em></span></div>
+    <div class="sw" role="listitem"><i style="background:#f4efe4"></i><span>text_heading (new)<em>#f4efe4</em></span></div>
+    <div class="sw" role="listitem"><i style="background:#eee8dc"></i><span>text_primary<em>#eee8dc</em></span></div>
+    <div class="sw" role="listitem"><i style="background:#e6e0d4"></i><span>text_body<em>#e6e0d4</em></span></div>
+    <div class="sw" role="listitem"><i style="background:#d4cdbf"></i><span>text_secondary<em>#d4cdbf</em></span></div>
+    <div class="sw" role="listitem"><i style="background:#c9c2b4"></i><span>text_modern<em>#c9c2b4</em></span></div>
+    <div class="sw" role="listitem"><i style="background:#a59d8f"></i><span>muted<em>#a59d8f</em></span></div>
+    <div class="sw" role="listitem"><i style="background:#8e8679"></i><span>faint<em>#8e8679</em></span></div>
+  </div>
+  <div class="callout warn">
+    <p><b>Where this differs from your brief.</b> Tint alpha is <code>0x5b</code>, not <code>0x6b</code>, so primary text stays at 4.5:1 over every highlight on the card. <code>faint</code> stays <code>#8e8679</code> (3.6:1 on the card), the same convention Dark and Light follow. <code>card_active_outline</code> is derived. Selected card, window border and faint row divider are not added: nothing draws them.</p>
+  </div>
+
+  <h2>Tasks</h2>
+
+  <section class="task">
+    <header><span class="num-badge">Task 1</span><h3>Capture the Dark and Light baseline</h3></header>
+    <ul class="files">
+      <li><b>create</b> tests/test_theme_baseline.py</li>
+      <li><b>create</b> tests/fixtures/theme_baseline/{dark,light}.qss, {dark,light}_qpalette.json</li>
+    </ul>
+    <ol class="steps">
+      <li>Record the full-suite pass and fail counts on unmodified <code>master</code>.</li>
+      <li>Write the test: rendered stylesheet (asset directory replaced by <code>@ASSETS@</code>) and a per-role hex dump of the <code>QPalette</code>, for Dark and Light.</li>
+      <li>Generate the fixtures with <code>REGEN_THEME_BASELINE=1</code>; run again without it: 4 passed.</li>
+    </ol>
+    <p class="commit">Commit: baseline Dark/Light stylesheet and QPalette.</p>
+  </section>
+
+  <section class="task">
+    <header><span class="num-badge">Task 2</span><h3>Palette fields, Dim palette, setting and resolution</h3></header>
+    <ul class="files">
+      <li><b>modify</b> oeapp/ui/theming.py, oeapp/themes/default.qss</li>
+      <li><b>test</b> tests/test_theming.py, tests/test_log_row_delegate.py</li>
+    </ul>
+    <ol class="steps">
+      <li>Failing tests first: <code>test_palette_values_dim</code>, <code>test_new_fields_match_current_dark_light_rendering</code>, <code>test_normalize</code> (<code>dim</code>, <code>Dim</code>, <code> DIM </code>), <code>test_migrate_keeps_dim</code>, <code>test_system_never_resolves_to_dim</code>, <code>test_dim_requests_dark_scheme</code>, <code>test_os_scheme_change_keeps_dim</code>, <code>test_dim_renders_and_writes_own_assets</code>.</li>
+      <li>Widen <code>ThemeName</code> and <code>SettingValue</code>; add <code>raised_segment</code> and <code>text_heading</code> to <code>Palette</code>; add <code>DIM_PALETTE</code>, the <code>PALETTES</code> entry, an explicit <code>"dim"</code> branch in <code>_effective</code>, and <code>_SCHEMES["dim"] = Dark</code>.</li>
+      <li>Rewire five QSS rules only: four heading rules to <code>$text_heading</code>, the checked Preferences segment to <code>$raised_segment</code>.</li>
+      <li>Baseline tests from Task 1 still pass. Ruff, mypy, <code>make napoleon-gate</code>.</li>
+    </ol>
+    <p class="commit">Commit: Dim palette, text_heading and raised_segment.</p>
+  </section>
+
+  <section class="task">
+    <header><span class="num-badge">Task 3</span><h3>Readability as a tested property</h3></header>
+    <ul class="files"><li><b>create</b> tests/test_dim_contrast.py</li></ul>
+    <ol class="steps">
+      <li>Text roles from primary to muted reach 4.5:1 on window, card, dialog and input.</li>
+      <li>Primary text over every category tint on window and card reaches 4.5:1.</li>
+      <li><code>faint</code> is asserted below 4.5:1 on purpose, with a message pointing at ADR 0039 D6.</li>
+      <li>Dim lightness sits strictly between Dark and Light.</li>
+    </ol>
+    <p class="commit">Commit: Dim contrast guard.</p>
+  </section>
+
+  <section class="task">
+    <header><span class="num-badge">Task 4</span><h3>Preferences control and help text</h3></header>
+    <ul class="files">
+      <li><b>modify</b> oeapp/ui/dialogs/settings.py, oeapp/ui/application.py (docstring)</li>
+      <li><b>test</b> tests/test_settings_dialog.py</li>
+    </ul>
+    <ol class="steps">
+      <li>Tests: segment order and labels, stored <code>dim</code> selects Dim, exact help text, choosing Dim applies live and saves <code>dim</code>, <code>test_cancel_restores_dim</code>, Dim persists across a restart.</li>
+      <li>Segments become Dark, Dim, Light, System; help text becomes <em>Dim sits between Dark and Light. Applies to every window.</em></li>
+    </ol>
+    <p class="commit">Commit: Dim in the Preferences theme control.</p>
+  </section>
+
+  <section class="task">
+    <header><span class="num-badge">Task 5</span><h3>Every window follows the theme</h3></header>
+    <ul class="files"><li><b>create</b> tests/test_dim_theme_windows.py</li></ul>
+    <ol class="steps">
+      <li>Per surface (main, Full Translation, Word details panel, Preferences, Open Project, Edit Project, Remembered Annotations, Logs): under Dim the window or dialog colour equals Dim's, and the application stylesheet carries Dim's card colour.</li>
+      <li>A surface that cannot be built cheaply moves to the manual check in Task 7. It is never mocked away.</li>
+    </ol>
+    <p class="commit">Commit: every window follows the Dim theme.</p>
+  </section>
+
+  <section class="task">
+    <header><span class="num-badge">Task 6</span><h3>Documentation</h3></header>
+    <ul class="files">
+      <li><b>modify</b> oeapp/help/topics/settings.md, doc/source/changelog.rst, doc/source/index.rst</li>
+      <li><b>regenerate</b> help HTML and the macOS help bundle with <code>make help-assets</code></li>
+    </ul>
+    <ol class="steps">
+      <li>Help topic lists Dim, its stored name <code>dim</code>, and says System never picks it.</li>
+      <li>An <em>Unreleased</em> changelog entry and one sentence in the docs index. No Dim screenshots, and the screenshotter is untouched.</li>
+      <li>Both generated HTML copies contain "Dim"; the docs build adds no warnings for the touched files.</li>
+    </ol>
+    <p class="commit">Commit: sources and regenerated assets together.</p>
+  </section>
+
+  <section class="task">
+    <header><span class="num-badge">Task 7</span><h3>Final verification</h3></header>
+    <ol class="steps">
+      <li>Full suite: zero new failures against the Task 1 record.</li>
+      <li>Ruff, ruff format, mypy, <code>make napoleon-gate</code>.</li>
+      <li>Run the app: choose Dim, open every window and dialog at about 1280 by 720, relaunch and confirm Dim persists; compare with the <code>PrefsDim</code> and <code>MainVersePOSDim</code> artboards.</li>
+      <li>Re-take only the Preferences screenshot (<code>id = "settings"</code>) so it shows four segments.</li>
+      <li><code>graphify update .</code>, then the gauntlet skill (Tier 2) and its Evidence table.</li>
+    </ol>
+    <p class="commit">Commit: the Preferences screenshot.</p>
+  </section>
+
+  <h2>Review focus</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Failure mode</th><th>Pinned by</th></tr></thead>
+    <tbody>
+      <tr><td>Stored <code>" DIM "</code> or <code>"Dim"</code> must select Dim</td><td class="num">Task 2 test_normalize</td></tr>
+      <tr><td>OS colour-scheme flip while Dim is active must not re-resolve it</td><td class="num">Task 2 test_os_scheme_change_keeps_dim</td></tr>
+      <tr><td>System never resolves to Dim, whatever the OS reports</td><td class="num">Task 2 test_system_never_resolves_to_dim</td></tr>
+      <tr><td>Cancelling Preferences restores Dim when Dim was stored</td><td class="num">Task 4 test_cancel_restores_dim</td></tr>
+      <tr><td>Dim stylesheet has no unresolved token; Dim SVGs have their own names</td><td class="num">Task 2 test_dim_renders_and_writes_own_assets</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>Reviews done on this plan</h2>
+  <ul class="tight">
+    <li><b>Against ADR 0039:</b> D1 to D8 each map to a task. D6 stacked-highlight gaps are documented in the ADR and deliberately not tested.</li>
+    <li><b>Completeness and correctness against the code:</b> found and fixed four defects: a non-existent <code>make docs</code> target (now <code>make -C doc html</code>), the pre-change failure record placed too late, the <code>themed</code> fixture in <code>test_log_row_delegate.py</code> missing from Task 2, and a fallback for surfaces that are costly to build in Task 5.</li>
+    <li><b>Known limits:</b> byte-identical stylesheet and palette prove Dark and Light did not change, not that Dim looks right. Task 7's manual check is the only look at Dim itself. A downgraded app rewrites <code>dim</code> to <code>system</code> (ADR consequence).</li>
+  </ul>
+
+  <div class="callout">
+    <p>Nothing is implemented yet. Approve the plan, choose subagent-driven or in-session execution, and Task 1 starts.</p>
+  </div>
+</main>
+</body>
+</html>
