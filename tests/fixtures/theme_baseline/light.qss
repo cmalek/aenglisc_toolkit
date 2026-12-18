@@ -1,0 +1,1196 @@
+/* Aenglisc Toolkit application stylesheet.
+   string.Template: dollar-name placeholders come from StyleSheetRenderer.tokens().
+   No font rules (fonts come from the application font); no layout. */
+
+QDialog, QMessageBox {
+    background-color: #fbf9f4;
+}
+
+QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QComboBox {
+    background-color: #ffffff;
+    border: 1px solid #d8d2c5;
+    border-radius: 6px;
+    padding: 4px 8px;
+    selection-background-color: #b06a22;
+    selection-color: #ffffff;
+}
+
+QLineEdit:hover, QTextEdit:hover, QPlainTextEdit:hover, QSpinBox:hover,
+QComboBox:hover {
+    border: 1px solid #b9b1a2;
+}
+
+QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QSpinBox:focus,
+QComboBox:focus {
+    border: 1px solid #b06a22;
+}
+
+QLineEdit[invalid="true"] {
+    background-color: rgba(192, 69, 58, 77);
+}
+
+QTextEdit[blink="true"] {
+    background-color: rgba(176, 106, 34, 77);
+}
+
+/* Modern English: plain until its card is selected. Identical padding and a
+   1px border in both states so toggling never moves text or the caret. */
+QTextEdit#translation-edit {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 4px 8px;
+}
+
+QTextEdit#translation-edit:hover {
+    border: 1px solid #b9b1a2;
+}
+
+QTextEdit#translation-edit:focus {
+    border: 1px solid #b06a22;
+}
+
+QTextEdit#translation-edit[selected="true"] {
+    background-color: #ffffff;
+    border: 1px solid #e3ded3;
+    border-radius: 6px;
+    padding: 4px 8px;
+}
+
+QTextEdit#translation-edit[selected="true"]:hover {
+    border: 1px solid #b9b1a2;
+}
+
+QTextEdit#translation-edit[selected="true"]:focus {
+    border: 1px solid #b06a22;
+}
+
+QComboBox {
+    padding-right: 24px;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 22px;
+}
+
+QComboBox::down-arrow {
+    image: url("@ASSETS@/combo-arrow-light.svg");
+    width: 12px;
+    height: 12px;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #ffffff;
+    border: 1px solid #d8d2c5;
+    selection-background-color: rgba(176, 106, 34, 77);
+    selection-color: #24211c;
+    outline: none;
+}
+
+QSpinBox::up-button, QSpinBox::down-button {
+    border: none;
+    background: transparent;
+    width: 18px;
+}
+
+QSpinBox::up-arrow {
+    image: url("@ASSETS@/spin-up-light.svg");
+    width: 10px;
+    height: 10px;
+}
+
+QSpinBox::down-arrow {
+    image: url("@ASSETS@/spin-down-light.svg");
+    width: 10px;
+    height: 10px;
+}
+
+QCheckBox::indicator {
+    width: 16px;
+    height: 16px;
+    background-color: #ffffff;
+    border: 1px solid #d8d2c5;
+    border-radius: 4px;
+}
+
+QCheckBox::indicator:checked {
+    background-color: #b06a22;
+    border: 1px solid #b06a22;
+    image: url("@ASSETS@/check-light.svg");
+}
+
+QListView, QTableView, QTreeView {
+    background-color: #ffffff;
+    border: 1px solid #d8d2c5;
+    border-radius: 6px;
+    gridline-color: transparent;
+    show-decoration-selected: 1;
+    selection-background-color: rgba(176, 106, 34, 77);
+    selection-color: #24211c;
+    outline: none;
+}
+
+QListView::item, QTableView::item, QTreeView::item {
+    padding: 4px 6px;
+    border: none;
+}
+
+QListView::item:selected, QTableView::item:selected, QTreeView::item:selected {
+    background-color: rgba(176, 106, 34, 77);
+    color: #24211c;
+}
+
+/* Token table (ADR 0029 amendment): sits inside a card, so the rows are the
+   input surface alternating with the card surface; a muted header with a
+   divider beneath it; hover and selection like the other lists. The header's
+   caps and letter spacing are set on its font in code. */
+QTableView#token_table {
+    background-color: #ffffff;
+    alternate-background-color: #fffdf8;
+    gridline-color: transparent;
+    selection-background-color: transparent;
+}
+
+QTableView#token_table::item {
+    padding: 4px 8px;
+}
+
+QTableView#token_table::item:hover {
+    background-color: #ece7dd;
+}
+
+QTableView#token_table::item:selected {
+    background-color: rgba(176, 106, 34, 77);
+    color: #24211c;
+}
+
+QTableView#token_table QHeaderView::section {
+    background-color: transparent;
+    color: #7d786e;
+    border: none;
+    border-bottom: 1px solid #e3ded3;
+    padding: 6px 8px;
+}
+
+QTableView#token_table QTableCornerButton::section {
+    background-color: transparent;
+    border: none;
+    border-bottom: 1px solid #e3ded3;
+}
+
+/* Open Project dialog (Scriptorium): frameless list, flat sort button, footer. */
+QDialog#open_project_dialog QListView#open_project_list {
+    background-color: transparent;
+    border: none;
+    outline: none;
+}
+
+QDialog#open_project_dialog QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 0;
+}
+
+QDialog#open_project_dialog QScrollBar::handle:vertical {
+    background-color: #ece7dd;
+    border-radius: 4px;
+    min-height: 28px;
+    margin: 2px;
+}
+
+QDialog#open_project_dialog QScrollBar::handle:vertical:hover {
+    background-color: #b9b1a2;
+}
+
+QDialog#open_project_dialog QScrollBar::add-line:vertical,
+QDialog#open_project_dialog QScrollBar::sub-line:vertical {
+    height: 0;
+}
+
+QDialog#open_project_dialog QScrollBar::add-page:vertical,
+QDialog#open_project_dialog QScrollBar::sub-page:vertical {
+    background: transparent;
+}
+
+QDialog#open_project_dialog QLineEdit#open_search {
+    border-radius: 9px;
+    padding: 0 12px;
+}
+
+QDialog#open_project_dialog QLabel#open_list_header,
+QDialog#open_project_dialog QToolButton[variant="sort"] {
+    color: #7d786e;
+}
+
+QDialog#open_project_dialog QLabel#open_empty {
+    color: #9a958b;
+}
+
+QToolButton[variant="sort"] {
+    background-color: transparent;
+    border: none;
+    padding: 2px 0;
+}
+
+QToolButton[variant="sort"]::menu-indicator {
+    image: none;
+    width: 0;
+}
+
+QToolButton[variant="sort"]:hover {
+    color: #b06a22;
+}
+
+QFrame#open_footer {
+    background-color: #efebe3;
+    border: none;
+    border-top: 1px solid #e3ded3;
+}
+
+QDialog#open_project_dialog QFrame#open_footer QPushButton[variant="primary"],
+QDialog#open_project_dialog QFrame#open_footer QPushButton[variant="secondary"] {
+    border-radius: 9px;
+    padding: 0 18px;
+}
+
+QDialog#open_project_dialog QFrame#open_footer QPushButton[variant="secondary"] {
+    background-color: transparent;
+}
+
+QPushButton[variant="link"] {
+    background-color: transparent;
+    color: #b06a22;
+    border: none;
+    padding: 0;
+}
+
+QPushButton {
+    background-color: #ffffff;
+    color: #2a2722;
+    border: 1px solid #d8d2c5;
+    border-radius: 6px;
+    padding: 5px 14px;
+}
+
+QPushButton:hover {
+    border: 1px solid #b9b1a2;
+}
+
+QPushButton:disabled {
+    color: #9a958b;
+}
+
+QToolButton#apply_preset_button {
+    background-color: #ffffff;
+    color: #2a2722;
+    border: 1px solid #d8d2c5;
+    border-radius: 6px;
+    padding: 5px 14px;
+}
+
+QToolButton#apply_preset_button::menu-indicator {
+    image: none;
+}
+
+QToolButton#apply_preset_button:hover {
+    border: 1px solid #b9b1a2;
+}
+
+QToolButton#apply_preset_button:disabled {
+    color: #9a958b;
+}
+
+QPushButton:default, QPushButton[variant="primary"] {
+    background-color: #b06a22;
+    color: #ffffff;
+    border: 1px solid #b06a22;
+}
+
+QPushButton[variant="secondary"] {
+    background-color: #ffffff;
+    color: #2a2722;
+    border: 1px solid #d8d2c5;
+}
+
+QPushButton[variant="secondary"]:checked {
+    background-color: rgba(176, 106, 34, 77);
+    border: 1px solid #b06a22;
+}
+
+/* Full Translation view-mode switch: three flat checkable segments. */
+QPushButton[variant="segment"] {
+    background-color: #ece7dd;
+    color: #2a2722;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 4px 6px;
+}
+
+QPushButton[variant="segment"]:checked {
+    background-color: #b06a22;
+    color: #ffffff;
+}
+
+/* Full Translation toolbar search field: one rounded control. */
+QWidget#full_search_field {
+    background-color: #ffffff;
+    border: 1px solid #d8d2c5;
+    border-radius: 6px;
+}
+
+QWidget#full_search_field[focused="true"] {
+    border: 1px solid #b06a22;
+}
+
+QWidget#full_search_field QLineEdit {
+    background: transparent;
+    border: none;
+    padding: 4px 2px;
+}
+
+QLabel#full_hit_counter {
+    color: #7d786e;
+}
+
+/* Compact toolbar buttons so the row fits beside the details dock at 1280 px. */
+QWidget#full_toolbar QPushButton[variant="secondary"],
+QWidget#full_toolbar QPushButton[variant="primary"] {
+    padding: 4px 8px;
+}
+
+QWidget#full_search_field QToolButton[variant="icon"] {
+    padding: 2px 3px;
+}
+
+QPushButton#full_notes_btn {
+    text-align: left;
+}
+
+QLabel#full_notes_badge {
+    background-color: rgba(176, 106, 34, 77);
+    color: #b06a22;
+    border-radius: 8px;
+    padding: 0 6px;
+}
+
+QPushButton[variant="danger-text"] {
+    background-color: transparent;
+    color: #c0453a;
+    border: 1px solid transparent;
+    /* Left-aligned text button: its text, not its padding, sits on the dialog's edge. */
+    border-left: none;
+    padding-left: 0;
+}
+
+QToolBar {
+    background-color: #efebe3;
+    border: none;
+    border-bottom: 1px solid #e3ded3;
+}
+
+/* The window-level host of the main header: the header row paints its own
+   background and divider, so the host adds no frame or padding. */
+QToolBar#main_header {
+    border: none;
+    padding: 0;
+    spacing: 0;
+}
+
+QToolTip {
+    background-color: #fffdf8;
+    color: #2a2722;
+    border: 1px solid #e3ded3;
+    padding: 4px 6px;
+}
+
+QSplitter::handle {
+    background-color: #e3ded3;
+}
+
+QLabel[role="label"] {
+    color: #24211c;
+}
+
+QLabel[role="value"] {
+    color: #2a2722;
+}
+
+QLabel[role="muted"] {
+    color: #7d786e;
+}
+
+QLabel[role="accent"] {
+    color: #b06a22;
+}
+
+/* Details dock (ADR 0029 D4): one label/value style shared by every
+   part-of-speech renderer. */
+QLabel[role="field-label"] {
+    color: #7d786e;
+}
+
+QLabel[role="field-value"] {
+    color: #24211c;
+}
+
+QLabel[role="field-unset"] {
+    color: #7d786e;
+}
+
+QLabel[role="pos-label"] {
+    color: #b06a22;
+}
+
+QLabel#details_word {
+    color: #24211c;
+}
+
+QPushButton#details_edit {
+    padding: 5px 14px;
+}
+
+QToolButton#details_more {
+    background: transparent;
+    color: #3b3832;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 2px 8px;
+}
+
+QToolButton#details_more::menu-indicator {
+    image: none;
+}
+
+QToolButton#details_more:hover {
+    border: 1px solid #b9b1a2;
+}
+
+QToolButton#details_more:disabled {
+    color: #9a958b;
+}
+
+QLabel[role="note"], QLabel[role="note-unset"] {
+    background-color: #ffffff;
+    border: 1px solid #d8d2c5;
+    padding: 8px 10px;
+    border-radius: 6px;
+}
+
+QLabel[role="note"] {
+    color: #2a2722;
+}
+
+QLabel[role="note-unset"] {
+    color: #7d786e;
+}
+
+QProgressBar#confidence_bar {
+    background-color: #ece7dd;
+    border: none;
+    border-radius: 3px;
+}
+
+QProgressBar#confidence_bar::chunk {
+    background-color: #2f9488;
+    border-radius: 3px;
+}
+
+QPushButton[role="link"] {
+    background-color: transparent;
+    color: #b06a22;
+    border: none;
+    padding: 2px;
+}
+
+QPushButton[role="link"]:hover {
+    background-color: #ffffff;
+    border-radius: 3px;
+}
+
+QFrame[role="rule"] {
+    color: #e3ded3;
+}
+
+QWidget#main_toolbar {
+    background-color: #efebe3;
+    border-bottom: 1px solid #e3ded3;
+}
+
+/* Search field: one rounded control holding the scope chip, the query box,
+   the counter and Clear. The ring follows the query box's focus through the
+   field's "focused" property. */
+#search_field {
+    background-color: #ffffff;
+    border: 1px solid #d8d2c5;
+    border-radius: 6px;
+}
+
+#search_field:hover {
+    border: 1px solid #b9b1a2;
+}
+
+#search_field[focused="true"] {
+    border: 1px solid #b06a22;
+}
+
+#search_field QLineEdit,
+#search_field QLineEdit:hover,
+#search_field QLineEdit:focus {
+    background: transparent;
+    border: none;
+    padding: 4px 2px;
+}
+
+#search_field QLineEdit[invalid="true"] {
+    background-color: rgba(192, 69, 58, 77);
+}
+
+QToolButton#scope_chip {
+    background-color: #ece7dd;
+    color: #2a2722;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    padding: 2px 8px;
+}
+
+QToolButton#scope_chip::menu-indicator {
+    image: none;
+}
+
+QToolButton#scope_chip:hover {
+    border: 1px solid #b9b1a2;
+}
+
+QToolButton#scope_chip:disabled,
+QToolButton#search_clear:disabled {
+    color: #9a958b;
+}
+
+#search_counter {
+    color: #b06a22;
+}
+
+#search_counter:disabled {
+    color: #9a958b;
+}
+
+QToolButton#search_clear {
+    background: transparent;
+    color: #7d786e;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 2px 6px;
+}
+
+QToolButton#search_clear:hover {
+    color: #b06a22;
+}
+
+QLabel[role="welcome"] {
+    color: #2a2722;
+    padding: 50px;
+}
+
+/* Elevation: the window is the base, cards sit a step above it and the
+   details panel shares the card surface (lighter than the window in both
+   themes; the design's #efebe3 side-panel tone sank below the light window). */
+QWidget#sidebar {
+    background-color: #fffdf8;
+}
+
+QWidget#sentence-card {
+    background-color: #fffdf8;
+    border-radius: 6px;
+}
+
+QFrame#separator {
+    border: none;
+    background-color: #e3ded3;
+}
+
+/* Verse cards share the prose card surface (ADR 0029 amendment supersedes
+   ADR 0027 D9's toolbar color, which sank them below the light window). */
+QWidget#sentence-card[verse="true"] {
+    background-color: #fffdf8;
+    border-radius: 6px;
+}
+
+QWidget#sentence-card[flash="true"] {
+    background-color: rgba(176, 106, 34, 77);
+    border-radius: 6px;
+}
+
+QWidget#paragraph_separator {
+    background-color: #ece7dd;
+    border-top: 2px solid #e3ded3;
+    border-bottom: 2px solid #e3ded3;
+}
+
+QWidget#full_header, QWidget#full_toolbar {
+    background-color: #efebe3;
+    border-bottom: 1px solid #e3ded3;
+}
+
+/* Full Translation notes list: a tint, so the accent pill stays visible. */
+NoteRow[selected="true"] {
+    background-color: rgba(176, 106, 34, 77);
+}
+
+QLabel[role="status"] {
+    color: #7d786e;
+}
+
+QLabel[role="heading"] {
+    color: #24211c;
+}
+
+/* Annotate dialog (ADR 0029 D5): Grammar, Meaning and Review headings. */
+QLabel#section_heading {
+    color: #b06a22;
+    padding-bottom: 2px;
+    border-bottom: 1px solid #e3ded3;
+}
+
+QPushButton[variant="pill"],
+QToolButton[variant="pill"] {
+    background-color: #ece7dd;
+    color: #2a2722;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    padding: 2px 8px;
+}
+
+QPushButton[variant="pill"]::menu-indicator,
+QToolButton[variant="pill"]::menu-indicator,
+QPushButton[variant="ghost"]::menu-indicator {
+    image: none;
+    width: 0;
+}
+
+QPushButton[variant="pill"]:hover,
+QToolButton[variant="pill"]:hover {
+    border: 1px solid #b9b1a2;
+}
+
+QPushButton[variant="ghost"] {
+    background-color: transparent;
+    color: #7d786e;
+    border: 1px solid transparent;
+}
+
+QPushButton[variant="ghost"]:hover {
+    color: #b06a22;
+}
+
+/* Icon-only header buttons; the icon is tinted in code (HeaderIconTinter). */
+QToolButton[variant="icon"] {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 4px 6px;
+}
+
+/* Keyboard focus cue for the header's pen, note and overflow buttons; the
+   border is already reserved above, so the ring never moves the icon. */
+QToolButton[variant="icon"]:focus,
+QPushButton[variant="ghost"]:focus {
+    border: 1px solid #b06a22;
+}
+
+QLabel[role="mark"] {
+    color: #b06a22;
+}
+
+QLabel[role="footnote"] {
+    color: #7d786e;
+}
+
+/* Breadcrumb bar: project / chapter / section with step arrows. */
+#breadcrumb_bar {
+    background-color: #efebe3;
+    border-bottom: 1px solid #e3ded3;
+}
+
+#breadcrumb_bar QLabel {
+    color: #3b3832;
+    background: transparent;
+}
+
+QToolButton#breadcrumb_segment {
+    background: transparent;
+    color: #24211c;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 2px 8px;
+}
+
+QToolButton#breadcrumb_segment::menu-indicator {
+    image: none;
+}
+
+QToolButton#breadcrumb_segment:hover {
+    background-color: #b9b1a2;
+    border: 1px solid #b9b1a2;
+}
+
+QToolButton#breadcrumb_segment:disabled {
+    color: #9a958b;
+}
+
+QLabel#dock_title {
+    background: transparent;
+    color: #24211c;
+}
+
+/* Preferences dialog */
+QDialog#preferences_dialog {
+    background-color: #fbf9f4;
+}
+
+QDialog#preferences_dialog QToolButton[variant="sort"] {
+    color: #7d786e;
+}
+
+QDialog#preferences_dialog QWidget#setting_row {
+    border-bottom: 1px solid #e3ded3;
+}
+
+QDialog#preferences_dialog QLabel {
+    color: #2a2722;
+}
+
+QDialog#preferences_dialog QLabel#setting_help {
+    color: #7d786e;
+}
+
+QDialog#preferences_dialog QLabel#prefs_section {
+    color: #7d786e;
+}
+
+QDialog#preferences_dialog QFrame#segmented_control {
+    background-color: #ffffff;
+    border: 1px solid #d8d2c5;
+    border-radius: 9px;
+    padding: 2px;
+}
+
+QDialog#preferences_dialog QPushButton#segment_button {
+    background-color: transparent;
+    color: #7d786e;
+    border: none;
+    border-radius: 7px;
+    padding: 0 14px;
+}
+
+QDialog#preferences_dialog QPushButton#segment_button:checked {
+    background-color: #ece7dd;
+    color: #24211c;
+}
+
+QDialog#preferences_dialog QPushButton#segment_button:hover:!checked {
+    color: #2a2722;
+}
+
+QDialog#preferences_dialog QFrame#stepper {
+    background-color: #ffffff;
+    border: 1px solid #d8d2c5;
+    border-radius: 9px;
+}
+
+QDialog#preferences_dialog QFrame#stepper[focused="true"] {
+    border: 1px solid #b06a22;
+}
+
+QDialog#preferences_dialog QSpinBox#stepper_spin {
+    background-color: transparent;
+    color: #2a2722;
+    padding: 0px;
+    border-top: none;
+    border-bottom: none;
+    border-left: 1px solid #e3ded3;
+    border-right: 1px solid #e3ded3;
+}
+
+QDialog#preferences_dialog QSpinBox#stepper_spin::up-button {
+    subcontrol-origin: border;
+    width: 0px;
+    border: none;
+}
+
+QDialog#preferences_dialog QSpinBox#stepper_spin::down-button {
+    width: 0px;
+    border: none;
+}
+
+QDialog#preferences_dialog QToolButton#stepper_button {
+    background-color: transparent;
+    color: #2a2722;
+    border: none;
+}
+
+QDialog#preferences_dialog QToolButton#stepper_button:hover {
+    background-color: #ece7dd;
+}
+
+QDialog#preferences_dialog QFrame#prefs_footer {
+    background-color: #efebe3;
+    border-top: 1px solid #e3ded3;
+}
+
+QDialog#preferences_dialog QPushButton#prefs_save {
+    background-color: #b06a22;
+    color: #ffffff;
+    border: none;
+    border-radius: 9px;
+    padding: 0 18px;
+}
+
+QDialog#preferences_dialog QPushButton#prefs_cancel {
+    background-color: transparent;
+    color: #2a2722;
+    border: 1px solid #d8d2c5;
+    border-radius: 9px;
+    padding: 0 18px;
+}
+
+/* Remembered annotations dialog (ADR 0034): heading, filter row, a
+   frameless transparent table with a panel-coloured header, and a footer.
+   The header's caps and letter spacing are set on its font in code; the
+   sort arrow is a glyph in the header text, so the indicator image is off. */
+QDialog#remembered_dialog QLabel#remembered_heading {
+    color: #24211c;
+}
+
+QDialog#remembered_dialog QLabel#remembered_help,
+QDialog#remembered_dialog QLabel#remembered_pos_label,
+QDialog#remembered_dialog QLabel#remembered_empty {
+    color: #7d786e;
+}
+
+QDialog#remembered_dialog QLineEdit#remembered_search {
+    border-radius: 9px;
+    padding: 0 8px 0 4px;
+}
+
+QDialog#remembered_dialog QToolButton[variant="sort"] {
+    color: #24211c;
+}
+
+QDialog#remembered_dialog QToolButton[variant="sort"]:hover {
+    color: #b06a22;
+}
+
+QDialog#remembered_dialog QTableView {
+    background-color: transparent;
+    border: none;
+    border-radius: 0px;
+    outline: none;
+    show-decoration-selected: 0;
+    selection-background-color: transparent;
+}
+
+/* The delegate paints hover and selection; the view paints no item panel. */
+QDialog#remembered_dialog QTableView::item,
+QDialog#remembered_dialog QTableView::item:hover,
+QDialog#remembered_dialog QTableView::item:selected {
+    background-color: transparent;
+    padding: 0px;
+}
+
+QDialog#remembered_dialog QHeaderView {
+    background-color: #efebe3;
+    border: none;
+}
+
+QDialog#remembered_dialog QHeaderView::section {
+    background-color: #efebe3;
+    color: #7d786e;
+    border: none;
+    border-bottom: 1px solid #e3ded3;
+    padding: 0px 14px 0px 0px;
+}
+
+QDialog#remembered_dialog QHeaderView::section:first {
+    padding-left: 16px;
+}
+
+QDialog#remembered_dialog QHeaderView::section:last {
+    padding-right: 16px;
+}
+
+QDialog#remembered_dialog QHeaderView::up-arrow,
+QDialog#remembered_dialog QHeaderView::down-arrow {
+    image: none;
+    width: 0px;
+}
+
+QDialog#remembered_dialog QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 0;
+}
+
+QDialog#remembered_dialog QScrollBar::handle:vertical {
+    background-color: #ece7dd;
+    border-radius: 4px;
+    min-height: 28px;
+    margin: 2px;
+}
+
+QDialog#remembered_dialog QScrollBar::handle:vertical:hover {
+    background-color: #b9b1a2;
+}
+
+QDialog#remembered_dialog QScrollBar::add-line:vertical,
+QDialog#remembered_dialog QScrollBar::sub-line:vertical {
+    height: 0;
+}
+
+QDialog#remembered_dialog QScrollBar::add-page:vertical,
+QDialog#remembered_dialog QScrollBar::sub-page:vertical {
+    background: transparent;
+}
+
+QDialog#remembered_dialog QFrame#remembered_footer {
+    background-color: #efebe3;
+    border: none;
+    border-top: 1px solid #e3ded3;
+}
+
+QDialog#remembered_dialog QFrame#remembered_footer QPushButton[variant="primary"],
+QDialog#remembered_dialog QFrame#remembered_footer QPushButton[variant="secondary"] {
+    border-radius: 9px;
+    padding: 0 18px;
+}
+
+QDialog#remembered_dialog QFrame#remembered_footer QPushButton[variant="secondary"] {
+    background-color: transparent;
+}
+
+QDialog#remembered_dialog QFrame#remembered_footer QPushButton[variant="danger-text"] {
+    border: 1px solid transparent;
+    border-radius: 9px;
+    padding: 0 12px;
+}
+
+/* Application Logs window (ADR 0038). The toolbar, status bar, level button
+   and switches paint their own panels, borders and padding from the palette,
+   so no rule here sets them. The table is frameless and transparent: the
+   row delegate paints hover, selection and dividers. Header caps, weight and
+   letter spacing are set on its font in code; the order glyph is part of
+   the header text, so the indicator image is off. */
+QDialog#logs_dialog QLineEdit#log_search {
+    border-radius: 9px;
+    padding: 0 8px 0 4px;
+}
+
+QDialog#logs_dialog QLineEdit#log_search:focus {
+    border: 1px solid #b06a22;
+}
+
+QDialog#logs_dialog QPushButton[variant="secondary"] {
+    border-radius: 9px;
+    padding: 0 14px;
+    min-height: 34px;
+}
+
+QDialog#logs_dialog QTableView {
+    background-color: transparent;
+    border: none;
+    border-radius: 0px;
+    outline: none;
+    gridline-color: transparent;
+    show-decoration-selected: 0;
+    selection-background-color: transparent;
+}
+
+QDialog#logs_dialog QTableView::item,
+QDialog#logs_dialog QTableView::item:hover,
+QDialog#logs_dialog QTableView::item:selected {
+    background-color: transparent;
+    padding: 0px;
+}
+
+QDialog#logs_dialog QHeaderView {
+    background-color: #efebe3;
+    border: none;
+}
+
+QDialog#logs_dialog QHeaderView::section {
+    background-color: #efebe3;
+    color: #7d786e;
+    border: none;
+    border-bottom: 1px solid #e3ded3;
+    padding: 6px 7px;
+}
+
+QDialog#logs_dialog QHeaderView::section:first {
+    padding-left: 16px;
+}
+
+QDialog#logs_dialog QHeaderView::section:last {
+    padding-right: 16px;
+}
+
+QDialog#logs_dialog QHeaderView::up-arrow,
+QDialog#logs_dialog QHeaderView::down-arrow {
+    image: none;
+    width: 0px;
+}
+
+/* The 10px width must equal SCROLLBAR_WIDTH in oeapp/ui/dialogs/log_viewer.py
+   (the minimum window width counts it; a test pins the two together). */
+QDialog#logs_dialog QScrollBar:vertical,
+QDialog#log_entry_dialog QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 0;
+}
+
+QDialog#logs_dialog QScrollBar:horizontal,
+QDialog#log_entry_dialog QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+    margin: 0;
+}
+
+QDialog#logs_dialog QScrollBar::handle:vertical,
+QDialog#log_entry_dialog QScrollBar::handle:vertical {
+    background-color: #ece7dd;
+    border-radius: 4px;
+    min-height: 28px;
+    margin: 2px;
+}
+
+QDialog#logs_dialog QScrollBar::handle:horizontal,
+QDialog#log_entry_dialog QScrollBar::handle:horizontal {
+    background-color: #ece7dd;
+    border-radius: 4px;
+    min-width: 28px;
+    margin: 2px;
+}
+
+QDialog#logs_dialog QScrollBar::handle:hover,
+QDialog#log_entry_dialog QScrollBar::handle:hover {
+    background-color: #b9b1a2;
+}
+
+QDialog#logs_dialog QScrollBar::add-line,
+QDialog#logs_dialog QScrollBar::sub-line,
+QDialog#log_entry_dialog QScrollBar::add-line,
+QDialog#log_entry_dialog QScrollBar::sub-line {
+    width: 0;
+    height: 0;
+}
+
+QDialog#logs_dialog QScrollBar::add-page,
+QDialog#logs_dialog QScrollBar::sub-page,
+QDialog#log_entry_dialog QScrollBar::add-page,
+QDialog#log_entry_dialog QScrollBar::sub-page {
+    background: transparent;
+}
+
+/* Log entry dialog (ADR 0038 D10). Its labels are coloured through their
+   QPalette in code, so no QLabel colour rule may be added here. */
+QDialog#log_entry_dialog QPlainTextEdit {
+    border-radius: 9px;
+    padding: 6px 8px;
+}
+
+QDialog#log_entry_dialog QPushButton[variant="primary"],
+QDialog#log_entry_dialog QPushButton[variant="secondary"] {
+    border-radius: 9px;
+    padding: 0 18px;
+    min-height: 34px;
+}
+
+QDialog#log_entry_dialog QPushButton[variant="secondary"] {
+    background-color: transparent;
+}
+
+/* Edit Project dialog (ADR 0035): heading, labels, help line, fields, thin
+   scrollbars and the footer. Fonts are set in code, never here. */
+QDialog#edit_project_dialog QLabel#edit_heading {
+    color: #24211c;
+}
+
+QDialog#edit_project_dialog QLabel#edit_label {
+    color: #3b3832;
+}
+
+QDialog#edit_project_dialog QLabel#edit_help {
+    color: #7d786e;
+}
+
+QDialog#edit_project_dialog QLineEdit,
+QDialog#edit_project_dialog QTextEdit {
+    background-color: #ffffff;
+    border: 1px solid #d8d2c5;
+    border-radius: 9px;
+}
+
+QDialog#edit_project_dialog QLineEdit {
+    padding: 0 12px;
+}
+
+QDialog#edit_project_dialog QTextEdit#edit_source {
+    padding: 9px 12px;
+}
+
+QDialog#edit_project_dialog QTextEdit#edit_notes {
+    padding: 10px 12px;
+}
+
+QDialog#edit_project_dialog QLineEdit:hover,
+QDialog#edit_project_dialog QTextEdit:hover {
+    border: 1px solid #b9b1a2;
+}
+
+QDialog#edit_project_dialog QLineEdit:focus,
+QDialog#edit_project_dialog QTextEdit:focus {
+    border: 1px solid #b06a22;
+}
+
+QDialog#edit_project_dialog QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 0;
+}
+
+QDialog#edit_project_dialog QScrollBar::handle:vertical {
+    background-color: #ece7dd;
+    border-radius: 4px;
+    min-height: 28px;
+    margin: 2px;
+}
+
+QDialog#edit_project_dialog QScrollBar::handle:vertical:hover {
+    background-color: #b9b1a2;
+}
+
+QDialog#edit_project_dialog QScrollBar::add-line:vertical,
+QDialog#edit_project_dialog QScrollBar::sub-line:vertical {
+    height: 0;
+}
+
+QDialog#edit_project_dialog QScrollBar::add-page:vertical,
+QDialog#edit_project_dialog QScrollBar::sub-page:vertical {
+    background: transparent;
+}
+
+QDialog#edit_project_dialog QFrame#edit_project_footer {
+    background-color: #efebe3;
+    border: none;
+    border-top: 1px solid #e3ded3;
+}
+
+QDialog#edit_project_dialog QFrame#edit_project_footer QPushButton[variant="primary"],
+QDialog#edit_project_dialog QFrame#edit_project_footer QPushButton[variant="secondary"] {
+    border-radius: 9px;
+    padding: 0 18px;
+}
+
+QDialog#edit_project_dialog QFrame#edit_project_footer QPushButton[variant="secondary"] {
+    background-color: transparent;
+}
