@@ -174,13 +174,11 @@ the card, genitive/``E``), which Dark also has; muted on ``chip`` (4.27),
 ``row_hover`` (4.46), ``divider`` (4.27) and ``raised_segment`` (3.53); faint on
 ``chip`` (3.19). No label or help text sits on those backgrounds today.
 
-Known gap with an **open decision** (not accepted): ``SPAN_COLOR`` and
-``SPAN_IDIOM_COLOR`` (``oeapp/ui/mixins.py``, the selected-token and idiom
-highlights) are theme-independent constants. Primary text over them measures
-3.80/3.70 on the Dim card, 3.98/3.88 on the window and 4.21/4.13 on the input
-(Dark: card 4.66/4.59, window 4.85/4.85, input 4.47/4.40), below 4.5:1 on Dim.
-It is tracked by the strict xfail in ``test_constant_and_accent_styles_meet_aa``.
-Making the span alpha and colour palette-driven needs a follow-up decision.
+Not a gap: ``SPAN_COLOR`` and ``SPAN_IDIOM_COLOR`` were theme-independent
+constants that would have failed 4.5:1 on Dim, but nothing painted them. The
+selected-token, idiom and note highlights use ``SPAN_STYLE``, the accent tint,
+which is palette-driven and covered by ``test_accent_and_search_styles_meet_aa``.
+The two constants were dead code and were deleted.
 
 D7 — "Dark and Light look exactly as before" is proved by a baseline
 ---------------------------------------------------------------------
@@ -235,9 +233,6 @@ Consequences
   ``paragraph_separator`` vanish, and ``button`` equals ``card``, so secondary
   buttons on cards rely on their border alone. Accepted; revisit only if the
   canvas review finds it unreadable.
-- **Open decision: span highlights on Dim.** ``SPAN_COLOR`` and
-  ``SPAN_IDIOM_COLOR`` give primary text under 4.5:1 on Dim (D6); a strict
-  xfail tracks it until they become palette-driven.
 
 Alternatives considered
 =======================

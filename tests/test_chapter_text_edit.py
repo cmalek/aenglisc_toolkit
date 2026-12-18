@@ -410,9 +410,9 @@ def test_context_sentence_is_tinted_in_both_columns(qtbot, chapter_edit):
 
 def test_context_sentence_follows_the_open_points_colour(qtbot, chapter_edit):
     edit = chapter_edit.edit
-    edit.context_style = HighlightStyle("constant", "SPAN_COLOR")
+    edit.context_style = HighlightStyle("constant", "SEARCH_COLOR")
     edit.selection.select_token(_tok(chapter_edit, 0, 0))
-    assert AnnotationLookupsMixin.SPAN_COLOR in [c for _r, c in _fills(edit)]
+    assert AnnotationLookupsMixin.SEARCH_COLOR in [c for _r, c in _fills(edit)]
 
 
 def test_note_span_highlight_covers_start_to_end_token_and_clears(qtbot, chapter_edit):

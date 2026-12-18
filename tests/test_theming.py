@@ -529,14 +529,6 @@ def test_category_tint_over_card_meets_aa_with_default_text(pal):
 
 _PALETTES = [DARK_PALETTE, DIM_PALETTE, LIGHT_PALETTE]
 _PALETTE_IDS = ["dark", "dim", "light"]
-_DIM_SPAN_XFAIL = pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "SPAN_COLOR/SPAN_IDIOM_COLOR are theme-independent and give "
-        "3.8/3.7:1 with text_primary over the Dim card; open decision, "
-        "see ADR 0039 D6 accepted gaps"
-    ),
-)
 
 
 def _assert_aa_on_card(pal, bg, fg):
@@ -550,17 +542,6 @@ def test_accent_and_search_styles_meet_aa(pal):
     _assert_aa_on_card(pal, pal.tint(QColor(pal.accent)), QColor(pal.text_primary))
     _assert_aa_on_card(pal, mixin.SEARCH_COLOR, mixin.SEARCH_TEXT_COLOR)
     _assert_aa_on_card(pal, mixin.CURRENT_SEARCH_COLOR, mixin.SEARCH_TEXT_COLOR)
-
-
-@pytest.mark.parametrize(
-    "pal",
-    [DARK_PALETTE, pytest.param(DIM_PALETTE, marks=_DIM_SPAN_XFAIL), LIGHT_PALETTE],
-    ids=_PALETTE_IDS,
-)
-@pytest.mark.parametrize("name", ["SPAN_COLOR", "SPAN_IDIOM_COLOR"])
-def test_constant_and_accent_styles_meet_aa(pal, name):
-    bg = getattr(AnnotationLookupsMixin, name)
-    _assert_aa_on_card(pal, bg, QColor(pal.text_primary))
 
 
 @pytest.mark.parametrize("palette", [DARK_PALETTE, LIGHT_PALETTE])
