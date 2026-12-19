@@ -12,6 +12,10 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TARGET_ROOT = PROJECT_ROOT / "assets" / "tectonic"
 MANIFEST_NAME = "manifest.json"
+#: Bundle files that differ from a sibling only by letter case.  Windows and
+#: default macOS volumes cannot hold both, so the lowercase twin is dropped (it is
+#: Cherokee font metrics, unused by this app) to make the bundle identical everywhere.
+CASE_COLLISION_DROPS = ("cherokee.tfm",)
 
 
 def parse_args() -> argparse.Namespace:
@@ -87,6 +91,25 @@ def copy_bundle(bundle_src: Path, bundle_dst: Path) -> None:
     if bundle_dst.exists():
         shutil.rmtree(bundle_dst)
     shutil.copytree(bundle_src, bundle_dst)
+    drop_case_collisions(bundle_dst)
+
+
+def drop_case_collisions(bundle_dir: Path) -> None:
+    """
+    Delete the lowercase twin of each case-colliding bundle file.
+
+    Only acts when both spellings are actually listed, so a case-insensitive
+    volume that already holds a single survivor is left untouched.
+
+    Args:
+        bundle_dir: The bundle directory to clean.
+
+    """
+    names = {path.name for path in bundle_dir.iterdir()}
+    for drop in CASE_COLLISION_DROPS:
+        twins = {name for name in names if name.lower() == drop and name != drop}
+        if drop in names and twins:
+            (bundle_dir / drop).unlink()
 
 
 def build_manifest(target_root: Path) -> dict[str, object]:

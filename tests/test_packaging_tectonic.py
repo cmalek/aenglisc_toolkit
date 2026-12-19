@@ -71,3 +71,19 @@ def test_verify_requires_the_macos_arm64_binary(tmp_path: Path) -> None:
     module.verify_required_layout(tmp_path, errors)
     arm = tmp_path / "binaries" / "macos" / "arm64" / "tectonic"
     assert errors == [f"Missing macOS arm64 binary: {arm}"]
+
+
+def test_prepare_drops_the_lowercase_case_collision(tmp_path: Path) -> None:
+    """Only the lowercase twin of a case-colliding pair is removed."""
+    spec = importlib.util.spec_from_file_location(
+        "prepare_tectonic_assets", PROJECT_ROOT / "scripts" / "prepare_tectonic_assets.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    (tmp_path / "Cherokee.tfm").write_bytes(b"upper")
+    (tmp_path / "cherokee.tfm").write_bytes(b"lower")
+    if len({path.name for path in tmp_path.iterdir()}) < 2:  # noqa: PLR2004
+        return  # case-insensitive volume: the collision cannot be reproduced
+    module.drop_case_collisions(tmp_path)
+    assert [path.name for path in tmp_path.iterdir()] == ["Cherokee.tfm"]
