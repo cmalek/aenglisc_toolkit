@@ -1,8 +1,7 @@
 {
   "files": {
-    "README.md": "04631df4e63d5d202da39cd670c93e0d4d9dd6cce1ea964a61895b795852e184",
+    "README.md": "61341aaa276d37bed458fba040c4fadb2a8d519dc3af409a24b00487be5ca742",
     "binaries/macos/arm64/tectonic": "7b8efd258bf04fcd4d200e3e64faa47abc82671285a35c3af2018d2f03ecc890",
-    "binaries/macos/x86_64/tectonic": "c53331a1c6e1a0bbc9a14bb7fa605ffbd2e379388df8d8b07c801642530b22cf",
     "binaries/windows/x86_64/tectonic.exe": "6760c6368d3219c687eb1811e55379af9526fbd97e97fa954968267f5241deb9",
     "bundle/default/.tex": "c25e408ea0a837914f948c5f15d6d273b1ab313eb0f08376de1882a81afbed06",
     "bundle/default/01-IU8-base.sty": "d4c093c40d679ef66f5c61a7e3f7120a731533eb61208595e3cd4ae17d52f844",

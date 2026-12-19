@@ -23,7 +23,6 @@ offline bundle. These assets must exist before packaging.
 Expected layout:
 
 - ``assets/tectonic/binaries/macos/arm64/tectonic``
-- ``assets/tectonic/binaries/macos/x86_64/tectonic``
 - ``assets/tectonic/binaries/windows/x86_64/tectonic.exe``
 - ``assets/tectonic/bundle/default/...``
 - ``assets/tectonic/manifest.json``
@@ -34,7 +33,6 @@ Prepare/update assets:
 
    python scripts/prepare_tectonic_assets.py \
      --macos-arm64-binary /path/to/tectonic-macos-arm64 \
-     --macos-x86_64-binary /path/to/tectonic-macos-x86_64 \
      --windows-x86_64-binary /path/to/tectonic-windows-x86_64.exe \
      --bundle-dir /path/to/tectonic-offline-bundle
 

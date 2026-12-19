@@ -1,5 +1,6 @@
 """Packaging smoke tests for bundled Tectonic integration."""
 
+import importlib.util
 from pathlib import Path
 
 
@@ -48,3 +49,25 @@ def test_make_dmg_uses_single_applications_link_strategy() -> None:
     content = read_text(makefile_path)
     assert '--app-drop-link 600 185 "dist/Ænglisc Toolkit.dmg" "dist/dmg-root"' in content
     assert 'ln -sfn /Applications "dist/dmg-root/Applications"' not in content
+
+
+def test_verify_requires_the_macos_arm64_binary(tmp_path: Path) -> None:
+    """Asset verification should demand the arm64 macOS binary (no Intel Macs)."""
+    spec = importlib.util.spec_from_file_location(
+        "verify_tectonic_assets",
+        PROJECT_ROOT / "scripts" / "verify_tectonic_assets.py",
+    )
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    windows = tmp_path / "binaries" / "windows" / "x86_64"
+    windows.mkdir(parents=True)
+    (windows / "tectonic.exe").write_bytes(b"x")
+    bundle = tmp_path / "bundle" / "default"
+    bundle.mkdir(parents=True)
+    (bundle / "SHA256SUM").write_text("x")
+    errors: list[str] = []
+    module.verify_required_layout(tmp_path, errors)
+    arm = tmp_path / "binaries" / "macos" / "arm64" / "tectonic"
+    assert errors == [f"Missing macOS arm64 binary: {arm}"]

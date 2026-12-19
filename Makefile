@@ -10,9 +10,11 @@ TECTONIC_DOWNLOAD_DIR ?= $(TECTONIC_STAGE_DIR)/downloads
 TECTONIC_EXTRACT_DIR ?= $(TECTONIC_STAGE_DIR)/extract
 TECTONIC_TARGET_ROOT ?= assets/tectonic
 TECTONIC_MACOS_ARM64_ARCHIVE ?= $(TECTONIC_DOWNLOAD_DIR)/tectonic-$(TECTONIC_VERSION)-aarch64-apple-darwin.tar.gz
-TECTONIC_MACOS_X86_64_ARCHIVE ?= $(TECTONIC_DOWNLOAD_DIR)/tectonic-$(TECTONIC_VERSION)-x86_64-apple-darwin.tar.gz
 TECTONIC_WINDOWS_X86_64_ARCHIVE ?= $(TECTONIC_DOWNLOAD_DIR)/tectonic-$(TECTONIC_VERSION)-x86_64-pc-windows-msvc.zip
 TECTONIC_BUNDLE_ARCHIVE ?= $(TECTONIC_DOWNLOAD_DIR)/default_bundle.tar
+# SHA-256 pins for the downloads above. Update when TECTONIC_VERSION or
+# TECTONIC_BUNDLE_URL changes (ADR 0031 amendment, supply-chain pinning).
+TECTONIC_CHECKSUMS ?= $(CURDIR)/scripts/tectonic_checksums.sha256
 
 .DEFAULT_GOAL := help
 
@@ -84,32 +86,28 @@ check-help-rebuild:: ## Verify the help-assets Make rule rebuilds/skips correctl
 tectonic-assets-download:: ## Download Tectonic binaries and default bundle to a local cache.
 	mkdir -p "$(TECTONIC_DOWNLOAD_DIR)"
 	curl -fL "$(TECTONIC_RELEASE_BASE)/tectonic-$(TECTONIC_VERSION)-aarch64-apple-darwin.tar.gz" -o "$(TECTONIC_MACOS_ARM64_ARCHIVE)"
-	curl -fL "$(TECTONIC_RELEASE_BASE)/tectonic-$(TECTONIC_VERSION)-x86_64-apple-darwin.tar.gz" -o "$(TECTONIC_MACOS_X86_64_ARCHIVE)"
 	curl -fL "$(TECTONIC_RELEASE_BASE)/tectonic-$(TECTONIC_VERSION)-x86_64-pc-windows-msvc.zip" -o "$(TECTONIC_WINDOWS_X86_64_ARCHIVE)"
 	curl -fL "$(TECTONIC_BUNDLE_URL)" -o "$(TECTONIC_BUNDLE_ARCHIVE)"
+	cd "$(TECTONIC_DOWNLOAD_DIR)" && shasum -a 256 -c "$(TECTONIC_CHECKSUMS)"
 
 tectonic-assets-extract:: tectonic-assets-download ## Extract downloaded Tectonic archives.
 	rm -rf "$(TECTONIC_EXTRACT_DIR)"
-	mkdir -p "$(TECTONIC_EXTRACT_DIR)/macos-arm64" "$(TECTONIC_EXTRACT_DIR)/macos-x86_64" "$(TECTONIC_EXTRACT_DIR)/windows-x86_64" "$(TECTONIC_EXTRACT_DIR)/bundle-default"
+	mkdir -p "$(TECTONIC_EXTRACT_DIR)/macos-arm64" "$(TECTONIC_EXTRACT_DIR)/windows-x86_64" "$(TECTONIC_EXTRACT_DIR)/bundle-default"
 	tar -xzf "$(TECTONIC_MACOS_ARM64_ARCHIVE)" -C "$(TECTONIC_EXTRACT_DIR)/macos-arm64"
-	tar -xzf "$(TECTONIC_MACOS_X86_64_ARCHIVE)" -C "$(TECTONIC_EXTRACT_DIR)/macos-x86_64"
 	unzip -q -o "$(TECTONIC_WINDOWS_X86_64_ARCHIVE)" -d "$(TECTONIC_EXTRACT_DIR)/windows-x86_64"
 	tar -xf "$(TECTONIC_BUNDLE_ARCHIVE)" -C "$(TECTONIC_EXTRACT_DIR)/bundle-default"
 	chmod -R u+rw "$(TECTONIC_EXTRACT_DIR)"
 
 tectonic-assets-prepare:: tectonic-assets-extract ## Copy extracted payloads into assets/tectonic and regenerate manifest.
 	@mac_arm_bin=$$(find "$(TECTONIC_EXTRACT_DIR)/macos-arm64" -type f -name tectonic | head -n 1); \
-	mac_x86_bin=$$(find "$(TECTONIC_EXTRACT_DIR)/macos-x86_64" -type f -name tectonic | head -n 1); \
 	win_x86_bin=$$(find "$(TECTONIC_EXTRACT_DIR)/windows-x86_64" -type f -name tectonic.exe | head -n 1); \
 	bundle_dir="$(TECTONIC_EXTRACT_DIR)/bundle-default"; \
 	if [ -z "$$mac_arm_bin" ]; then echo "Missing extracted macOS arm64 tectonic binary"; exit 1; fi; \
-	if [ -z "$$mac_x86_bin" ]; then echo "Missing extracted macOS x86_64 tectonic binary"; exit 1; fi; \
 	if [ -z "$$win_x86_bin" ]; then echo "Missing extracted Windows x86_64 tectonic.exe binary"; exit 1; fi; \
 	if [ ! -d "$$bundle_dir" ]; then echo "Missing extracted default bundle directory: $$bundle_dir"; exit 1; fi; \
 	python scripts/prepare_tectonic_assets.py \
 		--target-root "$(TECTONIC_TARGET_ROOT)" \
 		--macos-arm64-binary "$$mac_arm_bin" \
-		--macos-x86_64-binary "$$mac_x86_bin" \
 		--windows-x86_64-binary "$$win_x86_bin" \
 		--bundle-dir "$$bundle_dir"
 

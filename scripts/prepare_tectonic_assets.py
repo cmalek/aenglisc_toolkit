@@ -19,7 +19,6 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target-root", type=Path, default=DEFAULT_TARGET_ROOT)
     parser.add_argument("--macos-arm64-binary", type=Path, default=None)
-    parser.add_argument("--macos-x86_64-binary", type=Path, default=None)
     parser.add_argument("--windows-x86_64-binary", type=Path, default=None)
     parser.add_argument("--bundle-dir", type=Path, required=True)
     return parser.parse_args()
@@ -130,9 +129,6 @@ def main() -> None:
     copied_any_binary = False
     copied_any_binary |= copy_binary(
         args.macos_arm64_binary, binaries_root / "macos" / "arm64" / "tectonic"
-    )
-    copied_any_binary |= copy_binary(
-        args.macos_x86_64_binary, binaries_root / "macos" / "x86_64" / "tectonic"
     )
     copied_any_binary |= copy_binary(
         args.windows_x86_64_binary,

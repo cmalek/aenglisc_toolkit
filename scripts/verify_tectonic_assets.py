@@ -62,13 +62,12 @@ def verify_required_layout(target_root: Path, errors: list[str]) -> None:
     """
     windows_bin = target_root / "binaries" / "windows" / "x86_64" / "tectonic.exe"
     mac_arm = target_root / "binaries" / "macos" / "arm64" / "tectonic"
-    mac_x86 = target_root / "binaries" / "macos" / "x86_64" / "tectonic"
     bundle_dir = target_root / "bundle" / "default"
 
     if not windows_bin.exists():
         errors.append(f"Missing Windows binary: {windows_bin}")
-    if not mac_arm.exists() and not mac_x86.exists():
-        errors.append("Missing macOS binary: expected arm64 and/or x86_64 payload")
+    if not mac_arm.exists():
+        errors.append(f"Missing macOS arm64 binary: {mac_arm}")
     if not bundle_dir.exists():
         errors.append(f"Missing bundle directory: {bundle_dir}")
     else:
