@@ -2,6 +2,9 @@ name: Windows x64 build
 
 on:
   workflow_dispatch:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
 
 permissions:
   contents: read
@@ -51,6 +54,22 @@ jobs:
       - name: Build the Windows application
         shell: cmd
         run: build_windows.bat
+      # Always attempted on a version tag (fails loudly without the identity
+      # variables); on a manual run only when the variables are set.
+      - name: Build the Store and test MSIX packages
+        if: ${{ github.event_name == 'push' || vars.MSIX_IDENTITY_NAME != '' }}
+        shell: pwsh
+        env:
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          $elapsed = Measure-Command {
+            .venv\Scripts\python scripts\build_msix.py --app-dir "dist\Ænglisc Toolkit" --output-dir msix --variant both
+            if ($LASTEXITCODE -ne 0) { throw "build_msix.py failed" }
+          }
+          "MSIX pack time: $($elapsed.ToString())"
+          Get-ChildItem msix | Select-Object Name, @{n='MB';e={[math]::Round($_.Length/1MB)}}
       - name: Archive the build directory
         shell: cmd
         run: tar -czf aenglisc-toolkit-windows-x64.tar.gz -C dist .
@@ -58,6 +77,22 @@ jobs:
         with:
           name: aenglisc-toolkit-windows-x64
           path: aenglisc-toolkit-windows-x64.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: ${{ hashFiles('msix/aenglisc-toolkit-store.msix') != '' }}
+        with:
+          name: aenglisc-toolkit-msix-store
+          path: msix/aenglisc-toolkit-store.msix
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: ${{ hashFiles('msix/aenglisc-toolkit-test.msix') != '' }}
+        with:
+          name: aenglisc-toolkit-msix-test
+          path: msix/aenglisc-toolkit-test.msix
           compression-level: 0
           if-no-files-found: error
           retention-days: 7

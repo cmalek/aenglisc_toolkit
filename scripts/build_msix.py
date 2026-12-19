@@ -178,7 +178,8 @@ def pack(app_dir: Path, manifest: str, output: Path, makeappx: Path) -> None:
 
     """
     output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="msix-stage-") as tmp:
+    # Stage beside the output so hard links stay on one volume (CI: repo on D:, temp on C:).
+    with tempfile.TemporaryDirectory(prefix="msix-stage-", dir=output.parent) as tmp:
         stage = Path(tmp) / "stage"
         shutil.copytree(app_dir, stage, copy_function=_link_or_copy)
         (stage / "AppxManifest.xml").write_text(manifest, encoding="utf-8")

@@ -87,3 +87,30 @@ def test_prepare_drops_the_lowercase_case_collision(tmp_path: Path) -> None:
         return  # case-insensitive volume: the collision cannot be reproduced
     module.drop_case_collisions(tmp_path)
     assert [path.name for path in tmp_path.iterdir()] == ["Cherokee.tfm"]
+
+
+WINDOWS_WORKFLOW = PROJECT_ROOT / ".github" / "workflows" / "windows-build.yml"
+
+
+def test_windows_workflow_triggers_on_version_tags() -> None:
+    """Releases build on plain X.Y.Z tags, and manual runs still work."""
+    content = read_text(WINDOWS_WORKFLOW)
+    assert "workflow_dispatch" in content
+    assert "tags:" in content
+    assert "'[0-9]+.[0-9]+.[0-9]+'" in content
+
+
+def test_windows_workflow_builds_both_msix_variants() -> None:
+    """The workflow packs and uploads the Store and the test package."""
+    content = read_text(WINDOWS_WORKFLOW)
+    assert "scripts\\build_msix.py" in content
+    assert "aenglisc-toolkit-msix-store" in content
+    assert "aenglisc-toolkit-msix-test" in content
+
+
+def test_windows_workflow_passes_identity_from_variables() -> None:
+    """The Store identity comes from repository variables, not the repo."""
+    content = read_text(WINDOWS_WORKFLOW)
+    assert "vars.MSIX_IDENTITY_NAME" in content
+    assert "vars.MSIX_PUBLISHER " in content or "vars.MSIX_PUBLISHER }}" in content
+    assert "vars.MSIX_PUBLISHER_DISPLAY_NAME" in content
