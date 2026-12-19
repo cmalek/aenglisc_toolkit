@@ -166,13 +166,32 @@ Consequences
   files. As an MSIX that is likely to make packing, Store download and
   installation slow, and Defender scans every file at install. The macOS
   DMG is 1.5 GB, close to GitHub's 2 GiB limit for a release asset. A
-  time-boxed spike (one working day) will try pruning the bundle to the
-  files a real export reads. It succeeds if an offline PDF export of a
-  fixture project passes on macOS and in the VM with a pruned bundle that
-  ``--only-cached`` accepts, at no more than 5,000 files and 300 MB. Those
-  limits are the starting proposal and may be revised. If the spike fails,
-  the full bundle ships and the cost is accepted. A pruned bundle needs its
-  own ADR.
+  pruning spike (2026-12-19) **succeeded**: a pruned bundle of 472 files and
+  24 MB (against 134,979 files and 2.9 GB) passed offline-mode (``--only-cached``)
+  PDF export of both real fixture projects in ``texts/`` (The Seafarer and The
+  Story of Cædmon) and a stress document, on macOS arm64 with a cold Tectonic
+  cache and in the Windows 11 Arm VM with the Windows ``tectonic.exe``. On macOS
+  the extracted text and embedded fonts matched the full-bundle PDFs exactly; in
+  the VM the maintainer saw no visual difference.
+
+  Method: Tectonic's own ``--makefile-rules`` dependency list, taken on a cold
+  cache so the first-run format build is included, unioned over the fixtures and
+  a stress document (bold italic, footnotes, ``\S``, ASCII escapes, an
+  accent-on-every-vowel matrix, raw Unicode letters), plus the whole Latin
+  Modern T1 family (``ec-lm*.tfm``, ``lm*.pfb``) because font shapes combine
+  freely. The stress document exposed a real gap in the fixture-only list (bold
+  italic, ``ec-lmbxi10``), which is why the family is included. Raw ``ƿ``, ``ȝ``
+  and similar produce "Missing character" warnings with the full bundle too, so
+  that is not a pruning effect. A Fontconfig "Cannot load default config file"
+  warning appears in the VM with both bundles and is unrelated to pruning.
+
+  Remaining risk: a TeX feature outside the fixtures and the stress document
+  could need a file that is not in the pruned set. Export would then fail with
+  an explicit "not loadable" error, not silently. The pruned bundle is not
+  shipped yet: doing so needs its own ADR and plan (a repeatable generation
+  script and corpus, a regression test that exports the fixtures against the
+  pruned bundle, and a decision on how ``prepare_tectonic_assets.py`` and the
+  checksum pins change).
 - Still unverified: PDF export with the network disabled (the attempt to
   disable the VM's adapters rebooted it; export runs Tectonic with
   ``--only-cached`` against the bundled files, so it should not need the
