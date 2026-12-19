@@ -480,9 +480,9 @@
     "semantic_hash": "33fde37d92bd5167155a3416e3600eba"
   },
   "oeapp/services/pdf_engine.py": {
-    "mtime": 1797702825.0819523,
-    "seen": 1797702863.063197,
-    "ast_hash": "e2902719e717afabb3ca720034495900",
+    "mtime": 1797708563.9382532,
+    "seen": 1797713229.136385,
+    "ast_hash": "5f36ccdcf90a61a6c741f31d17277cb2",
     "semantic_hash": ""
   },
   "oeapp/services/remembered_annotation_service.py": {
@@ -768,9 +768,9 @@
     "semantic_hash": ""
   },
   "scripts/prepare_tectonic_assets.py": {
-    "mtime": 1797702285.3843527,
-    "seen": 1797702298.513657,
-    "ast_hash": "8fa0edd9735fc402151a181b1451db3e",
+    "mtime": 1797706082.487823,
+    "seen": 1797713229.1365252,
+    "ast_hash": "f7ca736d974e445ec1217e797d1618f8",
     "semantic_hash": ""
   },
   "scripts/verify_tectonic_assets.py": {
@@ -1056,9 +1056,9 @@
     "semantic_hash": ""
   },
   "tests/test_packaging_tectonic.py": {
-    "mtime": 1797702289.501968,
-    "seen": 1797702298.5137532,
-    "ast_hash": "5a076d71493c7933bb87f3564f77c8bd",
+    "mtime": 1797706078.5293837,
+    "seen": 1797713229.136631,
+    "ast_hash": "51f2edec24efe8f3f8ac6a030cb31b41",
     "semantic_hash": ""
   },
   "tests/test_paragraph_commands.py": {
@@ -1068,9 +1068,9 @@
     "semantic_hash": ""
   },
   "tests/test_pdf_engine.py": {
-    "mtime": 1797702825.0823128,
-    "seen": 1797702863.0634172,
-    "ast_hash": "151176afbfdc681dd157c85a2b5cf1b4",
+    "mtime": 1797708568.904167,
+    "seen": 1797713229.136632,
+    "ast_hash": "4d573029461ccf90bed881aafe92b180",
     "semantic_hash": ""
   },
   "tests/test_project.py": {
@@ -1200,9 +1200,9 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1797374242.0249848,
-    "seen": 1797375205.27918,
-    "ast_hash": "2c449bd26be3e01c220146dde37be0f7",
+    "mtime": 1797703735.1449034,
+    "seen": 1797713229.136721,
+    "ast_hash": "5c3a721cff2009131db173cf4b6bb09c",
     "semantic_hash": ""
   },
   "AUTHORS.txt": {
@@ -1422,8 +1422,8 @@
     "semantic_hash": ""
   },
   "oeapp/help/topics/annotation-guide.md": {
-    "mtime": 1796878627.996199,
-    "seen": 1796880002.475841,
+    "mtime": 1797705338.566249,
+    "seen": 1797713229.136844,
     "ast_hash": "bde9e1b64c864870bf2a0056efa7cf7b",
     "semantic_hash": ""
   },
@@ -1806,9 +1806,9 @@
     "semantic_hash": ""
   },
   "doc/source/runbook/packaging.rst": {
-    "mtime": 1797702285.3839862,
-    "seen": 1797702298.513889,
-    "ast_hash": "d9831594726595a90aff03b0a63a2267",
+    "mtime": 1797705343.6877239,
+    "seen": 1797713229.136777,
+    "ast_hash": "6a0491d53de3e2e88f14ce2f813607d5",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-09-04-f4-sentence-card-controller-split.md": {
@@ -3240,15 +3240,15 @@
     "semantic_hash": ""
   },
   ".github/workflows/windows-build.yml": {
-    "mtime": 1797480479.1045582,
-    "seen": 1797616302.222743,
-    "ast_hash": "4148b0b10c5eeb104fab7f2eaa850f5a",
+    "mtime": 1797706082.48796,
+    "seen": 1797713229.136265,
+    "ast_hash": "5dd0e01121e84f1baee8d7f35b9d315b",
     "semantic_hash": ""
   },
   "doc/source/architecture/adr_0031_windows_store_distribution.rst": {
-    "mtime": 1797702854.639562,
-    "seen": 1797702863.063534,
-    "ast_hash": "59df3f820522872ec6049487ea3a19a1",
+    "mtime": 1797713081.1720767,
+    "seen": 1797713229.136755,
+    "ast_hash": "d96ff294d7d05df04a371495301cd1ab",
     "semantic_hash": ""
   },
   "oeapp/ui/wrapped_line_edit.py": {
@@ -4587,6 +4587,30 @@
     "mtime": 1797480479.1863608,
     "seen": 1797616302.2233732,
     "ast_hash": "1b3744bc5ec3d49df6fae6ee17f73c20",
+    "semantic_hash": ""
+  },
+  "scripts/build_msix.py": {
+    "mtime": 1797713204.6957798,
+    "seen": 1797713229.136522,
+    "ast_hash": "d97b8d3ec387f4258168eb8b5e14f97e",
+    "semantic_hash": ""
+  },
+  "tests/test_build_msix.py": {
+    "mtime": 1797713212.7405865,
+    "seen": 1797713229.1365561,
+    "ast_hash": "b1f2a73815061c4099c322eab059b3ab",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-12-19-windows-store-packaging.md": {
+    "mtime": 1797703735.326155,
+    "seen": 1797713229.1368132,
+    "ast_hash": "bdfdd9a5bfc88a4cff48ab686f8d1068",
+    "semantic_hash": ""
+  },
+  "listed.txt": {
+    "mtime": 1797711748.1206987,
+    "seen": 1797713229.1368132,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
     "semantic_hash": ""
   }
 }
