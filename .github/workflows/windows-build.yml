@@ -48,6 +48,13 @@ jobs:
       - name: Extract the verified assets
         shell: cmd
         run: tar -xzf tectonic-assets.tar.gz -C assets
+      - name: DIAGNOSTIC Cherokee.tfm
+        if: always()
+        shell: cmd
+        run: |
+          dir assets\tectonic\bundle\default\Cherokee*
+          certutil -hashfile assets\tectonic\bundle\default\Cherokee.tfm SHA256
+          certutil -hashfile assets\tectonic\bundle\default\Cherokeeb.tfm SHA256
       - name: Build the Windows application
         shell: cmd
         run: build_windows.bat
