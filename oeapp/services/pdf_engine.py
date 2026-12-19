@@ -13,6 +13,11 @@ from typing import cast
 
 from oeapp.utils import get_resource_path
 
+#: Windows ``creationflags`` value that keeps the console-subsystem Tectonic
+#: child from opening a console window under the windowed app.  It is ``0``
+#: elsewhere, where ``creationflags`` is unsupported.
+_NO_CONSOLE_WINDOW: int = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
 
 class PDFEngineError(RuntimeError):
     """Raised when the bundled PDF engine cannot be located or executed."""
@@ -212,6 +217,7 @@ def compile_latex_with_tectonic(
             text=True,
             check=False,
             timeout=timeout,
+            creationflags=_NO_CONSOLE_WINDOW,
         )
     except subprocess.TimeoutExpired as exc:
         msg = f"Tectonic timed out after {timeout} seconds."

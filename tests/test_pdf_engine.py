@@ -131,6 +131,28 @@ def test_compile_timeout_is_a_pdf_engine_error(monkeypatch, tmp_path):
     assert seen["timeout"] == 0.01
 
 
+def test_compile_hides_the_console_window(monkeypatch, tmp_path):
+    """The blocking compile passes the no-console-window flag to the child."""
+    seen: dict[str, object] = {}
+
+    def fake_run(cmd, **kwargs):  # noqa: ANN001
+        seen.update(kwargs)
+        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr("oeapp.services.pdf_engine.subprocess.run", fake_run)
+    monkeypatch.setattr("oeapp.services.pdf_engine._NO_CONSOLE_WINDOW", 0x08000000)
+    monkeypatch.setattr(
+        "oeapp.services.pdf_engine.resolve_tectonic_engine_paths",
+        lambda: TectonicEnginePaths(binary_path=Path("/tmp/tectonic"), bundle_path=None),
+    )
+    tex_path = tmp_path / "in.tex"
+    tex_path.write_text("x", encoding="utf-8")
+
+    compile_latex_with_tectonic(tex_path, tmp_path)
+
+    assert seen["creationflags"] == 0x08000000
+
+
 _BINARY_ENV = "AENGLISC_TOOLKIT_TECTONIC_BINARY"
 _BUNDLE_ENV = "AENGLISC_TOOLKIT_TECTONIC_BUNDLE"
 
