@@ -1,7 +1,7 @@
 ADR 0031: Distribute the Windows app through the Microsoft Store
 ================================================================
 
-:Status: Accepted
+:Status: Accepted (amended 2026-12-19)
 :Date: 2026-12-08
 
 Context
@@ -39,6 +39,133 @@ Consequences
 - The package identity becomes part of how Windows recognizes later
   releases as updates.
 
+Amendment (2026-12-19): packaging scope
+---------------------------------------
+
+The decision above stands. This amendment fixes the architectures, the
+build and release flow, the Windows data location, and the macOS trust
+model, which the original text left open.
+
+Decision
+~~~~~~~~
+
+- **Architectures.** Windows ships x64 only. Windows 11 on Arm runs the
+  x64 package under emulation, so a native ARM64 build waits until Arm PCs
+  are common among students. macOS ships Apple silicon only; Intel Macs
+  are no longer built or supported. macOS 26 supports only four Intel
+  models and is the last release to support Intel, so few current Macs are
+  affected. Intel Macs still on macOS 15 or earlier get no build.
+- **Partner Center product type.** Create the product as an
+  **MSIX or PWA app**. The **EXE or MSI app** type hosts a package the
+  publisher must sign itself, which is the paid-certificate route this ADR
+  rejects. Reserve the exact name "Ænglisc Toolkit" when creating the
+  product. Copy the three identity values from
+  **Product management → Product identity** (``Package/Identity/Name``,
+  ``Publisher`` and ``PublisherDisplayName``) into the manifest template.
+  Confirm that the reservation accepts the ``Æ`` before building around it.
+- **MSIX build.** The Windows workflow packs the PyInstaller output with
+  ``makeappx.exe`` from a checked-in ``AppxManifest.xml`` template. The
+  Store accepts an unsigned MSIX and signs it, so the Store upload needs
+  no certificate. The workflow derives the four-part MSIX version
+  (``X.Y.Z.0``; the Store reserves the last part) from ``pyproject.toml``
+  at build time, so the manifest is not a ``bumpversion`` target.
+  Release builds use plain ``X.Y.Z`` tags; a ``-dev.N`` version cannot be
+  an MSIX version.
+- **Windows data location.** By default a packaged desktop app's AppData
+  writes go to a private per-package copy that Windows removes when the app
+  is uninstalled. The projects, remembered annotations and automatic
+  backups all live under ``QStandardPaths`` (ADR 0016), so an uninstall,
+  or a student clicking **Reset** in Windows Settings while troubleshooting,
+  would otherwise destroy them. The manifest therefore declares
+  ``desktop6:FileSystemWriteVirtualization`` as ``disabled`` and the
+  ``unvirtualizedResources`` restricted capability. Microsoft documents that
+  unvirtualized AppData writes are visible outside the package and are not
+  cleaned up on uninstall. Registry virtualization stays on: the only
+  registry data is ``QSettings`` (window state and preferences), whose loss
+  on uninstall is harmless. The Store submission may ask for a justification
+  for this restricted capability, as it does for ``runFullTrust``.
+- **Release flow.** A version tag, or a manual dispatch, triggers the
+  Windows workflow, which uploads the MSIX as an artifact. The maintainer
+  uploads it to Partner Center by hand; the automated submission API needs
+  an Azure AD app registration that one free app does not justify. The
+  macOS DMG stays a local build on the maintainer's Apple silicon Mac and
+  is attached to the GitHub Release. The MSIX goes to the Store only.
+  Every Windows release, hotfixes included, goes through Store
+  certification, while a macOS DMG ships immediately. A bad Windows release
+  is replaced by submitting a fixed one, not rolled back, so the two
+  platforms can run different versions for a while.
+- **macOS trust.** The app is not signed with an Apple Developer ID and is
+  not notarized, because the $99 yearly fee is not justified for one free
+  app. The build may ad-hoc sign the bundle (free; Apple silicon requires
+  at least that). Students approve the first launch once under
+  **System Settings → Privacy & Security → Open Anyway**, as the README
+  and installation guide describe; the maintainer has followed that
+  procedure from the released DMG. Homebrew does not offer a way around
+  this. Homebrew announced that casks failing Gatekeeper checks lose
+  support on 2026-09-01 and is deprecating ``--no-quarantine``; a personal
+  tap can list an unsigned cask, but Homebrew cannot strip the quarantine
+  flag from it, so students would see the same prompt.
+- **Testing.** Smoke-test the unpackaged PyInstaller folder in the
+  Windows 11 Arm VM before any MSIX work, so Windows bugs are separated from
+  packaging bugs. To test the package, the workflow builds a second,
+  test-only MSIX whose manifest ``Publisher`` carries the special OID value
+  Microsoft documents for unsigned packages. Install it in the VM with
+  ``Add-AppxPackage -AllowUnsigned`` from an administrator PowerShell
+  (Windows 11 only; it installs for all users). It has a different identity
+  from the Store package, so it never replaces or updates it. No
+  certificate is needed. The pre-release check on native x64 hardware
+  runs on a maintainer-supplied x64 desktop, with the Store listing hidden
+  from search and shared by direct link. Wine and Porting Kit are not used:
+  they test Wine rather than Windows and cannot install an MSIX.
+- **Build tool order.** The first Windows smoke test uses the existing
+  PyInstaller workflow, so a failure cannot be a Nuitka failure. A
+  ``pyside6-deploy`` job comes second, and the two builds are compared.
+  The QtSql guard that blocks ``pyside6-deploy`` on macOS (PYSIDE-2835)
+  checks ``sys.platform == "darwin"`` and does not apply on Windows. On
+  Windows the tool needs ``dumpbin`` on ``PATH``, and the Tectonic assets
+  are copied in after the build rather than passed to Nuitka as a data
+  directory. Whether Nuitka output draws antivirus false positives is
+  unverified.
+- **Console window.** Tectonic is a console-subsystem program launched by a
+  windowed app. The blocking ``compile_latex_with_tectonic`` path passes
+  ``CREATE_NO_WINDOW`` to ``subprocess.run`` so no console flashes. The GUI
+  path uses ``QProcess``, which Qt creates without a console when the
+  parent has none; confirm this in the VM.
+- **Supply-chain pinning.** ``make tectonic-assets`` verifies the two
+  Tectonic archives and the offline bundle against SHA-256 values in
+  ``scripts/tectonic_checksums.sha256`` right after downloading. The
+  bundle comes from a third-party host, and without pinning the manifest
+  would hash whatever arrived. The values were taken from the archives
+  already in use, so they pin the current files but do not prove those
+  files were genuine; changing ``TECTONIC_VERSION`` or the bundle URL means
+  updating that file.
+- **Spec change.** Set ``upx=False`` in ``aenglisc_toolkit.spec``. UPX
+  compression of Qt DLLs on Windows causes crashes and antivirus false
+  positives.
+
+Consequences
+~~~~~~~~~~~~
+
+- No Windows build has ever run. The first smoke test may find ordinary
+  Windows bugs before any packaging problem appears.
+- The bundled Tectonic offline bundle is about 2.9 GB in 134,979 loose
+  files. As an MSIX that is likely to make packing, Store download and
+  installation slow, and Defender scans every file at install. The macOS
+  DMG is 1.5 GB, close to GitHub's 2 GiB limit for a release asset. A
+  time-boxed spike (one working day) will try pruning the bundle to the
+  files a real export reads. It succeeds if an offline PDF export of a
+  fixture project passes on macOS and in the VM with a pruned bundle that
+  ``--only-cached`` accepts, at no more than 5,000 files and 300 MB. Those
+  limits are the starting proposal and may be revised. If the spike fails,
+  the full bundle ships and the cost is accepted. A pruned bundle needs its
+  own ADR.
+- Still unverified until the VM tests run: whether ``tectonic.exe`` needs
+  the Visual C++ runtime, whether it runs from the read-only MSIX install
+  directory, whether data survives **Reset** with write virtualization
+  disabled, and whether the Store accepts the capability declarations.
+- Native Arm64 Windows users and Intel Mac users have no native build.
+  The Windows x64 package covers Arm PCs through emulation.
+
 Alternatives considered
 -----------------------
 
@@ -56,5 +183,11 @@ Related
   <https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/choose-distribution-path>`_
 - `Microsoft Store visibility options
   <https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options>`_
+- `Flexible virtualization for packaged apps
+  <https://learn.microsoft.com/en-us/windows/msix/desktop/flexible-virtualization>`_
+- `Installing an unsigned MSIX for testing
+  <https://learn.microsoft.com/en-us/windows/msix/package/unsigned-package>`_
+- `Homebrew's removal of --no-quarantine for casks
+  <https://github.com/Homebrew/brew/issues/20755>`_
 - `SmartScreen reputation for Windows app developers
   <https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation>`_

@@ -91,8 +91,8 @@ and undoable, while you do the linguistics.
 2. Open it and drag **Ænglisc Toolkit** into your **Applications** folder.
 3. Launch it from **Applications**.
 
-No Python, `git` or command line needed. Both Apple Silicon and Intel Macs
-are supported.
+No Python, `git` or command line needed. The app requires a Mac with Apple
+silicon (M1 or later).
 
 > The app is not signed with an Apple Developer ID, so the first launch may
 > trigger a Gatekeeper warning. Try to open it once, then go to

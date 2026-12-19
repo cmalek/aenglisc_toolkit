@@ -8,7 +8,7 @@ source (for contributors and developers).
 .. note::
 
    **Platform availability:** Today ``Ænglisc Toolkit`` is only built for
-   **macOS** (Apple Silicon and Intel). Windows and Linux builds are not
+   **macOS** (Apple silicon only). Windows and Linux builds are not
    available yet, but are planned for a future release. Until then,
    Windows/Linux users can run the app from source — see
    :ref:`installation-from-source` below.
