@@ -146,8 +146,22 @@ Decision
 Consequences
 ~~~~~~~~~~~~
 
-- No Windows build has ever run. The first smoke test may find ordinary
-  Windows bugs before any packaging problem appears.
+- First smoke test (2026-12-19, workflow run on ``master``, unpackaged
+  PyInstaller build in a Windows 11 Arm VM under x64 emulation). The build had
+  never run and failed four times in CI before it passed, each a bug that was
+  already present: ``setup-uv`` and ``install-qt-action`` have no floating
+  major tags; ``aqtinstall`` 3.3.0 cannot read the Qt 6.12 repository layout
+  (CI no longer installs Qt, and ships the committed QtHelp assets); and the
+  Tectonic bundle holds both ``Cherokee.tfm`` and ``cherokee.tfm``, which
+  collide on Windows (the prepare step now drops the lowercase one). In the VM,
+  confirmed: the app launches, a project can be created, annotated, closed and
+  reopened intact, in-app help opens, backups are listed, and PDF export
+  produces output that looks the same as on macOS. Found and fixed: on
+  Windows 11 Arm the emulated x64 app reports ``ARM64``, so the engine looked
+  for a missing ``arm64`` Tectonic; it now falls back to the bundled x64
+  binary. Data, backups and the database are written to
+  ``%LOCALAPPDATA%\Ænglisc Toolkit`` on an unpackaged install, which is the
+  baseline for the MSIX comparison.
 - The bundled Tectonic offline bundle is about 2.9 GB in 134,979 loose
   files. As an MSIX that is likely to make packing, Store download and
   installation slow, and Defender scans every file at install. The macOS
@@ -159,10 +173,15 @@ Consequences
   limits are the starting proposal and may be revised. If the spike fails,
   the full bundle ships and the cost is accepted. A pruned bundle needs its
   own ADR.
-- Still unverified until the VM tests run: whether ``tectonic.exe`` needs
-  the Visual C++ runtime, whether it runs from the read-only MSIX install
-  directory, whether data survives **Reset** with write virtualization
-  disabled, and whether the Store accepts the capability declarations.
+- Still unverified: PDF export with the network disabled (the attempt to
+  disable the VM's adapters rebooted it; export runs Tectonic with
+  ``--only-cached`` against the bundled files, so it should not need the
+  network); whether a console window flashes during export; whether
+  ``tectonic.exe`` needs the Visual C++ runtime (the VM may already have it,
+  so a machine without it is untested); whether ``tectonic.exe`` runs from the read-only MSIX install
+  directory; whether data survives **Reset** with write virtualization
+  disabled; and whether the Store accepts the capability declarations. The VM
+  is Windows on Arm, so no native x64 machine has run the build yet.
 - Native Arm64 Windows users and Intel Mac users have no native build.
   The Windows x64 package covers Arm PCs through emulation.
 
