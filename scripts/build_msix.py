@@ -15,6 +15,7 @@ import tempfile
 import tomllib
 from pathlib import Path
 from string import Template
+from xml.sax.saxutils import escape
 
 from PIL import Image
 
@@ -107,12 +108,16 @@ def render_manifest(  # noqa: PLR0913
     if variant is Variant.TEST:
         name = f"{name}.Test"
         publisher = f"{publisher}{TEST_OID_SUFFIX}"
+    values = {
+        "name": name,
+        "publisher": publisher,
+        "publisher_display_name": publisher_display_name,
+        "version": version,
+        "executable": executable,
+    }
+    # Values land in attributes and element text, so escape &, <, > and quotes.
     return Template(template).substitute(
-        name=name,
-        publisher=publisher,
-        publisher_display_name=publisher_display_name,
-        version=version,
-        executable=executable,
+        {key: escape(value, {'"': "&quot;"}) for key, value in values.items()}
     )
 
 

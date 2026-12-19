@@ -202,3 +202,22 @@ def test_main_requires_exactly_one_top_level_exe(tmp_path, monkeypatch):
         build_msix.main(
             ["--app-dir", str(app_dir), "--output-dir", str(tmp_path / "o")]
         )
+
+
+def test_identity_values_are_xml_escaped():
+    """A publisher name such as ``Steward & Spark`` must not break the XML."""
+    xml = build_msix.render_manifest(
+        TEMPLATE.read_text(encoding="utf-8"),
+        variant=build_msix.Variant.STORE,
+        **{
+            **IDENTITY,
+            "publisher": 'CN="Q" & <X>',
+            "publisher_display_name": "Steward & Spark",
+        },
+    )
+    root = ET.fromstring(xml)  # noqa: S314
+    ns = "{http://schemas.microsoft.com/appx/manifest/foundation/windows10}"
+    assert root.find(f"{ns}Identity").attrib["Publisher"] == 'CN="Q" & <X>'
+    assert root.find(f"{ns}Properties/{ns}PublisherDisplayName").text == (
+        "Steward & Spark"
+    )
