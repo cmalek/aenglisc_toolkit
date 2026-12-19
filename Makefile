@@ -80,6 +80,10 @@ $(HELP_QHC): $(HELP_SOURCES) $(HELP_MARKER)
 
 help-assets:: $(HELP_QCH) $(HELP_QHC) ## Build QtHelp assets from markdown help topics (skipped if already up to date).
 
+release-check:: ## Fail unless the committed QtHelp assets are current; run before bumpversion (Windows CI ships them as committed).
+	@$(MAKE) --question $(HELP_QCH) $(HELP_QHC) || { echo "Help assets are stale: run 'make help-assets', commit oeapp/help/assets, then bump."; exit 1; }
+	@git diff --quiet HEAD -- oeapp/help/assets || { echo "Help assets have uncommitted changes: commit them before bumping."; exit 1; }
+
 check-help-rebuild:: ## Verify the help-assets Make rule rebuilds/skips correctly (dirties the tree: touches topics, rebuilds tracked .qch/.qhc).
 	scripts/check_help_rebuild.sh
 

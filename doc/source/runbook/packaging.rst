@@ -73,6 +73,20 @@ application:
 - ``assets/*.ttf/`` - Bundled application fonts
 - ``src/oeapp/themes/`` - Application themes (if any)
 
+Before Tagging a Release
+========================
+
+The Windows CI build runs on the tag and ships the QtHelp assets exactly as
+committed; it does not install Qt or regenerate them. Rebuild them on the Mac
+(whose Qt version is the reference) **before** bumping the version:
+
+.. code-block:: bash
+
+   make help-assets      # rebuild .qch/.qhc from the markdown topics
+   git add oeapp/help/assets && git commit -m "build: rebuild QtHelp assets"
+   make release-check    # fails if the assets are stale or uncommitted
+   bumpversion patch     # commits and tags
+
 Building for macOS
 ==================
 

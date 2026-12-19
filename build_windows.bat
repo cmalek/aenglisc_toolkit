@@ -22,10 +22,8 @@ echo Cleaning previous builds...
 if exist build rmdir /s /q build
 if exist dist rmdir /s /q dist
 
-REM Build QtHelp artifacts from markdown sources
-echo Building help assets...
-python scripts\build_help.py
-if errorlevel 1 exit /b 1
+REM QtHelp assets (.qch/.qhc) are built on the maintainer's Mac with `make help-assets`
+REM and committed (see `make release-check`), so Windows ships the same bytes.
 
 REM Verify bundled PDF engine assets
 echo Verifying bundled Tectonic assets...
