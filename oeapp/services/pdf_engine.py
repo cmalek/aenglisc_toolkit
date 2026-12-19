@@ -117,6 +117,11 @@ def resolve_tectonic_engine_paths() -> TectonicEnginePaths:
     binary_path = base / "binaries" / platform_name / arch / binary_name
     bundle_path: Path | None = base / "bundle" / "default"
 
+    if platform_name == "windows" and arch == "arm64" and not binary_path.exists():
+        # Only an x64 Tectonic ships for Windows.  The x64 app on Windows 11 Arm
+        # still reports ARM64 here, and Windows runs the x64 binary by emulation.
+        binary_path = base / "binaries" / platform_name / "x86_64" / binary_name
+
     if not binary_path.exists():
         # Development fallback: allow a PATH-installed tectonic binary when the
         # bundled runtime is not present.

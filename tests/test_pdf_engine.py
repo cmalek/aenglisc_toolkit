@@ -258,3 +258,34 @@ def test_frozen_app_rejects_an_invalid_bundle(monkeypatch, tmp_path):
 
     assert type(excinfo.value) is PDFEngineError
     assert "Bundled Tectonic bundle is invalid: missing SHA256SUM" in str(excinfo.value)
+
+
+@pytest.mark.usefixtures("clean_engine_env")
+def test_windows_arm64_runs_the_bundled_x64_tectonic(monkeypatch, tmp_path):
+    """Windows on Arm falls back to the x64 binary, which it runs by emulation."""
+    monkeypatch.setattr("oeapp.services.pdf_engine.platform.system", lambda: "Windows")
+    monkeypatch.setattr("oeapp.services.pdf_engine.platform.machine", lambda: "ARM64")
+    monkeypatch.setattr("oeapp.services.pdf_engine.get_resource_path", lambda _: tmp_path)
+    x64 = tmp_path / "binaries" / "windows" / "x86_64" / "tectonic.exe"
+    x64.parent.mkdir(parents=True)
+    x64.write_text("binary", encoding="utf-8")
+
+    paths = resolve_tectonic_engine_paths()
+
+    assert paths.binary_path == x64
+
+
+@pytest.mark.usefixtures("clean_engine_env")
+def test_windows_arm64_prefers_a_native_binary(monkeypatch, tmp_path):
+    """A bundled native arm64 binary wins over the x64 fallback."""
+    monkeypatch.setattr("oeapp.services.pdf_engine.platform.system", lambda: "Windows")
+    monkeypatch.setattr("oeapp.services.pdf_engine.platform.machine", lambda: "ARM64")
+    monkeypatch.setattr("oeapp.services.pdf_engine.get_resource_path", lambda _: tmp_path)
+    for arch in ("x86_64", "arm64"):
+        binary = tmp_path / "binaries" / "windows" / arch / "tectonic.exe"
+        binary.parent.mkdir(parents=True)
+        binary.write_text("binary", encoding="utf-8")
+
+    paths = resolve_tectonic_engine_paths()
+
+    assert paths.binary_path.parent.name == "arm64"
