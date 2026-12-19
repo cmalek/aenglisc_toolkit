@@ -221,3 +221,20 @@ def test_identity_values_are_xml_escaped():
     assert root.find(f"{ns}Properties/{ns}PublisherDisplayName").text == (
         "Steward & Spark"
     )
+
+
+def test_pack_leaves_out_names_the_package_format_reserves(tmp_path):
+    """``[Content_Types].xml`` in the payload makes makeappx fail (0x8007007b)."""
+    fake = tmp_path / "makeappx"
+    log = tmp_path / "stage.txt"
+    fake.write_text(f'#!/bin/sh\nfind "$3" -type f > {log}\ntouch "$5"\n')
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    app_dir = tmp_path / "app"
+    (app_dir / "docx" / "tpl").mkdir(parents=True)
+    (app_dir / "app.exe").write_text("x")
+    (app_dir / "docx" / "tpl" / "[Content_Types].xml").write_text("x")
+    (app_dir / "docx" / "tpl" / "keep.xml").write_text("x")
+    build_msix.pack(app_dir, "<Package/>", tmp_path / "out.msix", fake)
+    staged = log.read_text()
+    assert "keep.xml" in staged
+    assert "Content_Types" not in staged
