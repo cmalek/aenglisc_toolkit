@@ -12,18 +12,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        count: [100000, 139000, 140500, 150000]
+        count: [1000]
+        exe: ['App.exe', 'Ænglisc Toolkit.exe', 'Aenglisc Toolkit.exe', 'AengliscToolkit.exe']
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: '3.14'
       - run: python -m pip install pillow
-      - name: Make a fake app with ${{ matrix.count }} files
+      - name: Make a fake app with ${{ matrix.count }} files and ${{ matrix.exe }}
         shell: pwsh
         run: |
           New-Item -ItemType Directory fakeapp | Out-Null
-          Set-Content fakeapp\App.exe "x"
+          Set-Content "fakeapp\${{ matrix.exe }}" "x"
           $n = [int]'${{ matrix.count }}'
           for ($d = 0; $d -lt [math]::Ceiling($n / 1000); $d++) {
             $dir = "fakeapp\d$d"; New-Item -ItemType Directory $dir | Out-Null
