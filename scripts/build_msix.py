@@ -35,10 +35,12 @@ LOGO_SIZES = {
     "Square44x44Logo.png": 44,
     "Square150x150Logo.png": 150,
 }
-#: File names an MSIX payload may not contain; ``makeappx`` fails with 0x8007007b.
-#: python-docx ships an unused ``[Content_Types].xml`` in a template folder.
+#: Names an MSIX payload may not contain; ``makeappx`` fails with 0x8007007b.
+#: They are reserved by the package format (OPC ``_rels`` parts, content types).
+#: python-docx ships an unused unzipped template with them under
+#: ``docx/templates/default-docx-template``; it opens ``default.docx`` instead.
 RESERVED_PAYLOAD_NAMES = frozenset(
-    {"[Content_Types].xml", "AppxBlockMap.xml", "AppxSignature.p7x"}
+    {"[Content_Types].xml", "_rels", "AppxBlockMap.xml", "AppxSignature.p7x"}
 )
 #: Identity fields that must be real Store values, not stand-ins
 _PLACEHOLDER_MARKERS = ("REPLACE", "PLACEHOLDER")

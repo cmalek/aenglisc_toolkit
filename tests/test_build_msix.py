@@ -238,3 +238,20 @@ def test_pack_leaves_out_names_the_package_format_reserves(tmp_path):
     staged = log.read_text()
     assert "keep.xml" in staged
     assert "Content_Types" not in staged
+
+
+def test_pack_leaves_out_opc_relationship_folders(tmp_path):
+    """``_rels/.rels`` parts are reserved by the package format (makeappx 0x8007007b)."""
+    fake = tmp_path / "makeappx"
+    log = tmp_path / "stage.txt"
+    fake.write_text(f'#!/bin/sh\nfind "$3" -type f > {log}\ntouch "$5"\n')
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    app_dir = tmp_path / "app"
+    (app_dir / "tpl" / "word" / "_rels").mkdir(parents=True)
+    (app_dir / "app.exe").write_text("x")
+    (app_dir / "tpl" / "word" / "_rels" / "document.xml.rels").write_text("x")
+    (app_dir / "tpl" / "word" / "document.xml").write_text("x")
+    build_msix.pack(app_dir, "<Package/>", tmp_path / "out.msix", fake)
+    staged = log.read_text()
+    assert "document.xml" in staged
+    assert "_rels" not in staged
