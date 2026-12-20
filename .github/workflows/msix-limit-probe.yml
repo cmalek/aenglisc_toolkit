@@ -1,0 +1,41 @@
+name: MSIX file-count probe (temporary)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        count: [100000, 139000, 140500, 150000]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: python -m pip install pillow
+      - name: Make a fake app with ${{ matrix.count }} files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory fakeapp | Out-Null
+          Set-Content fakeapp\App.exe "x"
+          $n = [int]'${{ matrix.count }}'
+          for ($d = 0; $d -lt [math]::Ceiling($n / 1000); $d++) {
+            $dir = "fakeapp\d$d"; New-Item -ItemType Directory $dir | Out-Null
+            1..1000 | ForEach-Object { if (($d * 1000 + $_) -le $n) { Set-Content "$dir\f$_.txt" "x" } }
+          }
+          (Get-ChildItem fakeapp -Recurse -File).Count
+      - name: Pack it
+        shell: pwsh
+        env:
+          MSIX_IDENTITY_NAME: Probe.Test
+          MSIX_PUBLISHER: CN=Probe
+          MSIX_PUBLISHER_DISPLAY_NAME: Probe
+        run: |
+          python scripts\build_msix.py --app-dir fakeapp --output-dir out --variant test 2>&1 | Select-Object -Last 4
+          "exit: $LASTEXITCODE"
