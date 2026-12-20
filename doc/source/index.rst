@@ -51,6 +51,7 @@
    :hidden:
 
    changelog
+   privacy
 
 Current version is |release|.
 
