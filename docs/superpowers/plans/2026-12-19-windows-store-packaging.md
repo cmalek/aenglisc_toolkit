@@ -225,7 +225,7 @@ Manual. Gated on Tasks 1, 4 and 5 passing.
 - Consumes: artifact `aenglisc-toolkit-msix-store`.
 
 - [ ] **Step 1: Upload the store `.msix` to Partner Center** as a new submission for the reserved product. Visibility: hidden from search, available by direct link.
-- [ ] **Step 2: Complete the listing** (description, screenshots, age rating, support contact) and answer any justification prompt for `runFullTrust` and `unvirtualizedResources` (the user data must survive uninstall and Reset).
+- [ ] **Step 2: Complete the listing** from the appendix below (description, screenshots, age rating, support contact) and answer any justification prompt for `runFullTrust` and `unvirtualizedResources` (the user data must survive uninstall and Reset).
 - [ ] **Step 3: Wait for certification.** Record turnaround time, any rejection reasons, and whether the Store accepted the `runFullTrust` and `unvirtualizedResources` declarations, in the ADR Consequences. Answer any other form prompts (for example a privacy policy URL) if the form asks.
 - [ ] **Step 4: Install from the Store link on the maintainer's son's x64 desktop** and run Task 1's checklist, including offline PDF export. This is the native x64 check.
 - [ ] **Step 5: Make the listing public** only after Step 4 passes.
@@ -248,6 +248,106 @@ Manual. Gated on Tasks 1, 4 and 5 passing.
 git add README.md doc/source/overview/installation.rst doc/source/overview/faq.rst doc/source/runbook/packaging.rst
 git commit -m "docs: document the Windows Store install"
 ```
+
+## Appendix: Store listing draft and submission checklist
+
+Draft text for Task 7. Field names and limits below are from memory of Partner Center, so check each against the live form. Facts in the text were checked against the repository and the Task 1–5 results.
+
+### Submission settings
+
+| Field | Proposed value | Note |
+|---|---|---|
+| Product type | MSIX or PWA app | Already reserved as `Ænglisc Toolkit` (identity name `StewardSpark.ngliscToolkit`). |
+| Price | Free | |
+| Markets | All offered | The app collects nothing, so there is no per-market data question. |
+| Visibility | Hidden from search, available by direct link | Switch to public only after the x64 check (Task 7 Step 5). |
+| Category | Education (a language or reference subcategory if offered) | Check on the form. |
+| Age rating | Answer the IARC questionnaire: no violence, no purchases, no online interaction, no user-to-user sharing, no location | The app ships no source texts; users bring their own. Expect the lowest rating. |
+| Privacy policy URL | `https://aenglisc-toolkit.readthedocs.io/en/latest/privacy.html` | Open it first to confirm Read the Docs has rebuilt. |
+| Support contact | `https://github.com/cmalek/aenglisc_toolkit/issues` | The account contact email in Partner Center is separate and stays private. |
+| Website | `https://aenglisc-toolkit.readthedocs.io` | |
+| Copyright and trademark | `© 2026 Steward & Spark` | Confirm the holder you want shown. The project is MIT licensed. |
+| Minimum OS | Leave the package's value (`MinVersion` 10.0.19041.0) | Only Windows 11 is tested. The listing text says Windows 11 and never mentions Windows 10. |
+| Disk space | Measure the installed size on the clone VM and enter it | The install is a few GB (the macOS app is 3.3 GB). Do not guess. |
+
+### Store listing text (en-us)
+
+**Name:** Ænglisc Toolkit
+
+**Short description:** A workbench for translating Old English: annotate every word, keep your notes and translation together, and export a typeset PDF.
+
+**Description:**
+
+> Ænglisc Toolkit is a desktop workbench for people translating Old English (Anglo-Saxon). It does not translate or annotate for you. Every reading, case ending and glossed root is your decision, and the app keeps the source text, your morphological analysis and your Modern English translation in one place, in step with each other.
+>
+> **Annotate**
+> - Token-by-token morphological annotation: part of speech, case, number, gender, declension or verb class, and more.
+> - Multi-word idioms annotated as one unit.
+> - Notes anchored to spans of words.
+> - Finish a word when you are ready: tag the part of speech now and return for the rest later.
+>
+> **Reuse your work**
+> - Remembered annotations: teach the app your reading of a recurring word once and apply it everywhere.
+> - Presets: save a set of annotation choices and apply it in one step.
+>
+> **Read and proof**
+> - A side-by-side Old English and Modern English view of the whole project.
+> - Search across the text, your annotations and your translation.
+> - Autosave, undo and redo, and automatic backups.
+>
+> **Publish and share**
+> - Typeset PDF export with footnotes and a generated glossary of every annotated form. It works offline.
+> - Word (DOCX) export.
+> - Project files you can send to a colleague or move to another computer.
+>
+> **Private by design.** There are no accounts, no tracking and no update checks. Your projects stay in a folder on your computer. See the privacy policy for what the app stores.
+>
+> Requires Windows 11. Free and open source (MIT).
+
+**What's new in this version (1.4.0):** First release on the Microsoft Store: new light, dark and System themes, one toolbar with a Chapter and Section breadcrumb, a redesigned menu bar, and Junicode for Old English text. *(Reuse the changelog wording for later versions.)*
+
+**Search terms (up to 7, each short):** Old English, Anglo-Saxon, translation, morphology, annotation, linguistics, philology
+
+### Screenshots
+
+At least one is required; four is a good set. PNG, landscape. The Store's exact size limits go on the form.
+
+- The existing documentation screenshots under `doc/source/_static/` are **macOS window captures**, so the title bar and menus are macOS. Two options: (a) retake the four below on the Windows 11 clone VM with the app running (preferred: the listing then shows the product the buyer gets); (b) use the macOS captures and accept that. This is a decision for the maintainer.
+- Suggested set: `screenshot-themes.png` (both themes, 2674×2012), `screenshot-annotation-sidebar.png` (2674×2012), `screenshot-full-translation.png` (2400×1664), `screenshot-heading-pdf.png` (the typeset PDF, 2716×1156).
+- App tile and logo images: the package already carries `StoreLogo.png`, `Square44x44Logo.png` and `Square150x150Logo.png` made from `assets/logo.png` (1024×1024). If the form asks for a separate 300×300 tile, resize the same logo.
+
+### Notes for certification
+
+Paste into "Notes for certification" and the restricted-capability justification prompts.
+
+> No account, sign-in or network connection is needed. Launch the app: the New Project dialog opens. Enter any title, paste a few lines of Old English (for example: "Hwæt! We Gardena in geardagum, þeodcyninga, þrym gefrunon") and click OK. Select a word and press Enter to open the Annotate dialog. Use File → Export to make a PDF, which works offline using a bundled typesetting engine.
+>
+> **runFullTrust:** this is a Qt (PySide6) desktop application packaged with the Desktop Bridge. It launches its bundled typesetting engine (tectonic.exe) as a child process to produce PDF files and reads and writes files the user chooses, so it cannot run inside an app container.
+>
+> **unvirtualizedResources:** the app keeps a student's research projects in a local database, with automatic backups, under %LOCALAPPDATA%\Ænglisc Toolkit. That data must survive updates, uninstall and Windows' Reset, so file-system write virtualization is disabled for the package. Registry virtualization is not changed. The app makes no network connections.
+
+### Checklist
+
+Before uploading:
+- [ ] Privacy policy URL loads (Read the Docs has rebuilt).
+- [ ] The three `MSIX_*` repository variables hold the real Partner Center values (they do as of 2026-12-19).
+- [ ] The latest `master` Windows build is green and `aenglisc-toolkit-msix-store` is from it. Download it (1.67 GB).
+- [ ] Decide the screenshot option (retake on Windows, or reuse the macOS captures) and prepare four images.
+- [ ] Measure the installed size on the clone VM.
+
+In Partner Center:
+- [ ] Pricing and availability: free, visibility hidden, markets as above.
+- [ ] Properties: category, privacy policy URL, support URL, system requirements.
+- [ ] Age ratings: complete the IARC questionnaire.
+- [ ] Packages: upload the store `.msix`. If validation rejects the package, copy the exact message into the ADR.
+- [ ] Store listing: paste the text above, add the screenshots.
+- [ ] Submission options: paste the certification notes and capability justifications.
+- [ ] Submit. Record the submission time.
+
+After submission:
+- [ ] Record the certification result and turnaround in ADR 0031, including whether `runFullTrust` and `unvirtualizedResources` were accepted and any rejection reason.
+- [ ] Install from the Store link on the x64 desktop and run Task 1's checklist, with the network off if it can be done safely.
+- [ ] Only then make the listing public (Task 7 Step 5) and do Task 8.
 
 ## Out of scope
 
