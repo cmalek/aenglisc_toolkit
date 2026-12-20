@@ -218,12 +218,13 @@ Consequences
   (identical SHA-256), a marker file and all four backups in place, and a
   reinstall opened the same data. A PDF export from the packaged app worked, so
   ``tectonic.exe`` runs from the read-only install directory (the maintainer
-  judged the output good; it was not diffed against the macOS PDF). The
+  judged the output good, with no console window; it was not diffed against the
+  macOS PDF). The
   consequence to accept: uninstalling the app does not remove its data, and
   Windows' "Reset" does not reset it.
 - Still unverified: PDF export with the network disabled (the attempt to disable the VM's adapters
   rebooted it; export runs Tectonic with ``--only-cached``, so it should not
-  need the network); whether a console window flashes during export; whether
+  need the network); whether
   ``tectonic.exe`` needs the Visual C++ runtime (the VM may already have it, so
   a machine without it is untested); whether the Store accepts the
   ``runFullTrust`` and ``unvirtualizedResources`` capability declarations
