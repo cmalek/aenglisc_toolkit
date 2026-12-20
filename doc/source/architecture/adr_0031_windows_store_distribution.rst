@@ -192,15 +192,43 @@ Consequences
   script and corpus, a regression test that exports the fixtures against the
   pruned bundle, and a decision on how ``prepare_tectonic_assets.py`` and the
   checksum pins change).
-- Still unverified: PDF export with the network disabled (the attempt to
-  disable the VM's adapters rebooted it; export runs Tectonic with
-  ``--only-cached`` against the bundled files, so it should not need the
-  network); whether a console window flashes during export; whether
-  ``tectonic.exe`` needs the Visual C++ runtime (the VM may already have it,
-  so a machine without it is untested); whether ``tectonic.exe`` runs from the read-only MSIX install
-  directory; whether data survives **Reset** with write virtualization
-  disabled; and whether the Store accepts the capability declarations. The VM
-  is Windows on Arm, so no native x64 machine has run the build yet.
+- MSIX build and install results (2026-12-19). The CI runner (``windows-2025``)
+  has ``makeappx.exe`` (10.0.26100). Packing both variants took 6 min 25 s and
+  produced two 1,589 MB ``.msix`` files (about 141,000 payload files). Packing
+  failed twice first. ``makeappx`` rejected ``[Content_Types].xml`` and the
+  ``_rels`` relationship parts (``0x8007007b``), which python-docx ships in an
+  unused ``docx/templates/default-docx-template`` folder; ``build_msix.py`` now
+  leaves those reserved names out of the payload. A bisect with ``makeappx``
+  on the real payload found exactly those three files. Probes ruled out a file
+  count limit (150,000 files pack) and the ``Æ`` in the executable name
+  (``Ænglisc Toolkit.exe`` packs and runs). Partner Center issued the identity
+  name ``StewardSpark.ngliscToolkit``: it dropped the ``Æ``, so the identity name
+  must be ASCII (the listing name can still contain it). The publisher display
+  name ``Steward & Spark`` contains ``&``, so ``build_msix.py`` XML-escapes
+  identity values.
+
+  In a clone of the Windows 11 Arm VM, the unsigned test variant
+  (``StewardSpark.ngliscToolkit.Test``, OID publisher suffix, ``SignatureKind``
+  ``None``) installed for the maintainer's account with ``Add-AppxPackage
+  -AllowUnsigned`` in 2 min 9 s, and launched from
+  ``C:\Program Files\WindowsApps\...``. With ``FileSystemWriteVirtualization``
+  disabled the app wrote to the real ``%LOCALAPPDATA%\Ænglisc Toolkit`` and
+  opened the existing database; the package's ``LocalCache`` stayed empty.
+  ``Reset-AppxPackage`` and then ``Remove-AppxPackage`` left the database
+  (identical SHA-256), a marker file and all four backups in place, and a
+  reinstall opened the same data. The consequence to accept: uninstalling the app
+  does not remove its data, and Windows' "Reset" does not reset it.
+- Still unverified: PDF export from the *packaged* app (whether ``tectonic.exe``
+  runs from the read-only install directory; the VM check needs the GUI); PDF
+  export with the network disabled (the attempt to disable the VM's adapters
+  rebooted it; export runs Tectonic with ``--only-cached``, so it should not
+  need the network); whether a console window flashes during export; whether
+  ``tectonic.exe`` needs the Visual C++ runtime (the VM may already have it, so
+  a machine without it is untested); whether the Store accepts the
+  ``runFullTrust`` and ``unvirtualizedResources`` capability declarations
+  (Partner Center review decides); and the signed Store package itself, which
+  nobody has installed. The VM is Windows on Arm, so no native x64 machine has
+  run the build yet.
 - Native Arm64 Windows users and Intel Mac users have no native build.
   The Windows x64 package covers Arm PCs through emulation.
 
